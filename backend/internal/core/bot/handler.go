@@ -29,7 +29,7 @@ type Handler struct {
 	// secret is the value Telegram echoes in X-Telegram-Bot-Api-Secret-Token.
 	// An empty secret disables the route: without it anyone could post updates.
 	secret string
-	// appURL opens the Mini App, e.g. https://t.me/srunal_bot/srunal.
+	// appURL is the HTTPS Mini App address or a configured Telegram app link.
 	appURL string
 	// botName is used for the plain t.me link when appURL is empty.
 	botName string
@@ -131,9 +131,15 @@ func (h *Handler) greet(ctx context.Context, chatID int64, from *struct {
 		url = telegram.MiniAppURL(h.botName, "")
 	}
 	if url != "" {
+		button := telegram.InlineButton{Text: "Открыть SruNal"}
+		if strings.HasPrefix(url, "https://t.me/") {
+			button.URL = url
+		} else {
+			button.WebApp = &telegram.WebAppInfo{URL: url}
+		}
 		request.ReplyMarkup = &telegram.InlineMarkup{
 			InlineKeyboard: [][]telegram.InlineButton{{
-				{Text: "Открыть SruNal", URL: url},
+				button,
 			}},
 		}
 	}

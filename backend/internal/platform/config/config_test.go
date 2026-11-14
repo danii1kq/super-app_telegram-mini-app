@@ -25,3 +25,15 @@ func TestWorkerAndMigrationsDoNotRequireContentKeys(t *testing.T) {
 		t.Fatal("worker accepted missing identity and delivery keys")
 	}
 }
+
+func TestPublicURLRequiresHTTPS(t *testing.T) {
+	t.Setenv("SRUNAL_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "true")
+	for _, address := range []string{"https://srunal.example/", "http://srunal.example", "https://user:secret@srunal.example", "https://srunal.example/#bad"} {
+		t.Setenv("SRUNAL_PUBLIC_URL", address)
+		_, err := Load()
+		if (address == "https://srunal.example/") != (err == nil) {
+			t.Fatalf("URL validation: %q: %v", address, err)
+		}
+	}
+}

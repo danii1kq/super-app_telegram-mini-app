@@ -68,7 +68,7 @@ func (v *Verifier) Verify(raw string) (InitData, error) {
 	// newlines: "key=value" pairs.
 	keys := make([]string, 0, len(values))
 	for key := range values {
-		if key == "hash" || key == "signature" {
+		if key == "hash" {
 			continue
 		}
 		keys = append(keys, key)

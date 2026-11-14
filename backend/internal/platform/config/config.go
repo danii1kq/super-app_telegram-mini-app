@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
@@ -29,10 +30,11 @@ type Config struct {
 	InitDataMaxAge   time.Duration
 	SessionTTL       time.Duration
 	MiniAppShortName string
+	PublicURL        string
 
 	// WebDir is the built SPA bundle. Empty means the API serves only JSON,
 	// which is what a local dev run wants: Vite serves the front end there.
-	WebDir string
+	WebDir           string
 	FarmStarsEnabled bool
 
 	// Existing services SruNal adapts to.
@@ -81,6 +83,7 @@ func load(worker bool) (Config, error) {
 		InitDataMaxAge:   envDuration("SRUNAL_INITDATA_MAX_AGE", 24*time.Hour),
 		SessionTTL:       envDuration("SRUNAL_SESSION_TTL", 30*24*time.Hour),
 		MiniAppShortName: env("SRUNAL_MINIAPP_NAME", ""),
+		PublicURL:        env("SRUNAL_PUBLIC_URL", ""),
 		WebDir:           env("SRUNAL_WEB_DIR", ""),
 		FarmStarsEnabled: envBool("SRUNAL_FARM_STARS_ENABLED", false),
 		DocAPIURL:        env("SRUNAL_DOC_API_URL", ""),
@@ -100,6 +103,12 @@ func load(worker bool) (Config, error) {
 
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("SRUNAL_DATABASE_URL is required")
+	}
+	if cfg.PublicURL != "" {
+		address, err := url.Parse(cfg.PublicURL)
+		if err != nil || address.Scheme != "https" || address.Hostname() == "" || address.User != nil || address.Fragment != "" {
+			return Config{}, fmt.Errorf("SRUNAL_PUBLIC_URL must be an HTTPS URL without credentials or fragment")
+		}
 	}
 
 	if cfg.DevInsecureKeys {

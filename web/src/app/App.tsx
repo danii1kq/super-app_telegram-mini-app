@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useSession } from './session';
+import { SessionGate } from './SessionGate';
 import { startParam } from '@/shared/telegram/sdk';
 import { AppShell } from './AppShell';
 import { FeedPage } from '@/core/social/FeedPage';
@@ -34,6 +35,7 @@ function AppFallback() {
 export function App() {
   const {status}=useSession();const navigate=useNavigate();const launched=useRef(false);
   useEffect(()=>{if(status!=='ready'||launched.current)return;launched.current=true;const value=startParam();if(value==='tinder')navigate('/apps/tinder',{replace:true});else if(/^split_join_[A-Za-z0-9_-]{32,64}$/.test(value))navigate(`/apps/split/join/${value.slice(11)}`,{replace:true});else if(/^split_receipt_\d+$/.test(value))navigate(`/apps/split/open/${value.slice(14)}`,{replace:true});else if(/^split_debts_\d+$/.test(value))navigate(`/apps/split/${value.slice(12)}/debts`,{replace:true});},[status,navigate]);
+  if (status !== 'ready') return <SessionGate />;
   return (
     <Suspense fallback={<AppFallback />}>
       <Routes>

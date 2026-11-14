@@ -83,6 +83,9 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	})
 
 	auth.NewHandler(verifier, authService).Register(mux)
+	mux.HandleFunc("GET /api/v1/config", func(w http.ResponseWriter, r *http.Request) {
+		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"bot_url": telegram.MiniAppURL(cfg.BotUsername, "")})
+	})
 	if cfg.DevInsecureKeys {
 		// Local development only: lets the Mini App be opened in a browser.
 		auth.NewDevHandler(authService).Register(mux)
@@ -127,10 +130,14 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 
 	// The bot answers /start and opens the Mini App. It is mounted only when a
 	// token and a webhook secret exist, because the route trusts that header.
+	botAppURL := cfg.PublicURL
+	if botAppURL == "" {
+		botAppURL = telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName)
+	}
 	bot.NewHandler(
 		telegram.NewClient(cfg.BotToken),
 		cfg.WebhookSecret,
-		telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName),
+		botAppURL,
 		cfg.BotUsername,
 	).Register(mux)
 

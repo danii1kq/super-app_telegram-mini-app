@@ -43,3 +43,16 @@ func TestImportedAppsAreRegisteredBehindAuthentication(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicConfigContainsOnlyBotLink(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	handler, err := NewAPI(context.Background(), config.Config{ContentKey: key, IdentityKey: key, HMACIndexKey: key, DeliveryKey: key, BotUsername: "srunal_bot", BotToken: "private-token"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/config", nil))
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"bot_url":"https://t.me/srunal_bot"}` {
+		t.Fatalf("unexpected public config: %d %s", w.Code, w.Body.String())
+	}
+}

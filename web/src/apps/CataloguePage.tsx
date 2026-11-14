@@ -4,7 +4,7 @@ import { AppHeader, Icon, Screen } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 
 /**
- * Catalogue: four apps as cards with an icon and a name.
+ * Catalogue: apps as cards with an icon and a name.
  *
  * A grid of two columns, the way a launcher looks on a phone. Each card is the
  * whole tap target, so the name is never the only thing that opens the app.
@@ -30,11 +30,6 @@ export function CataloguePage() {
             <span className="text-caption text-ink-2">{t(app.tagline)}</span>
           </button>
         ))}
-      </div>
-
-      <div className="flex items-start gap-2 px-1 pt-4 text-caption text-ink-2">
-        <Icon name="info" size={16} className="pt-0.5" />
-        <span>{t('appsHint')}</span>
       </div>
     </Screen>
   );

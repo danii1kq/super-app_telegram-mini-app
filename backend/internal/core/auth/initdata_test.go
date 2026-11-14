@@ -75,6 +75,24 @@ func TestVerifyRejectsWrongToken(t *testing.T) {
 	}
 }
 
+func TestVerifyIncludesTelegramSignatureInHMAC(t *testing.T) {
+	fields := freshFields()
+	fields["signature"] = "telegram-ed25519-signature"
+	raw := sign(t, testBotToken, fields)
+	verifier := NewVerifier(testBotToken, 0, time.Hour)
+	if _, err := verifier.Verify(raw); err != nil {
+		t.Fatalf("valid signed payload with signature: %v", err)
+	}
+	values, err := url.ParseQuery(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values.Set("signature", "tampered")
+	if _, err := verifier.Verify(values.Encode()); err != ErrInvalidSignature {
+		t.Fatalf("changed signature must invalidate HMAC, got %v", err)
+	}
+}
+
 func TestVerifyRejectsTamperedUser(t *testing.T) {
 	verifier := NewVerifier(testBotToken, 0, 24*time.Hour)
 	raw := sign(t, testBotToken, freshFields())

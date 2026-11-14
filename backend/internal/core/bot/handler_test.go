@@ -82,6 +82,18 @@ func TestStartSendsGreetingWithButton(t *testing.T) {
 	}
 }
 
+func TestStartUsesWebAppButtonForPublicURL(t *testing.T) {
+	sender := &recorder{}
+	h := NewHandler(sender, "test-secret", "https://srunal.example/", "srunal_bot")
+	if code := post(t, h, "test-secret", startUpdate).Code; code != http.StatusOK {
+		t.Fatal(code)
+	}
+	button := sender.sent[0].ReplyMarkup.InlineKeyboard[0][0]
+	if button.URL != "" || button.WebApp == nil || button.WebApp.URL != "https://srunal.example/" {
+		t.Fatalf("must open a real Mini App without requiring a BotFather short name: %+v", button)
+	}
+}
+
 // TestWrongSecretIsRejected: without the header anyone could post updates.
 func TestWrongSecretIsRejected(t *testing.T) {
 	sender := &recorder{}
