@@ -44,10 +44,11 @@ type Config struct {
 	DayAPIToken string
 
 	// Image imports use a dedicated DeepSeek credential, never a frontend key.
-	DeepSeekBaseURL string
-	DeepSeekAPIKey  string
-	DeepSeekModel   string
-	WeatherAPIKey   string
+	DeepSeekBaseURL   string
+	DeepSeekAPIKey    string
+	DayDeepSeekAPIKey string
+	DeepSeekModel     string
+	WeatherAPIKey     string
 
 	// Cryptography: base64-encoded 32-byte keys. Empty in development means
 	// the process refuses to start unless DevInsecureKeys is set.
@@ -74,31 +75,32 @@ func LoadDatabase() (Config, error) {
 
 func load(worker bool) (Config, error) {
 	cfg := Config{
-		Addr:             env("SRUNAL_ADDR", ":8080"),
-		DatabaseURL:      env("SRUNAL_DATABASE_URL", ""),
-		BotToken:         env("SRUNAL_BOT_TOKEN", ""),
-		BotUsername:      env("SRUNAL_BOT_USERNAME", ""),
-		WebhookSecret:    env("SRUNAL_WEBHOOK_SECRET", ""),
-		AllowedBotID:     envInt("SRUNAL_BOT_ID", 0),
-		InitDataMaxAge:   envDuration("SRUNAL_INITDATA_MAX_AGE", 24*time.Hour),
-		SessionTTL:       envDuration("SRUNAL_SESSION_TTL", 30*24*time.Hour),
-		MiniAppShortName: env("SRUNAL_MINIAPP_NAME", ""),
-		PublicURL:        env("SRUNAL_PUBLIC_URL", ""),
-		WebDir:           env("SRUNAL_WEB_DIR", ""),
-		FarmStarsEnabled: envBool("SRUNAL_FARM_STARS_ENABLED", false),
-		DocAPIURL:        env("SRUNAL_DOC_API_URL", ""),
-		DocAPIToken:      env("SRUNAL_DOC_API_TOKEN", ""),
-		DayAPIURL:        env("SRUNAL_DAY_API_URL", ""),
-		DayAPIToken:      env("SRUNAL_DAY_API_TOKEN", ""),
-		DeepSeekBaseURL:  env("SRUNAL_DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-		DeepSeekAPIKey:   env("SRUNAL_DEEPSEEK_API_KEY", ""),
-		DeepSeekModel:    env("SRUNAL_DEEPSEEK_MODEL", "deepseek-flash"),
-		WeatherAPIKey:    env("SRUNAL_WEATHER_API_KEY", ""),
-		ContentKey:       env("SRUNAL_CONTENT_KEY", ""),
-		IdentityKey:      env("SRUNAL_IDENTITY_KEY", ""),
-		DeliveryKey:      env("SRUNAL_DELIVERY_KEY", ""),
-		HMACIndexKey:     env("SRUNAL_HMAC_INDEX_KEY", ""),
-		DevInsecureKeys:  envBool("SRUNAL_DEV_INSECURE_KEYS", false),
+		Addr:              env("SRUNAL_ADDR", ":8080"),
+		DatabaseURL:       env("SRUNAL_DATABASE_URL", ""),
+		BotToken:          env("SRUNAL_BOT_TOKEN", ""),
+		BotUsername:       env("SRUNAL_BOT_USERNAME", ""),
+		WebhookSecret:     env("SRUNAL_WEBHOOK_SECRET", ""),
+		AllowedBotID:      envInt("SRUNAL_BOT_ID", 0),
+		InitDataMaxAge:    envDuration("SRUNAL_INITDATA_MAX_AGE", 24*time.Hour),
+		SessionTTL:        envDuration("SRUNAL_SESSION_TTL", 30*24*time.Hour),
+		MiniAppShortName:  env("SRUNAL_MINIAPP_NAME", ""),
+		PublicURL:         env("SRUNAL_PUBLIC_URL", ""),
+		WebDir:            env("SRUNAL_WEB_DIR", ""),
+		FarmStarsEnabled:  envBool("SRUNAL_FARM_STARS_ENABLED", false),
+		DocAPIURL:         env("SRUNAL_DOC_API_URL", ""),
+		DocAPIToken:       env("SRUNAL_DOC_API_TOKEN", ""),
+		DayAPIURL:         env("SRUNAL_DAY_API_URL", ""),
+		DayAPIToken:       env("SRUNAL_DAY_API_TOKEN", ""),
+		DeepSeekBaseURL:   env("SRUNAL_DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+		DeepSeekAPIKey:    env("SRUNAL_DEEPSEEK_API_KEY", ""),
+		DayDeepSeekAPIKey: env("SRUNAL_DAY_DEEPSEEK_API_KEY", env("SRUNAL_DEEPSEEK_API_KEY", "")),
+		DeepSeekModel:     env("SRUNAL_DEEPSEEK_MODEL", "deepseek-flash"),
+		WeatherAPIKey:     env("SRUNAL_WEATHER_API_KEY", ""),
+		ContentKey:        env("SRUNAL_CONTENT_KEY", ""),
+		IdentityKey:       env("SRUNAL_IDENTITY_KEY", ""),
+		DeliveryKey:       env("SRUNAL_DELIVERY_KEY", ""),
+		HMACIndexKey:      env("SRUNAL_HMAC_INDEX_KEY", ""),
+		DevInsecureKeys:   envBool("SRUNAL_DEV_INSECURE_KEYS", false),
 	}
 
 	if cfg.DatabaseURL == "" {

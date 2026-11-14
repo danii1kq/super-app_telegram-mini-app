@@ -9,21 +9,34 @@ import (
 
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
+	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/jackc/pgx/v5"
 )
 
 // Service bridges the SruNal account to SruDay.
 type Service struct {
-	pool   *postgres.Pool
-	client *Client
+	pool    *postgres.Pool
+	client  *Client
+	content *secure.Cipher
 }
 
-func NewService(pool *postgres.Pool, client *Client) *Service {
-	return &Service{pool: pool, client: client}
+func NewService(pool *postgres.Pool, client *Client, content ...*secure.Cipher) *Service {
+	s := &Service{pool: pool, client: client}
+	if len(content) > 0 {
+		s.content = content[0]
+	}
+	return s
+}
+
+func (s *Service) Builtin() bool {
+	return s.content != nil && (s.client == nil || !s.client.Configured())
 }
 
 // Linked reports whether the account is connected to SruDay.
 func (s *Service) Linked(ctx context.Context, userID int64) (bool, error) {
+	if s.Builtin() {
+		return true, nil
+	}
 	var externalID string
 	err := s.pool.QueryRow(ctx,
 		`SELECT external_id FROM app_links WHERE user_id = $1 AND app_id = 'day'`, userID,
@@ -45,6 +58,9 @@ func (s *Service) Week(ctx context.Context, userID int64, initData string, from 
 func (s *Service) Window(ctx context.Context, userID int64, initData string, from, to time.Time) ([]Event, error) {
 	if !to.After(from) || to.Sub(from) > 8*24*time.Hour {
 		return nil, httpapi.BadRequest("invalid_range", "Выберите период до восьми дней")
+	}
+	if s.Builtin() {
+		return s.nativeWindow(ctx, userID, from, to)
 	}
 	linked, err := s.Linked(ctx, userID)
 	if err != nil {
@@ -108,6 +124,9 @@ func (s *Service) Create(ctx context.Context, userID int64, initData string, inp
 	if err := validateEvent(&input); err != nil {
 		return Event{}, err
 	}
+	if s.Builtin() {
+		return s.nativeCreate(ctx, userID, input)
+	}
 	linked, err := s.Linked(ctx, userID)
 	if err != nil {
 		return Event{}, err
@@ -120,6 +139,9 @@ func (s *Service) Create(ctx context.Context, userID int64, initData string, inp
 
 // Connect stores the account returned by SruDay, never a client supplied ID.
 func (s *Service) Connect(ctx context.Context, userID int64, initData string) error {
+	if s.Builtin() {
+		return nil
+	}
 	session, err := s.client.authenticate(ctx, initData)
 	if err != nil {
 		return err
@@ -133,6 +155,9 @@ func (s *Service) Connect(ctx context.Context, userID int64, initData string) er
 }
 
 func (s *Service) Disconnect(ctx context.Context, userID int64, initData string) error {
+	if s.Builtin() {
+		return httpapi.Conflict("day_builtin", "Календарь входит в SruNal и не требует подключения")
+	}
 	_, err := s.pool.Exec(ctx, `DELETE FROM app_links WHERE user_id=$1 AND app_id='day'`, userID)
 	if err == nil {
 		s.client.forget(initData)

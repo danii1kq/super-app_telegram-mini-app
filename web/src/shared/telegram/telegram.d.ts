@@ -36,6 +36,7 @@ interface TelegramBackButton {
 }
 
 interface TelegramWebApp {
+  version?: string;
   initData: string;
   initDataUnsafe?: {
     user?: TelegramUser;

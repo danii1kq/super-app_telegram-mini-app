@@ -49,12 +49,13 @@ services:
       SRUNAL_HMAC_INDEX_KEY: ${SRUNAL_HMAC_INDEX_KEY}
       SRUNAL_MINIAPP_NAME: ${SRUNAL_MINIAPP_NAME}
       SRUNAL_DEEPSEEK_API_KEY: ${SRUNAL_DEEPSEEK_API_KEY:-}
+      SRUNAL_DAY_DEEPSEEK_API_KEY: ${SRUNAL_DAY_DEEPSEEK_API_KEY:-${SRUNAL_DEEPSEEK_API_KEY:-}}
       SRUNAL_DEEPSEEK_BASE_URL: ${SRUNAL_DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       SRUNAL_DEEPSEEK_MODEL: ${SRUNAL_DEEPSEEK_MODEL:-deepseek-flash}
       SRUNAL_WEATHER_API_KEY: ${SRUNAL_WEATHER_API_KEY:-}
       SRUNAL_DAY_API_URL: ${SRUNAL_DAY_API_URL:-}
       SRUNAL_DAY_API_TOKEN: ${SRUNAL_DAY_API_TOKEN:-}
-      SRUNAL_DOC_API_URL: ${SRUNAL_DOC_API_URL:-}
+      SRUNAL_DOC_API_URL: http://docgen:8080
       SRUNAL_DOC_API_TOKEN: ${SRUNAL_DOC_API_TOKEN:-}
     depends_on:
       migrate:
@@ -81,6 +82,51 @@ services:
     profiles: ["notifications"]
     restart: unless-stopped
 
+  docgen-db-init:
+    image: postgres:18-alpine
+    entrypoint: ["sh", "/init-docgen.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: srunal
+      PGDATABASE: srunal
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DOCGEN_DATABASE_PASSWORD: ${SRUNAL_DOCGEN_DATABASE_PASSWORD:?set SRUNAL_DOCGEN_DATABASE_PASSWORD}
+    volumes:
+      - ./docgen-db-init.sh:/init-docgen.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  docgen:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.docgen
+    environment:
+      DATABASE_URL: postgres://docgen:${SRUNAL_DOCGEN_DATABASE_PASSWORD}@db:5432/docgen?sslmode=disable
+      TOKEN_PEPPER: ${SRUNAL_DOCGEN_TOKEN_PEPPER:?set SRUNAL_DOCGEN_TOKEN_PEPPER}
+      PUBLIC_BASE_URL: https://${SRUNAL_DOMAIN}/docgen
+      FRONTEND_BASE_URL: https://${SRUNAL_DOMAIN}/docgen
+      CORS_ORIGINS: https://${SRUNAL_DOMAIN}
+      SEED_ON_START: "false"
+      TRUST_PROXY: "true"
+      TELEGRAM_BOT_ENABLED: "true"
+      TELEGRAM_OUTBOX_ONLY: "true"
+      TELEGRAM_BOT_TOKEN: ${SRUNAL_BOT_TOKEN}
+      TELEGRAM_BOT_USERNAME: ${SRUNAL_BOT_USERNAME}
+      TELEGRAM_ADMIN_CHAT_IDS: ${SRUNAL_DOCGEN_ADMIN_CHAT_IDS:-}
+      GENERATOR_API_KEY: ${SRUNAL_DOCGEN_API_KEY:?set SRUNAL_DOCGEN_API_KEY}
+      GENERATOR_API_KEY_ENV: DEEPSEEK_API_KEY
+      GENERATOR_MODEL: deepseek-flash
+      GENERATOR_THINKING: none
+      WORKER_MAX_AGENTS: "1"
+    volumes:
+      - docgen_data:/data
+    depends_on:
+      docgen-db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   caddy:
     image: caddy:2-alpine
     # The Caddyfile uses {$SRUNAL_DOMAIN}: without it the site block has no
@@ -102,3 +148,4 @@ volumes:
   pgdata:
   caddy_data:
   caddy_config:
+  docgen_data:

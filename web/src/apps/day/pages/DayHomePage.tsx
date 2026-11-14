@@ -105,7 +105,7 @@ export function DayHomePage() {
             {weatherCity ? <DayWeather date={day.date} days={weather.data} loading={weather.isLoading} /> : null}
             <div className="flex flex-col gap-2">{linked && day.events.length ? day.events.map((event) => <EventDetails key={`${event.id}:${event.starts_at}`} event={event} onOpen={() => setEditing(event.id)} />) : <Card className="p-4 text-caption text-ink-2">{t(!linked ? 'dayConnectToSee' : events.isLoading ? 'loading' : events.isError ? 'dayUnavailable' : 'dayFree')}</Card>}</div>
           </div>) : agenda.map((event) => <EventDetails key={`${event.id}:${event.starts_at}`} event={event} onOpen={() => setEditing(event.id)} />)}
-          {linked ? <button type="button" disabled={confirmingDisconnect || disconnect.isPending} onClick={() => void unlink()} className="min-h-11 px-4 text-body-secondary text-ink-2 disabled:opacity-50">{t('dayDisconnect')}</button> : null}
+          {linked && !status.data?.builtin ? <button type="button" disabled={confirmingDisconnect || disconnect.isPending} onClick={() => void unlink()} className="min-h-11 px-4 text-body-secondary text-ink-2 disabled:opacity-50">{t('dayDisconnect')}</button> : null}
         </>
       </div>
     </Screen>

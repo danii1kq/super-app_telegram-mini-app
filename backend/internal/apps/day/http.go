@@ -44,7 +44,7 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.Internal(err))
 		return
 	}
-	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"linked": linked, "configured": h.service.client.Configured(), "import_available": h.vision.Configured()})
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"linked": linked, "configured": h.service.Builtin() || h.service.client.Configured(), "builtin": h.service.Builtin(), "import_available": h.vision.Configured()})
 }
 
 func (h *Handler) events(w http.ResponseWriter, r *http.Request) {

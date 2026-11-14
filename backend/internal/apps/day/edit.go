@@ -85,6 +85,9 @@ func (c *Client) UpdateEvent(ctx context.Context, initData string, eventID int64
 }
 
 func (s *Service) Event(ctx context.Context, userID int64, initData string, eventID int64) (Event, error) {
+	if s.Builtin() {
+		return s.nativeEvent(ctx, userID, eventID)
+	}
 	linked, err := s.Linked(ctx, userID)
 	if err != nil {
 		return Event{}, err
@@ -101,6 +104,9 @@ func (s *Service) Update(ctx context.Context, userID int64, initData string, eve
 	}
 	if err := validateEvent(&input); err != nil {
 		return Event{}, err
+	}
+	if s.Builtin() {
+		return s.nativeUpdate(ctx, userID, eventID, version, input)
 	}
 	linked, err := s.Linked(ctx, userID)
 	if err != nil {

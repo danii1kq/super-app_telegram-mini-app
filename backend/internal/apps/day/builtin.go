@@ -1,0 +1,107 @@
+package day
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/secure"
+	"github.com/jackc/pgx/v5"
+)
+
+const nativeColumns = "id,details_sealed,key_id,starts_at,ends_at,all_day,version"
+
+func nativeAAD(userID, eventID int64) string {
+	return fmt.Sprintf("day_event:%d:user:%d", eventID, userID)
+}
+
+func (s *Service) readNative(userID int64, row pgx.Row) (Event, error) {
+	var id int64
+	var event Event
+	var sealed secure.Sealed
+	if err := row.Scan(&id, &sealed.Ciphertext, &sealed.KeyID, &event.StartsAt, &event.EndsAt, &event.AllDay, &event.Version); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return event, httpapi.NotFound("Событие не найдено")
+		}
+		return event, err
+	}
+	raw, err := s.content.OpenString(sealed, nativeAAD(userID, id))
+	if err != nil {
+		return event, err
+	}
+	var details CreateEventInput
+	if err = json.Unmarshal([]byte(raw), &details); err != nil {
+		return event, err
+	}
+	event.ID = strconv.FormatInt(id, 10)
+	event.Title, event.Location, event.SourceRef, event.Editable = details.Title, details.Location, details.SourceRef, true
+	return event, nil
+}
+
+func (s *Service) sealNative(userID, id int64, input CreateEventInput) (secure.Sealed, error) {
+	raw, err := json.Marshal(input)
+	if err != nil {
+		return secure.Sealed{}, err
+	}
+	return s.content.SealString(string(raw), nativeAAD(userID, id))
+}
+
+func (s *Service) nativeWindow(ctx context.Context, userID int64, from, to time.Time) ([]Event, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+nativeColumns+` FROM day_events WHERE user_id=$1 AND starts_at<$3 AND ends_at>$2 ORDER BY starts_at,id`, userID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	events := []Event{}
+	for rows.Next() {
+		event, err := s.readNative(userID, rows)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, event)
+	}
+	return events, rows.Err()
+}
+
+func (s *Service) nativeCreate(ctx context.Context, userID int64, input CreateEventInput) (Event, error) {
+	var event Event
+	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		var id int64
+		if err := tx.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('day_events','id'))`).Scan(&id); err != nil {
+			return err
+		}
+		sealed, err := s.sealNative(userID, id, input)
+		if err != nil {
+			return err
+		}
+		event, err = s.readNative(userID, tx.QueryRow(ctx, `INSERT INTO day_events(id,user_id,details_sealed,key_id,starts_at,ends_at,all_day) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING `+nativeColumns, id, userID, sealed.Ciphertext, sealed.KeyID, input.StartsAt, input.EndsAt, input.AllDay))
+		return err
+	})
+	return event, err
+}
+
+func (s *Service) nativeEvent(ctx context.Context, userID, id int64) (Event, error) {
+	return s.readNative(userID, s.pool.QueryRow(ctx, `SELECT `+nativeColumns+` FROM day_events WHERE id=$1 AND user_id=$2`, id, userID))
+}
+
+func (s *Service) nativeUpdate(ctx context.Context, userID, id int64, version int, input CreateEventInput) (Event, error) {
+	sealed, err := s.sealNative(userID, id, input)
+	if err != nil {
+		return Event{}, err
+	}
+	event, err := s.readNative(userID, s.pool.QueryRow(ctx, `UPDATE day_events SET details_sealed=$3,key_id=$4,starts_at=$5,ends_at=$6,all_day=$7,version=version+1 WHERE id=$1 AND user_id=$2 AND version=$8 RETURNING `+nativeColumns, id, userID, sealed.Ciphertext, sealed.KeyID, input.StartsAt, input.EndsAt, input.AllDay, version))
+	if err != nil {
+		var apiErr *httpapi.Error
+		if errors.As(err, &apiErr) && apiErr.Status == 404 {
+			if _, lookupErr := s.nativeEvent(ctx, userID, id); lookupErr != nil {
+				return Event{}, lookupErr
+			}
+			return Event{}, httpapi.Conflict("day_event_changed", "Событие уже изменилось, обновите календарь")
+		}
+	}
+	return event, err
+}

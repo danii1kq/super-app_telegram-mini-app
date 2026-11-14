@@ -94,13 +94,15 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	social.NewHandler(social.NewService(pool, content), authService).Register(mux)
 
 	docClient := doc.NewClient(cfg.DocAPIURL, cfg.DocAPIToken)
+	docClient.RegisterWeb(mux)
 	docService := doc.NewService(pool, docClient)
 	doc.NewHandler(docService, authService).Register(mux)
 
 	dayClient := day.NewClient(cfg.DayAPIURL, cfg.DayAPIToken)
-	dayService := day.NewService(pool, dayClient)
+	dayService := day.NewService(pool, dayClient, content)
 	visionClient := vision.NewClient(cfg.DeepSeekBaseURL, cfg.DeepSeekAPIKey, cfg.DeepSeekModel)
-	day.NewHandler(dayService, authService, visionClient, day.NewWeatherClient(cfg.WeatherAPIKey)).Register(mux)
+	dayVision := vision.NewClient(cfg.DeepSeekBaseURL, cfg.DayDeepSeekAPIKey, cfg.DeepSeekModel)
+	day.NewHandler(dayService, authService, dayVision, day.NewWeatherClient(cfg.WeatherAPIKey)).Register(mux)
 
 	notesService := notes.NewService(pool, content)
 	notes.NewHandler(notesService, authService).Register(mux)
