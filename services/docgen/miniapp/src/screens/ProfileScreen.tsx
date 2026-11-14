@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BackButton } from '@/telegram/hooks';
 import { haptic, openTelegramLink, showConfirm, telegramUser } from '@/telegram/sdk';
 import { APP_VERSION, BOT_USERNAME, BOT_URL } from '@/lib/app';
 import { SUPPORT_HANDLE } from '@/lib/catalog';
@@ -57,7 +56,7 @@ export function ProfileScreen() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('Профиль')} onBack={() => navigate(-1)} />}>
+    <Screen header={<AppHeader title={t('Профиль')} onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/'); }} />}>
       <div className="flex flex-col gap-3 pt-2">
         <Card>
           <div className="flex items-center gap-3 p-4">
@@ -177,7 +176,6 @@ export function ProfileScreen() {
         ))}
       </Sheet>
 
-      <BackButton onClick={() => navigate(-1)} />
     </Screen>
   );
 }

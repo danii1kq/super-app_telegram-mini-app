@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { PricingConfig } from '@/api/types';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { haptic } from '@/telegram/sdk';
 import { useAsync } from '@/lib/hooks';
 import { PRODUCTS_FALLBACK } from '@/lib/catalog';
@@ -219,7 +219,7 @@ export function OperatorPricingScreen() {
       </div>
 
       <MainButton text={dirty ? 'Сохранить тарифы' : 'Без изменений'} disabled={!dirty} progress={busy} onClick={save} />
-      <BackButton onClick={() => navigate('/operator')} />
+
     </Screen>
   );
 }

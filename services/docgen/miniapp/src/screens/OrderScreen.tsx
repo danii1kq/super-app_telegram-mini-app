@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, resultFileUrl, ApiError } from '@/api/client';
 import type { Order, ResultFile } from '@/api/types';
-import { MainButton, BackButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { haptic, openLink, openTelegramLink, copyText } from '@/telegram/sdk';
 import { useAsync, useOrderStart, usePolling, useSettings } from '@/lib/hooks';
 import { isActive, PRODUCTS_FALLBACK, PROGRESS_STEPS, progressIndex, SUPPORT_HANDLE } from '@/lib/catalog';
@@ -146,7 +146,7 @@ export function OrderScreen() {
           <span className="text-body-secondary text-ink-2">{t('Проверьте номер - он указан в сообщении бота.')}</span>
         </div>
         <MainButton text={t('Мои заказы')} onClick={() => navigate('/orders')} />
-        <BackButton onClick={() => navigate('/orders')} />
+
       </Screen>
     );
   }
@@ -381,7 +381,6 @@ export function OrderScreen() {
       {main ? (
         <MainButton text={main.text} onClick={main.run} disabled={main.disabled} progress={main.progress} />
       ) : null}
-      <BackButton onClick={() => navigate(inMyOrders ? '/orders' : '/')} />
 
       <Sheet open={revisionOpen} title={t('Нужны правки')} onClose={() => setRevisionOpen(false)}>
         <div className="flex flex-col gap-3 px-4 pb-4">

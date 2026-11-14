@@ -66,7 +66,7 @@ export function ReceiptPhotoEditor({ file, onChange, onEditing }: { file: File; 
 
   return <Card className="mt-2 flex flex-col gap-3 p-3">
     <p className="text-caption text-ink-2">{t('splitCropHint')}</p>
-    <div className="relative touch-none overflow-hidden rounded-xl" onPointerDown={(e) => { if (!ready || encoding) return; drag.current = point(e); e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (!drag.current) return; const p = point(e), start = drag.current; change({ x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), width: Math.max(1, Math.abs(start.x - p.x)), height: Math.max(1, Math.abs(start.y - p.y)) }); }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+    <div data-no-pull-refresh className="relative touch-none overflow-hidden rounded-xl" onPointerDown={(e) => { if (!ready || encoding) return; drag.current = point(e); e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (!drag.current) return; const p = point(e), start = drag.current; change({ x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), width: Math.max(1, Math.abs(start.x - p.x)), height: Math.max(1, Math.abs(start.y - p.y)) }); }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
       <canvas ref={canvas} className="block h-auto w-full" role="img" aria-label={t('receiptPhotoPreview')} />
       {ready ? <div className="pointer-events-none absolute border-2 border-white outline outline-1 outline-black/50" style={{ left: `${crop.x}%`, top: `${crop.y}%`, width: `${crop.width}%`, height: `${crop.height}%`, boxShadow: '0 0 0 100vmax #0006' }} /> : null}
     </div>

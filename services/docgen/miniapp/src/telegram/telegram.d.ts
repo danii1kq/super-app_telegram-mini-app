@@ -116,6 +116,8 @@ interface TelegramWebApp {
 
   ready(): void;
   expand(): void;
+  disableVerticalSwipes?(): void;
+  enableVerticalSwipes?(): void;
   close(): void;
   openLink(url: string, options?: { try_instant_view?: boolean }): void;
   openTelegramLink(url: string): void;

@@ -63,7 +63,7 @@ export function PulseHomePage() {
   }
 
   return (
-    <Screen header={<AppHeader title="SruPulse" onBack={() => navigate('/apps')} leadingIcon="bolt" trailing={
+    <Screen header={<AppHeader title="SruPulse" onBack={() => composing ? setComposing(false) : navigate('/apps')} leadingIcon="bolt" trailing={
       <button type="button" aria-label={t('refresh')} disabled={!ready || feed.isFetching} onClick={() => void feed.refetch()}
         className="flex size-11 items-center justify-center text-accent disabled:opacity-50"><Icon name="refresh" size={22} /></button>
     } />}>

@@ -6,6 +6,11 @@ import { useI18n } from '@/i18n';
 import { showPopup } from '@/telegram/sdk';
 import { clearDraft, isDirty, loadDraft } from './draft';
 
+const refreshers = new Set<() => Promise<void>>();
+export async function refreshScreen(): Promise<void> {
+  await Promise.all(Array.from(refreshers, run => run()));
+}
+
 /** Loads data once (and on demand) with the standard loading/error states. */
 export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): {
   data: T | undefined;
@@ -22,7 +27,7 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): {
     const current = ++version.current;
     setLoading(true);
     setError(undefined);
-    loader()
+    return loader()
       .then((value) => {
         if (current === version.current) {
           setData(value);
@@ -39,8 +44,10 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): {
   }, deps);
 
   useEffect(() => {
-    run();
+    void run();
+    refreshers.add(run);
     return () => {
+      refreshers.delete(run);
       version.current += 1;
     };
   }, [run]);

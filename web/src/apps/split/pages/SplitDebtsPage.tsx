@@ -124,7 +124,7 @@ export function SplitDebtsPage() {
 
   return (
     <Screen
-      header={<AppHeader title={t('debts')} onBack={() => navigate(`/apps/split/${groupId}`)} />}
+      header={<AppHeader title={t('debts')} onBack={() => payingId ? setPayingId('') : remindingId ? setRemindingId('') : composing ? setComposing(false) : navigate(`/apps/split/${groupId}`)} />}
     >
       <BotNotificationSettings />
       {composing ? (

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { hasNativeButtons } from '@/shared/telegram/sdk';
+import { useNavigate } from 'react-router-dom';
+import { BackButton } from '@/shared/telegram/hooks';
 import { useT } from '@/shared/i18n';
 
 /** Telegram avatar with a graceful fallback to initials. */
@@ -73,28 +74,29 @@ export function AppHeader({
   trailing?: ReactNode;
   leadingIcon?: string;
 }) {
-  // Inside Telegram the native BackButton owns "back"; the in-content arrow is
-  // the browser affordance.
   const t = useT();
-  const showInlineBack = Boolean(onBack) && !hasNativeButtons();
-  const showLeadingIcon = Boolean(leadingIcon) && !showInlineBack;
+  const navigate = useNavigate();
+  const back = onBack ?? (() => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate('/feed', { replace: true });
+  });
   return (
     <header className="fixed inset-x-0 top-0 z-50 bg-page/90 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl">
+      <BackButton onClick={back} />
       <div
         className="mx-auto flex h-14 w-full max-w-[480px] items-center justify-between px-4"
         style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          {showInlineBack ? (
-            <button
-              type="button"
-              aria-label={t('back')}
-              onClick={onBack}
-              className="-ml-1 flex size-11 shrink-0 items-center justify-center text-accent transition-opacity active:opacity-60"
-            >
-              <Icon name="arrow_back_ios_new" size={22} />
-            </button>
-          ) : showLeadingIcon ? (
+          <button
+            type="button"
+            aria-label={t('back')}
+            onClick={back}
+            className="-ml-1 flex size-11 shrink-0 items-center justify-center text-accent transition-opacity active:opacity-60"
+          >
+            <Icon name="arrow_back_ios_new" size={22} />
+          </button>
+          {leadingIcon ? (
             <span className="flex size-9 shrink-0 items-center justify-center text-accent">
               <Icon name={leadingIcon ?? 'apps'} size={22} />
             </span>

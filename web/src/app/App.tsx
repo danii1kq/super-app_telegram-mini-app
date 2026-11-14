@@ -1,8 +1,12 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { installPullToRefresh } from '../../../shared/miniapp';
+import { useT } from '@/shared/i18n';
 import { useSession } from './session';
 import { SessionGate } from './SessionGate';
 import { startParam } from '@/shared/telegram/sdk';
+import { BackButton } from '@/shared/telegram/hooks';
 import { AppShell } from './AppShell';
 import { FeedPage } from '@/core/social/FeedPage';
 import { PostPage } from '@/core/social/PostPage';
@@ -33,7 +37,14 @@ function AppFallback() {
 }
 
 export function App() {
-  const {status}=useSession();const navigate=useNavigate();const launched=useRef(false);
+  const {status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
+  const queryClient = useQueryClient();
+  const t = useT();
+  useEffect(() => installPullToRefresh(async () => {
+    if (status !== 'ready') { retry(); return; }
+    if (queryClient.isMutating()) return;
+    await queryClient.invalidateQueries({ refetchType: 'active' }, { throwOnError: true });
+  }, { pull: t('pullRefresh'), release: t('releaseRefresh'), loading: t('refreshing'), failed: t('retryConnection') }), [queryClient, status, retry, t]);
   useEffect(() => {
     if (status !== 'ready' || launched.current) return;
     launched.current = true;
@@ -47,8 +58,11 @@ export function App() {
     else if (/^split_receipt_[0-9]+$/.test(value)) navigate('/apps/split/open/' + value.slice(14), { replace: true });
     else if (/^split_debts_[0-9]+$/.test(value)) navigate('/apps/split/' + value.slice(12) + '/debts', { replace: true });
   }, [status, navigate]);
-  if (status !== 'ready') return <SessionGate />;
+  const home = () => navigate('/feed', { replace: true });
+  if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
   return (
+    <>
+    <BackButton onClick={home} />
     <Suspense fallback={<AppFallback />}>
       <Routes>
         <Route element={<AppShell />}>
@@ -75,5 +89,6 @@ export function App() {
         </Route>
       </Routes>
     </Suspense>
+    </>
   );
 }

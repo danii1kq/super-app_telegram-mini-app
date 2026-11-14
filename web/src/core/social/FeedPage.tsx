@@ -30,7 +30,7 @@ export function FeedPage() {
   };
 
   return (
-    <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" trailing={
+    <Screen header={<AppHeader title="SruNal" onBack={composerOpen ? () => setComposerOpen(false) : undefined} leadingIcon="dynamic_feed" trailing={
       <button type="button" onClick={() => void feed.refetch()} disabled={!ready || feed.isFetching}
         aria-label={t('refresh')} className="flex size-11 items-center justify-center text-accent disabled:opacity-40">
         <Icon name="refresh" size={22} />

@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
 import { Icon } from '@/shared/ui';
 import { useT, type DictKey } from '@/shared/i18n';
 
@@ -15,6 +16,7 @@ const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
 export function AppShell() {
   const t = useT();
   const location = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   const insideApp = location.pathname.startsWith('/apps/');
   const hideTabs = insideApp;
 

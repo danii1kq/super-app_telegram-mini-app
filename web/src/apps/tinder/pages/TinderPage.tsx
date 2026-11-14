@@ -144,7 +144,7 @@ export function TinderPage() {
   };
 
   return (
-    <Screen header={<AppHeader title="SruTinder" onBack={() => navigate('/apps')} leadingIcon="favorite" />}>
+    <Screen header={<AppHeader title="SruTinder" onBack={() => editing ? setEditing(false) : navigate('/apps')} leadingIcon="favorite" />}>
       {!own && !editing ? (
         <Card className="mt-2 p-4">
           <div className="flex flex-col items-center gap-3 py-4 text-center">

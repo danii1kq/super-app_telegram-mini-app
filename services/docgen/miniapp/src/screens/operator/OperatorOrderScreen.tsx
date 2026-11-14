@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, resultFileUrl } from '@/api/client';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { haptic, openLink, copyText, showConfirm } from '@/telegram/sdk';
 import { useAsync, usePolling } from '@/lib/hooks';
 import { PRODUCTS_FALLBACK, progressIndex, PROGRESS_STEPS } from '@/lib/catalog';
@@ -123,7 +123,7 @@ export function OperatorOrderScreen() {
           <Icon name="search_off" size={32} className="text-outline-variant" />
           <span className="text-body-secondary text-ink-2">{error}</span>
         </Card>
-        <BackButton onClick={() => navigate('/operator/orders')} />
+
       </Screen>
     );
   }
@@ -503,7 +503,7 @@ export function OperatorOrderScreen() {
           toast.show('Обновлено');
         }}
       />
-      <BackButton onClick={() => navigate('/operator/orders')} />
+
     </Screen>
   );
 }

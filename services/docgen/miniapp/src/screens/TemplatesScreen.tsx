@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '@/i18n';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { haptic, showConfirm } from '@/telegram/sdk';
 import { applyPresetToDraft, loadPresets, removePreset, type AcademicPreset } from '@/lib/draft';
 import { useOrderStart } from '@/lib/hooks';
@@ -36,7 +36,7 @@ export function TemplatesScreen() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('Мои шаблоны')} onBack={() => navigate(-1)} />} bottomSpace>
+    <Screen header={<AppHeader title={t('Мои шаблоны')} onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/'); }} />} bottomSpace>
       <div className="flex flex-col gap-3 pt-2">
         {presets.length === 0 ? (
           <Card>
@@ -86,7 +86,7 @@ export function TemplatesScreen() {
       </div>
 
       <MainButton text={t('Заказать')} onClick={() => void startOrder()} />
-      <BackButton onClick={() => navigate(-1)} />
+
     </Screen>
   );
 }

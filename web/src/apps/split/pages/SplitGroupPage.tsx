@@ -88,7 +88,7 @@ export function SplitGroupPage() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('splitGroup')} onBack={() => navigate('/apps/split')} />}>
+    <Screen header={<AppHeader title={t('splitGroup')} onBack={() => composing ? setComposing(false) : navigate('/apps/split')} />}>
       <div className="flex gap-2 pt-2">
         <SecondaryButton onClick={() => navigate(`/apps/split/${groupId}/receipt`)} full>
           <Icon name="photo_camera" size={18} />

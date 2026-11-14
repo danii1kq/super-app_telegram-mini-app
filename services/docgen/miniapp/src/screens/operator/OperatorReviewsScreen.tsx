@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { Review } from '@/api/types';
-import { BackButton } from '@/telegram/hooks';
 import { haptic } from '@/telegram/sdk';
 import { useAsync } from '@/lib/hooks';
 import { formatDateTime } from '@/lib/format';
@@ -133,7 +132,7 @@ export function OperatorReviewsScreen() {
           ))
         )}
       </div>
-      <BackButton onClick={() => navigate('/operator')} />
+
     </Screen>
   );
 }

@@ -35,10 +35,10 @@ export function ReceiptDetailsPage(){
   update.mutate({version:edit.version,totalMinor:String(amounts[0]),discountMinor:String(amounts[1]),serviceMinor:String(amounts[2]),items:edit.items.map(i=>({id:i.id||undefined,name:i.name,quantity:i.quantity,amountMinor:String(parseReceiptMinor(i.price)),unclear:false,units:i.units,allocationMode:i.allocation_mode,parentPosition:i.parent_position}))},{onSuccess:()=>setEdit(null),onError:failed});
  };
  const share=async()=>{setLinkBusy(true);try{const result=await api<{url:string}>(`/split/receipts/${receiptId}/invite`,{method:'POST',body:{}});if(!result.url){feedback(t('splitLinkUnavailable'),'error');return;}setLink(result.url);}catch(error){failed(error);}finally{setLinkBusy(false);}};
- if(!receipt)return <Screen header={<AppHeader title={t('receiptTitle')} onBack={()=>navigate(`/apps/split/${groupId}`)}/>}>{query.isError?<Banner icon="error" tone="danger" title={t('error')}>{t('retryConnection')}</Banner>:<p className="py-4 text-ink-2">{t('loading')}</p>}<SecondaryButton onClick={()=>void query.refetch()}>{t('refresh')}</SecondaryButton></Screen>;
+ if(!receipt)return <Screen header={<AppHeader title={t('receiptTitle')} onBack={()=>edit?setEdit(null):navigate(`/apps/split/${groupId}`)}/>}>{query.isError?<Banner icon="error" tone="danger" title={t('error')}>{t('retryConnection')}</Banner>:<p className="py-4 text-ink-2">{t('loading')}</p>}<SecondaryButton onClick={()=>void query.refetch()}>{t('refresh')}</SecondaryButton></Screen>;
  const canEdit=owner&&(receipt.status==='draft'||receipt.status==='collecting');
  const myApproval=receipt.approvals.find(a=>a.user_id===me?.id);
- return <Screen header={<AppHeader title={t('receiptTitle')} onBack={()=>navigate(`/apps/split/${groupId}`)}/>} bottomSpace>
+ return <Screen header={<AppHeader title={t('receiptTitle')} onBack={()=>edit?setEdit(null):navigate(`/apps/split/${groupId}`)}/>} bottomSpace>
   <Card className="mt-2 gap-2 p-4"><p className="text-body-strong text-ink">{t(statusKeys[receipt.status])}</p><p className="text-headline-md text-ink">{formatMinor(receipt.total_minor)} ₸</p>{receipt.image_state!=='none'?<p className="text-caption text-ink-2">{t('splitPhotoNotStored')}</p>:null}{receipt.ocr_error?<p className="text-caption text-warning">{t('receiptOcrFailed')}</p>:null}</Card>
   {canEdit&&!edit?<SecondaryButton disabled={busy} onClick={beginEdit}>{t('splitEditReceipt')}</SecondaryButton>:null}
   {edit?<fieldset disabled={busy} className="mt-2 flex flex-col gap-3">

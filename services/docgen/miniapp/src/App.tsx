@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { bootstrapTelegram, initData, startParam, tg } from '@/telegram/sdk';
 import { initTheme } from '@/app/theme';
-import { useOrderStart, useScrollTop } from '@/lib/hooks';
+import { refreshScreen, useOrderStart, useScrollTop } from '@/lib/hooks';
+import { installPullToRefresh } from '../../../../shared/miniapp';
+import { useT } from '@/i18n';
+import { BackButton } from '@/telegram/hooks';
 import { SessionProvider } from '@/app/session';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { WizardScreen } from '@/screens/Wizard/WizardScreen';
@@ -49,6 +52,16 @@ function useStartParamRouting(): void {
 }
 
 export function App() {
+  const t = useT();
+  const navigate = useNavigate();
+  const home = () => {
+    if (/^\/docgen\/?$/.test(window.location.pathname)) window.location.assign('/apps' + window.location.hash);
+    else navigate('/', { replace: true });
+  };
+  useEffect(() => installPullToRefresh(refreshScreen, {
+    pull: t('Потяните вниз для обновления'), release: t('Отпустите для обновления'),
+    loading: t('Обновление…'), failed: t('Не удалось загрузить данные'),
+  }), [t]);
   useEffect(() => {
     tg?.ready();
     tg?.expand();
@@ -62,10 +75,10 @@ export function App() {
 
   // Outside Telegram the app explains itself instead of failing on 401s.
   if (!initData()) {
-    return <GateScreen />;
+    return <><BackButton onClick={home} /><GateScreen /></>;
   }
 
-  return <Shell />;
+  return <><BackButton onClick={home} /><Shell /></>;
 }
 
 /** Every screen opens at the top: without this a Mini App keeps the previous

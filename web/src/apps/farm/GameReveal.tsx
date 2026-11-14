@@ -1,3 +1,4 @@
+import { BackButton } from '@/shared/telegram/hooks';
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { GameResult } from './api';
 import { CropArt, Glyph } from './art';
@@ -22,6 +23,7 @@ export function GameReveal({result,name,play,onClose}:{result:GameResult;name:st
     return()=>{timers.current.forEach(window.clearTimeout);ref.current?.close()};
   },[finish,play,result.kind]);
   return <dialog ref={ref} className={`farm-game-reveal ${result.kind==='upgrade'?'is-upgrade':''} phase-${phase} ${revealed?'revealed':'revealing'} ${won?'won':'lost'}`} style={{'--charge':phase} as CSSProperties} aria-labelledby={title} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
+    <BackButton onClick={onClose} />
     <button className="farm-icon-button farm-game-reveal-close" aria-label="Закрыть результат" onClick={onClose}><Glyph name="close"/></button>
     <span className="farm-game-label">{result.kind==='flip'?'КОИНФЛИП':'АПГРЕЙД РАСТЕНИЯ'}</span>
     <div className="farm-game-reveal-visual"><i/>{result.kind==='upgrade'&&<><svg className="farm-upgrade-rune" viewBox="0 0 200 200" aria-hidden="true"><path d="m100 9 79 46v90l-79 46-79-46V55Z"/><path d="m100 29 62 36v70l-62 36-62-36V65ZM54 100h92M100 54v92"/><circle cx="100" cy="100" r="57" strokeDasharray="2 9"/></svg><span className="farm-upgrade-scan"/>{!revealed&&<span key={phase} className="farm-upgrade-shock"/>}</>}{result.kind==='flip'?<div className="farm-reveal-coin"><Glyph name={revealed&&result.side==='tails'?'spark':'sun'} size={88}/></div>:<CropArt seed={result.seed} mutation={revealed&&won?result.mutation:'none'}/>}<div className="farm-reveal-splinters" aria-hidden="true">{Array.from({length:8},(_,i)=><i key={i} style={{'--shard':i} as CSSProperties}/>)}</div></div>

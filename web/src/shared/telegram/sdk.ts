@@ -49,10 +49,14 @@ export function bootstrapTelegram(): () => void {
   setSafeArea();
   if (!tg) return () => {};
 
+  // Our refresh gesture must not minimize the Mini App.
+  if (versionAtLeast('7.7')) tg.disableVerticalSwipes?.();
+
   tg.onEvent('safeAreaChanged', setSafeArea);
   tg.onEvent('contentSafeAreaChanged', setSafeArea);
 
   return () => {
+    if (versionAtLeast('7.7')) tg.enableVerticalSwipes?.();
     tg.offEvent('safeAreaChanged', setSafeArea);
     tg.offEvent('contentSafeAreaChanged', setSafeArea);
   };

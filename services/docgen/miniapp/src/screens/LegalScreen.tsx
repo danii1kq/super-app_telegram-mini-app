@@ -1,5 +1,4 @@
 import { useNavigate, useParams } from 'react-router-dom';
-import { BackButton } from '@/telegram/hooks';
 import { LEGAL_DOCS, type LegalDocId } from '@/lib/legal';
 import { useT } from '@/i18n';
 import { AppHeader, Card, Icon, Screen } from '@/components/ui';
@@ -15,7 +14,7 @@ export function LegalScreen() {
   const document = LEGAL_DOCS[id];
 
   return (
-    <Screen header={<AppHeader title={t('Документы')} onBack={() => navigate(-1)} />}>
+    <Screen header={<AppHeader title={t('Документы')} onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/'); }} />}>
       <div className="flex flex-col gap-3 pt-2">
         <div className="flex gap-2 overflow-x-auto px-1 pb-1">
           {DOCS.map((code) => (
@@ -53,7 +52,7 @@ export function LegalScreen() {
           </span>
         </div>
       </div>
-      <BackButton onClick={() => navigate(-1)} />
+
     </Screen>
   );
 }

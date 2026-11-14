@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
-import { BackButton } from '@/telegram/hooks';
 import { useAsync } from '@/lib/hooks';
 import { money } from '@/lib/format';
 import { useOperator } from '@/app/session';
@@ -95,7 +94,7 @@ export function OperatorHubScreen() {
           Панель работает прямо в Telegram: доступ проверяется по привязанному чату оператора.
         </span>
       </div>
-      <BackButton onClick={() => navigate('/')} />
+
     </Screen>
   );
 }

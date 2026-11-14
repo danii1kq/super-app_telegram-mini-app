@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { OrderStatus } from '@/api/types';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { useAsync } from '@/lib/hooks';
 import { formatDay, money } from '@/lib/format';
 import {
@@ -192,7 +192,7 @@ export function OperatorOrdersScreen() {
           toast.show('Список обновлён');
         }}
       />
-      <BackButton onClick={() => navigate('/operator')} />
+
     </Screen>
   );
 }

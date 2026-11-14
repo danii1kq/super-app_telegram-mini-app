@@ -58,7 +58,7 @@ export function SplitHomePage() {
   };
 
   return (
-    <Screen header={<AppHeader title="SruSplit" onBack={() => navigate('/apps')} leadingIcon="receipt_long" />}>
+    <Screen header={<AppHeader title="SruSplit" onBack={() => composing ? setComposing(false) : navigate('/apps')} leadingIcon="receipt_long" />}>
       {composing ? (
         <Card className="mt-2 p-3">
           <input

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { Settings } from '@/api/types';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { haptic } from '@/telegram/sdk';
 import { useAsync } from '@/lib/hooks';
 import { AppHeader, Card, Hairline, Icon, Screen, SectionLabel, Skeleton, Switch } from '@/components/ui';
@@ -214,7 +214,7 @@ export function OperatorSettingsScreen() {
       </div>
 
       <MainButton text={dirty ? 'Сохранить' : 'Без изменений'} disabled={!dirty} progress={busy} onClick={save} />
-      <BackButton onClick={() => navigate('/operator')} />
+
     </Screen>
   );
 }

@@ -4,6 +4,7 @@ WORKDIR /app/web
 COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
+COPY shared/ /app/shared/
 RUN npm run build
 
 # Go version follows go.mod: the toolchain line there is authoritative.

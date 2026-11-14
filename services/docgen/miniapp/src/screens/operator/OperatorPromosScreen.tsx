@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { ProductCode, PromoCode, PromoInput } from '@/api/types';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { haptic, showConfirm } from '@/telegram/sdk';
 import { useAsync } from '@/lib/hooks';
 import { PRODUCTS_FALLBACK } from '@/lib/catalog';
@@ -276,7 +276,7 @@ export function OperatorPromosScreen() {
           </div>
         ) : null}
       </Sheet>
-      <BackButton onClick={() => navigate('/operator')} />
+
     </Screen>
   );
 }

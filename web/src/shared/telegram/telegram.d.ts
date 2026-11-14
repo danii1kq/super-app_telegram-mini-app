@@ -75,6 +75,8 @@ interface TelegramWebApp {
   disableClosingConfirmation(): void;
   ready(): void;
   expand(): void;
+  disableVerticalSwipes?(): void;
+  enableVerticalSwipes?(): void;
 }
 
 interface Window {

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { bindBackButton } from '../../../../shared/miniapp';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { tg, haptic, hasNativeButtons } from '@/shared/telegram/sdk';
 
 /**
@@ -95,37 +96,14 @@ export function MainButton({
   );
 }
 
-/** Native back button: visible on every screen except the root. */
+/** Native Back is shared by the screen and any open dialogs. */
 export function BackButton({ visible = true, onClick }: { visible?: boolean; onClick: () => void }) {
   const handler = useRef(onClick);
   handler.current = onClick;
   const native = hasNativeButtons();
-
-  useEffect(() => {
-    if (!native) return;
-    const button = tg?.BackButton;
-    if (!button) return;
-    const listener = () => handler.current();
-    button.offClick(listener);
-    button.onClick(listener);
-    return () => {
-      button.offClick(listener);
-    };
-  }, [native]);
-
-  useEffect(() => {
-    if (!native) return;
-    const button = tg?.BackButton;
-    if (!button) return;
-    if (visible) {
-      button.show();
-    } else {
-      button.hide();
-    }
-    return () => {
-      button.hide();
-    };
-  }, [visible, native]);
-
+  useLayoutEffect(() => {
+    if (!native || !visible || !tg?.BackButton) return;
+    return bindBackButton(tg.BackButton, () => handler.current());
+  }, [native, visible]);
   return null;
 }

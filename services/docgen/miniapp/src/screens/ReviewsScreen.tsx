@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/api/client';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { haptic, telegramUser } from '@/telegram/sdk';
 import { useAsync } from '@/lib/hooks';
 import { PRODUCTS_FALLBACK } from '@/lib/catalog';
@@ -71,7 +71,7 @@ export function ReviewsScreen() {
   const showForm = Boolean(orderNumber) && !done;
 
   return (
-    <Screen header={<AppHeader title={showForm ? t('Отзыв о работе') : t('Отзывы')} onBack={() => navigate(-1)} />} bottomSpace>
+    <Screen header={<AppHeader title={showForm ? t('Отзыв о работе') : t('Отзывы')} onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/'); }} />} bottomSpace>
       <div className="flex flex-col gap-3 pt-2">
         {showForm ? (
           <>
@@ -212,7 +212,7 @@ export function ReviewsScreen() {
           onClick={submit}
         />
       ) : null}
-      <BackButton onClick={() => navigate(-1)} />
+
     </Screen>
   );
 }

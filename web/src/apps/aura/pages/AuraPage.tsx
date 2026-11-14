@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { BackButton } from '@/shared/telegram/hooks';
 import { Icon } from '@/shared/ui';
 import { useSession } from '@/app/session';
 import { useFeedback } from '@/shared/ui/toast';
@@ -38,12 +39,13 @@ function Meter({value,max,label,tone='violet'}:{value:number;max:number;label:st
 function Dialog({title,children,onClose}:{title:string;children:React.ReactNode;onClose:()=>void}) {
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const node=ref.current;node?.showModal();return()=>node?.close()},[]);
-  return <dialog className="aura-dialog" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}><button className="aura-close" onClick={onClose} aria-label="Закрыть"><Icon name="close"/></button>{children}</dialog>;
+  return <dialog className="aura-dialog" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}><BackButton onClick={onClose}/><button className="aura-close" onClick={onClose} aria-label="Закрыть"><Icon name="close"/></button>{children}</dialog>;
 }
 function Materials({items}:{items:Record<string,number>}) { return <div className="aura-materials">{Object.entries(items).filter(([,count])=>count>0).map(([key,count])=><span key={key}><Icon name="diamond" size={14}/>{materialName(key)} <strong>{number(count)}</strong></span>)}</div>; }
 
 export function AuraPage() {
   const {me}=useSession();
+  const navigate = useNavigate();
   const user=me?.id??'';
   const cache=useQueryClient();
   const feedback=useFeedback();
@@ -61,6 +63,7 @@ export function AuraPage() {
   const [relicFilter,setRelicFilter]=useState('all');
   const [relicRank,setRelicRank]=useState('all');
   const [request,setRequest]=useState({question:'',id:newRequestId()});
+  const back = () => tab !== 'hunter' ? setTab('hunter') : navigate('/apps/game');
   const play=useCallback((kind:'hit'|'hurt'|'loot'|'tap')=>{
     if(muted||typeof AudioContext==='undefined')return;
     try {
@@ -98,7 +101,7 @@ export function AuraPage() {
   const now=Date.parse(data?.server_time??'')+Math.max(0,tick-state.dataUpdatedAt);
   const time=Number.isFinite(now)?now:tick;
   const busy=command.isPending;
-  if(!player||!data)return <div className="aura-app"><div className="aura-loading"><span className="aura-loading-rune">✧</span><span className="aura-overline">ПОДКЛЮЧЕНИЕ К СИСТЕМЕ</span><h1>SruAura</h1><p>{state.isError?'Система временно недоступна':'Пробуждаем твоего охотника…'}</p>{state.isError&&<button className="aura-primary" onClick={()=>void state.refetch()}>Попробовать снова</button>}<Link to="/apps/game">Вернуться к играм</Link></div></div>;
+  if(!player||!data)return <div className="aura-app"><BackButton onClick={back}/><div className="aura-loading"><span className="aura-loading-rune">✧</span><span className="aura-overline">ПОДКЛЮЧЕНИЕ К СИСТЕМЕ</span><h1>SruAura</h1><p>{state.isError?'Система временно недоступна':'Пробуждаем твоего охотника…'}</p>{state.isError&&<button className="aura-primary" onClick={()=>void state.refetch()}>Попробовать снова</button>}<Link to="/apps/game">Вернуться к играм</Link></div></div>;
   const materials=player.materials??{};
   const quests=data.quests??[];
   const dungeons=data.dungeons??[];
@@ -121,8 +124,8 @@ export function AuraPage() {
       {owned?<><button className="aura-secondary" disabled={busy||!!session} onClick={()=>act('relics/equip',{key:relic.key,slot:relic.worn?'':relic.slot})}>{relic.worn?'Снять реликвию':'Экипировать'}<Icon name={relic.worn?'remove':'check'} size={16}/></button><Materials items={relic.upgrade_materials??{}}/><button className="aura-relic-upgrade" disabled={busy||relic.level>=5||!canCraft(player.aura,materials,relic.upgrade_cost??0,relic.upgrade_materials??{})||!!session} onClick={()=>act('relics/upgrade',{key:relic.key})}>{relic.level>=5?'Полностью пробуждена':<>Пробудить <span>✦ {number(relic.upgrade_cost)}</span></>}</button></>:<>{craftable?<><Materials items={relic.craft_cost??{}}/><button className="aura-secondary" disabled={busy||!affordable||!!session} onClick={()=>act('relics/craft',{key:relic.key})}>Создать <span>✦ {number(relic.craft_aura)}</span></button></>:<span className="aura-find-label"><Icon name="explore" size={15}/>{relic.source==='dungeon'?'Редкая добыча босса':sourceNames[relic.source]??'Особая победа'}</span>}</>}
     </article>;
   };
-  return <div className="aura-app">
-    <header className="aura-header"><Link className="aura-back" to="/apps/game" aria-label="К играм"><Icon name="arrow_back" size={20}/></Link><Link to="/apps/game/aura" onClick={()=>setTab('hunter')} className="aura-logo"><span>✧</span> SRU<span>AURA</span><small>AWAKENING</small></Link><div className="aura-header-right"><button className="aura-icon-button" onClick={toggleSound} aria-label={muted?'Включить звук':'Выключить звук'} aria-pressed={!muted}><Icon name={muted?'volume_off':'volume_up'} size={19}/></button><span className="aura-wallet">✦ <b>{number(player.aura)}</b><small>АУРА</small></span><span className="aura-user-rank">{player.rank||'E'}</span></div></header>
+  return <div className="aura-app"><BackButton onClick={back}/>
+    <header className="aura-header"><button type="button" className="aura-back" onClick={back} aria-label="Назад"><Icon name="arrow_back" size={20}/></button><Link to="/apps/game/aura" onClick={()=>setTab('hunter')} className="aura-logo"><span>✧</span> SRU<span>AURA</span><small>AWAKENING</small></Link><div className="aura-header-right"><button className="aura-icon-button" onClick={toggleSound} aria-label={muted?'Включить звук':'Выключить звук'} aria-pressed={!muted}><Icon name={muted?'volume_off':'volume_up'} size={19}/></button><span className="aura-wallet">✦ <b>{number(player.aura)}</b><small>АУРА</small></span><span className="aura-user-rank">{player.rank||'E'}</span></div></header>
     <div className="aura-layout"><nav className="aura-nav" aria-label="Разделы SruAura">{tabs.map(([key,icon,label])=><button key={key} onClick={()=>setTab(key)} aria-current={tab===key?'page':undefined} className={tab===key?'active':''}><Icon name={icon} size={18}/><span>{label}</span>{key==='system'&&quests.some(quest=>!quest.claimed&&quest.progress>=quest.goal)&&<i/>}</button>)}</nav>
       <main>
         {session?<section className={`aura-battle ${hit?hit.correct?'striking':'wounded':''}`}>

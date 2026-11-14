@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { useAsync } from '@/lib/hooks';
 import { formatSize, money } from '@/lib/format';
 import { STATUS_META } from '@/lib/catalog';
@@ -111,7 +111,7 @@ export function OperatorStatsScreen() {
           toast.show('Статистика обновлена');
         }}
       />
-      <BackButton onClick={() => navigate('/operator')} />
+
     </Screen>
   );
 }

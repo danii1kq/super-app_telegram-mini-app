@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { Order } from '@/api/types';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { useAsync, useOrderStart } from '@/lib/hooks';
 import { ARCHIVE_STATUSES, DONE_STATUSES, isActive, PRODUCTS_FALLBACK } from '@/lib/catalog';
 import { formatDay, money, monthLabel, unitsLabel } from '@/lib/format';
@@ -109,7 +109,7 @@ export function MyOrdersScreen() {
       </div>
 
       <MainButton text={t('Создать заказ')} onClick={() => void startOrder()} />
-      <BackButton onClick={() => navigate('/')} />
+
     </Screen>
   );
 }

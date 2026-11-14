@@ -8,6 +8,9 @@
 
 export const DICT: Record<'kk' | 'en', Record<string, string>> = {
   kk: {
+    'Потяните вниз для обновления': 'Жаңарту үшін төмен тартыңыз',
+    'Отпустите для обновления': 'Жаңарту үшін жіберіңіз',
+    'Обновление…': 'Жаңартылуда…',
     'QR временно недоступен': 'QR уақытша қолжетімсіз',
     'Добавить дедлайн в календарь': 'Мерзімді күнтізбеге қосу',
     // --- shell & gate ---
@@ -346,6 +349,9 @@ export const DICT: Record<'kk' | 'en', Record<string, string>> = {
   },
 
   en: {
+    'Потяните вниз для обновления': 'Pull down to refresh',
+    'Отпустите для обновления': 'Release to refresh',
+    'Обновление…': 'Refreshing…',
     'QR временно недоступен': 'QR is temporarily unavailable',
     'Добавить дедлайн в календарь': 'Add a deadline to the calendar',
     // --- shell & gate ---

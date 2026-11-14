@@ -50,7 +50,7 @@ export function NotesHomePage() {
   };
 
   return (
-    <Screen header={<AppHeader title="SruNotes" onBack={() => navigate('/apps')} leadingIcon="sticky_note_2" />}>
+    <Screen header={<AppHeader title="SruNotes" onBack={() => composing ? setComposing(false) : navigate('/apps')} leadingIcon="sticky_note_2" />}>
       {composing ? (
         <Card className="mt-2 p-3">
           <input

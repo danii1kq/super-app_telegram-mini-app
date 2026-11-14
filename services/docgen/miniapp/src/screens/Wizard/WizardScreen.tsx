@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '@/api/client';
-import type { Product, Quote } from '@/api/types';
 import { useT } from '@/i18n';
-import { BackButton, MainButton } from '@/telegram/hooks';
+import { MainButton } from '@/telegram/hooks';
 import { haptic, setClosingConfirmation, showPopup } from '@/telegram/sdk';
-import { useDebounced, useScrollTop } from '@/lib/hooks';
+import { useAsync, useDebounced, useScrollTop } from '@/lib/hooks';
 import { PRODUCTS_FALLBACK } from '@/lib/catalog';
 import { isDirty, loadDraft, saveDraft, toOrderForm, clearDraft, type Draft } from '@/lib/draft';
 import { money } from '@/lib/format';
@@ -38,20 +37,9 @@ export function WizardScreen() {
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKey = useRef<string>(crypto.randomUUID());
 
-  const [catalogue, setCatalogue] = useState<Product[]>(PRODUCTS_FALLBACK);
-  const [quote, setQuote] = useState<Quote | undefined>(undefined);
+  const products = useAsync(() => api.products(), []);
+  const catalogue = products.data?.length ? products.data : PRODUCTS_FALLBACK;
   const [promo, setPromo] = useState<{ code: string; discountPct: number } | undefined>(undefined);
-
-  useEffect(() => {
-    api
-      .products()
-      .then((items) => {
-        setCatalogue(items);
-      })
-      .catch(() => {
-        /* the fallback catalogue keeps the wizard usable */
-      });
-  }, []);
 
   const update = (patch: Partial<Draft>) => {
     setDraftState((current) => ({ ...current, ...patch }));
@@ -83,18 +71,9 @@ export function WizardScreen() {
   // with (design S06: base − volume − promo = total).
   const quoteKey = `${draft.product}|${draft.units}|${draft.works}|${promo?.code ?? ''}`;
   const debouncedKey = useDebounced(quoteKey, 300);
-  useEffect(() => {
+  const { data: quote } = useAsync(() => {
     const [product, units, works, promoCode] = debouncedKey.split('|');
-    let alive = true;
-    api
-      .quote({ product, units: Number(units), works: Number(works), promo: promoCode || null })
-      .then((value) => {
-        if (alive) setQuote(value);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
+    return api.quote({ product, units: Number(units), works: Number(works), promo: promoCode || null });
   }, [debouncedKey]);
 
   const leave = async () => {
@@ -244,7 +223,7 @@ export function WizardScreen() {
       </div>
 
       <MainButton text={mainText} progress={submitting} disabled={submitting} onClick={step === 4 ? submit : goNext} />
-      <BackButton onClick={leave} />
+
     </Screen>
   );
 }

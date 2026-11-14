@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BackButton } from '@/telegram/hooks';
 import { haptic, openTelegramLink } from '@/telegram/sdk';
 import { APP_VERSION, BOT_USERNAME, BOT_URL } from '@/lib/app';
 import { SUPPORT_HANDLE } from '@/lib/catalog';
@@ -53,7 +52,7 @@ export function SupportScreen() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('Поддержка')} onBack={() => navigate(-1)} />}>
+    <Screen header={<AppHeader title={t('Поддержка')} onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/'); }} />}>
       <div className="flex flex-col gap-3 pt-2">
         <Card>
           <button
@@ -123,7 +122,7 @@ export function SupportScreen() {
           </button>
         </div>
       </div>
-      <BackButton onClick={() => navigate(-1)} />
+
     </Screen>
   );
 }

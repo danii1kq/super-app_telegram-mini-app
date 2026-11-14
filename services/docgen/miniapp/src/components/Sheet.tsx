@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { useT } from '@/i18n';
 import { haptic } from '@/telegram/sdk';
+import { BackButton } from '@/telegram/hooks';
 import { Hairline, Icon } from './ui';
 
 /** Bottom sheet (option pickers). Telegram-native look, one open at a time. */
@@ -29,6 +30,7 @@ export function Sheet({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center">
+      <BackButton onClick={onClose} />
       <button
         type="button"
         aria-label={t('Закрыть')}

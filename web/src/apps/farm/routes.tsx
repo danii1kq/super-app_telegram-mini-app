@@ -54,6 +54,7 @@ function Dialog({ title, children, onClose, immersive = false }: { title: string
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close(); }, []);
   return <dialog ref={ref} className={`farm-dialog ${immersive ? 'farm-opening-dialog' : ''}`} aria-labelledby="farm-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <BackButton onClick={onClose} />
     <div className="farm-dialog-inner"><header><h2 id="farm-dialog-title">{title}</h2><button className="farm-icon-button" onClick={onClose} aria-label="Закрыть"><Glyph name="close"/></button></header>{children}</div>
   </dialog>;
 }
@@ -107,7 +108,7 @@ export default function FarmRoutes() {
     setModal({ kind: 'help' });
   }, []);
   const act = (action: FarmAction) => { if (!mutation.isPending) { sound.prime(); mutation.mutate(['crash_start','crash_cashout','plant_upgrade','flip_create','flip_join','flip_cancel'].includes(action.kind) ? {...action,request_id:crypto.randomUUID()} : action); } };
-  const back = () => navigate('/apps/game');
+  const back = () => tab !== 'garden' ? setTab('garden') : navigate('/apps/game');
 
   if (session.status !== 'ready' || !farm.data) {
     const failed = farm.isError || session.status === 'error' || session.status === 'outside';
@@ -155,7 +156,7 @@ export default function FarmRoutes() {
     <BackButton onClick={back}/>
     <Atmosphere/>
     <header className="farm-topbar"><div className="farm-topbar-inner">
-      <Link to="/apps/game" className="farm-back" aria-label="К играм"><Glyph name="arrow" size={19}/></Link>
+      <button type="button" onClick={back} className="farm-back" aria-label="Назад"><Glyph name="arrow" size={19}/></button>
       <Link className="farm-brand" to="/apps/game/farm" onClick={() => setTab('garden')}><span className="farm-brand-mark"><Glyph name="sprout" size={25}/></span>Sru<span>Farm</span><span className="farm-beta">BETA</span></Link>
       <div className="farm-topbar-right"><button className="farm-sound-toggle" onClick={sound.toggle} aria-label={sound.enabled ? 'Выключить звуки' : 'Включить звуки'} aria-pressed={sound.enabled} title={sound.enabled ? 'Звуки включены' : 'Звуки выключены'}><Glyph name={sound.enabled ? 'sound' : 'muted'} size={18}/></button><span className="farm-wallet"><Coins value={state.coins}/>{effect?.kind === 'sell' && <span className="farm-coin-pop" aria-hidden="true">+{number(effect.coins)}</span>}</span><button className="farm-avatar" onClick={() => setTab('top')} aria-label="Мой рейтинг">{(session.me?.public_name ?? 'Ф').slice(0,1).toUpperCase()}</button></div>
     </div></header>

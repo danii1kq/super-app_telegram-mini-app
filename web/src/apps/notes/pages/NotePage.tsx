@@ -32,19 +32,21 @@ export function NotePage() {
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [version, setVersion] = useState(0);
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
-    if (!note.data) return;
+    if (!note.data || editing) return;
     setTitle(note.data.title);
     setBody(note.data.body ?? '');
-  }, [note.data]);
+    setVersion(note.data.version);
+  }, [note.data, editing]);
 
   const save = () => {
     if (!note.data) return;
     updateNote.mutate(
-      { title, body, version: note.data.version },
+      { title, body, version },
       {
         onSuccess: () => {
           setEditing(false);
@@ -76,7 +78,7 @@ export function NotePage() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('noteScreen')} onBack={() => navigate('/apps/notes')} />}>
+    <Screen header={<AppHeader title={t('noteScreen')} onBack={() => sharing ? setSharing(false) : editing ? setEditing(false) : navigate('/apps/notes')} />}>
       {note.isLoading ? <Skeleton className="mt-2 h-32 w-full" /> : null}
 
       {note.isError ? (
