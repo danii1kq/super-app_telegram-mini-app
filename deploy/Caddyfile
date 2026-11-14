@@ -1,22 +1,19 @@
 {$SRUNAL_DOMAIN} {
 	encode zstd gzip
 
-	# API and the bot webhook go to Go; everything else is the SPA bundle.
-	handle /api/* {
-		reverse_proxy api:8080
-	}
-	handle /bot/* {
-		reverse_proxy api:8080
-	}
-
-	handle {
-		root * /srv/web
-		try_files {path} /index.html
-		file_server
+	# One origin: the API also serves the built Mini App, so every path goes to
+	# the same upstream and a client-side route survives a reload.
+	reverse_proxy api:8080 {
+		# The API rate-limits per IP; replace the header so it cannot be spoofed.
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
 	}
 
 	header {
+		-Server
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
+		# Telegram opens the Mini App in a webview on the same origin.
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
 	}
 }

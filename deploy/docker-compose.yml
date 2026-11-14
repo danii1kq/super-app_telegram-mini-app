@@ -31,6 +31,8 @@ services:
       dockerfile: deploy/Dockerfile
     environment:
       SRUNAL_ADDR: ":8080"
+      # The API serves the built SPA from here: one origin for the app and the API.
+      SRUNAL_WEB_DIR: /app/web
       SRUNAL_DATABASE_URL: postgres://srunal:${POSTGRES_PASSWORD}@db:5432/srunal?sslmode=disable
       SRUNAL_BOT_TOKEN: ${SRUNAL_BOT_TOKEN}
       SRUNAL_WEBHOOK_SECRET: ${SRUNAL_WEBHOOK_SECRET}

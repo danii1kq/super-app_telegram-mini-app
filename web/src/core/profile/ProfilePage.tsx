@@ -9,7 +9,7 @@ import { useI18n, type Lang } from '@/shared/i18n';
 import { saveThemeMode, applyThemeMode, type ThemeMode } from '@/app/theme';
 
 /** The build the user is running. Shown in the profile, not hidden in a menu. */
-export const APP_VERSION = 'v1.0.0';
+export const APP_VERSION = `v${__APP_VERSION__}`;
 
 /** Profile and shell settings. */
 export function ProfilePage() {

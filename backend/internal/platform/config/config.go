@@ -29,6 +29,10 @@ type Config struct {
 	InitDataMaxAge   time.Duration
 	SessionTTL       time.Duration
 	MiniAppShortName string
+
+	// WebDir is the built SPA bundle. Empty means the API serves only JSON,
+	// which is what a local dev run wants: Vite serves the front end there.
+	WebDir string
 	FarmStarsEnabled bool
 
 	// Existing services SruNal adapts to.
@@ -77,6 +81,7 @@ func load(worker bool) (Config, error) {
 		InitDataMaxAge:   envDuration("SRUNAL_INITDATA_MAX_AGE", 24*time.Hour),
 		SessionTTL:       envDuration("SRUNAL_SESSION_TTL", 30*24*time.Hour),
 		MiniAppShortName: env("SRUNAL_MINIAPP_NAME", ""),
+		WebDir:           env("SRUNAL_WEB_DIR", ""),
 		FarmStarsEnabled: envBool("SRUNAL_FARM_STARS_ENABLED", false),
 		DocAPIURL:        env("SRUNAL_DOC_API_URL", ""),
 		DocAPIToken:      env("SRUNAL_DOC_API_TOKEN", ""),

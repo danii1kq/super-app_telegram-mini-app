@@ -7,6 +7,9 @@ package app
 import (
 	"context"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/danii1kq/srunal/internal/apps/aura"
 	"github.com/danii1kq/srunal/internal/apps/day"
@@ -131,9 +134,38 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		httpapi.WriteError(w, httpapi.NotFound("Маршрут не найден"))
 	})
 
+	// The built Mini App, when the deployment provides it.
+	//
+	// One origin serves the SPA and the API, so the Mini App needs no CORS and
+	// the session token story stays simple. An unknown path returns index.html
+	// so a client-side route survives a reload.
+	if cfg.WebDir != "" {
+		serveSPA(mux, cfg.WebDir)
+	}
+
 	_ = ctx
 	_ = deps
 	return mux, nil
+}
+
+// serveSPA mounts the built front end on every path the API did not claim.
+func serveSPA(mux *http.ServeMux, dir string) {
+	files := http.FileServer(http.Dir(dir))
+	index := filepath.Join(dir, "index.html")
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		// A real file (an asset) is served as is; anything else is a client route.
+		path := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			// Hashed assets never change, so they can be cached hard.
+			if strings.HasPrefix(r.URL.Path, "/assets/") {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			files.ServeHTTP(w, r)
+			return
+		}
+		http.ServeFile(w, r, index)
+	})
 }
 
 // receiptReader picks the recognizer for this process.
