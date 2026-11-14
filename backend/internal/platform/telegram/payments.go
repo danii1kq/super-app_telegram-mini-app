@@ -64,3 +64,7 @@ func (c *Client) CreateInvoiceLink(ctx context.Context, invoice InvoiceRequest) 
 func (c *Client) AnswerPreCheckout(ctx context.Context, id string, ok bool, message string) error {
 	return c.paymentCall(ctx, "answerPreCheckoutQuery", map[string]any{"pre_checkout_query_id": id, "ok": ok, "error_message": message}, nil)
 }
+
+func (c *Client) DeleteMessage(ctx context.Context, chatID, messageID int64) error {
+	return c.paymentCall(ctx, "deleteMessage", map[string]int64{"chat_id": chatID, "message_id": messageID}, nil)
+}

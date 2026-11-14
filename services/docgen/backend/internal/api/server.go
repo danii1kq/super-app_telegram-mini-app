@@ -50,6 +50,7 @@ func (s *Server) buildRouter() http.Handler {
 
 	// --- public ---------------------------------------------------------
 	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("POST /api/internal/operator/bind", s.handleOperatorBind)
 	mux.HandleFunc("POST /api/quote", s.handleQuote)
 	mux.HandleFunc("POST /api/promos/check", s.handlePromoCheck)
 	mux.HandleFunc("GET /api/products", s.handleProducts)

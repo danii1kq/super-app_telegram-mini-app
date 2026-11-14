@@ -79,7 +79,7 @@ func (s *Service) LogTokenSecret() string {
 func (s *Service) ConsoleLogLink(number string) string {
 	expires := time.Now().Add(12 * time.Hour)
 	token := auth.LogLinkToken(s.LogTokenSecret(), number, expires)
-	return "/api/admin/orders/" + url.PathEscape(number) + "/console/log?token=" + url.QueryEscape(token)
+	return strings.TrimRight(s.Cfg.PublicBaseURL, "/") + "/api/admin/orders/" + url.PathEscape(number) + "/console/log?token=" + url.QueryEscape(token)
 }
 
 // ConsoleLogPath is the raw agent log of an order (written live during a run).

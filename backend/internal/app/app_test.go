@@ -3,7 +3,10 @@ package app
 import (
 	"context"
 	"encoding/base64"
+	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -54,5 +57,34 @@ func TestPublicConfigContainsOnlyBotLink(t *testing.T) {
 	handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/config", nil))
 	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"bot_url":"https://t.me/srunal_bot"}` {
 		t.Fatalf("unexpected public config: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestSPAShellIsRevalidatedAfterRelease(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "assets"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for file, body := range map[string]string{"index.html": "<html>SruNal</html>", "assets/app-hash.js": "console.log('release')"} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mux := http.NewServeMux()
+	serveSPA(mux, dir)
+	for _, path := range []string{"/", "/index.html", "/calendar", "/assets/app-hash.js"} {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		want := "no-cache"
+		wantStatus := http.StatusOK
+		if path == "/index.html" {
+			wantStatus = http.StatusMovedPermanently
+		}
+		if path == "/assets/app-hash.js" {
+			want = "public, max-age=31536000, immutable"
+		}
+		if w.Code != wantStatus || w.Header().Get("Cache-Control") != want {
+			t.Fatal(path, w.Code, w.Header().Get("Cache-Control"))
+		}
 	}
 }

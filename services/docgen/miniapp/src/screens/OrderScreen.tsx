@@ -231,6 +231,10 @@ export function OrderScreen() {
           </div>
         </Card>
 
+        <button type="button" onClick={() => window.location.assign(`/apps/doc/deadline/${encodeURIComponent(number)}${window.location.hash}`)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent-soft px-4 text-body-strong text-accent">
+          <Icon name="calendar_add_on" size={22} />{t('Добавить дедлайн в календарь')}
+        </button>
+
         {/* Status block */}
         {order.status === 'awaiting_payment' || order.status === 'payment_rejected' ? (
           <>

@@ -31,9 +31,10 @@ func NotificationLink(base, route string) string {
 	if route == "/apps/tinder" {
 		return DeepLink(base, "tinder")
 	}
-	if strings.HasPrefix(route, base+"?startapp=") {
-		payload := strings.TrimPrefix(route, base+"?startapp=")
-		return DeepLink(base, payload)
+	for _, parameter := range []string{"startapp", "start"} {
+		if strings.HasPrefix(route, base+"?"+parameter+"=") {
+			return DeepLink(base, strings.TrimPrefix(route, base+"?"+parameter+"="))
+		}
 	}
 	parts := strings.Split(strings.Trim(route, "/"), "/")
 	if len(parts) == 4 && parts[0] == "apps" && parts[1] == "split" && parts[3] == "debts" && regexp.MustCompile(`^\d+$`).MatchString(parts[2]) {
@@ -47,6 +48,16 @@ func NotificationLink(base, route string) string {
 func DeepLink(base, payload string) string {
 	if base == "" || !startPattern.MatchString(payload) {
 		return ""
+	}
+	address, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	if strings.Count(strings.Trim(address.Path, "/"), "/") == 0 {
+		if len(payload) > 64 {
+			return ""
+		}
+		return base + "?start=" + url.QueryEscape(payload)
 	}
 	return base + "?startapp=" + url.QueryEscape(payload)
 }

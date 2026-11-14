@@ -38,12 +38,11 @@ func newSPAHandler(dir string) http.Handler {
 }
 
 // miniAppCSP is the Content-Security-Policy of the Mini App shell: the app
-// loads only its own bundle, the Telegram SDK and the web fonts, and nobody may
-// frame it.
+// loads only its own bundle, the Telegram SDK and web fonts. Telegram Web may frame it.
 const miniAppCSP = "default-src 'self'; " +
 	"base-uri 'self'; " +
 	"object-src 'none'; " +
-	"frame-ancestors 'none'; " +
+	"frame-ancestors 'self' https://web.telegram.org; " +
 	"form-action 'self'; " +
 	"script-src 'self' https://telegram.org; " +
 	"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
@@ -53,6 +52,7 @@ const miniAppCSP = "default-src 'self'; " +
 	"manifest-src 'self'"
 
 func (h spaHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Del("X-Frame-Options")
 	w.Header().Set("Content-Security-Policy", miniAppCSP)
 	clean := path.Clean("/" + r.URL.Path)
 	full := filepath.Join(h.dir, filepath.FromSlash(clean))

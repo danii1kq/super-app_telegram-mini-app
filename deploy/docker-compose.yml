@@ -56,7 +56,7 @@ services:
       SRUNAL_DAY_API_URL: ${SRUNAL_DAY_API_URL:-}
       SRUNAL_DAY_API_TOKEN: ${SRUNAL_DAY_API_TOKEN:-}
       SRUNAL_DOC_API_URL: http://docgen:8080
-      SRUNAL_DOC_API_TOKEN: ${SRUNAL_DOC_API_TOKEN:-}
+      SRUNAL_DOC_API_TOKEN: ${SRUNAL_WEBHOOK_SECRET}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -112,6 +112,7 @@ services:
       TRUST_PROXY: "true"
       TELEGRAM_BOT_ENABLED: "true"
       TELEGRAM_OUTBOX_ONLY: "true"
+      TELEGRAM_RELAY_SECRET: ${SRUNAL_WEBHOOK_SECRET}
       TELEGRAM_BOT_TOKEN: ${SRUNAL_BOT_TOKEN}
       TELEGRAM_BOT_USERNAME: ${SRUNAL_BOT_USERNAME}
       TELEGRAM_ADMIN_CHAT_IDS: ${SRUNAL_DOCGEN_ADMIN_CHAT_IDS:-}

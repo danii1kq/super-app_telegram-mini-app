@@ -28,10 +28,12 @@ export function PaymentBlock({
 }) {
   const t = useT();
   const payLink = (link ?? '').trim();
-  const qrSrc = (qrUrl ?? '').trim() || '/api/settings/payment-qr';
+  const suppliedQr = (qrUrl ?? '').trim();
+  const qrSrc = suppliedQr.startsWith('/api/') ? '/docgen' + suppliedQr : suppliedQr;
   const [qrReady, setQrReady] = useState<boolean | undefined>(undefined);
 
   useEffect(() => {
+    if (!qrSrc) { setQrReady(false); return; }
     let alive = true;
     fetch(qrSrc, { method: 'HEAD' })
       .then((response) => {
@@ -68,13 +70,13 @@ export function PaymentBlock({
             <Icon name="qr_code_2" size={22} />
             {t('Оплатить через Kaspi')}
           </button>
-          <span className="px-1 text-caption text-ink-2">
+          {qrSrc ? <span className="px-1 text-caption text-ink-2">
             {t('Кнопка открывает приложение Kaspi. Если она не сработала (например, на компьютере) - отсканируйте QR ниже в приложении Kaspi.')}
-          </span>
+          </span> : null}
         </>
       ) : null}
 
-      <Card className="items-center gap-2 px-4 py-4">
+      {qrSrc ? <Card className="items-center gap-2 px-4 py-4">
         <span className="text-caption text-ink-2">
           {payLink ? t('Или отсканируйте QR в приложении Kaspi') : t('Отсканируйте QR в приложении Kaspi')}
         </span>
@@ -84,11 +86,11 @@ export function PaymentBlock({
           ) : qrReady ? (
             <img src={qrSrc} alt="Kaspi QR" className="size-full object-contain p-2" loading="lazy" />
           ) : (
-            <PlaceholderPlate />
+            <span className="p-4 text-center text-caption text-ink-2">{t('QR временно недоступен')}</span>
           )}
         </div>
         <span className="text-caption text-ink-2">{t('Сумма к оплате: {amount}', { amount: money(amount) })}</span>
-      </Card>
+      </Card> : null}
 
       <div className="flex flex-col gap-1 px-1">
         <Step index={1} text={t('Откройте Kaspi.kz - Платежи - по QR')} />
@@ -110,60 +112,5 @@ function Step({ index, text }: { index: number; text: string }) {
       </span>
       <span className="text-body-secondary text-ink-2">{text}</span>
     </div>
-  );
-}
-
-/** Vector fallback plate (the Stitch mock's QR illustration). */
-function PlaceholderPlate() {
-  const rects: [number, number, number, number][] = [
-    [10, 10, 35, 35],
-    [95, 10, 35, 35],
-    [10, 95, 35, 35],
-  ];
-  const dots: [number, number, number, number][] = [
-    [22, 22, 11, 11],
-    [107, 22, 11, 11],
-    [22, 107, 11, 11],
-    [52, 15, 6, 6],
-    [64, 15, 6, 6],
-    [76, 22, 6, 6],
-    [52, 32, 6, 6],
-    [68, 32, 12, 6],
-    [15, 52, 6, 6],
-    [27, 52, 6, 6],
-    [42, 52, 6, 6],
-    [58, 48, 6, 14],
-    [74, 52, 8, 6],
-    [92, 52, 6, 6],
-    [115, 52, 12, 6],
-    [15, 68, 8, 6],
-    [35, 68, 18, 6],
-    [62, 68, 16, 6],
-    [88, 68, 12, 6],
-    [110, 68, 8, 6],
-    [15, 80, 6, 6],
-    [45, 80, 8, 6],
-    [65, 80, 8, 8],
-    [85, 80, 6, 6],
-    [105, 80, 16, 6],
-    [52, 98, 6, 6],
-    [64, 98, 14, 6],
-    [88, 98, 8, 6],
-    [106, 98, 6, 14],
-    [120, 98, 8, 6],
-    [52, 112, 14, 6],
-    [76, 112, 6, 14],
-    [92, 118, 12, 6],
-    [115, 118, 12, 10],
-  ];
-  return (
-    <svg viewBox="0 0 140 140" className="size-full p-3 text-ink" fill="currentColor" aria-label="QR">
-      {rects.map(([x, y, w, h], index) => (
-        <rect key={`r${index}`} x={x} y={y} width={w} height={h} fill="none" stroke="currentColor" strokeWidth={7} />
-      ))}
-      {dots.map(([x, y, w, h], index) => (
-        <rect key={`d${index}`} x={x} y={y} width={w} height={h} />
-      ))}
-    </svg>
   );
 }

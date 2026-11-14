@@ -133,8 +133,9 @@ type WorkerConfig struct {
 
 // TelegramConfig configures the bot that runs inside the API server.
 type TelegramConfig struct {
-	Enabled    bool
-	OutboxOnly bool
+	Enabled     bool
+	OutboxOnly  bool
+	RelaySecret string
 	// Token is the BotFather token, e.g. 123456789:AAH... This is the
 	// "ключ" to paste: set TELEGRAM_BOT_TOKEN in .env.
 	Token string
@@ -219,6 +220,7 @@ func Load() (*Config, error) {
 		Bot: TelegramConfig{
 			Enabled:          getEnvBool("TELEGRAM_BOT_ENABLED", false),
 			OutboxOnly:       getEnvBool("TELEGRAM_OUTBOX_ONLY", false),
+			RelaySecret:      getEnv("TELEGRAM_RELAY_SECRET", ""),
 			Token:            getEnv("TELEGRAM_BOT_TOKEN", ""),
 			AdminChatIDs:     getEnvInt64List("TELEGRAM_ADMIN_CHAT_IDS", nil),
 			PollTimeout:      getEnvDuration("TELEGRAM_POLL_TIMEOUT", 25*time.Second),
@@ -254,8 +256,19 @@ func (c *Config) BotConfigured() bool {
 // Empty when the bot handle or the Mini App short name is not configured;
 // callers keep messages plain in that case.
 func (c *Config) MiniAppLink(startParam string) string {
-	if c.Bot.Username == "" || c.Bot.MiniAppShortName == "" {
+	if c.Bot.Username == "" {
 		return ""
+	}
+	if c.Bot.MiniAppShortName == "" {
+		link := "https://t.me/" + c.Bot.Username
+		if startParam != "" {
+			payload := "docgen_" + startParam
+			if len(payload) > 64 {
+				return ""
+			}
+			link += "?start=" + url.QueryEscape(payload)
+		}
+		return link
 	}
 	link := "https://t.me/" + c.Bot.Username + "/" + c.Bot.MiniAppShortName
 	if trimmed := strings.TrimSpace(startParam); trimmed != "" {

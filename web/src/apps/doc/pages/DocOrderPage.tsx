@@ -86,7 +86,7 @@ export function DocOrderPage() {
               title={t('docStatus')}
               value={<Chip tone="accent">{statusLabel(t, order.data.status)}</Chip>}
             />
-            <Row title={t('docAmount')} value={`${order.data.amount_minor} ₸`} />
+            <Row title={t('docAmount')} value={new Intl.NumberFormat(undefined, {style:'currency',currency:'KZT'}).format(Number(order.data.amount_minor)/100)} />
             <Row
               title={t('docResult')}
               subtitle={order.data.has_result ? t('docFileReady') : t('docFilePending')}
@@ -124,7 +124,6 @@ export function DocOrderPage() {
             </div>
           )}
 
-          <div className="px-1 pt-3 text-caption text-ink-2">{t('docNote')}</div>
         </div>
       ) : null}
     </Screen>

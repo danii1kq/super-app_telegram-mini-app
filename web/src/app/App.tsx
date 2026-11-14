@@ -34,7 +34,19 @@ function AppFallback() {
 
 export function App() {
   const {status}=useSession();const navigate=useNavigate();const launched=useRef(false);
-  useEffect(()=>{if(status!=='ready'||launched.current)return;launched.current=true;const value=startParam();if(value==='tinder')navigate('/apps/tinder',{replace:true});else if(/^split_join_[A-Za-z0-9_-]{32,64}$/.test(value))navigate(`/apps/split/join/${value.slice(11)}`,{replace:true});else if(/^split_receipt_\d+$/.test(value))navigate(`/apps/split/open/${value.slice(14)}`,{replace:true});else if(/^split_debts_\d+$/.test(value))navigate(`/apps/split/${value.slice(12)}/debts`,{replace:true});},[status,navigate]);
+  useEffect(() => {
+    if (status !== 'ready' || launched.current) return;
+    launched.current = true;
+    if (window.location.pathname !== '/' && window.location.pathname !== '/feed') return;
+    const value = startParam();
+    if (value === 'tinder') navigate('/apps/tinder', { replace: true });
+    else if (/^docgen_(orders|support|new)$/.test(value)) navigate('/apps/doc/' + value.slice(7), { replace: true });
+    else if (/^docgen_order_[A-Za-z0-9-]{1,48}$/.test(value)) navigate('/apps/doc/order/' + value.slice(13), { replace: true });
+    else if (/^docgen_review_[A-Za-z0-9-]{1,47}$/.test(value)) navigate('/apps/doc/reviews?order=' + value.slice(14), { replace: true });
+    else if (/^split_join_[A-Za-z0-9_-]{32,64}$/.test(value)) navigate('/apps/split/join/' + value.slice(11), { replace: true });
+    else if (/^split_receipt_[0-9]+$/.test(value)) navigate('/apps/split/open/' + value.slice(14), { replace: true });
+    else if (/^split_debts_[0-9]+$/.test(value)) navigate('/apps/split/' + value.slice(12) + '/debts', { replace: true });
+  }, [status, navigate]);
   if (status !== 'ready') return <SessionGate />;
   return (
     <Suspense fallback={<AppFallback />}>

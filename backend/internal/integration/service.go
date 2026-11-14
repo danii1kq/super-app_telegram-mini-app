@@ -49,7 +49,7 @@ func (s *Service) DeadlineFromOrder(ctx context.Context, userID int64, initData,
 	}
 
 	// The order must belong to the caller; the adapter enforces that.
-	order, err := s.doc.Order(ctx, userID, orderNumber)
+	order, err := s.doc.VerifiedOrder(ctx, initData, orderNumber)
 	if err != nil {
 		return nil, err
 	}

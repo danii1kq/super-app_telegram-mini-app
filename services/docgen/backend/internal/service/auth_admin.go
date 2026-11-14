@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -296,12 +297,36 @@ func (s *Service) PollTelegramLogin(ctx context.Context, code, ip, userAgent str
 // BindOperatorChat verifies the password of an operator and links a chat.
 // Called by the bot for `/bind <operator_id> <password>`.
 func (s *Service) BindOperatorChat(ctx context.Context, operatorID, password string, chatID int64) error {
+	if chatID <= 0 {
+		return Unauthorized(BindWrongCredentials)
+	}
+	lockKey := "bind|" + strconv.FormatInt(chatID, 10)
+	lockout := s.Cfg.LoginLockout
+	if lockout <= 0 {
+		lockout = 15 * time.Minute
+	}
+	limit := s.Cfg.LoginMaxAttempts
+	if limit <= 0 {
+		limit = 5
+	}
+	failures, err := s.Store.CountFailedLogins(ctx, lockKey, lockout)
+	if err != nil {
+		return err
+	}
+	if failures >= limit {
+		return RateLimited(int(lockout.Seconds()), LockoutMessage)
+	}
 	handle := normalizeOperatorID(operatorID)
 	operator, err := s.Store.GetOperator(ctx, handle)
 	if err != nil || !operator.Active || !auth.VerifyPassword(operator.PasswordHash, password) {
+		_ = s.Store.RecordFailedLogin(ctx, lockKey)
 		return Unauthorized(BindWrongCredentials)
 	}
-	return s.Store.BindOperatorChat(ctx, handle, &chatID)
+	if err = s.Store.BindOperatorChat(ctx, handle, &chatID); err != nil {
+		return err
+	}
+	_ = s.Store.ClearLoginAttempts(ctx, lockKey)
+	return nil
 }
 
 func normalizeOperatorID(value string) string {

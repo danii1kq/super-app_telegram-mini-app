@@ -35,7 +35,7 @@ func TestMiniAppLink(t *testing.T) {
 			name:       "without a short name there is no link",
 			config:     &Config{},
 			startParam: "order_DG-1",
-			want:       "",
+			want:       "https://t.me/srunal_bot?start=docgen_order_DG-1",
 		},
 	}
 

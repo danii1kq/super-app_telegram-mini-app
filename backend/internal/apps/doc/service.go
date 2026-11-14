@@ -49,6 +49,10 @@ func (s *Service) Order(ctx context.Context, userID int64, number string) (Order
 	return s.client.OrderStatus(ctx, externalID, number)
 }
 
+func (s *Service) VerifiedOrder(ctx context.Context, initData, number string) (Order, error) {
+	return s.client.VerifiedOrder(ctx, initData, number)
+}
+
 // Linked reports whether the account is connected to DocGen.
 func (s *Service) Linked(ctx context.Context, userID int64) (bool, error) {
 	externalID, err := s.externalID(ctx, userID)

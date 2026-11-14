@@ -94,6 +94,18 @@ func TestStartUsesWebAppButtonForPublicURL(t *testing.T) {
 	}
 }
 
+func TestBotStartPayloadOpensRequestedApp(t *testing.T) {
+	sender := &recorder{}
+	h := NewHandler(sender, "test-secret", "https://srunal.example/", "srunal_bot")
+	update := strings.Replace(startUpdate, `"/start"`, `"/start@srunal_bot split_debts_42"`, 1)
+	if code := post(t, h, "test-secret", update).Code; code != 200 {
+		t.Fatal(code)
+	}
+	if got := sender.sent[0].ReplyMarkup.InlineKeyboard[0][0].WebApp.URL; got != "https://srunal.example/?srunal_start=split_debts_42" {
+		t.Fatal(got)
+	}
+}
+
 // TestWrongSecretIsRejected: without the header anyone could post updates.
 func TestWrongSecretIsRejected(t *testing.T) {
 	sender := &recorder{}

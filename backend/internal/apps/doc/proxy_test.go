@@ -24,4 +24,9 @@ func TestDocgenProxyKeepsAuthAndStripsOnlyMountPrefix(t *testing.T) {
 	if w.Code != 200 || w.Body.String() != `{"orders":[]}` {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	private := httptest.NewRecorder()
+	mux.ServeHTTP(private, httptest.NewRequest("POST", "/docgen/api/internal/operator/bind", nil))
+	if private.Code != 404 {
+		t.Fatal("internal credential endpoint exposed", private.Code)
+	}
 }

@@ -136,12 +136,14 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	if botAppURL == "" {
 		botAppURL = telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName)
 	}
-	bot.NewHandler(
+	botHandler := bot.NewHandler(
 		telegram.NewClient(cfg.BotToken),
 		cfg.WebhookSecret,
 		botAppURL,
 		cfg.BotUsername,
-	).Register(mux)
+	)
+	botHandler.SetOperatorBinder(docClient)
+	botHandler.Register(mux)
 
 	integration.NewHandler(
 		integration.NewService(pool, docService, dayService, notesService, authService),
@@ -173,6 +175,7 @@ func serveSPA(mux *http.ServeMux, dir string) {
 	index := filepath.Join(dir, "index.html")
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
 		// A real file (an asset) is served as is; anything else is a client route.
 		path := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {

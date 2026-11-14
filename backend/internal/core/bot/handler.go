@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	neturl "net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -23,6 +25,10 @@ type Sender interface {
 	SendMessage(ctx context.Context, req telegram.SendMessageRequest) (int64, error)
 }
 
+type OperatorBinder interface {
+	BindOperator(context.Context, int64, string, string) error
+}
+
 // Handler answers Telegram updates.
 type Handler struct {
 	bot Sender
@@ -33,7 +39,10 @@ type Handler struct {
 	appURL string
 	// botName is used for the plain t.me link when appURL is empty.
 	botName string
+	binder  OperatorBinder
 }
+
+func (h *Handler) SetOperatorBinder(binder OperatorBinder) { h.binder = binder }
 
 func NewHandler(bot Sender, secret, appURL, botName string) *Handler {
 	return &Handler{bot: bot, secret: secret, appURL: appURL, botName: botName}
@@ -93,14 +102,24 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	text := strings.TrimSpace(body.Message.Text)
+	parts := strings.Fields(text)
+	launch := ""
+	if len(parts) > 1 && regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`).MatchString(parts[1]) {
+		launch = parts[1]
+	}
+	if len(parts) > 0 {
+		text = parts[0]
+	}
 	// A command may carry a mention: /start@srunal_bot.
 	if index := strings.IndexByte(text, '@'); index > 0 {
 		text = text[:index]
 	}
 
 	switch text {
+	case "/bind":
+		h.bindOperator(r.Context(), body, parts)
 	case "/start", "/app", "/menu":
-		h.greet(r.Context(), body.Message.Chat.ID, body.Message.From)
+		h.greet(r.Context(), body.Message.Chat.ID, body.Message.From, launch)
 	default:
 		// Any other message gets the same door: the app is the product.
 		h.greet(r.Context(), body.Message.Chat.ID, body.Message.From)
@@ -114,7 +133,7 @@ func (h *Handler) greet(ctx context.Context, chatID int64, from *struct {
 	ID        int64  `json:"id"`
 	FirstName string `json:"first_name"`
 	Username  string `json:"username"`
-}) {
+}, launch ...string) {
 	name := "друг"
 	if from != nil && strings.TrimSpace(from.FirstName) != "" {
 		name = strings.TrimSpace(from.FirstName)
@@ -135,6 +154,15 @@ func (h *Handler) greet(ctx context.Context, chatID int64, from *struct {
 		if strings.HasPrefix(url, "https://t.me/") {
 			button.URL = url
 		} else {
+			if len(launch) > 0 && launch[0] != "" {
+				address, err := neturl.Parse(url)
+				if err == nil {
+					query := address.Query()
+					query.Set("srunal_start", launch[0])
+					address.RawQuery = query.Encode()
+					url = address.String()
+				}
+			}
 			button.WebApp = &telegram.WebAppInfo{URL: url}
 		}
 		request.ReplyMarkup = &telegram.InlineMarkup{

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
@@ -22,5 +23,12 @@ func (c *Client) RegisterWeb(mux *http.ServeMux) {
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.WriteError(w, httpapi.Conflict("doc_unavailable", "Docgen временно недоступен"))
 	}
-	mux.Handle("/docgen/", http.StripPrefix("/docgen", proxy))
+	web := http.StripPrefix("/docgen", proxy)
+	mux.Handle("/docgen/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/docgen/api/internal/") {
+			http.NotFound(w, r)
+			return
+		}
+		web.ServeHTTP(w, r)
+	}))
 }

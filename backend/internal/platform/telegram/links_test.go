@@ -1,6 +1,9 @@
 package telegram
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNotificationLinksAreTelegramMiniAppLinks(t *testing.T) {
 	base := MiniAppURL("srunal_test_bot", "app")
@@ -17,5 +20,18 @@ func TestNotificationLinksAreTelegramMiniAppLinks(t *testing.T) {
 	}
 	if MiniAppURL("https://evil.test", "") != "" || DeepLink("", "payload") != "" {
 		t.Fatal("invalid base accepted")
+	}
+}
+
+func TestBotStartLinksWorkWithoutRegisteredMiniApp(t *testing.T) {
+	base := MiniAppURL("srunal_test_bot", "")
+	if got := NotificationLink(base, "/apps/tinder"); got != "https://t.me/srunal_test_bot?start=tinder" {
+		t.Fatal(got)
+	}
+	if got := NotificationLink(base, "/apps/split/42/debts"); got != "https://t.me/srunal_test_bot?start=split_debts_42" {
+		t.Fatal(got)
+	}
+	if DeepLink(base, strings.Repeat("a", 65)) != "" {
+		t.Fatal("bot start payload exceeds Telegram limit")
 	}
 }

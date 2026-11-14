@@ -133,7 +133,7 @@ func TestWorkersLeaseAndFenceExpiredClaims(t *testing.T) {
 		t.Fatal(err)
 	}
 	other.deliver(ctx, current[0])
-	if len(bot.messages) != 1 || strings.Contains(bot.messages[0].Text, "500") || bot.messages[0].ReplyMarkup.InlineKeyboard[0][0].URL != "https://t.me/srunal_test_bot?startapp=split_debts_1" {
+	if len(bot.messages) != 1 || strings.Contains(bot.messages[0].Text, "500") || bot.messages[0].ReplyMarkup.InlineKeyboard[0][0].URL != "https://t.me/srunal_test_bot?start=split_debts_1" {
 		t.Fatal(bot.messages)
 	}
 	var state string
@@ -258,7 +258,7 @@ func TestTinderDeliveryUsesItsOwnCipherContextAndPreferences(t *testing.T) {
 	if err := w.tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(bot.messages) != 1 || bot.messages[0].Text != "SruTinder: match with Tester" || bot.messages[0].ReplyMarkup.InlineKeyboard[0][0].URL != "https://t.me/srunal_test_bot?startapp=tinder" {
+	if len(bot.messages) != 1 || bot.messages[0].Text != "SruTinder: match with Tester" || bot.messages[0].ReplyMarkup.InlineKeyboard[0][0].URL != "https://t.me/srunal_test_bot?start=tinder" {
 		t.Fatal(bot.messages)
 	}
 	enqueue("match:second")

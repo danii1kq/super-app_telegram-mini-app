@@ -1,9 +1,14 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { DocOrderPage } from './pages/DocOrderPage';
 import { initData, tg } from '@/shared/telegram/sdk';
 import { Skeleton } from '@/shared/ui';
 
 export default function DocRoutes() {
+  return <Routes><Route path="deadline/:number" element={<DocOrderPage />} /><Route path="*" element={<DocgenRedirect />} /></Routes>;
+}
+
+function DocgenRedirect() {
   const { pathname, search } = useLocation();
   useEffect(() => {
     const launch = new URLSearchParams({

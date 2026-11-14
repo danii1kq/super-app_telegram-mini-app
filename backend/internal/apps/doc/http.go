@@ -42,7 +42,12 @@ func (h *Handler) one(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
 		return
 	}
-	order, err := h.service.Order(r.Context(), user.ID, r.PathValue("number"))
+	initData, err := h.auth.InitDataFor(r.Context(), user.ID, auth.BearerToken(r))
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	order, err := h.service.VerifiedOrder(r.Context(), initData, r.PathValue("number"))
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

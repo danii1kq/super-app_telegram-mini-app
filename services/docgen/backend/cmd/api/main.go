@@ -11,6 +11,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -41,8 +42,20 @@ func run() error {
 	forceSeed := flag.Bool("seed", false, "import demo data when the database is empty")
 	operator := flag.String("operator", "", "operator handle for -password, e.g. @operator_almaty")
 	password := flag.String("password", "", "set/replace the operator password and exit")
+	passwordStdin := flag.Bool("password-stdin", false, "read operator password from stdin")
 	operatorName := flag.String("operator-name", "", "display name when creating a new operator")
 	flag.Parse()
+	if *passwordStdin {
+		data, err := io.ReadAll(io.LimitReader(os.Stdin, 513))
+		if err != nil {
+			return err
+		}
+		value := strings.TrimSpace(string(data))
+		if len(value) < 12 || len(value) > 256 {
+			return errors.New("operator password must contain 12 to 256 bytes")
+		}
+		*password = value
+	}
 
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 

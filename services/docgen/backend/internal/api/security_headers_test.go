@@ -52,12 +52,16 @@ func TestMiniAppCSP(t *testing.T) {
 
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	recorder := httptest.NewRecorder()
+	recorder.Header().Set("X-Frame-Options", "DENY")
 	handler.ServeHTTP(recorder, request)
 
 	csp := recorder.Header().Get("Content-Security-Policy")
+	if recorder.Header().Get("X-Frame-Options") != "" {
+		t.Fatal("Mini App is blocked in Telegram Web")
+	}
 	for _, directive := range []string{
 		"default-src 'self'",
-		"frame-ancestors 'none'",
+		"frame-ancestors 'self' https://web.telegram.org",
 		"object-src 'none'",
 		"script-src 'self' https://telegram.org",
 		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",

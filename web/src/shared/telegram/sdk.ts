@@ -29,7 +29,7 @@ export function telegramUser(): TelegramUser | undefined {
 
 /** The `startapp` parameter of a Mini App deep link. */
 export function startParam(): string {
-  return tg?.initDataUnsafe?.start_param ?? '';
+  return tg?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('srunal_start') || '';
 }
 
 export function requestBotWriteAccess(): Promise<boolean> {
