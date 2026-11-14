@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useDayEvents, useDayStatus, useWeather, type DayEvent } from '../api';
 import { addDays, eventsOnDay, sortEvents, startOfWeek } from '../calendar';
 import { useConnectDay, useDisconnectDay } from '../mutations';
 import { EventComposer } from './EventComposer';
-import { DayWeather, loadWeatherCity, WeatherPicker } from './WeatherPicker';
+import { DayWeather, loadWeatherCity } from './WeatherPicker';
 import { TimetableImporter } from './TimetableImporter';
 import { EventEditor } from './EventEditor';
 import { AppHeader, Banner, Card, EmptyState, Icon, PrimaryButton, Screen, SectionLabel, Segmented, Skeleton } from '@/shared/ui';
@@ -39,7 +40,7 @@ export function DayHomePage() {
   const [composing, setComposing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [weatherCity, setWeatherCity] = useState(loadWeatherCity);
+  const [weatherCity] = useState(loadWeatherCity);
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const linked = status.data?.linked === true;
   const events = useDayEvents(anchor.toISOString(), addDays(anchor, 7).toISOString(), ready && linked);
@@ -73,7 +74,7 @@ export function DayHomePage() {
     } />} bottomSpace>
       <div className="flex flex-col gap-3 pt-2">
         <p className="break-words text-caption text-ink-2">{t('dayDeviceTimezone')}: {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
-        {ready ? <WeatherPicker city={weatherCity} onChange={setWeatherCity} /> : null}
+        {ready && !weatherCity ? <Banner tone="info" icon="partly_cloudy_day" title={t('dayWeatherSetupPrompt')} action={<Link to="/profile#weather" className="inline-flex min-h-11 items-center font-semibold">{t('dayWeatherSetup')}</Link>} /> : null}
         {weather.isError ? <Banner tone="warning" icon="cloud_off" title={t('dayWeatherUnavailable')} action={<button type="button" onClick={() => void weather.refetch()} className="min-h-11">{t('retry')}</button>} /> : null}
         {session === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
         {ready && status.isPending ? <Skeleton className="h-28 w-full" /> : null}

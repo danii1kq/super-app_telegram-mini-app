@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useSession } from '@/app/session';
+import { loadWeatherCity, WeatherPicker } from '@/apps/day/pages/WeatherPicker';
 import { api } from '@/shared/api/client';
 import { AppHeader, Card, Hairline, Row, Screen, Segmented, SectionLabel, Switch } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
@@ -11,10 +13,17 @@ export const APP_VERSION = 'v1.0.0';
 
 /** Profile and shell settings. */
 export function ProfilePage() {
-  const { me } = useSession();
+  const { me, status } = useSession();
+  const { hash } = useLocation();
   const { lang, setLang, t } = useI18n();
   const feedback = useFeedback();
   const [theme, setTheme] = useState<ThemeMode>(me?.theme ?? 'auto');
+  const [weatherCity, setWeatherCity] = useState(loadWeatherCity);
+  const weatherSettings = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (hash === '#weather') weatherSettings.current?.scrollIntoView({ block: 'start' });
+  }, [hash, status]);
 
   const patch = async (body: Record<string, unknown>) => {
     try {
@@ -73,6 +82,11 @@ export function ProfilePage() {
           onChange={changeLang}
         />
       </Card>
+
+      {status === 'ready' ? <section id="weather" ref={weatherSettings} aria-label={t('dayWeatherChoose')} className="scroll-mt-20">
+        <SectionLabel>{t('dayWeatherChoose')}</SectionLabel>
+        <WeatherPicker city={weatherCity} onChange={setWeatherCity} />
+      </section> : null}
 
       <SectionLabel>{t('notifications')}</SectionLabel>
       <Card>
