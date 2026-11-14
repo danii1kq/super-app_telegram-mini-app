@@ -6,7 +6,10 @@ services:
       POSTGRES_USER: srunal
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Postgres 18 keeps its cluster in a subdirectory, so the mount point is
+      # /var/lib/postgresql, not /var/lib/postgresql/data. Mounting the old path
+      # makes the image refuse to start on a fresh volume.
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U srunal -d srunal"]
       interval: 5s
@@ -69,10 +72,17 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # Without a bot token the worker has nothing to deliver and would restart in
+    # a loop. `notifications` is a profile: it starts only when a token exists.
+    profiles: ["notifications"]
     restart: unless-stopped
 
   caddy:
     image: caddy:2-alpine
+    # The Caddyfile uses {$SRUNAL_DOMAIN}: without it the site block has no
+    # address and Caddy exits on start.
+    environment:
+      SRUNAL_DOMAIN: ${SRUNAL_DOMAIN:?set SRUNAL_DOMAIN}
     ports:
       - "80:80"
       - "443:443"
