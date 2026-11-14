@@ -20,6 +20,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/split"
 	"github.com/danii1kq/srunal/internal/apps/tinder"
 	"github.com/danii1kq/srunal/internal/core/auth"
+	"github.com/danii1kq/srunal/internal/core/bot"
 	"github.com/danii1kq/srunal/internal/core/social"
 	"github.com/danii1kq/srunal/internal/core/user"
 	"github.com/danii1kq/srunal/internal/integration"
@@ -123,6 +124,15 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		farmHandler.EnableStars(telegram.NewClient(cfg.BotToken), index, cfg.WebhookSecret)
 	}
 	farmHandler.Register(mux)
+
+	// The bot answers /start and opens the Mini App. It is mounted only when a
+	// token and a webhook secret exist, because the route trusts that header.
+	bot.NewHandler(
+		telegram.NewClient(cfg.BotToken),
+		cfg.WebhookSecret,
+		telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName),
+		cfg.BotUsername,
+	).Register(mux)
 
 	integration.NewHandler(
 		integration.NewService(pool, docService, dayService, notesService, authService),

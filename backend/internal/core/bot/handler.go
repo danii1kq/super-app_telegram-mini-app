@@ -1,0 +1,149 @@
+// Package bot answers the messages a person sends to the SruNal bot.
+//
+// The Mini App itself is a web app: the bot exists to open it and to say hello.
+// Everything else (debts, receipts, notifications) is delivered by the worker,
+// which has its own outbox; this handler never touches money or content.
+package bot
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/telegram"
+)
+
+// Sender is the Bot API surface the handler needs. A test double implements it.
+type Sender interface {
+	SendMessage(ctx context.Context, req telegram.SendMessageRequest) (int64, error)
+}
+
+// Handler answers Telegram updates.
+type Handler struct {
+	bot Sender
+	// secret is the value Telegram echoes in X-Telegram-Bot-Api-Secret-Token.
+	// An empty secret disables the route: without it anyone could post updates.
+	secret string
+	// appURL opens the Mini App, e.g. https://t.me/srunal_bot/srunal.
+	appURL string
+	// botName is used for the plain t.me link when appURL is empty.
+	botName string
+}
+
+func NewHandler(bot Sender, secret, appURL, botName string) *Handler {
+	return &Handler{bot: bot, secret: secret, appURL: appURL, botName: botName}
+}
+
+// Enabled reports whether the route should be mounted at all.
+func (h *Handler) Enabled() bool {
+	return h.bot != nil && h.secret != ""
+}
+
+func (h *Handler) Register(mux *http.ServeMux) {
+	if !h.Enabled() {
+		return
+	}
+	mux.HandleFunc("POST /bot/webhook", h.update)
+}
+
+// update is the subset of a Telegram update this bot understands.
+type update struct {
+	UpdateID int64 `json:"update_id"`
+	Message  *struct {
+		MessageID int64 `json:"message_id"`
+		Chat      struct {
+			ID   int64  `json:"id"`
+			Type string `json:"type"`
+		} `json:"chat"`
+		From *struct {
+			ID        int64  `json:"id"`
+			FirstName string `json:"first_name"`
+			Username  string `json:"username"`
+		} `json:"from"`
+		Text string `json:"text"`
+	} `json:"message"`
+}
+
+// update answers one update.
+//
+// Telegram retries a webhook that does not answer 2xx, so every handled case
+// returns 200 even when the reply itself failed: a repeated greeting is worse
+// than a missing one.
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Telegram-Bot-Api-Secret-Token")), []byte(h.secret)) != 1 {
+		httpapi.WriteError(w, httpapi.Unauthorized("Неверный webhook"))
+		return
+	}
+
+	var body update
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
+		httpapi.WriteError(w, httpapi.BadRequest("update", "Некорректное обновление"))
+		return
+	}
+
+	if body.Message == nil || body.Message.Chat.Type != "private" {
+		// Groups and channels are not a supported surface for this bot.
+		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+
+	text := strings.TrimSpace(body.Message.Text)
+	// A command may carry a mention: /start@srunal_bot.
+	if index := strings.IndexByte(text, '@'); index > 0 {
+		text = text[:index]
+	}
+
+	switch text {
+	case "/start", "/app", "/menu":
+		h.greet(r.Context(), body.Message.Chat.ID, body.Message.From)
+	default:
+		// Any other message gets the same door: the app is the product.
+		h.greet(r.Context(), body.Message.Chat.ID, body.Message.From)
+	}
+
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// greet sends the welcome message with the button that opens the Mini App.
+func (h *Handler) greet(ctx context.Context, chatID int64, from *struct {
+	ID        int64  `json:"id"`
+	FirstName string `json:"first_name"`
+	Username  string `json:"username"`
+}) {
+	name := "друг"
+	if from != nil && strings.TrimSpace(from.FirstName) != "" {
+		name = strings.TrimSpace(from.FirstName)
+	}
+
+	text := "Привет, " + name + "!\n\n" +
+		"SruNal это супер-приложение: лента, календарь, заметки, расходы, игры и знакомства.\n\n" +
+		"Открой приложение кнопкой ниже."
+
+	request := telegram.SendMessageRequest{ChatID: chatID, Text: text}
+
+	url := h.appURL
+	if url == "" && h.botName != "" {
+		url = telegram.MiniAppURL(h.botName, "")
+	}
+	if url != "" {
+		request.ReplyMarkup = &telegram.InlineMarkup{
+			InlineKeyboard: [][]telegram.InlineButton{{
+				{Text: "Открыть SruNal", URL: url},
+			}},
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	if _, err := h.bot.SendMessage(ctx, request); err != nil {
+		// The person sees nothing, but the update is still acknowledged: a retry
+		// would send the same greeting again.
+		slog.Warn("bot: greet failed", "err", err)
+	}
+}
