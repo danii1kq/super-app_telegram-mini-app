@@ -44,7 +44,7 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
 		return
 	}
-	player, err := h.service.snapshot(r.Context(), user.ID)
+	data, err := h.service.load(r.Context(), user.ID)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
@@ -54,11 +54,7 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	data, err := h.service.load(r.Context(), user.ID)
-	if err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
+	player := playerView(data, h.service.now())
 	worn := []Relic{}
 	for i := range relics {
 		for _, key := range data.Progress.Favorites {

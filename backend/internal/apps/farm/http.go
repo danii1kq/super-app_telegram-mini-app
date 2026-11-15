@@ -2,6 +2,7 @@ package farm
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -34,7 +35,32 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	}
 }
 
-func (h *Handler) state(w http.ResponseWriter, r *http.Request) { h.player(w, r, nil) }
+func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
+	user, _ := auth.UserFrom(r.Context())
+	var raw []byte
+	err := h.pool.QueryRow(r.Context(), `SELECT state FROM farm_players WHERE user_id=$1`, user.ID).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		h.player(w, r, nil)
+		return
+	}
+	var state State
+	if err == nil {
+		err = json.Unmarshal(raw, &state)
+	}
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	normalizeState(&state)
+	now := time.Now().UTC()
+	refreshOrders(&state, user.ID, now)
+	// Only settlement needs a write lock; discard this tentative result and reread under it.
+	if refreshCrash(&state, now) {
+		h.player(w, r, nil)
+		return
+	}
+	h.writePlayer(w, state, now, "", []string{})
+}
 
 func (h *Handler) action(w http.ResponseWriter, r *http.Request) {
 	var action Action

@@ -44,6 +44,10 @@ type raidTestView struct {
 }
 
 func auraHTTPFixture(t *testing.T) (*pgxpool.Pool, func(string, string, any, int) *httptest.ResponseRecorder) {
+	return auraHTTPFixtureWithTracer(t, nil)
+}
+
+func auraHTTPFixtureWithTracer(t *testing.T, tracer pgx.QueryTracer) (*pgxpool.Pool, func(string, string, any, int) *httptest.ResponseRecorder) {
 	t.Helper()
 	dsn := os.Getenv("SRUNAL_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -65,6 +69,7 @@ func auraHTTPFixture(t *testing.T) (*pgxpool.Pool, func(string, string, any, int
 		t.Fatal(err)
 	}
 	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	cfg.ConnConfig.Tracer = tracer
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)

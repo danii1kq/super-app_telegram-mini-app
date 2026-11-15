@@ -404,6 +404,7 @@ func TestFarmHTTPPersistenceAndConcurrentSales(t *testing.T) {
 		t.Fatal("order sale missing from weekly leaderboard")
 	}
 	exerciseCasinoHTTP(t, pool, request, readState)
+	exerciseFarmReadSnapshots(t, pool, request, readState)
 }
 
 type fakePaymentBot struct {

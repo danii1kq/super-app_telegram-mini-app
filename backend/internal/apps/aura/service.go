@@ -135,8 +135,10 @@ func (s *Service) snapshot(ctx context.Context, userID int64) (Player, error) {
 	if err != nil {
 		return Player{}, err
 	}
-	now := s.now()
+	return playerView(data, s.now()), nil
+}
 
+func playerView(data row, now time.Time) Player {
 	// An expired session is dropped here, so the client never sees a dead one.
 	if data.Session != nil && now.After(data.Session.ExpiresAt) {
 		data.Session = nil
@@ -179,7 +181,7 @@ func (s *Service) snapshot(ctx context.Context, userID int64) (Player, error) {
 	if ability, ok := abilities[data.HeroClass]; ok {
 		player.Ability = ability
 	}
-	return player, nil
+	return player
 }
 
 // bad is the shorthand for a validation error.
