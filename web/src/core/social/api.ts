@@ -13,6 +13,15 @@ export interface Post {
   comments: number;
   liked_by_me: boolean;
   views: number;
+  /** Metadata only: the bytes are fetched per card when it nears the viewport. */
+  attachment?: {
+    id: string;
+    kind: 'image' | 'gif';
+    mime: string;
+    width: number;
+    height: number;
+    size: number;
+  };
 }
 
 /** Query keys start with the app id so a feed refresh never resets other apps. */

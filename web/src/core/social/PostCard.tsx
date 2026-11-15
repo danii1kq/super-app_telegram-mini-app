@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import type { Post } from './api';
 import { useDeletePost, useToggleReaction } from './mutations';
 import { usePostView } from './usePostView';
+import { PostAttachment } from './PostAttachment';
+import { useAvatar } from './useAvatar';
+
 import { Avatar, Card, Icon } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, useT } from '@/shared/i18n';
@@ -19,6 +22,7 @@ export function PostCard({ post, detail = false, onDeleted }: { post: Post; deta
   const deletion = useDeletePost(() => { feedback(t('postDeleted')); onDeleted?.(); });
   const [confirming, setConfirming] = useState(false);
   const view = usePostView(post.id, me?.id ?? '', status === 'ready' && post.author_id !== me?.id);
+  const avatar = useAvatar(post.author_id, status === 'ready');
 
   const remove = async () => {
     if (confirming || deletion.isPending) return;
@@ -39,7 +43,7 @@ export function PostCard({ post, detail = false, onDeleted }: { post: Post; deta
         className="absolute inset-0 z-0 rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-accent" /> : null}
       <div className="flex items-center gap-2">
         <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-w-0 flex-1 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent">
-        <Avatar name={post.author_name} size={36} />
+        <Avatar photoUrl={avatar} name={post.author_name} size={36} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="break-words text-body-strong text-ink">{post.author_name}</span>
           <time dateTime={post.created_at} className="text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
@@ -52,6 +56,7 @@ export function PostCard({ post, detail = false, onDeleted }: { post: Post; deta
         </button> : null}
       </div>
       <p className="whitespace-pre-wrap break-words pt-3 text-body-lg text-ink [overflow-wrap:anywhere]">{post.body}</p>
+      {post.attachment ? <PostAttachment attachment={post.attachment} /> : null}
       <div className="-mb-1 -ml-2 flex items-center gap-2 pt-2">
         <button type="button" disabled={reaction.isPending} aria-pressed={post.liked_by_me}
           aria-label={`${post.liked_by_me ? t('unlike') : t('like')}: ${post.likes}`}
