@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/media"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 )
 
@@ -59,6 +60,20 @@ func (s *Service) AddAttachment(ctx context.Context, uploaderID, postID, comment
 	}
 	if width*height > maxGifPixels && kind == "gif" {
 		return Attachment{}, httpapi.Validation(map[string]string{"file": "Слишком большой GIF"}, "Проверьте файл")
+	}
+
+	// A still photo is downscaled and re-encoded once, here, before it is sealed:
+	// the original is never stored, and the re-encode also drops EXIF and GPS.
+	// A GIF keeps its bytes, because re-encoding would kill the animation.
+	if kind == "image" {
+		normalized, normalizeErr := media.NormalizeFeed(content)
+		if normalizeErr != nil {
+			return Attachment{}, httpapi.Validation(map[string]string{"file": "Не удалось обработать изображение"}, "Проверьте файл")
+		}
+		content = normalized.Data
+		mime = normalized.Mime
+		width = normalized.Width
+		height = normalized.Height
 	}
 
 	var id int64

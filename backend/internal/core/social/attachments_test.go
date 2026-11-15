@@ -42,8 +42,13 @@ func TestAttachmentRealFormatsAreAccepted(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", sample.mime, err)
 		}
-		if attachment.Mime != sample.mime || attachment.Kind != sample.kind {
-			t.Fatalf("got %s/%s, want %s/%s", attachment.Mime, attachment.Kind, sample.mime, sample.kind)
+		// A still photo is re-encoded to JPEG by the server; a GIF keeps its type.
+		wantMime := "image/jpeg"
+		if sample.kind == "gif" {
+			wantMime = sample.mime
+		}
+		if attachment.Mime != wantMime || attachment.Kind != sample.kind {
+			t.Fatalf("got %s/%s, want %s/%s", attachment.Mime, attachment.Kind, wantMime, sample.kind)
 		}
 		if attachment.Width != 2 || attachment.Height != 2 {
 			t.Fatalf("size %dx%d", attachment.Width, attachment.Height)
@@ -220,3 +225,103 @@ func attachmentTestService(t *testing.T) (*Service, context.Context) {
 }
 
 
+
+// TestAttachmentPhotoIsCompressed proves the server shrinks a large photo before
+// storing it: the stored bytes are smaller than the original, the long edge is
+// inside the feed budget, and the format is JPEG.
+func TestAttachmentPhotoIsCompressed(t *testing.T) {
+	s, ctx := attachmentTestService(t)
+	author := attachmentUser(t, s, ctx, "author")
+	post, err := s.CreatePost(ctx, author, NewPost{Body: "Большое фото", Audience: "public"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A 3000x2000 photo with noise: a flat colour would compress to nothing and
+	// hide whether the downscale actually happened.
+	big := image.NewRGBA(image.Rect(0, 0, 3000, 2000))
+	for y := 0; y < 2000; y += 3 {
+		for x := 0; x < 3000; x += 3 {
+			big.Set(x, y, color.RGBA{R: uint8(x % 251), G: uint8(y % 241), B: uint8((x + y) % 239), A: 255})
+		}
+	}
+	var buffer bytes.Buffer
+	if err := jpeg.Encode(&buffer, big, &jpeg.Options{Quality: 95}); err != nil {
+		t.Fatal(err)
+	}
+	original := buffer.Bytes()
+
+	attachment, err := s.AddAttachment(ctx, author, post.ID, 0, original)
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if attachment.Mime != "image/jpeg" {
+		t.Fatalf("stored mime %q", attachment.Mime)
+	}
+	if attachment.Width > 2560 || attachment.Height > 2560 {
+		t.Fatalf("long edge not bounded: %dx%d", attachment.Width, attachment.Height)
+	}
+	if attachment.Size >= int64(len(original)) {
+		t.Fatalf("stored %d bytes, original %d: not compressed", attachment.Size, len(original))
+	}
+
+	// The bytes that come back are the compressed ones, not the original.
+	_, stored, err := s.OpenAttachment(ctx, author, attachment.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stored) != int(attachment.Size) {
+		t.Fatalf("stored size %d, metadata says %d", len(stored), attachment.Size)
+	}
+	if bytes.Equal(stored, original) {
+		t.Fatal("the original was stored unchanged")
+	}
+}
+
+// TestAttachmentGifKeepsAnimation proves a GIF is stored as a GIF, not turned
+// into a still JPEG.
+func TestAttachmentGifKeepsAnimation(t *testing.T) {
+	s, ctx := attachmentTestService(t)
+	author := attachmentUser(t, s, ctx, "author")
+	post, err := s.CreatePost(ctx, author, NewPost{Body: "Гифка", Audience: "public"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Two frames, so a still re-encode would be visible.
+	first := image.NewPaletted(image.Rect(0, 0, 20, 20), color.Palette{color.Black, color.White})
+	second := image.NewPaletted(image.Rect(0, 0, 20, 20), color.Palette{color.Black, color.White})
+	for i := range second.Pix {
+		second.Pix[i] = 1
+	}
+	var buffer bytes.Buffer
+	if err := gif.EncodeAll(&buffer, &gif.GIF{
+		Image: []*image.Paletted{first, second},
+		Delay: []int{10, 10},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	original := buffer.Bytes()
+
+	attachment, err := s.AddAttachment(ctx, author, post.ID, 0, original)
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if attachment.Kind != "gif" || attachment.Mime != "image/gif" {
+		t.Fatalf("kind %q mime %q", attachment.Kind, attachment.Mime)
+	}
+	_, stored, err := s.OpenAttachment(ctx, author, attachment.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(stored, original) {
+		t.Fatal("the GIF bytes changed: the animation would be lost")
+	}
+	decoded, err := gif.DecodeAll(bytes.NewReader(stored))
+	if err != nil {
+		t.Fatalf("stored bytes are not a GIF: %v", err)
+	}
+	if len(decoded.Image) != 2 {
+		t.Fatalf("frames: %d, want 2", len(decoded.Image))
+	}
+}

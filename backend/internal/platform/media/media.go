@@ -94,6 +94,71 @@ func Normalize(raw []byte) (Result, error) {
 	}, nil
 }
 
+// Feed limits. A feed photo is looked at on a phone, so 2560 px on the long edge
+// is more than any screen shows, and quality 90 keeps it visually identical to
+// the original at a fraction of the size.
+const (
+	FeedMaxDimension = 2560
+	FeedJPEGQuality  = 90
+)
+
+// NormalizeFeed prepares a photo for the feed.
+//
+// Same order as Normalize: decode, downscale, orient, re-encode. The difference
+// is the size budget and the quality, because a feed photo is not a receipt that
+// has to stay readable at small print. An image already inside the budget is
+// still re-encoded once, at high quality, so EXIF and GPS are dropped and a
+// rotated phone photo is stored upright.
+func NormalizeFeed(raw []byte) (Result, error) {
+	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return Result{}, ErrUnsupported
+	}
+	if config.Width <= 0 || config.Height <= 0 {
+		return Result{}, ErrUnsupported
+	}
+	if int64(config.Width)*int64(config.Height) > MaxPixels {
+		return Result{}, ErrTooLarge
+	}
+
+	img, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return Result{}, ErrUnsupported
+	}
+	width, height := feedTargetSize(img.Bounds().Dx(), img.Bounds().Dy())
+	if width != img.Bounds().Dx() || height != img.Bounds().Dy() {
+		img = resize(img, width, height)
+	}
+	img = orient(img, exifOrientation(raw))
+	width, height = img.Bounds().Dx(), img.Bounds().Dy()
+
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: FeedJPEGQuality}); err != nil {
+		return Result{}, fmt.Errorf("media: encode: %w", err)
+	}
+
+	return Result{
+		Data:          out.Bytes(),
+		Mime:          "image/jpeg",
+		Width:         width,
+		Height:        height,
+		OriginalBytes: len(raw),
+		StoredBytes:   out.Len(),
+	}, nil
+}
+
+// feedTargetSize keeps the long edge within FeedMaxDimension and never enlarges.
+func feedTargetSize(width, height int) (int, int) {
+	long := width
+	if height > width {
+		long = height
+	}
+	if long <= FeedMaxDimension {
+		return width, height
+	}
+	scale := float64(FeedMaxDimension) / float64(long)
+	return int(float64(width) * scale), int(float64(height) * scale)
+}
 // targetSize keeps the long edge within MaxDimension and the short edge above
 // MinDimension.
 //
