@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { APPS } from '@/app/registry';
+import { SupportBlock } from './SupportBlock';
 import { AppHeader, Icon, Screen } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 
@@ -8,13 +9,14 @@ import { useT } from '@/shared/i18n';
  *
  * A grid of two columns, the way a launcher looks on a phone. Each card is the
  * whole tap target, so the name is never the only thing that opens the app.
+ * The support block sits under the grid and scrolls with it.
  */
 export function CataloguePage() {
   const navigate = useNavigate();
   const t = useT();
 
   return (
-    <Screen header={<AppHeader title={t('apps')} leadingIcon="apps" />}>
+    <Screen header={<AppHeader title={t('apps')} leadingIcon="apps" />} bottomSpace>
       <div className="grid grid-cols-2 gap-3 pt-2">
         {APPS.map((app) => (
           <button
@@ -31,6 +33,8 @@ export function CataloguePage() {
           </button>
         ))}
       </div>
+
+      <SupportBlock />
     </Screen>
   );
 }
