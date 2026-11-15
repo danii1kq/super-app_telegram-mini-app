@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFriends, useFriendRequests } from '@/core/social/friends';
+import { useAvatar } from '@/core/social/useAvatar';
 import { useCancelFriendRequest, useRemoveFriend, useRespondFriendRequest } from '@/core/social/friendsMutations';
 import { useSession } from '@/app/session';
 import { useT } from '@/shared/i18n';
@@ -124,12 +125,13 @@ function FriendRow({ id, name, username }: { id: string; name: string; username?
   const t = useT();
   const feedback = useFeedback();
   const remove = useRemoveFriend(id);
+  const avatar = useAvatar(id);
   const [confirming, setConfirming] = useState(false);
 
   return (
     <Card className="gap-2 p-3">
       <button type="button" onClick={() => navigate(`/people/${id}`)} className="flex min-h-11 items-center gap-3 text-left">
-        <Avatar name={name} size={44} />
+        <Avatar photoUrl={avatar} name={name} size={44} />
         <span className="min-w-0 flex-1">
           <span className="block break-words text-body-strong text-ink [overflow-wrap:anywhere]">{name}</span>
           {username ? <span className="block break-words text-caption text-ink-2">@{username}</span> : null}
@@ -169,12 +171,13 @@ function RequestRow({ id, name, username, version, incoming = false, onError }: 
   const t = useT();
   const respond = useRespondFriendRequest(id, version);
   const cancel = useCancelFriendRequest(id);
+  const avatar = useAvatar(id);
   const busy = respond.isPending || cancel.isPending;
 
   return (
     <Card className="gap-2 p-3">
       <button type="button" onClick={() => navigate(`/people/${id}`)} className="flex min-h-11 items-center gap-3 text-left">
-        <Avatar name={name} size={44} />
+        <Avatar photoUrl={avatar} name={name} size={44} />
         <span className="min-w-0 flex-1">
           <span className="block break-words text-body-strong text-ink [overflow-wrap:anywhere]">{name}</span>
           {username ? <span className="block break-words text-caption text-ink-2">@{username}</span> : null}

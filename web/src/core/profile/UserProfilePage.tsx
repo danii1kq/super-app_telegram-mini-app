@@ -2,6 +2,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuthorPosts, useUserProfile } from '@/core/social/api';
 import { useSetFollowing } from '@/core/social/mutations';
 import { useRelation, type RelationState } from '@/core/social/friends';
+import { useAvatar } from '@/core/social/useAvatar';
+
 import { useCancelFriendRequest, useRemoveFriend, useRequestFriend, useRespondFriendRequest } from '@/core/social/friendsMutations';
 import { PostCard } from '@/core/social/PostCard';
 import { useSession } from '@/app/session';
@@ -26,6 +28,7 @@ export function UserProfilePage() {  const { id = '' } = useParams();
   const respondRequest = useRespondFriendRequest(id, relation.data?.version ?? 0);
   const removeFriend = useRemoveFriend(id);
   const person = profile.data;
+  const avatar = useAvatar(id, status === 'ready');
   const friendship = relation.data?.state ?? 'none';
   const friendBusy = requestFriend.isPending || cancelRequest.isPending || respondRequest.isPending || removeFriend.isPending;
   const friendFailed = () => feedback(t('saveFailed'), 'error');
@@ -37,7 +40,7 @@ export function UserProfilePage() {  const { id = '' } = useParams();
       {profile.isError ? <Banner tone="danger" icon="error" title={t('profileUnavailable')} action={<button type="button" onClick={() => void profile.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
       {person && !profile.isError && status === 'ready' ? <>
         <Card className="gap-4 p-4">
-          <div className="flex items-center gap-3"><Avatar name={person.public_name} size={64} /><div className="min-w-0 flex-1">
+          <div className="flex items-center gap-3"><Avatar photoUrl={avatar} name={person.public_name} size={64} /><div className="min-w-0 flex-1">
             <h2 className="break-words text-headline-md text-ink [overflow-wrap:anywhere]">{person.public_name}</h2>
             {person.username ? <p className="break-words text-body-secondary text-ink-2">@{person.username}</p> : null}
             <p className="pt-1 text-caption text-ink-2">{t('profileJoined')} {formatDayMonth(person.joined_at, lang)} {new Date(person.joined_at).getFullYear()}</p>

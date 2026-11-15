@@ -4,20 +4,32 @@ package user
 import (
 	"context"
 	"net/http"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
+	"github.com/danii1kq/srunal/internal/platform/secure"
 )
 
 type Service struct {
 	pool *postgres.Pool
+	// content seals the cached avatar bytes; identity opens the Telegram id.
+	content  *secure.Cipher
+	identity *secure.Cipher
+	photos   PhotoSource
 }
 
 func NewService(pool *postgres.Pool) *Service {
 	return &Service{pool: pool}
+}
+
+// SetCiphers gives the service the keys the avatar cache needs.
+func (s *Service) SetCiphers(content, identity *secure.Cipher) {
+	s.content = content
+	s.identity = identity
 }
 
 type Profile struct {
@@ -97,6 +109,34 @@ func NewHandler(service *Service, authService *auth.Service) *Handler {
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/me", h.auth.Middleware(http.HandlerFunc(h.getMe)))
 	mux.Handle("PATCH /api/v1/me/settings", h.auth.Middleware(http.HandlerFunc(h.patchSettings)))
+	mux.Handle("GET /api/v1/people/{id}/avatar", h.auth.Middleware(http.HandlerFunc(h.avatar)))
+}
+
+// avatar serves the cached Telegram photo of an account.
+//
+// The bytes come from the server's cache, never from a client-supplied URL: a
+// Bot API link carries the token, so it must not reach a browser.
+func (h *Handler) avatar(w http.ResponseWriter, r *http.Request) {
+	viewer, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	userID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
+		return
+	}
+	content, mime, err := h.service.Avatar(r.Context(), viewer.ID, userID)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("Cache-Control", "private, max-age=21600")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(content)
 }
 
 func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {

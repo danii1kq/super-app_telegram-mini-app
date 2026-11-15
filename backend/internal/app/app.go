@@ -91,7 +91,10 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		// Local development only: lets the Mini App be opened in a browser.
 		auth.NewDevHandler(authService).Register(mux)
 	}
-	user.NewHandler(user.NewService(pool), authService).Register(mux)
+	userService := user.NewService(pool)
+	userService.SetCiphers(content, identity)
+	userService.SetPhotoSource(telegram.NewClient(cfg.BotToken))
+	user.NewHandler(userService, authService).Register(mux)
 	socialService := social.NewService(pool, content)
 	socialService.SetDelivery(delivery)
 	social.NewHandler(socialService, authService).Register(mux)
