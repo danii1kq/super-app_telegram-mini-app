@@ -25,6 +25,8 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:8080',
       '/bot': 'http://localhost:8080',
+      // Docgen is a separate service; in production Caddy routes this path.
+      '/docgen': 'http://localhost:8081',
     },
   },
   build: {
