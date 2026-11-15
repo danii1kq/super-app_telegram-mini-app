@@ -158,15 +158,25 @@ export function WorkCreatePage() {
             className="min-h-11 w-full rounded-xl bg-neutral-soft/60 px-3 text-body text-ink outline-none placeholder:text-ink-2 disabled:opacity-50"
           />
 
-          <label className="pt-1 text-caption text-ink-2" htmlFor="work-files">{t('workFiles')}</label>
-          <input
-            id="work-files"
-            type="file"
-            multiple
-            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.zip,.dwg,.dxf"
-            onChange={(event) => pickFiles(event.target.files)}
-            className="text-caption text-ink-2"
-          />
+          <label className="pt-1 text-caption text-ink-2">{t('workFiles')}</label>
+          {/* A visible drop zone instead of a bare file input: the browser default
+              reads as a line of grey text, so nobody knows a file can be attached. */}
+          <label
+            htmlFor="work-files"
+            className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed border-accent/50 bg-accent-soft/40 px-3 py-4 text-center"
+          >
+            <Icon name="upload_file" size={26} className="text-accent" />
+            <span className="text-body-secondary-strong text-accent">{t('workFilesPick')}</span>
+            <span className="text-caption text-ink-2">{t('workFilesHint')}</span>
+            <input
+              id="work-files"
+              type="file"
+              multiple
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.zip,.dwg,.dxf"
+              onChange={(event) => pickFiles(event.target.files)}
+              className="sr-only"
+            />
+          </label>
           {files.length > 0 ? (
             <div className="flex flex-col gap-1">
               {files.map((file, index) => (
@@ -180,7 +190,6 @@ export function WorkCreatePage() {
               ))}
             </div>
           ) : null}
-          <p className="text-caption text-ink-2">{t('workFilesHint')}</p>
         </Card>
 
         {fits && kind === 'help' ? <DocgenOffer product="other" topic={title || t('workDocgenTopicFallback')} /> : null}
