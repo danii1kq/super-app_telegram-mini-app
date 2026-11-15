@@ -17,7 +17,7 @@ export function CataloguePage() {
 
   return (
     <Screen header={<AppHeader title={t('apps')} leadingIcon="apps" />}>
-      <div className="grid grid-cols-2 gap-3 pt-2">
+      <div className="grid grid-cols-2 gap-3 pt-2 md:grid-cols-3 xl:grid-cols-6">
         {APPS.map((app) => (
           <button
             key={app.id}

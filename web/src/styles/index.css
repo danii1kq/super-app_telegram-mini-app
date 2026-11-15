@@ -309,6 +309,11 @@
     }
   }
 
+  /* The pull-to-refresh ring spins while the refresh is in flight. */
+  @keyframes pull-spin {
+    to { transform: rotate(270deg); }
+  }
+
   .fade-in {
     animation: fade-in 0.18s ease-out;
   }

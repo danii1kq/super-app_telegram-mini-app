@@ -84,7 +84,7 @@ export function AppHeader({
     <header className="fixed inset-x-0 top-0 z-50 bg-page/90 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl">
       <BackButton onClick={back} />
       <div
-        className="mx-auto flex h-14 w-full max-w-[480px] items-center justify-between px-4"
+        className="mx-auto flex h-14 w-full max-w-[480px] items-center justify-between px-4 md:max-w-[900px] xl:max-w-[1100px]"
         style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -128,7 +128,7 @@ export function Screen({
     <>
       {header}
       <main
-        className="mx-auto flex w-full max-w-[480px] flex-1 flex-col bg-page px-4"
+        className="mx-auto flex w-full max-w-[480px] flex-1 flex-col bg-page px-4 md:max-w-[900px] xl:max-w-[1100px]"
         style={{ paddingTop: 'calc(3.5rem + var(--safe-top))' }}
       >
         <div className="flex w-full flex-col" style={{ paddingBottom: bottom }}>{children}</div>

@@ -24,7 +24,7 @@ export function FeedPage() {
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
-      <div className="flex flex-col gap-3 pt-2">
+      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-2">
         {feed.isLoading ? <><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></> : null}
         {feed.isError && !feed.isFetchNextPageError ? (
           <Banner tone="danger" icon="error" title={t('error')} action={

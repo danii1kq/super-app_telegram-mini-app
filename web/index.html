@@ -8,7 +8,68 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Before React mounts: the mark with a soft breath, never grey blocks. -->
+      <div class="boot" role="status" aria-label="SruNal">
+        <div class="boot-mark">S</div>
+        <div class="boot-bar"><span></span></div>
+      </div>
+    </div>
+    <style>
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: #efeff4;
+      }
+      @media (prefers-color-scheme: dark) {
+        .boot { background: #0e1621; }
+        .boot-mark { background: #1c2e40; color: #6ab3f3; }
+        .boot-bar { background: #1c2e40; }
+        .boot-bar span { background: #6ab3f3; }
+      }
+      .boot-mark {
+        width: 64px;
+        height: 64px;
+        border-radius: 20px;
+        background: #e8f1fb;
+        color: #2481cc;
+        font: 600 30px/64px 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+        animation: boot-breathe 1.6s ease-in-out infinite;
+      }
+      .boot-bar {
+        width: 96px;
+        height: 3px;
+        border-radius: 2px;
+        background: #e8f1fb;
+        overflow: hidden;
+      }
+      .boot-bar span {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 2px;
+        background: #2481cc;
+        animation: boot-slide 1.2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+      }
+      @keyframes boot-breathe {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(0.94); opacity: 0.85; }
+      }
+      @keyframes boot-slide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(250%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-mark, .boot-bar span { animation: none; }
+        .boot-bar span { width: 100%; }
+      }
+    </style>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
