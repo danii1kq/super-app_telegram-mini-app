@@ -261,19 +261,51 @@
     background: var(--app-line);
   }
 
+  /**
+   * Loading placeholder.
+   *
+   * Opacity never changes: a pulsing block reads as a flash on a phone. Instead
+   * a soft light band travels across the surface once every 1.8 s, which reads
+   * as work in progress without touching the brightness of the text around it.
+   * The block keeps the shape of what is coming, so the layout does not jump
+   * when the real content arrives.
+   */
   .skeleton {
-    background: color-mix(in srgb, var(--app-ink) 8%, transparent);
+    position: relative;
+    overflow: hidden;
     border-radius: 8px;
-    animation: skeleton-pulse 1.4s ease-in-out infinite;
+    background: color-mix(in srgb, var(--app-ink) 8%, transparent);
   }
 
-  @keyframes skeleton-pulse {
-    0%,
-    100% {
-      opacity: 1;
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 20%,
+      color-mix(in srgb, var(--app-ink) 7%, transparent) 50%,
+      transparent 80%
+    );
+    transform: translateX(-100%);
+    animation: skeleton-sweep 1.8s ease-in-out infinite;
+  }
+
+  @keyframes skeleton-sweep {
+    from {
+      transform: translateX(-100%);
     }
-    50% {
-      opacity: 0.55;
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  /* A person who asked for less motion gets a still placeholder. */
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton::after {
+      animation: none;
+      transform: none;
+      background: color-mix(in srgb, var(--app-ink) 4%, transparent);
     }
   }
 

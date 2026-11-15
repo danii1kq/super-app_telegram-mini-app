@@ -264,20 +264,47 @@
     background: var(--app-line);
   }
 
-  /* Skeleton shimmer. */
+  /**
+   * Loading placeholder.
+   *
+   * The same rule as the SruNal shell: constant opacity, one soft light band
+   * every 1.8 s, and a still block when the person asked for less motion.
+   */
   .skeleton {
-    background: color-mix(in srgb, var(--app-ink) 8%, transparent);
+    position: relative;
+    overflow: hidden;
     border-radius: 8px;
-    animation: skeleton-pulse 1.4s ease-in-out infinite;
+    background: color-mix(in srgb, var(--app-ink) 8%, transparent);
   }
 
-  @keyframes skeleton-pulse {
-    0%,
-    100% {
-      opacity: 1;
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 20%,
+      color-mix(in srgb, var(--app-ink) 7%, transparent) 50%,
+      transparent 80%
+    );
+    transform: translateX(-100%);
+    animation: skeleton-sweep 1.8s ease-in-out infinite;
+  }
+
+  @keyframes skeleton-sweep {
+    from {
+      transform: translateX(-100%);
     }
-    50% {
-      opacity: 0.55;
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton::after {
+      animation: none;
+      transform: none;
+      background: color-mix(in srgb, var(--app-ink) 4%, transparent);
     }
   }
 
