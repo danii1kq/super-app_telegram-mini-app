@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSplitGroups } from '../api';
 import { useCreateGroup } from '../mutations';
-import { usePeople } from '@/core/social/api';
+import { MemberPicker } from '../MemberPicker';
 import {
   AppHeader,
   Banner,
@@ -31,7 +31,6 @@ export function SplitHomePage() {
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState('');
   const [members, setMembers] = useState<string[]>([]);
-  const people = usePeople(composing);
 
   const toggleMember = (id: string) => {
     setMembers((current) =>
@@ -70,27 +69,8 @@ export function SplitHomePage() {
           />
 
           <div className="pt-3 text-caption text-ink-2">{t('addMembers')}</div>
-          {people.data && people.data.length === 0 ? (
-            <div className="py-2 text-caption text-ink-2">{t('peopleEmpty')}</div>
-          ) : null}
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {people.data?.map((person) => {
-              const picked = members.includes(person.id);
-              return (
-                <button
-                  key={person.id}
-                  type="button"
-                  onClick={() => toggleMember(person.id)}
-                  className={
-                    picked
-                      ? 'h-8 rounded-full bg-accent-soft px-3 text-caption font-semibold text-accent'
-                      : 'h-8 rounded-full bg-neutral-soft px-3 text-caption text-ink-2'
-                  }
-                >
-                  {person.public_name}
-                </button>
-              );
-            })}
+          <div className="pt-1">
+            <MemberPicker selected={members} onToggle={toggleMember} />
           </div>
 
           <div className="flex items-center justify-between pt-3">
