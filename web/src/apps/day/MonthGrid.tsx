@@ -1,0 +1,172 @@
+import { useMemo, useRef } from 'react';
+import { addDays, localDayKey, startOfWeek } from './calendar';
+import { Icon } from '@/shared/ui';
+import { useI18n, useT } from '@/shared/i18n';
+import { localeOf } from '@/shared/i18n/date';
+
+/** How many dots a day can show before they collapse into one. */
+const MAX_DOTS = 3;
+
+export interface MonthGridProps {
+  /** Any date inside the month being shown. */
+  month: Date;
+  /** The day the list below the grid belongs to. */
+  selected: Date;
+  /** Local day keys with at least one event, and how many. */
+  counts: Map<string, number>;
+  onSelectDay: (date: Date) => void;
+  onMonthChange: (month: Date) => void;
+}
+
+/**
+ * The month grid.
+ *
+ * Seven columns starting on Monday, up to six rows, fixed cell height so the
+ * layout never jumps when the month changes. Today is a thin ring, the selected
+ * day is a filled circle, and a day with events carries up to three dots.
+ *
+ * A horizontal swipe changes the month. The gesture only starts once the finger
+ * has moved further sideways than down, so a vertical scroll of the page is
+ * never stolen.
+ */
+export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange }: MonthGridProps) {
+  const t = useT();
+  const { lang } = useI18n();
+  const touch = useRef<{ x: number; y: number; decided: boolean; horizontal: boolean } | null>(null);
+
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const gridStart = startOfWeek(first);
+  const todayKey = localDayKey(new Date());
+  const selectedKey = localDayKey(selected);
+
+  // Six rows always: a month that needs five keeps the same height as one that
+  // needs six, so switching months does not move the list under the finger.
+  const cells = useMemo(
+    () => Array.from({ length: 42 }, (_, index) => addDays(gridStart, index)),
+    [gridStart.getTime()],
+  );
+
+  const weekdayLabels = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'short' });
+    // A fixed week starting Monday, so the header never depends on today.
+    return Array.from({ length: 7 }, (_, index) => formatter.format(addDays(gridStart, index)));
+  }, [lang, gridStart.getTime()]);
+
+  const monthLabel = useMemo(
+    () => new Intl.DateTimeFormat(localeOf(lang), { month: 'long', year: 'numeric' }).format(month).replace(/\s*г\.?$/i, ''),
+    [lang, month.getTime()],
+  );
+
+  const shift = (delta: number) => onMonthChange(new Date(month.getFullYear(), month.getMonth() + delta, 1));
+
+  const onTouchStart = (event: React.TouchEvent) => {
+    const point = event.touches[0];
+    if (!point) return;
+    touch.current = { x: point.clientX, y: point.clientY, decided: false, horizontal: false };
+  };
+
+  const onTouchMove = (event: React.TouchEvent) => {
+    const start = touch.current;
+    if (!start || start.decided) return;
+    const point = event.touches[0];
+    if (!point) return;
+    const dx = point.clientX - start.x;
+    const dy = point.clientY - start.y;
+    // Decide once: sideways means a month change, anything else is a page scroll.
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+    start.decided = true;
+    start.horizontal = Math.abs(dx) > Math.abs(dy) * 1.5;
+  };
+
+  const onTouchEnd = (event: React.TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start?.horizontal) return;
+    const point = event.changedTouches[0];
+    if (!point) return;
+    const dx = point.clientX - start.x;
+    if (Math.abs(dx) < 48) return;
+    shift(dx < 0 ? 1 : -1);
+  };
+
+  return (
+    <div
+      className="rounded-[18px] bg-surface p-3"
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+    >
+      <div className="flex items-center justify-between gap-2 pb-2">
+        <button
+          type="button"
+          onClick={() => shift(-1)}
+          aria-label={t('dayPrevMonth')}
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-2 active:bg-neutral-soft"
+        >
+          <Icon name="chevron_left" size={22} />
+        </button>
+        <span className="min-w-0 flex-1 truncate text-center text-body-strong capitalize text-ink">{monthLabel}</span>
+        <button
+          type="button"
+          onClick={() => shift(1)}
+          aria-label={t('dayNextMonth')}
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-2 active:bg-neutral-soft"
+        >
+          <Icon name="chevron_right" size={22} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-0.5">
+        {weekdayLabels.map((label, index) => (
+          <span key={`${label}-${index}`} className="pb-1 text-center text-caption font-semibold uppercase text-ink-2">
+            {label}
+          </span>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7 gap-0.5">
+        {cells.map((date) => {
+          const key = localDayKey(date);
+          const outside = date.getMonth() !== month.getMonth();
+          const isToday = key === todayKey;
+          const isSelected = key === selectedKey;
+          const count = counts.get(key) ?? 0;
+          const dots = Math.min(count, MAX_DOTS);
+
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onSelectDay(date)}
+              aria-pressed={isSelected}
+              aria-label={new Intl.DateTimeFormat(localeOf(lang), { day: 'numeric', month: 'long' }).format(date)}
+              className="flex h-11 flex-col items-center justify-center gap-0.5"
+            >
+              <span
+                className={[
+                  'flex size-9 items-center justify-center rounded-full text-body-secondary tabular-nums',
+                  isSelected
+                    ? 'bg-accent font-semibold text-btn-text'
+                    : outside
+                      ? 'text-ink-2/50'
+                      : 'text-ink',
+                  !isSelected && isToday ? 'ring-1 ring-accent' : '',
+                ].join(' ')}
+              >
+                {date.getDate()}
+              </span>
+              <span className="flex h-1 items-center gap-0.5" aria-hidden="true">
+                {Array.from({ length: dots }, (_, index) => (
+                  <span
+                    key={index}
+                    className={`size-1 rounded-full ${isSelected ? 'bg-accent' : 'bg-ink-2/60'}`}
+                  />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

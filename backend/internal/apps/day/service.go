@@ -56,8 +56,11 @@ func (s *Service) Week(ctx context.Context, userID int64, initData string, from 
 }
 
 func (s *Service) Window(ctx context.Context, userID int64, initData string, from, to time.Time) ([]Event, error) {
-	if !to.After(from) || to.Sub(from) > 8*24*time.Hour {
-		return nil, httpapi.BadRequest("invalid_range", "Выберите период до восьми дней")
+	// The month grid asks for a window that covers the visible cells plus the
+	// neighbouring months, so the limit is two months rather than one week. It
+	// stays bounded: an unbounded range would let one request read every event.
+	if !to.After(from) || to.Sub(from) > 62*24*time.Hour {
+		return nil, httpapi.BadRequest("invalid_range", "Выберите период до двух месяцев")
 	}
 	if s.Builtin() {
 		return s.nativeWindow(ctx, userID, from, to)
