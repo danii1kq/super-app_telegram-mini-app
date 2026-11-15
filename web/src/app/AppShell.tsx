@@ -7,7 +7,7 @@ const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
   { to: '/feed', label: 'feed', icon: 'dynamic_feed' },
   { to: '/calendar', label: 'calendar', icon: 'calendar_month' },
   { to: '/apps', label: 'apps', icon: 'apps' },
-  { to: '/profile', label: 'profile', icon: 'person' },
+  { to: '/profile', label: 'settings', icon: 'settings' },
 ];
 
 /**

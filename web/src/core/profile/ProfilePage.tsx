@@ -6,7 +6,8 @@ import { api } from '@/shared/api/client';
 import { AppHeader, Card, Hairline, Row, Screen, Segmented, SectionLabel, Switch } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, type Lang } from '@/shared/i18n';
-import { saveThemeMode, applyThemeMode, type ThemeMode } from '@/app/theme';
+import { saveThemeMode, applyThemeMode, loadThemeMode, type ThemeMode } from '@/app/theme';
+import { deviceStorage, openTelegramLink } from '@/shared/telegram/sdk';
 
 /** The build the user is running. Shown in the profile, not hidden in a menu. */
 export const APP_VERSION = `v${__APP_VERSION__}`;
@@ -18,13 +19,23 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const { lang, setLang, t } = useI18n();
   const feedback = useFeedback();
-  const [theme, setTheme] = useState<ThemeMode>(me?.theme ?? 'auto');
+  const [theme, setTheme] = useState<ThemeMode>(loadThemeMode);
   const [weatherCity, setWeatherCity] = useState(loadWeatherCity);
   const weatherSettings = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (hash === '#weather') weatherSettings.current?.scrollIntoView({ block: 'start' });
   }, [hash, status]);
+
+  // A theme chosen on another device still has to reach this one, but only when
+  // this device has no choice of its own.
+  useEffect(() => {
+    if (!me?.theme) return;
+    if (deviceStorage.get('srunal.theme')) return;
+    setTheme(me.theme);
+    saveThemeMode(me.theme);
+    applyThemeMode(me.theme);
+  }, [me?.theme]);
 
   const patch = async (body: Record<string, unknown>) => {
     try {
@@ -48,13 +59,14 @@ export function ProfilePage() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('profile')} leadingIcon="person" />}>
+    <Screen header={<AppHeader title={t('settings')} leadingIcon="settings" />}>
       <SectionLabel>{t('account')}</SectionLabel>
       <Card>
         <Row
           icon="person"
           title={me?.public_name ?? t('guest')}
           subtitle={me?.username ? `@${me.username}` : t('telegramNotLinked')}
+          onClick={me?.id ? () => navigate(`/people/${me.id}`) : undefined}
         />
         {status === 'ready' ? (
           <>
@@ -127,6 +139,15 @@ export function ProfilePage() {
       </Card>
 
       <div className="px-1 pt-4 text-caption text-ink-2">{t('profileNote')}</div>
+
+      <button
+        type="button"
+        onClick={() => openTelegramLink('https://t.me/meownuarka')}
+        className="mt-3 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[14px] bg-surface px-4 text-caption text-ink-2"
+      >
+        {t('supportContact')}
+        <span className="font-semibold text-accent">@meownuarka</span>
+      </button>
     </Screen>
   );
 }

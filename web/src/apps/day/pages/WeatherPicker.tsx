@@ -50,7 +50,7 @@ export function WeatherPicker({ city, onChange }: { city: WeatherCity | null; on
   </Card>;
 }
 
-function weatherIcon(code: number): string {
+export function weatherIcon(code: number): string {
   if (code === 0) return 'sunny';
   if (code <= 3) return 'partly_cloudy_day';
   if (code <= 48) return 'foggy';
@@ -63,6 +63,6 @@ export function DayWeather({ date, days, loading }: { date: Date; days: WeatherD
   const t = useT();
   const weather = days?.find((item) => item.date === localDayKey(date));
   return <div className="mb-2 flex min-h-6 items-center gap-2 px-1 text-caption text-ink-2">
-    {weather ? <><Icon name={weatherIcon(weather.code)} size={20} className="text-accent" /><span aria-label={t('dayWeatherTemperature')}>{Math.round(weather.min)}° / {Math.round(weather.max)}°C</span></> : <span>{t(loading ? 'loading' : 'dayWeatherOutside')}</span>}
+    {weather ? <><span className="flex size-5 shrink-0 items-center justify-center"><Icon name={weatherIcon(weather.code)} size={20} className="block text-accent" /></span><span aria-label={t('dayWeatherTemperature')}>{Math.round(weather.min)}° / {Math.round(weather.max)}°C</span></> : <span>{t(loading ? 'loading' : 'dayWeatherOutside')}</span>}
   </div>;
 }

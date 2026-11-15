@@ -1,6 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuthorPosts, useUserProfile } from '@/core/social/api';
-import { useSetFollowing } from '@/core/social/mutations';
 import { useRelation, type RelationState } from '@/core/social/friends';
 import { useAvatar } from '@/core/social/useAvatar';
 
@@ -21,7 +20,6 @@ export function UserProfilePage() {  const { id = '' } = useParams();
   const feedback = useFeedback();
   const profile = useUserProfile(id, status === 'ready');
   const posts = useAuthorPosts(id, status === 'ready' && Boolean(profile.data) && !profile.isError);
-  const follow = useSetFollowing(id);
   const relation = useRelation(id, status === 'ready');
   const requestFriend = useRequestFriend(id);
   const cancelRequest = useCancelFriendRequest(id);
@@ -45,9 +43,7 @@ export function UserProfilePage() {  const { id = '' } = useParams();
             {person.username ? <p className="break-words text-body-secondary text-ink-2">@{person.username}</p> : null}
             <p className="pt-1 text-caption text-ink-2">{t('profileJoined')} {formatDayMonth(person.joined_at, lang)} {new Date(person.joined_at).getFullYear()}</p>
           </div></div>
-          <div className="grid grid-cols-3 gap-2 text-center">{[
-            [person.posts_count, t('profilePosts')], [person.followers, t('profileFollowers')], [person.following_count, t('profileFollowing')],
-          ].map(([count, label]) => <div key={label} className="min-w-0"><span className="block text-headline-md tabular-nums text-ink">{count}</span><span className="break-words text-caption text-ink-2">{label}</span></div>)}</div>
+          <div className="text-center"><span className="block text-headline-md tabular-nums text-ink">{person.posts_count}</span><span className="break-words text-caption text-ink-2">{t('profilePosts')}</span></div>
           <div className="rounded-xl bg-neutral-soft/60 p-3">
             <p className="flex items-center gap-2 text-body-strong text-ink"><Icon name={person.is_friend ? 'group' : 'person'} size={20} />{t(person.is_me ? 'profileOwn' : person.is_friend ? 'profileFriends' : person.following ? 'profileYouFollow' : person.follows_you ? 'profileFollowsYou' : 'profileNotFriends')}</p>
             {!person.is_me ? <p className="pt-1 text-caption text-ink-2">{t('profileMutualHint')}</p> : null}
@@ -62,7 +58,6 @@ export function UserProfilePage() {  const { id = '' } = useParams();
               onDecline={() => respondRequest.mutate(false, { onError: friendFailed })}
               onRemove={() => removeFriend.mutate(undefined, { onError: friendFailed })}
             />
-            <PrimaryButton full progress={follow.isPending} onClick={() => follow.mutate(!person.following, { onError: () => feedback(t('saveFailed'), 'error') })}>{t(person.following ? 'unfollow' : 'follow')}</PrimaryButton>
             <button type="button" disabled={!person.telegram_url} onClick={() => { if (person.telegram_url) openTelegramLink(person.telegram_url); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent-soft px-3 text-body-strong text-accent disabled:opacity-50"><Icon name="send" size={20} />{t('profileTelegram')}</button>
             {!person.telegram_url ? <p className="text-caption text-ink-2">{t('profileTelegramUnavailable')}</p> : null}
           </> : null}

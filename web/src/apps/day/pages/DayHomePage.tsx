@@ -97,8 +97,6 @@ export function DayHomePage() {
     [events.data, selected],
   );
 
-  const busy = status.isFetching || events.isFetching || connect.isPending || disconnect.isPending;
-
   const refresh = () => {
     void status.refetch();
     if (linked) void events.refetch();
@@ -173,10 +171,7 @@ export function DayHomePage() {
           leadingIcon="calendar_month"
           trailing={
             <>
-              {weatherCity ? <DayWeather date={selected} days={weather.data} loading={weather.isLoading} /> : null}
-              <button type="button" onClick={refresh} disabled={!ready || busy} aria-label={t('refresh')} className="flex size-11 items-center justify-center text-accent disabled:opacity-50">
-                <Icon name="refresh" size={22} />
-              </button>
+              {weatherCity ? <Link to="/calendar/weather" aria-label={t('dayWeatherDetails')}><DayWeather date={selected} days={weather.data} loading={weather.isLoading} /></Link> : null}
             </>
           }
         />
@@ -260,7 +255,7 @@ export function DayHomePage() {
               icon="event_available"
               title={t(!linked ? 'dayConnectToSee' : 'dayNoEvents')}
               text={linked ? t('dayNoEventsText') : undefined}
-              action={linked ? <PrimaryButton onClick={() => setComposing(true)}>{t('dayCreate')}</PrimaryButton> : undefined}
+              action={undefined}
             />
           )
         ) : null}

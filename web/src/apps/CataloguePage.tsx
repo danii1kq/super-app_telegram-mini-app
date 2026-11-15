@@ -25,8 +25,8 @@ export function CataloguePage() {
             onClick={() => navigate(app.path)}
             className="flex flex-col items-start gap-2 rounded-[18px] bg-surface p-4 text-left transition active:scale-[0.98]"
           >
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-              <Icon name={app.icon} size={26} />
+            <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-accent-soft text-accent">
+              <Icon name={app.icon} size={26} className="leading-none" />
             </span>
             <span className="text-body-strong text-ink">{app.title}</span>
             <span className="text-caption text-ink-2">{t(app.tagline)}</span>

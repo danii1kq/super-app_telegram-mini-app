@@ -21,12 +21,7 @@ export function FeedPage() {
   const feed = useFeed(ready);
 
   return (
-    <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" trailing={
-      <button type="button" onClick={() => void feed.refetch()} disabled={!ready || feed.isFetching}
-        aria-label={t('refresh')} className="flex size-11 items-center justify-center text-accent disabled:opacity-40">
-        <Icon name="refresh" size={22} />
-      </button>
-    } />} bottomSpace>
+    <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
       <div className="flex flex-col gap-3 pt-2">

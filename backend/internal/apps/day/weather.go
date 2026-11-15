@@ -31,6 +31,15 @@ type WeatherDay struct {
 	Max  float64 `json:"max"`
 }
 
+// WeatherHour is one hour of the hourly forecast: the screen behind the weather
+// block needs a time, a code and a temperature, nothing else.
+type WeatherHour struct {
+	Time string  `json:"time"`
+	Code int     `json:"code"`
+	Temp float64 `json:"temp"`
+	Rain int     `json:"rain"`
+}
+
 type weatherCacheEntry struct {
 	raw   []byte
 	until time.Time
@@ -187,6 +196,83 @@ func (c *WeatherClient) Forecast(ctx context.Context, latitude, longitude float6
 func (h *Handler) registerWeather(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/day/weather/cities", h.auth.Middleware(http.HandlerFunc(h.weatherCities)))
 	mux.Handle("GET /api/v1/day/weather", h.auth.Middleware(http.HandlerFunc(h.weatherForecast)))
+	mux.Handle("GET /api/v1/day/weather/hourly", h.auth.Middleware(http.HandlerFunc(h.weatherHourly)))
+}
+
+// weatherHourly serves the next 24 hours for the same place the daily block uses.
+func (h *Handler) weatherHourly(w http.ResponseWriter, r *http.Request) {
+	latitude, latErr := strconv.ParseFloat(r.URL.Query().Get("latitude"), 64)
+	longitude, lonErr := strconv.ParseFloat(r.URL.Query().Get("longitude"), 64)
+	if latErr != nil || lonErr != nil {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_location", "Выберите город"))
+		return
+	}
+	hours, err := h.weather.Hourly(r.Context(), latitude, longitude, r.URL.Query().Get("timezone"))
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"hours": hours})
+}
+
+// Hourly returns the next 24 hours. The window starts at the current hour of the
+// requested zone, so the first row is always "now" and not a past midnight.
+func (c *WeatherClient) Hourly(ctx context.Context, latitude, longitude float64, zone string) ([]WeatherHour, error) {
+	if !validCoordinates(latitude, longitude) || zone == "" || zone == "Local" || len(zone) > 80 {
+		return nil, httpapi.BadRequest("invalid_location", "Выберите город и корректный часовой пояс")
+	}
+	location, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil, httpapi.BadRequest("invalid_location", "Неизвестный часовой пояс")
+	}
+	var result struct {
+		Hourly struct {
+			Time []string   `json:"time"`
+			Code []*int     `json:"weather_code"`
+			Temp []*float64 `json:"temperature_2m"`
+			Rain []*float64 `json:"precipitation_probability"`
+		} `json:"hourly"`
+	}
+	query := url.Values{
+		"latitude":  {strconv.FormatFloat(math.Round(latitude*100)/100, 'f', 2, 64)},
+		"longitude": {strconv.FormatFloat(math.Round(longitude*100)/100, 'f', 2, 64)},
+		"timezone":  {zone},
+		"hourly":    {"weather_code,temperature_2m,precipitation_probability"},
+		"forecast_hours": {"24"},
+	}
+	if err := c.get(ctx, c.forecastURL, query, &result); err != nil {
+		return nil, err
+	}
+	hourly := result.Hourly
+	if len(hourly.Time) == 0 || len(hourly.Time) > 48 || len(hourly.Code) != len(hourly.Time) || len(hourly.Temp) != len(hourly.Time) {
+		return nil, weatherError()
+	}
+	now := time.Now().In(location).Truncate(time.Hour)
+	hours := make([]WeatherHour, 0, len(hourly.Time))
+	for index, raw := range hourly.Time {
+		stamp, err := time.ParseInLocation("2006-01-02T15:04", raw, location)
+		if err != nil {
+			return nil, weatherError()
+		}
+		if stamp.Before(now) || hourly.Code[index] == nil || hourly.Temp[index] == nil {
+			continue
+		}
+		if *hourly.Code[index] < 0 || *hourly.Code[index] > 99 {
+			return nil, weatherError()
+		}
+		rain := 0
+		if hourly.Rain[index] != nil && *hourly.Rain[index] > 0 {
+			rain = int(math.Round(*hourly.Rain[index]))
+		}
+		hours = append(hours, WeatherHour{Time: stamp.Format(time.RFC3339), Code: *hourly.Code[index], Temp: *hourly.Temp[index], Rain: rain})
+		if len(hours) == 24 {
+			break
+		}
+	}
+	if len(hours) == 0 {
+		return nil, weatherError()
+	}
+	return hours, nil
 }
 
 func (h *Handler) weatherCities(w http.ResponseWriter, r *http.Request) {

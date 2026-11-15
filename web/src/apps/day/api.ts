@@ -49,6 +49,7 @@ export function useDayEvent(id: string) {
 
 export interface WeatherCity { id: number; name: string; region: string; country: string; latitude: number; longitude: number }
 export interface WeatherDay { date: string; code: number; min: number; max: number }
+export interface WeatherHour { time: string; code: number; temp: number; rain: number }
 
 export function useWeatherCities(query: string, language: string) {
   return useQuery({
@@ -67,6 +68,17 @@ export function useWeather(city: WeatherCity | null, timezone: string, enabled =
     select: (result) => result.days,
     enabled: city !== null && enabled,
     staleTime: 15 * 60_000,
+    refetchInterval: 15 * 60_000,
+  });
+}
+
+export function useWeatherHourly(city: WeatherCity | null, timezone: string, enabled = true) {
+  return useQuery({
+    queryKey: ['day', 'weather-hourly', city?.latitude, city?.longitude, timezone],
+    queryFn: ({ signal }) => api<{ hours: WeatherHour[] }>(`/day/weather/hourly?latitude=${city?.latitude}&longitude=${city?.longitude}&timezone=${encodeURIComponent(timezone)}`, { signal }),
+    select: (result) => result.hours,
+    enabled: city !== null && enabled,
+    staleTime: 10 * 60_000,
     refetchInterval: 15 * 60_000,
   });
 }

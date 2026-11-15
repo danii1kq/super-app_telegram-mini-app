@@ -56,7 +56,12 @@ export function SupportPage() {
 
   return (
     <Screen header={<AppHeader title={t('supportTitle')} onBack={() => navigate('/apps')} leadingIcon="volunteer_activism" />} bottomSpace>
-      <p className="px-1 pt-2 text-body-secondary text-ink-2">{t('supportHint')}</p>
+      <div className="flex items-center gap-2 px-1 pt-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+          <Icon name="favorite" size={20} filled />
+        </span>
+        <p className="min-w-0 flex-1 text-body-secondary text-ink-2">{t('supportHint')}</p>
+      </div>
 
       <div className="pt-3">
         <Card className="gap-2 p-4">

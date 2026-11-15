@@ -8,13 +8,13 @@ import { Skeleton } from '@/shared/ui';
  * jump when the bytes arrive. A GIF keeps its animation; a still image is a
  * plain img.
  */
-export function PostAttachment({ attachment }: { attachment: AttachmentMeta }) {
+export function PostAttachment({ attachment, onOpen }: { attachment: AttachmentMeta; onOpen?: () => void }) {
   const { url, holder } = useAttachment(attachment);
   // A phone-width card: the height follows the real aspect ratio.
   const ratio = attachment.height / Math.max(attachment.width, 1);
   const height = Math.min(Math.round(320 * ratio), 480);
 
-  return (
+  const box = (
     <div ref={holder} className="relative mt-3 overflow-hidden rounded-xl bg-neutral-soft/60" style={{ height }}>
       {url ? (
         <img
@@ -33,5 +33,14 @@ export function PostAttachment({ attachment }: { attachment: AttachmentMeta }) {
         <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">GIF</span>
       ) : null}
     </div>
+  );
+
+  // In the feed the photo is the way into the post; inside the post it opens the
+  // full-screen viewer. A plain div when neither applies.
+  if (!onOpen) return box;
+  return (
+    <button type="button" onClick={onOpen} className="block w-full text-left" aria-label="open">
+      {box}
+    </button>
   );
 }

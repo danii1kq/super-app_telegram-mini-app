@@ -61,8 +61,20 @@ func (h *Handler) authorPosts(w http.ResponseWriter, r *http.Request) {
 		next = &value
 	}
 	out := make([]postDTO, 0, len(posts))
+	// One query for the whole page: a profile grid needs the same previews the
+	// feed shows, and a per-post query would be an N+1.
+	attachments, err := h.service.attachmentsFor(r.Context(), postIDs(posts))
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	for _, post := range posts {
-		out = append(out, toDTO(post))
+		dto := toDTO(post)
+		if attachment, ok := attachments[post.ID]; ok {
+			value := toAttachmentDTO(attachment)
+			dto.Attachment = &value
+		}
+		out = append(out, dto)
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"posts": out, "next_before": next})
 }

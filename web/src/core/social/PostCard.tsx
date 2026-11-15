@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Post } from './api';
 import { useDeletePost, useToggleReaction } from './mutations';
 import { usePostView } from './usePostView';
@@ -13,8 +13,9 @@ import { formatDateTime } from '@/shared/i18n/date';
 import { useSession } from '@/app/session';
 import { showConfirm } from '@/shared/telegram/sdk';
 
-export function PostCard({ post, detail = false, onDeleted }: { post: Post; detail?: boolean; onDeleted?: () => void }) {
+export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { post: Post; detail?: boolean; onDeleted?: () => void; onOpenPhoto?: () => void }) {
   const t = useT();
+  const navigate = useNavigate();
   const { lang } = useI18n();
   const { me, status } = useSession();
   const feedback = useFeedback();
@@ -49,14 +50,14 @@ export function PostCard({ post, detail = false, onDeleted }: { post: Post; deta
           <time dateTime={post.created_at} className="text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
         </div>
         </Link>
-        {post.author_id === me?.id ? <button type="button" onClick={() => void remove()}
+        {detail && post.author_id === me?.id ? <button type="button" onClick={() => void remove()}
           disabled={confirming || deletion.isPending} aria-label={t('delete')}
           className="relative z-10 -mr-2 flex size-11 shrink-0 items-center justify-center text-ink-2 disabled:opacity-50">
           <Icon name="delete_outline" size={20} />
         </button> : null}
       </div>
       <p className="whitespace-pre-wrap break-words pt-3 text-body-lg text-ink [overflow-wrap:anywhere]">{post.body}</p>
-      {post.attachment ? <PostAttachment attachment={post.attachment} /> : null}
+      {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`)} /> : null}
       <div className="-mb-1 -ml-2 flex items-center gap-2 pt-2">
         <button type="button" disabled={reaction.isPending} aria-pressed={post.liked_by_me}
           aria-label={`${post.liked_by_me ? t('unlike') : t('like')}: ${post.likes}`}
