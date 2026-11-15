@@ -13,7 +13,8 @@ WORKDIR /app
 COPY backend/go.mod backend/go.sum* ./
 RUN go mod download
 COPY backend/ ./
-RUN CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api \
+RUN --mount=type=cache,id=srunal-go-build,target=/root/.cache/go-build,sharing=locked \
+ CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api \
  && CGO_ENABLED=0 go build -trimpath -o /out/worker ./cmd/worker \
  && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate
 

@@ -18,14 +18,14 @@ func agentEnvironment(cfg config.WorkerConfig, inherited []string) []string {
 	for _, key := range apiKeyEnvNames(cfg) {
 		allowed[strings.ToUpper(key)] = true
 	}
-	result := make([]string, 0, len(allowed)+3)
+	result := make([]string, 0, len(allowed)+4)
 	for _, entry := range inherited {
 		key, _, ok := strings.Cut(entry, "=")
 		if ok && allowed[strings.ToUpper(key)] {
 			result = append(result, entry)
 		}
 	}
-	result = append(result, "NO_COLOR=1", "CLINE_NO_AUTO_UPDATE=1", "NPM_CONFIG_UPDATE_NOTIFIER=false")
+	result = append(result, "NO_COLOR=1", "CLINE_NO_AUTO_UPDATE=1", "NPM_CONFIG_UPDATE_NOTIFIER=false", "NODE_OPTIONS=--max-old-space-size=512")
 	if cfg.GeneratorAPIKey != "" {
 		for _, key := range apiKeyEnvNames(cfg) {
 			result = append(result, key+"="+cfg.GeneratorAPIKey)

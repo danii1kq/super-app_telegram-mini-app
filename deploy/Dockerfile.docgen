@@ -11,7 +11,8 @@ WORKDIR /src
 COPY services/docgen/backend/go.mod services/docgen/backend/go.sum ./
 RUN go mod download
 COPY services/docgen/backend/ ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/docgen ./cmd/api
+RUN --mount=type=cache,id=srunal-go-build,target=/root/.cache/go-build,sharing=locked \
+ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/docgen ./cmd/api
 
 FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-pip pandoc ca-certificates curl tzdata unzip && rm -rf /var/lib/apt/lists/*

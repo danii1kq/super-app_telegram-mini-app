@@ -35,6 +35,8 @@ Docgen использует отдельную БД `docgen`, роль с соб
 
 Модель генерации фиксирована в Compose: `deepseek-flash`, `GENERATOR_THINKING=none`, один агент одновременно. Платёжный сценарий и подтверждение оператором сохранены. Демо-заказы и демо-операторы в production не создаются; примерные номер карты и IBAN удалены. Сохранена платёжная ссылка исходного Docgen, её получателя нужно проверить в панели перед приёмом реальных оплат.
 
+Docgen ограничен одним CPU, 1536 МиБ памяти контейнера и 128 процессами/потоками. Heap агента Node.js ограничен 512 МиБ. Мягкая цель GC Go: API 768 МиБ, Docgen 256 МиБ; это не лимит RSS контейнера. Резервный опрос очереди выполняется раз в 15 секунд; подтверждение оплаты, повтор генерации и возобновление очереди будят worker сразу.
+
 ## Обновление
 
 Перед изменением схемы сохранить `pg_dump` основных баз и закрытую резервную копию `.env`. Не удалять тома Docker при обновлении.
@@ -42,11 +44,14 @@ Docgen использует отдельную БД `docgen`, роль с соб
 ```sh
 cd /opt/srunal-superapp
 git pull --ff-only
-docker compose -f deploy/docker-compose.yml build api worker migrate docgen
+docker compose -f deploy/docker-compose.yml build api worker migrate
+docker compose -f deploy/docker-compose.yml build docgen
 docker compose -f deploy/docker-compose.yml up -d db
 docker compose -f deploy/docker-compose.yml run --rm migrate
 docker compose -f deploy/docker-compose.yml up -d docgen-db-init docgen
 docker compose -f deploy/docker-compose.yml --profile notifications up -d --no-deps api worker caddy
 ```
+
+На VDS с 2 ядрами и 4 ГБ ОЗУ сборки выполняются последовательно, пока прежние контейнеры обслуживают запросы. Общий кэш компилятора Go сохраняет готовые пакеты между обновлениями; `sharing=locked` предотвращает одновременную полную компиляцию Go в двух образах.
 
 Первый запуск новой установки: `sh deploy/make-env.sh`, заполнение пустых ключей и токена в `.env`, затем команды выше. Существующий `.env` этот скрипт не перезаписывает. Все секреты хранятся только на сервере; `.env`, локальные сборки и зависимости исключены из Git и Docker build context.
