@@ -16,7 +16,7 @@ export function CataloguePage() {
   const t = useT();
 
   return (
-    <Screen header={<AppHeader title={t('apps')} leadingIcon="apps" />} bottomSpace>
+    <Screen header={<AppHeader title={t('apps')} leadingIcon="apps" />}>
       <div className="grid grid-cols-2 gap-3 pt-2">
         {APPS.map((app) => (
           <button
