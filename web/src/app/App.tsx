@@ -14,6 +14,7 @@ import { FeedPage } from '@/core/social/FeedPage';
 import { Skeleton } from '@/shared/ui';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
+const PostComposerPage = lazy(() => import('@/core/social/PostComposerPage').then(module => ({ default: module.PostComposerPage })));
 const UserProfilePage = lazy(() => import('@/core/profile/UserProfilePage').then(module => ({ default: module.UserProfilePage })));
 const FriendsPage = lazy(() => import('@/core/social/FriendsPage').then(module => ({ default: module.FriendsPage })));
 const CataloguePage = lazy(() => import('@/apps/CataloguePage').then(module => ({ default: module.CataloguePage })));
@@ -78,6 +79,7 @@ export function App() {
         <Route element={<AppShell />}>
           <Route index element={<Navigate to="/feed" replace />} />
           <Route path="/feed" element={<FeedPage />} />
+          <Route path="/feed/new" element={<PostComposerPage />} />
           <Route path="/posts/:id" element={<PostPage />} />
           <Route path="/people/:id" element={<UserProfilePage />} />
           <Route path="/friends" element={<FriendsPage />} />
