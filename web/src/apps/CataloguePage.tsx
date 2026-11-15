@@ -17,19 +17,19 @@ export function CataloguePage() {
 
   return (
     <Screen header={<AppHeader title={t('apps')} leadingIcon="apps" />}>
-      <div className="grid grid-cols-2 gap-3 pt-2 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid auto-rows-fr grid-cols-2 gap-3 pt-2 md:grid-cols-3 xl:grid-cols-6">
         {APPS.map((app) => (
           <button
             key={app.id}
             type="button"
             onClick={() => navigate(app.path)}
-            className="flex flex-col items-start gap-2 rounded-[18px] bg-surface p-4 text-left transition active:scale-[0.98]"
+            className="flex h-full flex-col items-start gap-2 rounded-[18px] bg-surface p-4 text-left transition active:scale-[0.98]"
           >
             <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-accent-soft text-accent">
               <Icon name={app.icon} size={26} className="leading-none" />
             </span>
             <span className="text-body-strong text-ink">{app.title}</span>
-            <span className="text-caption text-ink-2">{t(app.tagline)}</span>
+            <span className="line-clamp-2 min-h-[2.25rem] text-caption text-ink-2">{t(app.tagline)}</span>
           </button>
         ))}
       </div>

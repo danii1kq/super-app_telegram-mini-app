@@ -119,13 +119,6 @@ export function ProfilePage() {
           subtitle={t('notificationsSubtitle')}
           trailing={<Switch checked label={t('notifications')} onChange={() => feedback(t('soon'))} />}
         />
-        <Hairline />
-        <Row
-          icon="volume_off"
-          title={t('muteDialog')}
-          subtitle={t('muteDialogSubtitle')}
-          iconTone="ink-2"
-        />
       </Card>
 
       <SectionLabel>{t('timezone')}</SectionLabel>
