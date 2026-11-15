@@ -346,28 +346,64 @@ func TestTaskListFiltersAndPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, err := s.List(ctx, customer, "", "", 0, 10)
+	all, err := s.List(ctx, customer, "", "", "", 0, 10)
 	if err != nil || len(all) != 6 {
 		t.Fatalf("all: %d %v", len(all), err)
 	}
-	drawings, err := s.List(ctx, customer, "drawing", "", 0, 10)
+	drawings, err := s.List(ctx, customer, "", "drawing", "", 0, 10)
 	if err != nil || len(drawings) != 5 {
 		t.Fatalf("category filter: %d %v", len(drawings), err)
 	}
-	found, err := s.List(ctx, customer, "", "Презентация", 0, 10)
+	found, err := s.List(ctx, customer, "", "", "Презентация", 0, 10)
 	if err != nil || len(found) != 1 {
 		t.Fatalf("search: %d %v", len(found), err)
 	}
-	first, err := s.List(ctx, customer, "", "", 0, 2)
+	first, err := s.List(ctx, customer, "", "", "", 0, 2)
 	if err != nil || len(first) != 2 {
 		t.Fatalf("first page: %d %v", len(first), err)
 	}
-	second, err := s.List(ctx, customer, "", "", first[1].ID, 2)
+	second, err := s.List(ctx, customer, "", "", "", first[1].ID, 2)
 	if err != nil || len(second) != 2 {
 		t.Fatalf("second page: %d %v", len(second), err)
 	}
 	if first[1].ID <= second[0].ID {
 		t.Fatal("pages overlap")
+	}
+}
+
+// TestTaskKindsSeparateBoards covers the two listings: a request for help and a
+// person offering their service never mix in one board.
+func TestTaskKindsSeparateBoards(t *testing.T) {
+	s, ctx := workTestService(t)
+	customer := workUser(t, s, ctx, "customer")
+
+	help, err := s.Create(ctx, customer, NewTask{
+		Title: "Нужен чертёж", Category: "drawing", Body: "Нужен чертёж детали в Компасе.", Kind: KindHelp,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := s.Create(ctx, customer, NewTask{
+		Title: "Сделаю чертёж", Category: "drawing", Body: "Сделаю чертёж детали в Компасе.", Kind: KindOffer,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if help.Kind != KindHelp || service.Kind != KindOffer {
+		t.Fatalf("kinds: %q %q", help.Kind, service.Kind)
+	}
+
+	helpBoard, err := s.List(ctx, customer, KindHelp, "", "", 0, 10)
+	if err != nil || len(helpBoard) != 1 || helpBoard[0].ID != help.ID {
+		t.Fatalf("help board: %#v %v", helpBoard, err)
+	}
+	offerBoard, err := s.List(ctx, customer, KindOffer, "", "", 0, 10)
+	if err != nil || len(offerBoard) != 1 || offerBoard[0].ID != service.ID {
+		t.Fatalf("offer board: %#v %v", offerBoard, err)
+	}
+	// An unknown kind is refused, not silently treated as "all".
+	if _, err := s.List(ctx, customer, "nonsense", "", "", 0, 10); err == nil {
+		t.Fatal("unknown kind was accepted")
 	}
 }
 
@@ -427,7 +463,7 @@ func workTestService(t *testing.T) (*Service, context.Context) {
 		_, _ = admin.Exec(context.Background(), `DROP SCHEMA `+name+` CASCADE`)
 		_ = admin.Close(context.Background())
 	})
-	for _, file := range []string{"000001_core_identity.up.sql", "000035_work.up.sql"} {
+	for _, file := range []string{"000001_core_identity.up.sql", "000035_work.up.sql", "000038_work_kind.up.sql"} {
 		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
 			t.Fatal(err)

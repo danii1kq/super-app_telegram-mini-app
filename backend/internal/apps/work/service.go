@@ -26,6 +26,12 @@ import (
 	"github.com/danii1kq/srunal/internal/platform/secure"
 )
 
+// Kinds of listing: a request for help, or a person offering their service.
+const (
+	KindHelp  = "help"
+	KindOffer = "offer"
+)
+
 const (
 	StateOpen      = "open"
 	StateAssigned  = "assigned"
@@ -58,6 +64,7 @@ type Task struct {
 	AuthorName  string
 	Title       string
 	Category    string
+	Kind        string
 	Body        string
 	Deadline    *time.Time
 	BudgetMinor *int64
@@ -85,6 +92,8 @@ type NewTask struct {
 	Body        string
 	Deadline    *time.Time
 	BudgetMinor *int64
+	// Kind is "help" (I need something done) or "offer" (I can do it).
+	Kind string
 }
 
 // Create posts a task. The author must have a Telegram username: without one the
@@ -107,6 +116,12 @@ func (s *Service) Create(ctx context.Context, authorID int64, input NewTask) (Ta
 	if input.Deadline != nil && input.Deadline.Before(time.Now().Add(-24*time.Hour)) {
 		return Task{}, httpapi.Validation(map[string]string{"deadline": "Срок уже прошёл"}, "Проверьте поля")
 	}
+	if input.Kind == "" {
+		input.Kind = KindHelp
+	}
+	if input.Kind != KindHelp && input.Kind != KindOffer {
+		return Task{}, httpapi.Validation(map[string]string{"kind": "Выберите вид объявления"}, "Проверьте поля")
+	}
 
 	var id int64
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
@@ -114,9 +129,9 @@ func (s *Service) Create(ctx context.Context, authorID int64, input NewTask) (Ta
 			return err
 		}
 		if err := tx.QueryRow(ctx,
-			`INSERT INTO work_tasks (author_id, title, category, body_sealed, key_id, deadline, budget_minor)
-			 VALUES ($1, $2, $3, ''::bytea, 'pending', $4, $5) RETURNING id`,
-			authorID, input.Title, input.Category, input.Deadline, input.BudgetMinor,
+			`INSERT INTO work_tasks (author_id, title, category, kind, body_sealed, key_id, deadline, budget_minor)
+			 VALUES ($1, $2, $3, $4, ''::bytea, 'pending', $5, $6) RETURNING id`,
+			authorID, input.Title, input.Category, input.Kind, input.Deadline, input.BudgetMinor,
 		).Scan(&id); err != nil {
 			return err
 		}
@@ -165,7 +180,7 @@ func (s *Service) Task(ctx context.Context, viewerID, taskID int64) (Task, error
 	var keyID string
 	var authorUsername, assigneeUsername *string
 	err := s.pool.QueryRow(ctx,
-		`SELECT t.id, t.author_id, author.public_name, t.title, t.category, t.body_sealed, t.key_id,
+		`SELECT t.id, t.author_id, author.public_name, t.title, t.category, t.kind, t.body_sealed, t.key_id,
 		        t.deadline, t.budget_minor, t.state, t.assignee_id, assignee.public_name,
 		        t.version, t.created_at,
 		        (SELECT count(*) FROM work_offers o WHERE o.task_id = t.id AND o.state = 'active'),
@@ -176,7 +191,7 @@ func (s *Service) Task(ctx context.Context, viewerID, taskID int64) (Task, error
 		   JOIN users author ON author.id = t.author_id
 		   LEFT JOIN users assignee ON assignee.id = t.assignee_id
 		  WHERE t.id = $2 AND t.deleted_at IS NULL`, viewerID, taskID,
-	).Scan(&task.ID, &task.AuthorID, &task.AuthorName, &task.Title, &task.Category, &sealed, &keyID,
+	).Scan(&task.ID, &task.AuthorID, &task.AuthorName, &task.Title, &task.Category, &task.Kind, &sealed, &keyID,
 		&task.Deadline, &task.BudgetMinor, &task.State, &task.AssigneeID, &task.AssigneeName,
 		&task.Version, &task.CreatedAt, &task.Offers, &task.Files,
 		&authorUsername, &assigneeUsername, &task.MyOfferID)
@@ -200,15 +215,19 @@ func (s *Service) Task(ctx context.Context, viewerID, taskID int64) (Task, error
 
 // List returns the open board, newest first, optionally filtered by category and
 // a title search. The body is not opened here: a card shows the title.
-func (s *Service) List(ctx context.Context, viewerID int64, category, query string, beforeID int64, limit int) ([]Task, error) {
+func (s *Service) List(ctx context.Context, viewerID int64, kind, category, query string, beforeID int64, limit int) ([]Task, error) {
 	if limit <= 0 || limit > 51 {
 		limit = 20
 	}
 	if category != "" && !categories[category] {
 		return nil, httpapi.Validation(map[string]string{"category": "Неизвестная категория"}, "Проверьте поля")
 	}
+	// An unknown kind is a client bug, not a silent empty board.
+	if kind != "" && kind != KindHelp && kind != KindOffer {
+		return nil, httpapi.Validation(map[string]string{"kind": "Неизвестный вид объявления"}, "Проверьте поля")
+	}
 	rows, err := s.pool.Query(ctx,
-		`SELECT t.id, t.author_id, author.public_name, t.title, t.category,
+		`SELECT t.id, t.author_id, author.public_name, t.title, t.category, t.kind,
 		        t.deadline, t.budget_minor, t.state, t.assignee_id, t.version, t.created_at,
 		        (SELECT count(*) FROM work_offers o WHERE o.task_id = t.id AND o.state = 'active'),
 		        (SELECT count(*) FROM work_files f WHERE f.task_id = t.id),
@@ -216,11 +235,12 @@ func (s *Service) List(ctx context.Context, viewerID int64, category, query stri
 		   FROM work_tasks t
 		   JOIN users author ON author.id = t.author_id
 		  WHERE t.deleted_at IS NULL AND t.state = 'open'
-		    AND ($2 = '' OR t.category = $2)
-		    AND ($3 = '' OR t.title ILIKE '%' || $3 || '%')
-		    AND ($4::bigint = 0 OR t.id < $4)
+		    AND ($2 = '' OR t.kind = $2)
+		    AND ($3 = '' OR t.category = $3)
+		    AND ($4 = '' OR t.title ILIKE '%' || $4 || '%')
+		    AND ($5::bigint = 0 OR t.id < $5)
 		  ORDER BY t.id DESC
-		  LIMIT $5`, viewerID, category, query, beforeID, limit)
+		  LIMIT $6`, viewerID, kind, category, query, beforeID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +249,7 @@ func (s *Service) List(ctx context.Context, viewerID int64, category, query stri
 	out := make([]Task, 0, limit)
 	for rows.Next() {
 		var task Task
-		if err := rows.Scan(&task.ID, &task.AuthorID, &task.AuthorName, &task.Title, &task.Category,
+		if err := rows.Scan(&task.ID, &task.AuthorID, &task.AuthorName, &task.Title, &task.Category, &task.Kind,
 			&task.Deadline, &task.BudgetMinor, &task.State, &task.AssigneeID, &task.Version, &task.CreatedAt,
 			&task.Offers, &task.Files, &task.MyOfferID); err != nil {
 			return nil, err
@@ -247,7 +267,7 @@ func (s *Service) MyTasks(ctx context.Context, viewerID int64, asDoer bool) ([]T
 		condition = "t.assignee_id = $1"
 	}
 	rows, err := s.pool.Query(ctx,
-		`SELECT t.id, t.author_id, author.public_name, t.title, t.category,
+		`SELECT t.id, t.author_id, author.public_name, t.title, t.category, t.kind,
 		        t.deadline, t.budget_minor, t.state, t.assignee_id, t.version, t.created_at,
 		        (SELECT count(*) FROM work_offers o WHERE o.task_id = t.id AND o.state = 'active'),
 		        (SELECT count(*) FROM work_files f WHERE f.task_id = t.id),
@@ -264,7 +284,7 @@ func (s *Service) MyTasks(ctx context.Context, viewerID int64, asDoer bool) ([]T
 	out := make([]Task, 0, 16)
 	for rows.Next() {
 		var task Task
-		if err := rows.Scan(&task.ID, &task.AuthorID, &task.AuthorName, &task.Title, &task.Category,
+		if err := rows.Scan(&task.ID, &task.AuthorID, &task.AuthorName, &task.Title, &task.Category, &task.Kind,
 			&task.Deadline, &task.BudgetMinor, &task.State, &task.AssigneeID, &task.Version, &task.CreatedAt,
 			&task.Offers, &task.Files, &task.MyOfferID); err != nil {
 			return nil, err

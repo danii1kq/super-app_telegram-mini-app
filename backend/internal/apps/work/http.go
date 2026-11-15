@@ -42,6 +42,7 @@ type taskDTO struct {
 	AuthorName   string  `json:"author_name"`
 	Title        string  `json:"title"`
 	Category     string  `json:"category"`
+	Kind         string  `json:"kind"`
 	Body         string  `json:"body,omitempty"`
 	Deadline     *string `json:"deadline,omitempty"`
 	BudgetMinor  *string `json:"budget_minor,omitempty"`
@@ -65,6 +66,7 @@ func toTaskDTO(task Task, withBody bool) taskDTO {
 		AuthorName: task.AuthorName,
 		Title:      task.Title,
 		Category:   task.Category,
+		Kind:       task.Kind,
 		State:      task.State,
 		Version:    task.Version,
 		CreatedAt:  task.CreatedAt.UTC().Format(time.RFC3339),
@@ -149,7 +151,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	tasks, err := h.service.List(r.Context(), user.ID, r.URL.Query().Get("category"), r.URL.Query().Get("q"), before, limit+1)
+	tasks, err := h.service.List(r.Context(), user.ID, r.URL.Query().Get("kind"), r.URL.Query().Get("category"), r.URL.Query().Get("q"), before, limit+1)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
@@ -170,6 +172,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 type createTaskRequest struct {
 	Title    string  `json:"title"`
 	Category string  `json:"category"`
+	Kind     string  `json:"kind"`
 	Body     string  `json:"body"`
 	Deadline *string `json:"deadline"`
 	Budget   *string `json:"budget_minor"`
@@ -186,7 +189,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	input := NewTask{Title: body.Title, Category: body.Category, Body: body.Body}
+	input := NewTask{Title: body.Title, Category: body.Category, Body: body.Body, Kind: body.Kind}
 	if body.Deadline != nil && *body.Deadline != "" {
 		value, err := time.Parse("2006-01-02", *body.Deadline)
 		if err != nil {
