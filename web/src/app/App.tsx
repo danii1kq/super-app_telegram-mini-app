@@ -10,12 +10,12 @@ import { BackButton } from '@/shared/telegram/hooks';
 import { AppShell } from './AppShell';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { FeedPage } from '@/core/social/FeedPage';
-import { PostPage } from '@/core/social/PostPage';
-import { UserProfilePage } from '@/core/profile/UserProfilePage';
-import { CataloguePage } from '@/apps/CataloguePage';
-import { ProfilePage } from '@/core/profile/ProfilePage';
 import { Skeleton } from '@/shared/ui';
 
+const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
+const UserProfilePage = lazy(() => import('@/core/profile/UserProfilePage').then(module => ({ default: module.UserProfilePage })));
+const CataloguePage = lazy(() => import('@/apps/CataloguePage').then(module => ({ default: module.CataloguePage })));
+const ProfilePage = lazy(() => import('@/core/profile/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const DocApp = lazy(() => import('@/apps/doc/routes'));
 const DayApp = lazy(() => import('@/apps/day/routes'));
 const PulseApp = lazy(() => import('@/apps/pulse/routes'));

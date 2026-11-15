@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './app/App';
 import { SessionProvider } from './app/session';
 import { I18nProvider } from './shared/i18n';
@@ -9,9 +9,10 @@ import { ToastProvider } from './shared/ui/toast';
 import { bootstrapTelegram, tg } from './shared/telegram/sdk';
 import { initTheme } from './app/theme';
 import './styles/index.css';
-import { installPreloadRecovery } from '../../shared/miniapp';
+import { installPreloadRecovery, onAppActivityChange } from '../../shared/miniapp';
 
 installPreloadRecovery();
+focusManager.setEventListener(onFocus => onAppActivityChange(onFocus));
 
 tg?.ready();
 tg?.expand();

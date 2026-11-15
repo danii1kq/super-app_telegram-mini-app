@@ -1,3 +1,4 @@
+import { useNow } from '@/shared/useNow';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -52,7 +53,7 @@ export function AuraPage() {
   const state=useAuraState(user);
   const [tab,setTab]=useState<Tab>('hunter');
   const top=useAuraTop(user,tab==='top');
-  const [tick,setTick]=useState(Date.now());
+  const tick=useNow(state.data?.player.session?250:1000);
   const [loot,setLoot]=useState<AuraResult|null>(null);
   const [inspectKey,setInspectKey]=useState<string|null>(null);
   const [help,setHelp]=useState<number|null>(null);
@@ -74,7 +75,6 @@ export function AuraPage() {
     } catch { /* Sound is optional when the browser blocks audio. */ }
   },[muted]);
   useEffect(()=>()=>{void audio.current?.close()},[]);
-  useEffect(()=>{const timer=window.setInterval(()=>setTick(Date.now()),250);return()=>window.clearInterval(timer)},[]);
   useEffect(()=>{if(!hit)return;const timer=window.setTimeout(()=>setHit(null),850);return()=>window.clearTimeout(timer)},[hit]);
   const command=useMutation({
     mutationFn:({action,body}:{action:AuraAction;body:Record<string,unknown>})=>actAura(action,body),

@@ -43,6 +43,7 @@ interface TelegramWebApp {
     start_param?: string;
   };
   platform?: string;
+  isActive?: boolean;
   colorScheme?: 'light' | 'dark';
   themeParams?: Record<string, string>;
   safeAreaInset?: TelegramSafeAreaInset;

@@ -102,6 +102,7 @@ interface TelegramWebApp {
   };
   version: string;
   platform: string;
+  isActive?: boolean;
   colorScheme: 'light' | 'dark';
   themeParams: TelegramThemeParams;
   isExpanded: boolean;

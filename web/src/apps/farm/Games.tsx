@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNow } from '@/shared/useNow';
 import { useQuery } from '@tanstack/react-query';
 import type { Crop, FarmAction, FarmState, GameResult, GameRules, Mutation } from './api';
 import { getCoinflips, getUpgradeQuote } from './api';
@@ -8,20 +9,19 @@ import { coinflipPayout, gameMultiplier, gameNumber, gameStake, multiplierText }
 import type { FarmSound } from './sounds';
 import { GameReveal } from './GameReveal';
 
-type Mode='crash'|'flip'|'upgrade';
+export type GameMode='crash'|'flip'|'upgrade';
 const modes=[['crash','lamp','Переросток','Забери до взрыва'],['flip','sun','Коинфлип','Солнце или луна'],['upgrade','spark','Апгрейд','Рискни ради редкости']] as const;
 
-export function Games({state,crops,mutations,rules,serverTime,receivedAt,me,level,seedLevels,busy,onAction,play}:{state:FarmState;crops:Crop[];mutations:Mutation[];rules:GameRules;serverTime:string;receivedAt:number;me:string;level:number;seedLevels:Record<string,number>;busy:boolean;onAction:(action:FarmAction)=>void;play:(sound:FarmSound)=>void}) {
-  const [mode,setMode]=useState<Mode>('crash');
+export function Games({mode,setMode,state,crops,mutations,rules,serverTime,receivedAt,me,level,seedLevels,busy,onAction,play}:{mode:GameMode;setMode:(mode:GameMode)=>void;state:FarmState;crops:Crop[];mutations:Mutation[];rules:GameRules;serverTime:string;receivedAt:number;me:string;level:number;seedLevels:Record<string,number>;busy:boolean;onAction:(action:FarmAction)=>void;play:(sound:FarmSound)=>void}) {
   const [stakeText,setStakeText]=useState('1000');
   const [side,setSide]=useState('heads');
   const [sourceID,setSourceID]=useState('');
   const [target,setTarget]=useState(()=>crops.filter(c=>(seedLevels[c.id]??1)<=level).sort((a,b)=>b.price-a.price)[0]?.id??'carrot');
   const [targetMutation,setTargetMutation]=useState('crystal');
-  const [frame,setFrame]=useState(Date.now());
   const [reveal,setReveal]=useState<GameResult|null>(null);
   const crash=state.crash;
   const running=crash?.status==='running';
+  const frame=useNow(running&&mode==='crash'?50:1000, (running&&mode==='crash')||mode==='flip');
   const crashReturn=running?(crash.return_percent??rules.crash_return_percent):rules.crash_return_percent;
   const percent=(value:number)=>value.toLocaleString('ru-RU',{maximumFractionDigits:2});
   const history=state.game_history??[];
@@ -34,7 +34,6 @@ export function Games({state,crops,mutations,rules,serverTime,receivedAt,me,leve
   const flips=useQuery({queryKey:['farm-coinflips',me],queryFn:getCoinflips,enabled:mode==='flip',refetchInterval:2000,retry:1});
   const targetUnlocked=(seedLevels[target]??1)<=level&&!!mutations.find(m=>m.id===targetMutation&&m.unlocked);
   const quote=useQuery({queryKey:['farm-upgrade-quote',me,source?.id,source?.quantity,source?.value,target,targetMutation,stake,state.upgrades.market,state.xp,state.upgrades.genetics,rules.upgrade_return_percent,rules.upgrade_max_chance_bp],queryFn:()=>getUpgradeQuote({item:source!.id,seed:target,upgrade:targetMutation,stake:stake!}),enabled:mode==='upgrade'&&!!source&&stake!==null&&targetUnlocked,retry:false});
-  useEffect(()=>{const timer=window.setInterval(()=>setFrame(Date.now()),running&&mode==='crash'?50:1000);return()=>window.clearInterval(timer)},[running,mode]);
   useEffect(()=>{
     const last=history.at(-1);if(!last||lastSeen.current===last.id)return;lastSeen.current=last.id;
     if(last.kind==='flip'||last.kind==='upgrade'){setReveal(last);return}

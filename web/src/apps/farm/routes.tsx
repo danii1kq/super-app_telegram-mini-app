@@ -20,7 +20,8 @@ import { DailyPanel } from './DailyPanel';
 import { Tutorial } from './Tutorial';
 import { Expeditions } from './Expeditions';
 import { GardenScenery } from './GardenScenery';
-import { Games } from './Games';
+import { Games, type GameMode } from './Games';
+import { useNow } from '@/shared/useNow';
 import { mutationNames, plantCharacter, plantWeight } from './character';
 import './farm.css';
 import './collection.css';
@@ -72,12 +73,13 @@ export default function FarmRoutes() {
   const [care, setCare] = useState('water');
   const [filter, setFilter] = useState('none');
   const [seedFilter, setSeedFilter] = useState('all');
-  const [tick, setTick] = useState(Date.now());
+  const [gameMode, setGameMode] = useState<GameMode>('crash');
+  const tick = useNow(1000, tab === 'garden' || tab === 'lab' || tab === 'explore');
   const markSeen = () => { try { window.localStorage.setItem('srufarm-tutorial', '1'); } catch { /* private mode */ } };
   const queryKey = ['farm', session.me?.id];
   const boardKey = ['farm-leaderboard', session.me?.id];
-  const farm = useQuery({ queryKey, queryFn: getFarm, enabled: session.status === 'ready', refetchInterval: (query) => query.state.data?.state.crash?.status === 'running' ? 350 : tab === 'games' ? 2000 : 30_000 });
-  const leaderboard = useQuery({ queryKey: boardKey, queryFn: getLeaderboard, enabled: session.status === 'ready', refetchInterval: 60_000 });
+  const farm = useQuery({ queryKey, queryFn: getFarm, enabled: session.status === 'ready', refetchOnWindowFocus: true, refetchInterval: (query) => tab === 'games' && gameMode === 'crash' && query.state.data?.state.crash?.status === 'running' ? 350 : tab === 'games' ? 10_000 : 30_000 });
+  const leaderboard = useQuery({ queryKey: boardKey, queryFn: getLeaderboard, enabled: session.status === 'ready' && tab === 'top', refetchInterval: 60_000 });
   const mutation = useMutation({
     mutationFn: actOnFarm,
     onMutate: () => { void cache.cancelQueries({ queryKey }); },
@@ -99,7 +101,6 @@ export default function FarmRoutes() {
     },
     onError: (error: Error) => { feedback(error.message, 'error'); void cache.invalidateQueries({ queryKey }); void cache.invalidateQueries({ queryKey: ['farm-coinflips', session.me?.id] }); },
   });
-  useEffect(() => { const timer = window.setInterval(() => setTick(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { if (!effect) return; const timer = window.setTimeout(() => setEffect(null), 1100); return () => window.clearTimeout(timer); }, [effect]);
   // First run only: a brand new player lands in the garden with no idea what to
   // do. Show the walkthrough once, then never again unless they open the rules.
@@ -207,7 +208,7 @@ export default function FarmRoutes() {
 
         {tab === 'upgrades' && <Upgrades upgrades={upgrades} level={level} crops={crops} packs={packs} seedLevels={seed_levels} packLevels={pack_levels} bonuses={bonuses} mutations={mutations} coins={state.coins} busy={mutation.isPending} onUpgrade={id => act({kind:'upgrade',upgrade:id})}/> }
 
-        {tab === 'games' && games && <Games state={state} crops={allCrops} mutations={mutations} rules={games} serverTime={server_time} receivedAt={farm.dataUpdatedAt} me={session.me!.id} level={level.level} seedLevels={seed_levels} busy={mutation.isPending} onAction={act} play={sound.play}/>}
+        {tab === 'games' && games && <Games mode={gameMode} setMode={setGameMode} state={state} crops={allCrops} mutations={mutations} rules={games} serverTime={server_time} receivedAt={farm.dataUpdatedAt} me={session.me!.id} level={level.level} seedLevels={seed_levels} busy={mutation.isPending} onAction={act} play={sound.play}/>}
         {tab === 'explore' && <Expeditions routes={expeditions} journey={state.expedition} crops={allCrops} coins={state.coins} level={level.level} now={now} busy={mutation.isPending} onAction={act}/>}
         {tab === 'lab' && <Laboratory state={state} recipes={recipes} crops={crops} now={now} busy={mutation.isPending} onAction={act}/> }
         {tab === 'showcase' && <Showcase capacity={showcaseCapacity} trophies={state.showcase ?? []} crops={allCrops} busy={mutation.isPending} onAction={act} onGarden={() => setTab('garden')}/> }

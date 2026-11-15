@@ -40,7 +40,7 @@ export interface AuraState { player:AuraPlayer; relics:AuraRelic[]; classes:Aura
 export interface AuraTopEntry { user_id:string; name:string; level:number; total_aura:number; rank:number; mine:boolean; clears?:number; depth?:number; difficulty?:number; errors?:number }
 export type AuraAction = 'farm'|'start'|'answer'|'class'|'stats'|'route'|'ability'|'difficulty'|'relics/equip'|'relics/upgrade'|'relics/craft'|'relics/favorite'|'quests/claim';
 export const auraKeys = { state:(user:string)=>['aura','state',user] as const, top:(user:string)=>['aura','top',user] as const };
-export function useAuraState(user:string) { return useQuery({queryKey:auraKeys.state(user),queryFn:()=>api<AuraState>('/aura'),enabled:!!user,refetchInterval:30000}); }
+export function useAuraState(user:string) { return useQuery({queryKey:auraKeys.state(user),queryFn:()=>api<AuraState>('/aura'),enabled:!!user,refetchOnWindowFocus:true,refetchInterval:30000}); }
 export function useAuraTop(user:string,enabled:boolean) { return useQuery({queryKey:auraKeys.top(user),queryFn:()=>api<{entries:AuraTopEntry[]}>('/aura/top'),enabled:!!user&&enabled,refetchInterval:60000}); }
 export const actAura = (action:AuraAction,body:Record<string,unknown>={}) => api<AuraResult>(`/aura/${action}`,{method:'POST',body});
 export const newRequestId = () => crypto.randomUUID();

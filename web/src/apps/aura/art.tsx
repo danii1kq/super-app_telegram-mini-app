@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import './art.css';
 
 type ArtProps = { className?: string };
@@ -72,7 +72,7 @@ const SHEETS = [sheet1, sheet2, sheet3, sheet4, sheet5, sheet6];
 const SHEET_COLS = 3;
 const SHEET_ROWS = 2;
 
-export function RelicArt({relicKey = '',rank = 'E',slot = 'accessory',level = 1,className = ''}:ArtProps & {relicKey?:string;rank?:string;slot?:string;level?:number}) {
+export const RelicArt = memo(function RelicArt({relicKey = '',rank = 'E',slot = 'accessory',level = 1,className = ''}:ArtProps & {relicKey?:string;rank?:string;slot?:string;level?:number}) {
   const id = useId().replaceAll(':','');
   const color = ({S:'#edc27a',SS:'#f0a6c8',SSS:'#ffde9b',A:'#bd8bff',B:'#77b8f4',C:'#73d4bd'} as Record<string,string>)[rank]??'#b2b8ca';
   const weapon = slot === 'weapon' || /blade|saber|spear|dagger|bow|staff|reaver|fang|ender/.test(relicKey);
@@ -95,4 +95,4 @@ export function RelicArt({relicKey = '',rank = 'E',slot = 'accessory',level = 1,
     {['S','SS','SSS'].includes(rank)&&<><path d="m17 14 2 5 5 2-5 2-2 5-2-5-5-2 5-2Zm66 57 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill={color}/><circle cx="78" cy="19" r="2" fill={color}/></>}
     {awakening>=4&&<g className="aura-relic-fragments" fill={color} aria-hidden="true"><path d="m12 40 4 6-4 7-4-7Zm76 10 4 6-4 7-4-7ZM31 8l4 6-4 5-4-5Zm37 75 4 6-4 5-4-5Z"/></g>}
   </svg>;
-}
+});

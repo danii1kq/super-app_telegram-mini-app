@@ -16,10 +16,17 @@ fields.hash = crypto.createHmac('sha256', secret).update(Object.keys(fields).sor
     await context.addInitScript(({ raw, user }) => {
       localStorage.setItem('srufarm-tutorial', '1');
       const listeners = new Set();
+      const events = new Map();
       window.__nativeBack = () => [...listeners].forEach(callback => callback());
+      window.__setActive = active => {
+        window.Telegram.WebApp.isActive = active;
+        events.get(active ? 'activated' : 'deactivated')?.forEach(callback => callback());
+      };
       window.Telegram = { WebApp: {
         initData: raw, initDataUnsafe: { user }, platform: 'android', version: '9.1', colorScheme: 'light', themeParams: {},
-        isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {},
+        isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {},
+        onEvent(name, callback) { if (!events.has(name)) events.set(name, new Set()); events.get(name).add(callback); },
+        offEvent(name, callback) { events.get(name)?.delete(callback); },
         setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {},
         enableClosingConfirmation() {}, disableClosingConfirmation() {},
         HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} },
@@ -29,6 +36,12 @@ fields.hash = crypto.createHmac('sha256', secret).update(Object.keys(fields).sor
     }, { raw: new URLSearchParams(fields).toString(), user });
     const page = await context.newPage();
     const errors = [];
+    let reads = 0, leaderboardReads = 0;
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (path === '/api/v1/farm') reads++;
+      if (path === '/api/v1/farm/leaderboard') leaderboardReads++;
+    });
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
     await page.route('https://fonts.googleapis.com/**', route => route.abort());
@@ -36,6 +49,21 @@ fields.hash = crypto.createHmac('sha256', secret).update(Object.keys(fields).sor
     await page.goto(base + '/apps/game');
     await page.getByRole('button', { name: /SruFarm/ }).click();
     await page.getByRole('button', { name: 'Моя ферма', exact: true }).waitFor();
+    assert.equal(leaderboardReads, 0);
+    await page.clock.install();
+    await page.getByRole('button', { name: 'Игры', exact: true }).click();
+    const idleReads = reads;
+    await page.clock.runFor(6500);
+    assert.equal(reads, idleReads, 'idle games must not poll every two seconds');
+    await page.evaluate(() => window.__setActive(false));
+    const hiddenReads = reads;
+    await page.clock.runFor(20_000);
+    assert.equal(reads, hiddenReads, 'minimized Mini App must stop polling');
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/farm'),
+      page.evaluate(() => window.__setActive(true)),
+    ]);
+    await page.getByRole('button', { name: 'Моя ферма', exact: true }).click();
     const [harvest] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/api/v1/farm/actions') && response.request().method() === 'POST'),
       page.getByRole('button', { name: /собрать урожай/ }).first().click(),
@@ -55,6 +83,6 @@ fields.hash = crypto.createHmac('sha256', secret).update(Object.keys(fields).sor
     assert.equal(claim.status(), 200);
     assert.ok((await claim.json()).aura_gain > 0);
     assert.deepEqual(errors, []);
-    console.log('PASS: real PostgreSQL login, SruGame links, Farm harvest, Aura reward and native Back');
+    console.log('PASS: real PostgreSQL login, idle/background polling, SruGame links, Farm harvest, Aura reward and native Back');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

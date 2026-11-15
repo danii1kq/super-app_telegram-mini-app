@@ -1,6 +1,39 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bindBackButton, installPreloadRecovery } from './miniapp.ts';
+import { bindBackButton, installPreloadRecovery, onAppActivityChange } from './miniapp.ts';
+
+test('Telegram minimization pauses activity even while the document stays visible', () => {
+  const names = ['window', 'document'] as const;
+  const previous = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+  const handlers = new Map<string, () => void>();
+  const tg = { isActive: true, onEvent: (name: string, fn: () => void) => handlers.set(name, fn), offEvent: (name: string) => handlers.delete(name) };
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { Telegram: { WebApp: tg } } });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: doc });
+  try {
+    const states: boolean[] = [];
+    const stop = onAppActivityChange(active => states.push(active));
+    tg.isActive = false;
+    handlers.get('deactivated')!();
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    tg.isActive = true;
+    handlers.get('activated')!();
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.deepEqual(states, [true, false, true]);
+    stop();
+    assert.equal(handlers.size, 0);
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(states.length, 3);
+  } finally {
+    names.forEach((name, i) => {
+      if (previous[i]) Object.defineProperty(globalThis, name, previous[i]!);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+});
 
 test('native Back closes only the top dialog, then returns control to the screen', () => {
   const listeners = new Set<() => void>();

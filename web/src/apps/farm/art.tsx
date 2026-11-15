@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react';
+import { memo, useId, type CSSProperties } from 'react';
 import { GrowingPlant } from './GrowingPlant';
 import { hybridArt, plantCharacter } from './character';
 
@@ -44,7 +44,7 @@ const cropPalette: Record<string, [string,string,string]> = {
   mango:['#ffe8a2','#f4b65a','#db7b48'], starfruit:['#fff7a8','#f1cf65','#c5a449'],
 };
 
-export function CropArt({ seed = 'carrot', mutation = 'none', growing = false, progress = 0, variant = 0, className = '' }: { seed?: string; mutation?: string; growing?: boolean; progress?: number; variant?: number; className?: string }) {
+export const CropArt = memo(function CropArt({ seed = 'carrot', mutation = 'none', growing = false, progress = 0, variant = 0, className = '' }: { seed?: string; mutation?: string; growing?: boolean; progress?: number; variant?: number; className?: string }) {
   const paintID = useId();
   const hybridID = seed;
   const hybrid = hybridArt[seed];
@@ -100,7 +100,7 @@ export function CropArt({ seed = 'carrot', mutation = 'none', growing = false, p
     {!growing && mutation === 'rainbow' && <g className="farm-rainbow-halo" strokeWidth="3" strokeLinecap="round"><path d="M12 64a48 48 0 0 1 96 0" stroke="#f397b5"/><path d="M17 64a43 43 0 0 1 86 0" stroke="#f3d37f"/><path d="M22 64a38 38 0 0 1 76 0" stroke="#9bdcae"/><path d="m18 82 2 5 5 2-5 2-2 5-2-5-5-2 5-2Zm83-5 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#b4c3ff" stroke="none"/></g>}
     {!growing && ['giant','gold','crystal'].includes(mutation) && <g fill={mutation === 'crystal' ? '#c3a4f0' : '#ecc55c'}><path d="m100 24 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z"/><path d="m19 40 2 4 4 2-4 2-2 4-2-4-4-2 4-2 2-4Z"/></g>}
   </svg>;
-}
+});
 
 export function SeedPacket({ exotic = false, variant }: { exotic?: boolean; variant?: string }) {
   const tone = variant ?? (exotic ? 'exotic' : 'garden');

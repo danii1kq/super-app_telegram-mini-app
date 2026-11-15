@@ -5,6 +5,7 @@ import type { PublicSettings } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { showPopup } from '@/telegram/sdk';
 import { clearDraft, isDirty, loadDraft } from './draft';
+import { onAppActivityChange } from '../../../../../shared/miniapp';
 
 const refreshers = new Set<() => Promise<void>>();
 export async function refreshScreen(): Promise<void> {
@@ -71,8 +72,18 @@ export function usePolling(callback: () => void, intervalMs: number, enabled: bo
   ref.current = callback;
   useEffect(() => {
     if (!enabled || intervalMs <= 0) return;
-    const timer = window.setInterval(() => ref.current(), intervalMs);
-    return () => window.clearInterval(timer);
+    let timer: number | undefined;
+    let wasHidden = false;
+    const stop = onAppActivityChange(active => {
+      window.clearInterval(timer);
+      timer = undefined;
+      if (active) {
+        if (wasHidden) ref.current();
+        timer = window.setInterval(() => ref.current(), intervalMs);
+      }
+      wasHidden = !active;
+    });
+    return () => { stop(); window.clearInterval(timer); };
   }, [intervalMs, enabled]);
 }
 

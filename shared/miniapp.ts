@@ -5,6 +5,25 @@ interface NativeBackButton {
   offClick(callback: () => void): void;
 }
 
+/** Telegram can minimize a WebView without changing document visibility. */
+export function onAppActivityChange(callback: (active: boolean) => void): () => void {
+  const tg = window.Telegram?.WebApp;
+  let previous: boolean | undefined;
+  const update = () => {
+    const active = document.visibilityState !== 'hidden' && tg?.isActive !== false;
+    if (active !== previous) { previous = active; callback(active); }
+  };
+  document.addEventListener('visibilitychange', update);
+  tg?.onEvent('activated', update);
+  tg?.onEvent('deactivated', update);
+  update();
+  return () => {
+    document.removeEventListener('visibilitychange', update);
+    tg?.offEvent('activated', update);
+    tg?.offEvent('deactivated', update);
+  };
+}
+
 /** A client kept open across deployments can still refer to removed chunks. */
 export function installPreloadRecovery(): () => void {
   const recover = (event: Event) => {
