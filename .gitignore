@@ -1,6 +1,10 @@
 # Perch workspace state
 .perch/
 
+# Installed agent skills stay local
+.agents/
+skills-lock.json
+
 # OS junk
 Thumbs.db
 .DS_Store
