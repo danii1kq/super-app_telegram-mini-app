@@ -343,6 +343,37 @@ export function Skeleton({ className = '' }: { className?: string }) {
 }
 
 /**
+ * The placeholder for a screen that is still loading.
+ *
+ * It keeps the header bar in place and draws the shape of a list under it, so a
+ * tab change reads as the content arriving rather than the app restarting. The
+ * navigation is rendered by the shell outside this, and never disappears.
+ */
+export function ScreenSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <header className="fixed inset-x-0 top-0 z-50 bg-page/90 backdrop-blur-xl">
+        <div
+          className="mx-auto flex h-14 w-full max-w-[480px] items-center gap-3 px-4 md:max-w-[900px] xl:max-w-[1100px]"
+          style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
+        >
+          <Skeleton className="size-6 shrink-0 rounded-md" />
+          <Skeleton className="h-4 w-28" />
+        </div>
+      </header>
+      <main
+        className="mx-auto flex w-full max-w-[480px] flex-col gap-3 px-4 md:max-w-[900px] xl:max-w-[1100px]"
+        style={{ paddingTop: 'calc(3.5rem + var(--safe-top) + 0.75rem)' }}
+      >
+        <Skeleton className="h-12 w-full rounded-[14px]" />
+        <Skeleton className="h-28 w-full rounded-[14px]" />
+        <Skeleton className="h-28 w-full rounded-[14px]" />
+      </main>
+    </div>
+  );
+}
+
+/**
  * A placeholder shaped like the card that is coming.
  *
  * Grey bars of an arbitrary size read as a broken page: the eye cannot tell what

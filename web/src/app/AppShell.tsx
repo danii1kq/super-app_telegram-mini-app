@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useEffect, type CSSProperties } from 'react';
-import { Icon } from '@/shared/ui';
+import { Suspense, useEffect, type CSSProperties } from 'react';
+import { Icon, ScreenSkeleton } from '@/shared/ui';
 import { useT, type DictKey } from '@/shared/i18n';
 import { useViewport } from '@/shared/useViewport';
 
@@ -66,7 +66,11 @@ export function AppShell() {
       ) : null}
 
       <div className="flex min-h-screen flex-1 flex-col" style={{ paddingLeft: 'var(--rail-space)' }}>
-        <Outlet />
+        {/* The chrome stays mounted while a screen loads: only the content area
+            swaps, so the navigation never blinks out from under the finger. */}
+        <Suspense fallback={<ScreenSkeleton />}>
+          <Outlet />
+        </Suspense>
       </div>
 
       {hideTabs || rail ? null : (

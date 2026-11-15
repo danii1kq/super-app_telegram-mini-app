@@ -11,7 +11,6 @@ import { AppShell } from './AppShell';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { startWarmUp, tabLoaders } from './warmup';
 import { FeedPage } from '@/core/social/FeedPage';
-import { Skeleton } from '@/shared/ui';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
 const PostComposerPage = lazy(() => import('@/core/social/PostComposerPage').then(module => ({ default: module.PostComposerPage })));
@@ -30,17 +29,6 @@ const GameApp = lazy(() => import('@/apps/game/routes'));
 const FarmApp = lazy(() => import('@/apps/farm/routes'));
 const AuraApp = lazy(() => import('@/apps/aura/routes'));
 const TinderApp = lazy(() => import('@/apps/tinder/routes'));
-
-function AppFallback() {
-  return (
-    <div className="mx-auto w-full max-w-[480px] px-4 pt-20">
-      <Skeleton className="h-6 w-40" />
-      <div className="pt-4">
-        <Skeleton className="h-24 w-full" />
-      </div>
-    </div>
-  );
-}
 
 export function App() {
   const {status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
@@ -75,7 +63,7 @@ export function App() {
     <>
     <BackButton onClick={home} />
     <RouteErrorBoundary>
-    <Suspense fallback={<AppFallback />}>
+    <Suspense fallback={null}>
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Navigate to="/feed" replace />} />
