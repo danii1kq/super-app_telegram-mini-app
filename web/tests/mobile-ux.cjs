@@ -1,7 +1,7 @@
 // Build both frontends first. Run with Playwright available through NODE_PATH.
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
-const { readFileSync, existsSync, statSync } = require('node:fs');
+const { readFileSync, existsSync, statSync, readdirSync } = require('node:fs');
 const { resolve, sep, extname } = require('node:path');
 const { chromium } = require('playwright');
 
@@ -54,12 +54,21 @@ async function main() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const counts = new Map();
+    let externalFonts = 0, documents = 0, failedChunks = 0;
+    const gameChunk = readdirSync(resolve(mainDist, 'assets')).find(name => name.startsWith('routes-') && name.endsWith('.js') && readFileSync(resolve(mainDist, 'assets', name), 'utf8').includes('SruGame'));
+    assert.ok(gameChunk);
     let noteVersion = 1, noteBody = 'Original body', savedVersion;
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (route.request().resourceType() === 'document') documents++;
       if (url.hostname === 'telegram.org') return route.fulfill({ contentType: 'text/javascript', body: '' });
+      if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') externalFonts++;
       if (url.hostname !== '127.0.0.1') return route.abort();
       const path = url.pathname;
+      if (path === '/assets/' + gameChunk && failedChunks > 0) {
+        failedChunks--;
+        return route.fulfill({ status: 404, body: 'Not found' });
+      }
       if (!path.startsWith('/api/') && !path.startsWith('/docgen/api/')) return route.continue();
       counts.set(path, (counts.get(path) || 0) + 1);
       let data;
@@ -213,8 +222,35 @@ async function main() {
     await back();
     await until(() => JSON.parse(localStorage.getItem('srunal.mini.draft'))?.step === 1);
     assert.equal(new URL(page.url()).pathname, '/docgen/new');
+    assert.equal(externalFonts, 0);
+    const fonts = await page.evaluate(async () => {
+      await document.fonts.load('16px Inter', 'ӘҒҚҢӨҰҮҺІ');
+      await document.fonts.load('24px "Material Symbols Outlined"', 'sports_esports');
+      const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+      ctx.font = '24px "Material Symbols Outlined"';
+      return { kazakh: document.fonts.check('16px Inter', 'ӘҒҚҢӨҰҮҺІ'), icons: ['sports_esports', 'potted_plant', 'swords', 'favorite'].map(name => Math.round(ctx.measureText(name).width)) };
+    });
+    assert.equal(fonts.kazakh, true);
+    assert.deepEqual(fonts.icons, [24, 24, 24, 24]);
+    await page.goto(base + '/apps');
+    await page.getByRole('heading', { name: 'Приложения', exact: true }).waitFor();
+    const beforeRecovery = documents;
+    failedChunks = 1;
+    await page.getByRole('button', { name: /SruGame/ }).click();
+    await page.getByRole('heading', { name: 'SruGame', exact: true }).waitFor();
+    assert.equal(documents, beforeRecovery + 1);
+    await page.goto(base + '/apps');
+    await page.getByRole('heading', { name: 'Приложения', exact: true }).waitFor();
+    const beforeRepeatedFailure = documents;
+    failedChunks = 10;
+    await page.getByRole('button', { name: /SruGame/ }).click();
+    await page.getByText('Не удалось открыть экран', { exact: true }).waitFor();
+    assert.equal(documents, beforeRepeatedFailure);
+    failedChunks = 0;
+    await page.getByRole('button', { name: 'Обновить', exact: true }).click();
+    await page.getByRole('heading', { name: 'SruGame', exact: true }).waitFor();
     assert.deepEqual(errors, []);
-    console.log('PASS: calendar history, native Back, dialog priority, pull refresh, draft preservation and edit conflicts');
+    console.log('PASS: mobile flows, local fonts, game chunk recovery without reload loops, preserved drafts and edit conflicts');
     await context.close();
   } finally {
     await browser.close();

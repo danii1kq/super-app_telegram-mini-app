@@ -8,6 +8,7 @@ import { SessionGate } from './SessionGate';
 import { startParam } from '@/shared/telegram/sdk';
 import { BackButton } from '@/shared/telegram/hooks';
 import { AppShell } from './AppShell';
+import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { FeedPage } from '@/core/social/FeedPage';
 import { PostPage } from '@/core/social/PostPage';
 import { UserProfilePage } from '@/core/profile/UserProfilePage';
@@ -63,6 +64,7 @@ export function App() {
   return (
     <>
     <BackButton onClick={home} />
+    <RouteErrorBoundary>
     <Suspense fallback={<AppFallback />}>
       <Routes>
         <Route element={<AppShell />}>
@@ -89,6 +91,7 @@ export function App() {
         </Route>
       </Routes>
     </Suspense>
+    </RouteErrorBoundary>
     </>
   );
 }

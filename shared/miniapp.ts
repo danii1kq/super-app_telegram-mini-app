@@ -5,6 +5,23 @@ interface NativeBackButton {
   offClick(callback: () => void): void;
 }
 
+/** A client kept open across deployments can still refer to removed chunks. */
+export function installPreloadRecovery(): () => void {
+  const recover = (event: Event) => {
+    if (!navigator.onLine) return;
+    try {
+      const key = 'srunal.chunk-reload';
+      const previous = Number(sessionStorage.getItem(key));
+      if (Date.now() - previous < 60_000) return;
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch { return; }
+    event.preventDefault();
+    window.location.reload();
+  };
+  window.addEventListener('vite:preloadError', recover);
+  return () => window.removeEventListener('vite:preloadError', recover);
+}
+
 const backActions: (() => void)[] = [];
 const handleBack = () => backActions[backActions.length - 1]?.();
 

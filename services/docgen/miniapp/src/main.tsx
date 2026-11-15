@@ -7,6 +7,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toast';
 import { I18nProvider } from './i18n';
 import './index.css';
+import { installPreloadRecovery } from '../../../../shared/miniapp';
+
+installPreloadRecovery();
 
 // Applied before the first paint: a stored light/dark choice must not flash the
 // Telegram scheme first (the provider then keeps format/labels in sync).

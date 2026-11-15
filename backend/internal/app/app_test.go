@@ -72,11 +72,14 @@ func TestSPAShellIsRevalidatedAfterRelease(t *testing.T) {
 	}
 	mux := http.NewServeMux()
 	serveSPA(mux, dir)
-	for _, path := range []string{"/", "/index.html", "/calendar", "/assets/app-hash.js"} {
+	for _, path := range []string{"/", "/index.html", "/calendar", "/assets/app-hash.js", "/assets/previous-release.js"} {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		want := "no-cache"
 		wantStatus := http.StatusOK
+		if path == "/assets/previous-release.js" {
+			wantStatus = http.StatusNotFound
+		}
 		if path == "/index.html" {
 			wantStatus = http.StatusMovedPermanently
 		}

@@ -67,7 +67,11 @@ func (h spaHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Client-side route (or a missing asset): hand out the shell.
 	w.Header().Set("Cache-Control", "no-cache")
+	if strings.HasPrefix(clean, "/assets/") {
+		http.NotFound(w, r)
+		return
+	}
+	// Client-side routes receive the shell, missing bundles must stay 404.
 	http.ServeFile(w, r, filepath.Join(h.dir, "index.html"))
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bindBackButton } from './miniapp.ts';
+import { bindBackButton, installPreloadRecovery } from './miniapp.ts';
 
 test('native Back closes only the top dialog, then returns control to the screen', () => {
   const listeners = new Set<() => void>();
@@ -30,4 +30,42 @@ test('native Back closes only the top dialog, then returns control to the screen
   stopAgain();
   assert.equal(actions.at(-1), 'remount');
   assert.equal(listeners.size, 0);
+});
+
+test('a missing lazy module reloads once, and offline or repeated failures do not loop', () => {
+  const globals = ['window', 'navigator', 'sessionStorage'] as const;
+  const previous = globals.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+  const values = new Map<string, string>();
+  let reloads = 0;
+  const target = Object.assign(new EventTarget(), { location: { reload: () => { reloads++; } } });
+  const network = { onLine: true };
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) };
+  for (const [name, value] of [['window', target], ['navigator', network], ['sessionStorage', storage]] as const) {
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  }
+  try {
+    const stop = installPreloadRecovery();
+    const first = new Event('vite:preloadError', { cancelable: true });
+    target.dispatchEvent(first);
+    assert.equal(reloads, 1);
+    assert.equal(first.defaultPrevented, true);
+    const repeated = new Event('vite:preloadError', { cancelable: true });
+    target.dispatchEvent(repeated);
+    assert.equal(reloads, 1);
+    assert.equal(repeated.defaultPrevented, false);
+    values.clear();
+    network.onLine = false;
+    target.dispatchEvent(new Event('vite:preloadError'));
+    assert.equal(reloads, 1);
+    network.onLine = true;
+    stop();
+    target.dispatchEvent(new Event('vite:preloadError'));
+    assert.equal(reloads, 1);
+  } finally {
+    globals.forEach((name, index) => {
+      const descriptor = previous[index];
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
 });

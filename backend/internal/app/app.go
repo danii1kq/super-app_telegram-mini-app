@@ -186,6 +186,10 @@ func serveSPA(mux *http.ServeMux, dir string) {
 			files.ServeHTTP(w, r)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			http.NotFound(w, r)
+			return
+		}
 		http.ServeFile(w, r, index)
 	})
 }

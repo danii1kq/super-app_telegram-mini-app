@@ -9,6 +9,9 @@ import { ToastProvider } from './shared/ui/toast';
 import { bootstrapTelegram, tg } from './shared/telegram/sdk';
 import { initTheme } from './app/theme';
 import './styles/index.css';
+import { installPreloadRecovery } from '../../shared/miniapp';
+
+installPreloadRecovery();
 
 tg?.ready();
 tg?.expand();

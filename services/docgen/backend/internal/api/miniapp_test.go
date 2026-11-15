@@ -57,6 +57,7 @@ func TestSPAHandlerCharArray(t *testing.T) {
 	}{
 		{"/", http.StatusOK, "<div id=root></div>", "no-cache"},
 		{"/assets/index-abc123.js", http.StatusOK, "console.log", "public, max-age=31536000, immutable"},
+		{"/assets/previous-release.js", http.StatusNotFound, "404 page not found", "no-cache"},
 		{"/order/DG-260391", http.StatusOK, "<div id=root></div>", "no-cache"}, // SPA fallback
 	}
 
