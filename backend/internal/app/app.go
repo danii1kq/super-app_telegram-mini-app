@@ -19,6 +19,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/pulse"
 	"github.com/danii1kq/srunal/internal/apps/split"
 	"github.com/danii1kq/srunal/internal/apps/tinder"
+	"github.com/danii1kq/srunal/internal/apps/work"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/core/bot"
 	"github.com/danii1kq/srunal/internal/core/social"
@@ -108,6 +109,10 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 
 	notesService := notes.NewService(pool, content)
 	notes.NewHandler(notesService, authService).Register(mux)
+
+	workService := work.NewService(pool, content)
+	workService.SetDelivery(delivery)
+	work.NewHandler(workService, authService).Register(mux)
 
 	splitService := split.NewService(pool, content, receiptReader(visionClient), delivery)
 	splitService.MiniAppURL = telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName)

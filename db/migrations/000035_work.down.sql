@@ -1,0 +1,5 @@
+DROP TABLE IF EXISTS work_reviews;
+DROP TABLE IF EXISTS work_events;
+DROP TABLE IF EXISTS work_files;
+DROP TABLE IF EXISTS work_offers;
+DROP TABLE IF EXISTS work_tasks;
