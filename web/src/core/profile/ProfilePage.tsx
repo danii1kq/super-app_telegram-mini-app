@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { loadWeatherCity, WeatherPicker } from '@/apps/day/pages/WeatherPicker';
 import { api } from '@/shared/api/client';
@@ -15,6 +15,7 @@ export const APP_VERSION = `v${__APP_VERSION__}`;
 export function ProfilePage() {
   const { me, status } = useSession();
   const { hash } = useLocation();
+  const navigate = useNavigate();
   const { lang, setLang, t } = useI18n();
   const feedback = useFeedback();
   const [theme, setTheme] = useState<ThemeMode>(me?.theme ?? 'auto');
@@ -55,6 +56,16 @@ export function ProfilePage() {
           title={me?.public_name ?? t('guest')}
           subtitle={me?.username ? `@${me.username}` : t('telegramNotLinked')}
         />
+        {status === 'ready' ? (
+          <>
+            <Hairline />
+            <Row
+              icon="group"
+              title={t('friendsOpen')}
+              onClick={() => navigate('/friends')}
+            />
+          </>
+        ) : null}
       </Card>
 
       <SectionLabel>{t('appearance')}</SectionLabel>
