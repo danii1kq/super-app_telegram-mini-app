@@ -10,7 +10,7 @@ import (
 
 // makeJPEG builds a real JPEG of the given size with visible structure, so the
 // encoder has something to compress and the result can be decoded again.
-func makeJPEG(t *testing.T, width, height int) []byte {
+func makeJPEG(t testing.TB, width, height int) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, width, height))
 	for y := 0; y < height; y++ {
@@ -168,8 +168,44 @@ func TestOrientationIsApplied(t *testing.T) {
 	}
 }
 
+func TestResizeBeforeOrientationKeepsPhotoUpright(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 2400, 1200))
+	for y := 0; y < 1200; y++ {
+		for x := 0; x < 2400; x++ {
+			c := color.RGBA{B: 240, A: 255}
+			if x < 1200 {
+				c = color.RGBA{R: 240, A: 255}
+			}
+			img.SetRGBA(x, y, c)
+		}
+	}
+	var raw bytes.Buffer
+	if err := jpeg.Encode(&raw, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Normalize(withOrientation(t, raw.Bytes(), 6))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Width != 1000 || result.Height != 2000 {
+		t.Fatalf("size: %dx%d", result.Width, result.Height)
+	}
+	upright, err := jpeg.Decode(bytes.NewReader(result.Data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	topR, _, topB, _ := upright.At(500, 500).RGBA()
+	bottomR, _, bottomB, _ := upright.At(500, 1500).RGBA()
+	if topR <= topB || bottomB <= bottomR {
+		t.Fatal("orientation lost while resizing")
+	}
+	if exifOrientation(result.Data) != 1 {
+		t.Fatal("EXIF metadata retained")
+	}
+}
+
 // withOrientation injects an EXIF APP1 segment with the given orientation.
-func withOrientation(t *testing.T, jpegData []byte, orientation int) []byte {
+func withOrientation(t testing.TB, jpegData []byte, orientation int) []byte {
 	t.Helper()
 	if orientation < 1 || orientation > 8 {
 		t.Fatalf("bad orientation %d", orientation)

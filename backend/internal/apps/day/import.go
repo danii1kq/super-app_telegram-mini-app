@@ -176,6 +176,13 @@ func (h *Handler) importTimetable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Bound decoded image memory before reading or preparing the upload.
+	releaseUpload, acquired := media.TryAcquireUpload()
+	if !acquired {
+		w.Header().Set("Retry-After", "5")
+		httpapi.WriteError(w, &httpapi.Error{Status: http.StatusServiceUnavailable, Code: "import_busy", Message: "Подготовка изображений занята. Повторите через 5 секунд"})
+		return
+	}
+	defer releaseUpload()
 	select {
 	case h.importSlots <- struct{}{}:
 		defer func() { <-h.importSlots }()

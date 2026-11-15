@@ -8,6 +8,7 @@ import (
 
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/media"
 )
 
 // RegisterReceipts mounts the receipt and debt routes.
@@ -48,10 +49,18 @@ func (h *Handler) createReceipt(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.BadRequest("consent_required", "Подтвердите передачу фото в DeepSeek для распознавания"))
 		return
 	}
+	releaseUpload, acquired := media.TryAcquireUpload()
+	if !acquired {
+		w.Header().Set("Retry-After", "5")
+		httpapi.WriteError(w, &httpapi.Error{Status: http.StatusTooManyRequests, Code: "receipt_busy", Message: "Распознавание занято, попробуйте ещё раз"})
+		return
+	}
+	defer releaseUpload()
 	select {
 	case h.service.receiptSlots <- struct{}{}:
 		defer func() { <-h.service.receiptSlots }()
 	default:
+		w.Header().Set("Retry-After", "5")
 		httpapi.WriteError(w, &httpapi.Error{Status: http.StatusTooManyRequests, Code: "receipt_busy", Message: "Распознавание занято, попробуйте ещё раз"})
 		return
 	}

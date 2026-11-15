@@ -8,6 +8,7 @@ import (
 
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/media"
 )
 
 type Handler struct {
@@ -59,6 +60,13 @@ func (h *Handler) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
 		return
 	}
+	releaseUpload, acquired := media.TryAcquireUpload()
+	if !acquired {
+		w.Header().Set("Retry-After", "5")
+		httpapi.WriteError(w, &httpapi.Error{Status: http.StatusTooManyRequests, Code: "photo_busy", Message: "Обработка фото занята, попробуйте ещё раз"})
+		return
+	}
+	defer releaseUpload()
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxPhotoBytes+1))
 	if err != nil {
 		httpapi.WriteError(w, httpapi.BadRequest("unreadable_body", "Не удалось прочитать файл"))

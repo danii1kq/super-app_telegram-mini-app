@@ -1,6 +1,6 @@
 // Package media normalizes a receipt photo before it is encrypted and stored.
 //
-// The order matters: decode, orient, downscale, re-encode. Re-encoding through
+// The order matters: decode, downscale, orient, re-encode. Re-encoding through
 // the standard encoder drops EXIF, GPS and every other metadata block, which is
 // what we want. Compressing the ciphertext instead would be pointless.
 package media
@@ -71,12 +71,13 @@ func Normalize(raw []byte) (Result, error) {
 	if err != nil {
 		return Result{}, ErrUnsupported
 	}
-	img = orient(img, exifOrientation(raw))
-
 	width, height := targetSize(img.Bounds().Dx(), img.Bounds().Dy())
 	if width != img.Bounds().Dx() || height != img.Bounds().Dy() {
 		img = resize(img, width, height)
 	}
+	// Rotate the smaller image instead of allocating full-resolution RGBA copies.
+	img = orient(img, exifOrientation(raw))
+	width, height = img.Bounds().Dx(), img.Bounds().Dy()
 
 	var out bytes.Buffer
 	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: JPEGQuality}); err != nil {
