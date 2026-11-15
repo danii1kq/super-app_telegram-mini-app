@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { Icon } from '@/shared/ui';
 import { useT, type DictKey } from '@/shared/i18n';
 
@@ -21,7 +21,10 @@ export function AppShell() {
   const hideTabs = insideApp;
 
   return (
-    <div className="flex min-h-screen flex-col bg-page">
+    <div
+      className="flex min-h-screen flex-col bg-page"
+      style={{ '--tabbar-space': hideTabs ? '0px' : 'calc(3.5rem + var(--safe-bottom))' } as CSSProperties}
+    >
       <Outlet />
       {hideTabs ? null : (
         <nav

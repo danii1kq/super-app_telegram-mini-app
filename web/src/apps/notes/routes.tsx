@@ -1,13 +1,14 @@
 import { Route, Routes } from 'react-router-dom';
-import { NotesHomePage } from './pages/NotesHomePage';
-import { NotePage } from './pages/NotePage';
+import { NotesRetiredPage } from './NotesRetiredPage';
 
-/** SruNotes space: routes mounted by the shell at /apps/notes. */
+/**
+ * SruNotes space: retired. Every path under /apps/notes shows the same notice,
+ * including old deep links to a single note.
+ */
 export default function NotesRoutes() {
   return (
     <Routes>
-      <Route index element={<NotesHomePage />} />
-      <Route path=":id" element={<NotePage />} />
+      <Route path="*" element={<NotesRetiredPage />} />
     </Routes>
   );
 }

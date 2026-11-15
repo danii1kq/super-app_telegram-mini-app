@@ -91,7 +91,9 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		auth.NewDevHandler(authService).Register(mux)
 	}
 	user.NewHandler(user.NewService(pool), authService).Register(mux)
-	social.NewHandler(social.NewService(pool, content), authService).Register(mux)
+	socialService := social.NewService(pool, content)
+	socialService.SetDelivery(delivery)
+	social.NewHandler(socialService, authService).Register(mux)
 
 	docClient := doc.NewClient(cfg.DocAPIURL, cfg.DocAPIToken)
 	docClient.RegisterWeb(mux)

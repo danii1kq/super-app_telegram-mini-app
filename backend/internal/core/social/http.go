@@ -31,6 +31,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/people", h.auth.Middleware(http.HandlerFunc(h.people)))
 	mux.Handle("GET /api/v1/people/{id}", h.auth.Middleware(http.HandlerFunc(h.person)))
 	mux.Handle("GET /api/v1/people/{id}/posts", h.auth.Middleware(http.HandlerFunc(h.authorPosts)))
+	h.registerFriends(mux)
 }
 
 type postDTO struct {

@@ -6,11 +6,14 @@
  *
  * Titles are brand names and stay as they are. Taglines are copy, so they are
  * dictionary keys: an English interface must not show a Russian sentence.
+ *
+ * Card order is the order of this list, two per row:
+ * SruGame | SruTinder, Docgen | SruWork, SruSplit | SruPulse.
  */
 
 import type { DictKey } from '@/shared/i18n';
 
-export type AppId = 'doc' | 'pulse' | 'notes' | 'split' | 'game' | 'tinder';
+export type AppId = 'doc' | 'pulse' | 'work' | 'split' | 'game' | 'tinder';
 
 export interface AppMeta {
   id: AppId;
@@ -25,40 +28,12 @@ export interface AppMeta {
 }
 
 export const APPS: readonly AppMeta[] = [
-  {id:'game',path:'/apps/game',title:'SruGame',tagline:'appGameTagline',icon:'sports_esports',ready:true},
-  {id:'tinder',path:'/apps/tinder',title:'SruTinder',tagline:'appTinderTagline',icon:'favorite',ready:true},
-  {
-    id: 'doc',
-    path: '/apps/doc',
-    title: 'Docgen',
-    tagline: 'appDocTagline',
-    icon: 'description',
-    ready: true,
-  },
-  {
-    id: 'pulse',
-    path: '/apps/pulse',
-    title: 'SruPulse',
-    tagline: 'appPulseTagline',
-    icon: 'bolt',
-    ready: true,
-  },
-  {
-    id: 'notes',
-    path: '/apps/notes',
-    title: 'SruNotes',
-    tagline: 'appNotesTagline',
-    icon: 'sticky_note_2',
-    ready: true,
-  },
-  {
-    id: 'split',
-    path: '/apps/split',
-    title: 'SruSplit',
-    tagline: 'appSplitTagline',
-    icon: 'receipt_long',
-    ready: true,
-  },
+  { id: 'game', path: '/apps/game', title: 'SruGame', tagline: 'appGameTagline', icon: 'sports_esports', ready: true },
+  { id: 'tinder', path: '/apps/tinder', title: 'SruTinder', tagline: 'appTinderTagline', icon: 'favorite', ready: true },
+  { id: 'doc', path: '/apps/doc', title: 'Docgen', tagline: 'appDocTagline', icon: 'description', ready: true },
+  { id: 'work', path: '/apps/work', title: 'SruWork', tagline: 'appWorkTagline', icon: 'work', ready: true },
+  { id: 'split', path: '/apps/split', title: 'SruSplit', tagline: 'appSplitTagline', icon: 'receipt_long', ready: true },
+  { id: 'pulse', path: '/apps/pulse', title: 'SruPulse', tagline: 'appPulseTagline', icon: 'bolt', ready: true },
 ] as const;
 
 export function appById(id: AppId): AppMeta {

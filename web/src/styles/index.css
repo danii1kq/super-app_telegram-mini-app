@@ -39,6 +39,9 @@
 
   --safe-top: 0px;
   --safe-bottom: 16px;
+  /* Space the fixed tab bar takes at the bottom; the shell sets it when the
+     tabs are visible, so a screen never guesses the bar height. */
+  --tabbar-space: 0px;
 }
 
 /**

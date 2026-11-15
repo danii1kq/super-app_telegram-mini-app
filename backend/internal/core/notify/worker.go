@@ -136,9 +136,39 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		w.fail(ctx, item, "settings lookup failed", time.Minute)
 		return
 	}
-	if !allowed || (!enabled && !strings.HasPrefix(item.kind, "tinder.")) {
+	if !allowed || (!enabled && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.")) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
 		return
+	}
+	// Friend events have no per-event switch: the general opt-in above is the
+	// whole decision, and the SruSplit debt switch must not silence them.
+	if strings.HasPrefix(item.kind, "friend.") {
+		// A request that was answered or cancelled while the message waited must
+		// not arrive afterwards.
+		if item.subject != nil && strings.HasPrefix(*item.subject, "friend:") {
+			parts := strings.Split(strings.TrimPrefix(*item.subject, "friend:"), ":")
+			if len(parts) == 2 {
+				low, errLow := strconv.ParseInt(parts[0], 10, 64)
+				high, errHigh := strconv.ParseInt(parts[1], 10, 64)
+				if errLow != nil || errHigh != nil {
+					w.mark(ctx, item, "failed", "invalid friend subject")
+					return
+				}
+				var state string
+				var current int
+				if err := w.pool.QueryRow(ctx,
+					`SELECT state, version FROM social_friend_requests WHERE user_low=$1 AND user_high=$2`,
+					low, high,
+				).Scan(&state, &current); err != nil {
+					w.mark(ctx, item, "skipped", "request unavailable")
+					return
+				}
+				if state != "pending" || (item.version != nil && int64(current) != *item.version) {
+					w.mark(ctx, item, "skipped", "request changed")
+					return
+				}
+			}
+		}
 	}
 	if strings.HasPrefix(item.kind, "tinder.") {
 		if !allowed {
@@ -224,6 +254,8 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	aad := noticeAAD(item.userID, item.dedupeKey)
 	if strings.HasPrefix(item.kind, "tinder.") {
 		aad = "tinder_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
+	} else if strings.HasPrefix(item.kind, "friend.") {
+		aad = "friend_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
 	}
 	raw, err := w.delivery.Open(secure.Sealed{KeyID: item.keyID, Ciphertext: item.sealed}, aad)
 	if err != nil {
@@ -236,7 +268,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		return
 	}
 
-	if !showAmounts && !strings.HasPrefix(item.kind, "tinder.") {
+	if !showAmounts && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") {
 		body.Text = "SruSplit: есть обновление. Откройте приложение для подробностей."
 		if lang == "kk" {
 			body.Text = "SruSplit: жаңарту бар. Мәліметтерді қолданбадан қараңыз."

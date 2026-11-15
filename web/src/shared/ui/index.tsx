@@ -109,7 +109,7 @@ export function AppHeader({
   );
 }
 
-/** Page body: keeps the fixed header and the bottom CTA clear. */
+/** Page body: keeps the fixed header and the bottom bar clear. */
 export function Screen({
   children,
   header,
@@ -119,6 +119,11 @@ export function Screen({
   header?: ReactNode;
   bottomSpace?: boolean;
 }) {
+  // The tab bar is fixed, so its height is reserved here instead of guessed by
+  // each screen: --tabbar-space is 0 when the shell hides the tabs.
+  const bottom = bottomSpace
+    ? 'calc(var(--tabbar-space) + 8rem)'
+    : 'calc(var(--tabbar-space) + 1rem)';
   return (
     <>
       {header}
@@ -126,7 +131,7 @@ export function Screen({
         className="mx-auto flex w-full max-w-[480px] flex-1 flex-col bg-page px-4"
         style={{ paddingTop: 'calc(3.5rem + var(--safe-top))' }}
       >
-        <div className={`flex w-full flex-col ${bottomSpace ? 'pb-32' : 'pb-8'}`}>{children}</div>
+        <div className="flex w-full flex-col" style={{ paddingBottom: bottom }}>{children}</div>
       </main>
     </>
   );

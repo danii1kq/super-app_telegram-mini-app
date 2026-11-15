@@ -18,6 +18,8 @@ import (
 type Service struct {
 	pool    *postgres.Pool
 	content *secure.Cipher
+	// delivery seals notification payloads; it is not the content key.
+	delivery *secure.Cipher
 }
 
 func NewService(pool *postgres.Pool, content *secure.Cipher) *Service {
