@@ -12,6 +12,8 @@ export interface Task {
   author_name: string;
   title: string;
   category: Category;
+  /** help: the author needs something done. offer: the author can do it. */
+  kind: 'help' | 'offer';
   body?: string;
   deadline?: string;
   /** Money as a string of minor units: a JSON number would lose precision. */
@@ -53,20 +55,20 @@ export interface WorkFile {
 
 export const workKeys = {
   all: ['work'] as const,
-  board: (category: string, query: string) => ['work', 'board', category, query] as const,
+  board: (kind: string, query: string) => ['work', 'board', kind, query] as const,
   task: (id: string) => ['work', 'task', id] as const,
   offers: (id: string) => ['work', 'offers', id] as const,
   files: (id: string) => ['work', 'files', id] as const,
   mine: (role: string) => ['work', 'mine', role] as const,
 };
 
-export function useBoard(category: string, query: string, enabled = true) {
+export function useBoard(kind: 'help' | 'offer', query: string, enabled = true) {
   return useInfiniteQuery({
-    queryKey: workKeys.board(category, query),
+    queryKey: workKeys.board(kind, query),
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) =>
       api<{ tasks: Task[]; next_before: string | null }>(
-        `/work/tasks?category=${encodeURIComponent(category)}&q=${encodeURIComponent(query)}&before=${pageParam}`,
+        `/work/tasks?kind=${kind}&q=${encodeURIComponent(query)}&before=${pageParam}`,
         { signal },
       ),
     getNextPageParam: (last) => last.next_before ?? undefined,
@@ -128,6 +130,7 @@ export function useCreateTask() {
     mutationFn: (input: {
       title: string;
       category: Category;
+      kind: 'help' | 'offer';
       body: string;
       deadline?: string;
       budget_minor?: string;

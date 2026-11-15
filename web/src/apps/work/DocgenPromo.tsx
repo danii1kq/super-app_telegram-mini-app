@@ -1,46 +1,42 @@
 import { useNavigate } from 'react-router-dom';
 import { useT } from '@/shared/i18n';
-import { Card, Icon } from '@/shared/ui';
+import { Icon } from '@/shared/ui';
 
 /**
- * The Docgen block.
+ * The Docgen line.
  *
- * Docgen writes essays, labs, presentations and coursework. It does not draw a
- * CAD part, so the block only appears where the product actually fits, and it
- * never promises instant delivery: the real terms are on the Docgen screen.
+ * One row, one button: a person scrolling a board of tasks does not need a
+ * poster, and a big block pushed the actual listings off the first screen. The
+ * row keeps the promise honest: Docgen prepares documents, so it appears where
+ * that is true and never claims instant delivery.
  */
-export function DocgenPromo({ compact = false }: { compact?: boolean }) {
+export function DocgenPromo() {
   const t = useT();
   const navigate = useNavigate();
 
   return (
-    <Card className={compact ? 'gap-2 p-3' : 'gap-3 p-4'}>
-      <div className="flex items-center gap-2">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
-          <Icon name="description" size={22} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-body-strong text-ink">{t('workDocgenTitle')}</p>
-          <p className="text-caption text-ink-2">{t('workDocgenHint')}</p>
-        </div>
-      </div>
+    <div className="flex min-h-14 items-center gap-2 rounded-[14px] bg-surface px-3 py-2">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+        <Icon name="description" size={19} />
+      </span>
+      <p className="min-w-0 flex-1 text-caption text-ink">{t('workDocgenLine')}</p>
       <button
         type="button"
         onClick={() => navigate('/apps/doc')}
-        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent-soft px-3 text-body-strong text-accent"
+        className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-accent-soft px-3 text-caption font-semibold text-accent"
       >
-        <Icon name="arrow_forward" size={18} />
-        {t('workDocgenOpen')}
+        {t('workDocgenOpenShort')}
       </button>
-    </Card>
+    </div>
   );
 }
 
 /**
- * The contextual offer inside a task that Docgen can produce.
+ * The contextual offer inside a task Docgen can produce.
  *
- * The link carries the product and the topic through sessionStorage on the same
- * origin, never in the query string: a topic can name a person or a university.
+ * It replaces the general line rather than adding a second block, and the link
+ * carries the product and the topic through sessionStorage on the same origin:
+ * a topic can name a person or a university, so it never goes in a query string.
  */
 export function DocgenOffer({ product, topic }: { product: 'essay' | 'lab' | 'presentation' | 'other'; topic: string }) {
   const t = useT();
@@ -57,20 +53,22 @@ export function DocgenOffer({ product, topic }: { product: 'essay' | 'lab' | 'pr
     } catch {
       // A blocked storage must not block the link: Docgen opens without a draft.
     }
-    navigate('/apps/doc');  };
+    navigate('/apps/doc');
+  };
 
   return (
-    <Card className="gap-2 p-3">
-      <p className="text-body-strong text-ink">{t('workDocgenOfferTitle')}</p>
-      <p className="text-caption text-ink-2">{t('workDocgenOfferHint')}</p>
+    <div className="flex min-h-14 items-center gap-2 rounded-[14px] bg-surface px-3 py-2">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+        <Icon name="auto_awesome" size={19} />
+      </span>
+      <p className="min-w-0 flex-1 text-caption text-ink">{t('workDocgenOfferLine')}</p>
       <button
         type="button"
         onClick={open}
-        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent-soft px-3 text-body-strong text-accent"
+        className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-accent-soft px-3 text-caption font-semibold text-accent"
       >
-        <Icon name="auto_awesome" size={18} />
-        {t('workDocgenCreate')}
+        {t('workDocgenCreateShort')}
       </button>
-    </Card>
+    </div>
   );
 }

@@ -1,32 +1,32 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CATEGORIES, useBoard, type Category, type Task } from '../api';
+import { useBoard, type Task } from '../api';
 import { CATEGORY_LABEL, formatDeadline, formatTenge } from '../labels';
 import { DocgenPromo } from '../DocgenPromo';
 import { useSession } from '@/app/session';
 import { useT } from '@/shared/i18n';
 import {
-  AppHeader, Banner, EmptyState, Icon, PrimaryButton, Screen, SecondaryButton, Skeleton,
+  AppHeader, Banner, EmptyState, Icon, PrimaryButton, Screen, SecondaryButton, Segmented, Skeleton,
 } from '@/shared/ui';
 
+/** The two listings SruWork keeps: a request for help, or a person offering work. */
+type Section = 'help' | 'offer';
+
 /**
- * SruWork home: the Docgen block, the open board, a category filter and the way
- * to post a task. The board is paged, never the whole table.
+ * SruWork home: a compact Docgen line, the two boards, search and the way to
+ * post. There is no category filter: it hid listings behind a state a person
+ * could not see, so the board is always the whole section.
  */
 export function WorkHomePage() {
   const t = useT();
   const navigate = useNavigate();
   const { status } = useSession();
-  const [category, setCategory] = useState<Category | ''>('');
+  const [section, setSection] = useState<Section>('help');
   const [raw, setRaw] = useState('');
   const [query, setQuery] = useState('');
 
   const ready = status === 'ready';
-  const board = useBoard(category, query, ready);
-
-  const search = (value: string) => {
-    setRaw(value);
-  };
+  const board = useBoard(section, query, ready);
 
   // A search fires 300 ms after typing stops, not on every key.
   useEffect(() => {
@@ -54,36 +54,23 @@ export function WorkHomePage() {
       </div>
 
       <div className="pt-3">
-        <input
-          value={raw}
-          onChange={(event) => search(event.target.value)}
-          placeholder={t('workSearch')}
-          className="min-h-11 w-full rounded-xl bg-surface px-3 text-body text-ink outline-none placeholder:text-ink-2"
+        <Segmented<Section>
+          value={section}
+          onChange={setSection}
+          options={[
+            { value: 'help', label: t('workSectionHelp') },
+            { value: 'offer', label: t('workSectionOffer') },
+          ]}
         />
       </div>
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-2">
-        <button
-          type="button"
-          onClick={() => setCategory('')}
-          className={`h-9 shrink-0 rounded-full px-3 text-caption font-semibold ${
-            category === '' ? 'bg-accent-soft text-accent' : 'bg-neutral-soft text-ink-2'
-          }`}
-        >
-          {t('workAllCategories')}
-        </button>
-        {CATEGORIES.map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setCategory(value)}
-            className={`h-9 shrink-0 rounded-full px-3 text-caption font-semibold ${
-              category === value ? 'bg-accent-soft text-accent' : 'bg-neutral-soft text-ink-2'
-            }`}
-          >
-            {t(CATEGORY_LABEL[value])}
-          </button>
-        ))}
+      <div className="pt-2">
+        <input
+          value={raw}
+          onChange={(event) => setRaw(event.target.value)}
+          placeholder={t('workSearch')}
+          className="min-h-11 w-full rounded-xl bg-surface px-3 text-body text-ink outline-none placeholder:text-ink-2"
+        />
       </div>
 
       {board.isLoading ? <Skeleton className="mt-3 h-24 w-full" /> : null}
@@ -94,7 +81,11 @@ export function WorkHomePage() {
       ) : null}
       {board.data?.length === 0 && !board.isLoading ? (
         <div className="pt-3">
-          <EmptyState icon="work" title={t('workEmpty')} text={t('workEmptyHint')} />
+          <EmptyState
+            icon="work"
+            title={section === 'help' ? t('workEmpty') : t('workEmptyOffer')}
+            text={section === 'help' ? t('workEmptyHint') : t('workEmptyOfferHint')}
+          />
         </div>
       ) : null}
 
@@ -115,7 +106,7 @@ export function WorkHomePage() {
   );
 }
 
-/** One board card: what the task is, what it pays and when it is due. */
+/** One board card: what the listing is, what it pays and when it is due. */
 export function TaskCard({ task }: { task: Task }) {
   const t = useT();
   const navigate = useNavigate();

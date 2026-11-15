@@ -5,7 +5,7 @@ import { apiUpload } from '@/shared/api/client';
 import { CATEGORY_LABEL, docgenFits } from '../labels';
 import { DocgenOffer } from '../DocgenPromo';
 import { useT } from '@/shared/i18n';
-import { AppHeader, Banner, Card, FieldError, Icon, PrimaryButton, Screen, SecondaryButton } from '@/shared/ui';
+import { AppHeader, Banner, Card, FieldError, Icon, PrimaryButton, Screen, SecondaryButton, Segmented } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 
 /**
@@ -21,6 +21,7 @@ export function WorkCreatePage() {
   const feedback = useFeedback();
   const create = useCreateTask();
 
+  const [kind, setKind] = useState<'help' | 'offer'>('help');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<Category>('drawing');
   const [body, setBody] = useState('');
@@ -51,6 +52,7 @@ export function WorkCreatePage() {
       const task = await create.mutateAsync({
         title: title.trim(),
         category,
+        kind,
         body: body.trim(),
         deadline: deadline || undefined,
         budget_minor: negotiable || !budget ? undefined : String(Math.round(Number(budget) * 100)),
@@ -88,6 +90,16 @@ export function WorkCreatePage() {
             maxLength={120}
             placeholder={t('workTitlePlaceholder')}
             className="min-h-11 w-full rounded-xl bg-neutral-soft/60 px-3 text-body text-ink outline-none placeholder:text-ink-2"
+          />
+
+          <label className="pt-1 text-caption text-ink-2">{t('workKind')}</label>
+          <Segmented<'help' | 'offer'>
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'help', label: t('workSectionHelp') },
+              { value: 'offer', label: t('workSectionOffer') },
+            ]}
           />
 
           <label className="pt-1 text-caption text-ink-2" htmlFor="work-category">{t('workCategory')}</label>
@@ -171,7 +183,7 @@ export function WorkCreatePage() {
           <p className="text-caption text-ink-2">{t('workFilesHint')}</p>
         </Card>
 
-        {fits ? <DocgenOffer product="other" topic={title || t('workDocgenTopicFallback')} /> : null}
+        {fits && kind === 'help' ? <DocgenOffer product="other" topic={title || t('workDocgenTopicFallback')} /> : null}
 
         {error ? <FieldError>{error}</FieldError> : null}
         <Banner tone="info" icon="info" title={t('workTelegramHint')} />
