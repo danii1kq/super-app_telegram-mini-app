@@ -513,7 +513,6 @@ func (h *Handler) uploadFile(w http.ResponseWriter, r *http.Request) {
 		Size: file.Size, Kind: file.Kind, CreatedAt: file.CreatedAt,
 	})
 }
-
 func (h *Handler) downloadFile(w http.ResponseWriter, r *http.Request) {
 	user, ok := auth.UserFrom(r.Context())
 	if !ok {

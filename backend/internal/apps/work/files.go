@@ -187,31 +187,28 @@ func (s *Service) OpenFile(ctx context.Context, viewerID, taskID, fileID int64) 
 	return file, content, nil
 }
 
-// readUpload reads a bounded multipart file part.
+// readUpload reads a bounded raw body. The name comes from the query and the
+// type from the request header, so the server never parses multipart.
 func readUpload(r *http.Request) (name, mime string, content []byte, err error) {
-	if err := r.ParseMultipartForm(maxFileBytes); err != nil {
+	name = strings.TrimSpace(r.URL.Query().Get("name"))
+	if name == "" {
+		name = "file"
+	}
+	content, err = io.ReadAll(io.LimitReader(r.Body, maxFileBytes+1))
+	if err != nil {
 		return "", "", nil, httpapi.Validation(map[string]string{"file": "Не удалось прочитать файл"}, "Проверьте файл")
 	}
-	file, header, err := r.FormFile("file")
-	if err != nil {
+	if len(content) == 0 {
 		return "", "", nil, httpapi.Validation(map[string]string{"file": "Выберите файл"}, "Проверьте файл")
 	}
-	defer file.Close()
-	content, err = io.ReadAll(io.LimitReader(file, maxFileBytes+1))
-	if err != nil {
-		return "", "", nil, httpapi.Validation(map[string]string{"file": "Не удалось прочитать файл"}, "Проверьте файл")
-	}
-	mime = header.Header.Get("Content-Type")
-	if mime == "" {
-		mime = "application/octet-stream"
-	}
-	// A browser sends the type it guessed; the extension is the second opinion.
-	if mime == "application/octet-stream" {
-		if guessed := mimeByExtension(header.Filename); guessed != "" {
+	mime = strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
+	if mime == "" || mime == "application/octet-stream" {
+		// A browser sends the type it guessed; the extension is the second opinion.
+		if guessed := mimeByExtension(name); guessed != "" {
 			mime = guessed
 		}
 	}
-	return header.Filename, strings.ToLower(strings.TrimSpace(mime)), content, nil
+	return name, mime, content, nil
 }
 
 func mimeByExtension(name string) string {
