@@ -19,7 +19,16 @@ func (h *Handler) post(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	httpapi.WriteJSON(w, http.StatusOK, toDTO(post))
+	dto := toDTO(post)
+	// The single post carries its photo too: the feed and the profile already do,
+	// and a post that loses its picture when opened reads as a broken screen.
+	if attachments, err := h.service.attachmentsFor(r.Context(), []int64{post.ID}); err == nil {
+		if attachment, ok := attachments[post.ID]; ok {
+			value := toAttachmentDTO(attachment)
+			dto.Attachment = &value
+		}
+	}
+	httpapi.WriteJSON(w, http.StatusOK, dto)
 }
 
 func (h *Handler) view(w http.ResponseWriter, r *http.Request) {
