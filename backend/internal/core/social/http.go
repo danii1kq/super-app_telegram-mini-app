@@ -31,6 +31,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/people", h.auth.Middleware(http.HandlerFunc(h.people)))
 	mux.Handle("GET /api/v1/people/{id}", h.auth.Middleware(http.HandlerFunc(h.person)))
 	mux.Handle("GET /api/v1/people/{id}/posts", h.auth.Middleware(http.HandlerFunc(h.authorPosts)))
+	mux.Handle("POST /api/v1/posts/{id}/attachment", h.auth.Middleware(http.HandlerFunc(h.uploadPostAttachment)))
+	mux.Handle("POST /api/v1/comments/{id}/attachment", h.auth.Middleware(http.HandlerFunc(h.uploadCommentAttachment)))
+	mux.Handle("GET /api/v1/attachments/{id}", h.auth.Middleware(http.HandlerFunc(h.downloadAttachment)))
 	h.registerFriends(mux)
 }
 
@@ -46,6 +49,9 @@ type postDTO struct {
 	Comments    int    `json:"comments"`
 	LikedByMe   bool   `json:"liked_by_me"`
 	Views       int    `json:"views"`
+	// Attachment is metadata only: the bytes are fetched per card when it nears
+	// the viewport, so a feed page never carries image data.
+	Attachment *attachmentDTO `json:"attachment,omitempty"`
 }
 
 func toDTO(post Post) postDTO {
@@ -97,10 +103,29 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 		next = &value
 	}
 	out := make([]postDTO, 0, len(posts))
+	// One query for the whole page, never one per card.
+	attachments, err := h.service.attachmentsFor(r.Context(), postIDs(posts))
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	for _, post := range posts {
-		out = append(out, toDTO(post))
+		dto := toDTO(post)
+		if attachment, ok := attachments[post.ID]; ok {
+			value := toAttachmentDTO(attachment)
+			dto.Attachment = &value
+		}
+		out = append(out, dto)
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"posts": out, "next_before": next})
+}
+
+func postIDs(posts []Post) []int64 {
+	out := make([]int64, 0, len(posts))
+	for _, post := range posts {
+		out = append(out, post.ID)
+	}
+	return out
 }
 
 type createPostRequest struct {
