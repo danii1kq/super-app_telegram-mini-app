@@ -342,6 +342,31 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return <div className={`skeleton ${className}`} />;
 }
 
+/**
+ * A placeholder shaped like the card that is coming.
+ *
+ * Grey bars of an arbitrary size read as a broken page: the eye cannot tell what
+ * will appear. This mirrors the real card, so the swap does not move anything.
+ */
+export function PostSkeleton() {
+  return (
+    <div className="card flex flex-col gap-3 p-4" aria-hidden="true">
+      <div className="flex items-center gap-2">
+        <Skeleton className="size-9 shrink-0 rounded-full" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="h-3 w-20" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-3.5 w-full" />
+        <Skeleton className="h-3.5 w-4/5" />
+      </div>
+      <Skeleton className="h-40 w-full rounded-xl" />
+    </div>
+  );
+}
+
 export function EmptyState({
   icon,
   title,

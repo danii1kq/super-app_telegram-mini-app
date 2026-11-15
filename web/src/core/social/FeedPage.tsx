@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useFeed } from './api';
 import { PostCard } from './PostCard';
-import { AppHeader, Banner, EmptyState, Icon, PrimaryButton, Screen, Skeleton } from '@/shared/ui';
+import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
 
@@ -25,7 +25,7 @@ export function FeedPage() {
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-2">
-        {feed.isLoading ? <><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></> : null}
+        {feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
         {feed.isError && !feed.isFetchNextPageError ? (
           <Banner tone="danger" icon="error" title={t('error')} action={
             <button type="button" onClick={() => void feed.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>

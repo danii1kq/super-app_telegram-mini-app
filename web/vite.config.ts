@@ -22,6 +22,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // The shared fonts and icons live one level above web/, and the dev server
+    // refuses to serve files outside its root unless they are allowed here.
+    fs: { allow: ['..'] },
     proxy: {
       '/api': 'http://localhost:8080',
       '/bot': 'http://localhost:8080',
@@ -32,5 +35,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // Vendor code changes once a release; app code changes every commit. Split
+        // them so a returning visitor re-downloads only the part that moved.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('react-dom') || id.includes('/react/')) return 'react';
+          if (id.includes('react-router')) return 'router';
+          if (id.includes('@tanstack')) return 'query';
+          return 'vendor';
+        },
+      },
+    },
   },
 });
