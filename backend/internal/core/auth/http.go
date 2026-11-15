@@ -2,6 +2,7 @@ package auth
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 )
@@ -10,15 +11,18 @@ import (
 type Handler struct {
 	verifier *Verifier
 	service  *Service
+	limiter  *loginLimiter
 }
 
 func NewHandler(verifier *Verifier, service *Service) *Handler {
-	return &Handler{verifier: verifier, service: service}
+	// Twenty attempts per address per minute: a person retrying a broken client
+	// stays under it, a script does not.
+	return &Handler{verifier: verifier, service: service, limiter: newLoginLimiter(20, time.Minute)}
 }
 
 // Register mounts the public auth routes on mux.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/auth/telegram", h.login)
+	mux.HandleFunc("POST /api/v1/auth/telegram", h.limiter.guard(h.login))
 	mux.HandleFunc("POST /api/v1/auth/logout", h.logout)
 }
 

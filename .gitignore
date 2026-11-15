@@ -29,4 +29,6 @@ deploy/SSH.local.md
 
 # Local dev server output
 web/dev.log
+api.log
+api.err.log
 backend/bin/

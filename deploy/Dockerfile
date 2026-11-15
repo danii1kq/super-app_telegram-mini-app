@@ -7,8 +7,9 @@ COPY web/ ./
 COPY shared/ /app/shared/
 RUN npm run build
 
-# Go version follows go.mod: the toolchain line there is authoritative.
-FROM golang:1.26-alpine AS backend
+# Go version follows go.mod, and the patch level is pinned: 1.27.4 carries the
+# net/http fix for GO-2026-6859, so a rebuild cannot silently reintroduce it.
+FROM golang:1.27.4-alpine AS backend
 WORKDIR /app
 COPY backend/go.mod backend/go.sum* ./
 RUN go mod download
