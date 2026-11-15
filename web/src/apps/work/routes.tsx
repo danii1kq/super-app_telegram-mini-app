@@ -1,6 +1,4 @@
-import { useNavigate } from 'react-router-dom';
-import { Route, Routes } from 'react-router-dom';
-import { WorkHomePage } from './pages/WorkHomePage';
+import { Route, Routes } from 'react-router-dom';import { WorkHomePage } from './pages/WorkHomePage';
 import { WorkTaskPage } from './pages/WorkTaskPage';
 import { WorkCreatePage } from './pages/WorkCreatePage';
 import { WorkMinePage } from './pages/WorkMinePage';
@@ -17,3 +15,4 @@ export default function WorkRoutes() {
     </Routes>
   );
 }
+

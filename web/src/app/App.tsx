@@ -21,6 +21,7 @@ const DocApp = lazy(() => import('@/apps/doc/routes'));
 const DayApp = lazy(() => import('@/apps/day/routes'));
 const PulseApp = lazy(() => import('@/apps/pulse/routes'));
 const NotesApp = lazy(() => import('@/apps/notes/routes'));
+const WorkApp = lazy(() => import('@/apps/work/routes'));
 const SplitApp = lazy(() => import('@/apps/split/routes'));
 const GameApp = lazy(() => import('@/apps/game/routes'));
 const FarmApp = lazy(() => import('@/apps/farm/routes'));
@@ -81,6 +82,7 @@ export function App() {
           <Route path="/apps/day/*" element={<Navigate to="/calendar" replace />} />
           <Route path="/apps/pulse/*" element={<PulseApp />} />
           <Route path="/apps/notes/*" element={<NotesApp />} />
+          <Route path="/apps/work/*" element={<WorkApp />} />
           <Route path="/apps/split/*" element={<SplitApp />} />
           <Route path="/apps/game/*" element={<GameApp />} />
           <Route path="/apps/game/farm/*" element={<FarmApp />} />

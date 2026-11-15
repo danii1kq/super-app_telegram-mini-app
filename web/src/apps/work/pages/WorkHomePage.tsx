@@ -6,7 +6,7 @@ import { DocgenPromo } from '../DocgenPromo';
 import { useSession } from '@/app/session';
 import { useT } from '@/shared/i18n';
 import {
-  AppHeader, Banner, Card, EmptyState, Icon, PrimaryButton, Screen, SecondaryButton, Skeleton,
+  AppHeader, Banner, EmptyState, Icon, PrimaryButton, Screen, SecondaryButton, Skeleton,
 } from '@/shared/ui';
 
 /**

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CATEGORIES, useCreateTask, useUploadFile, type Category } from '../api';
+import { CATEGORIES, useCreateTask, type Category } from '../api';
+import { apiUpload } from '@/shared/api/client';
 import { CATEGORY_LABEL, docgenFits } from '../labels';
 import { DocgenOffer } from '../DocgenPromo';
 import { useT } from '@/shared/i18n';
@@ -28,8 +29,7 @@ export function WorkCreatePage() {
   const [negotiable, setNegotiable] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
-  const [createdId, setCreatedId] = useState('');
-  const upload = useUploadFile(createdId);
+  const [uploading, setUploading] = useState(false);
 
   const pickFiles = (list: FileList | null) => {
     if (!list) return;
@@ -56,8 +56,16 @@ export function WorkCreatePage() {
         budget_minor: negotiable || !budget ? undefined : String(Math.round(Number(budget) * 100)),
       });
       // Files go after the task exists: the server attaches them to a task id.
-      for (const file of files) {
-        await upload.mutateAsync({ file, kind: 'brief' });
+      if (files.length > 0) {
+        setUploading(true);
+        for (const file of files) {
+          await apiUpload(
+            `/work/tasks/${task.id}/files?kind=brief&name=${encodeURIComponent(file.name)}`,
+            file,
+            file.type || 'application/octet-stream',
+          );
+        }
+        setUploading(false);
       }
       feedback(t('workCreated'));
       navigate(`/apps/work/task/${task.id}`, { replace: true });
@@ -168,7 +176,7 @@ export function WorkCreatePage() {
         {error ? <FieldError>{error}</FieldError> : null}
         <Banner tone="info" icon="info" title={t('workTelegramHint')} />
 
-        <PrimaryButton full onClick={() => void submit()} progress={create.isPending || upload.isPending}>
+        <PrimaryButton full onClick={() => void submit()} progress={create.isPending || uploading}>
           {t('workPublish')}
         </PrimaryButton>
         <SecondaryButton full onClick={() => navigate('/apps/work')}>{t('cancel')}</SecondaryButton>
@@ -176,3 +184,4 @@ export function WorkCreatePage() {
     </Screen>
   );
 }
+
