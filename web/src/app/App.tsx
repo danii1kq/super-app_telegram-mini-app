@@ -9,6 +9,7 @@ import { startParam } from '@/shared/telegram/sdk';
 import { BackButton } from '@/shared/telegram/hooks';
 import { AppShell } from './AppShell';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
+import { startWarmUp, tabLoaders } from './warmup';
 import { FeedPage } from '@/core/social/FeedPage';
 import { Skeleton } from '@/shared/ui';
 
@@ -48,6 +49,11 @@ export function App() {
     if (queryClient.isMutating()) return;
     await queryClient.invalidateQueries({ refetchType: 'active' }, { throwOnError: true });
   }, { pull: t('pullRefresh'), release: t('releaseRefresh'), loading: t('refreshing'), failed: t('retryConnection') }), [queryClient, status, retry, t]);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    // After the first useful paint, warm the other tabs one at a time.
+    startWarmUp(tabLoaders);
+  }, [status]);
   useEffect(() => {
     if (status !== 'ready' || launched.current) return;
     launched.current = true;
