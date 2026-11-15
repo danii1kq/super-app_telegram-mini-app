@@ -8,6 +8,7 @@
  * palette from the design (both schemes below).
  */
 
+@import '../../../../shared/fonts.css';
 @import 'tailwindcss';
 
 /* Dark scheme is driven by the Telegram colorScheme, not the system. */

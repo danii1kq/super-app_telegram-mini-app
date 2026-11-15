@@ -137,6 +137,8 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      # Caddy advertises HTTP/3, which also needs the UDP listener published.
+      - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

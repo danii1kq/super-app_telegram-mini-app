@@ -5,6 +5,7 @@
  * accents, statuses and the type scale are the DocGen extension palette.
  */
 
+@import '../../../shared/fonts.css';
 @import 'tailwindcss';
 
 @custom-variant dark (&:where([data-scheme='dark'], [data-scheme='dark'] *));
