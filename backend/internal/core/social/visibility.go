@@ -20,3 +20,6 @@ const visiblePostSQL = `p.deleted_at IS NULL
      WHERE m.community_id = p.community_id AND m.user_id = $1
        AND m.state = 'active' AND c.state = 'active'))
  )`
+
+// VisiblePostSQL also checks report targets without decrypting private posts.
+const VisiblePostSQL = visiblePostSQL

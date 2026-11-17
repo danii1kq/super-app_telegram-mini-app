@@ -102,7 +102,11 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	// The panels need a database to resolve roles. Test builds pass a nil pool
 	// to check routing only, so skip the privileged routes in that case.
 	if pool != nil {
-		moderation.NewHandler(moderation.NewService(pool.Pool), authService).Register(mux)
+		moderationService := moderation.NewService(pool.Pool, content)
+		if err := moderationService.EncryptLegacyReports(ctx); err != nil {
+			return nil, err
+		}
+		moderation.NewHandler(moderationService, authService).Register(mux)
 	}
 
 	docClient := doc.NewClient(cfg.DocAPIURL, cfg.DocAPIToken)

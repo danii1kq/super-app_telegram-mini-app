@@ -9,6 +9,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -52,11 +53,12 @@ func RoleFrom(ctx context.Context) (Role, bool) {
 
 // Service reads and writes the moderation state.
 type Service struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	content *secure.Cipher
 }
 
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool}
+func NewService(pool *pgxpool.Pool, content *secure.Cipher) *Service {
+	return &Service{pool: pool, content: content}
 }
 
 // RoleOf reads an account's role. A missing settings row or a missing user is

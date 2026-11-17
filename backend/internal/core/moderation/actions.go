@@ -3,6 +3,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -10,95 +11,12 @@ import (
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 )
 
-// Report is one complaint about a post, a comment or a person.
-type Report struct {
-	ID         int64
-	ReporterID int64
-	TargetKind string
-	TargetID   int64
-	Reason     string
-	State      string
-	CreatedAt  time.Time
-	// Filled when the report is resolved.
-	ResolvedBy     *int64
-	ResolvedAt     *time.Time
-	ResolutionNote string
-}
-
-// validTargets is the set social_reports already allows.
-var validTargets = map[string]bool{"post": true, "comment": true, "user": true, "message": true}
-
-// validStates is the report lifecycle.
-var validStates = map[string]bool{"open": true, "resolved": true, "rejected": true}
-
-// CreateReport files a complaint. A repeat open report for the same object by
-// the same person is a no-op, not an error: the queue must not fill with taps.
-func (s *Service) CreateReport(ctx context.Context, reporterID int64, targetKind string, targetID int64, reason string) (Report, error) {
-	if !validTargets[targetKind] {
-		return Report{}, httpapi.Validation(map[string]string{"target_kind": "Некорректный объект"}, "Проверьте поля")
-	}
-	if len([]rune(reason)) < 3 || len([]rune(reason)) > 1000 {
-		return Report{}, httpapi.Validation(map[string]string{"reason": "Опишите причину"}, "Проверьте поля")
-	}
-	if targetID <= 0 {
-		return Report{}, httpapi.BadRequest("invalid_target", "Некорректный объект")
-	}
-	var report Report
-	err := s.pool.QueryRow(ctx,
-		`INSERT INTO social_reports (reporter_id, target_kind, target_id, reason)
-		 VALUES ($1,$2,$3,$4)
-		 ON CONFLICT (reporter_id, target_kind, target_id) WHERE state='open' DO NOTHING
-		 RETURNING id, reporter_id, target_kind, target_id, reason, state, created_at`,
-		reporterID, targetKind, targetID, reason,
-	).Scan(&report.ID, &report.ReporterID, &report.TargetKind, &report.TargetID, &report.Reason, &report.State, &report.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		// Already open: return the existing one so the caller sees the same id.
-		err = s.pool.QueryRow(ctx,
-			`SELECT id, reporter_id, target_kind, target_id, reason, state, created_at
-			   FROM social_reports
-			  WHERE reporter_id=$1 AND target_kind=$2 AND target_id=$3 AND state='open'`,
-			reporterID, targetKind, targetID,
-		).Scan(&report.ID, &report.ReporterID, &report.TargetKind, &report.TargetID, &report.Reason, &report.State, &report.CreatedAt)
-	}
-	if err != nil {
-		return Report{}, err
-	}
-	return report, nil
-}
-
-// Reports lists the queue in one state, newest first.
-func (s *Service) Reports(ctx context.Context, state string, limit int) ([]Report, error) {
-	if !validStates[state] {
-		state = "open"
-	}
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT id, reporter_id, target_kind, target_id, reason, state, created_at,
-		        resolved_by, resolved_at, coalesce(resolution_note,'')
-		   FROM social_reports
-		  WHERE state = $1
-		  ORDER BY created_at DESC
-		  LIMIT $2`, state, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make([]Report, 0, limit)
-	for rows.Next() {
-		var item Report
-		if err := rows.Scan(&item.ID, &item.ReporterID, &item.TargetKind, &item.TargetID, &item.Reason,
-			&item.State, &item.CreatedAt, &item.ResolvedBy, &item.ResolvedAt, &item.ResolutionNote); err != nil {
-			return nil, err
-		}
-		out = append(out, item)
-	}
-	return out, rows.Err()
-}
-
 // ResolveReport closes a report as resolved or rejected and records who did it.
 func (s *Service) ResolveReport(ctx context.Context, moderatorID, reportID int64, state, note string) error {
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > 1000 {
+		return httpapi.BadRequest("invalid_note", "Не более 1000 символов")
+	}
 	if state != "resolved" && state != "rejected" {
 		return httpapi.Validation(map[string]string{"state": "Допустимо: resolved, rejected"}, "Проверьте поля")
 	}
@@ -139,7 +57,12 @@ func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string,
 	default:
 		return httpapi.Validation(map[string]string{"target_kind": "Допустимо: post, comment"}, "Проверьте поля")
 	}
-	tag, err := s.pool.Exec(ctx, query, targetID, hide, moderatorID)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, query, targetID, hide, moderatorID)
 	if err != nil {
 		return err
 	}
@@ -150,14 +73,24 @@ func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string,
 	if !hide {
 		action = "restore"
 	}
-	_, err = s.pool.Exec(ctx,
+	_, err = tx.Exec(ctx,
 		`INSERT INTO social_moderation_actions (moderator_id, target_kind, target_id, action, note)
 		 VALUES ($1,$2,$3,$4,$5)`, moderatorID, kind, targetID, action, "")
-	return err
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // Warn records a warning in the audit log and returns the author to notify.
 func (s *Service) Warn(ctx context.Context, moderatorID, userID int64, note string) error {
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) < 3 || len([]rune(note)) > 1000 {
+		return httpapi.BadRequest("invalid_note", "Введите от 3 до 1000 символов")
+	}
+	if err := s.guardTarget(ctx, moderatorID, userID, RoleModerator); err != nil {
+		return err
+	}
 	if _, err := s.pool.Exec(ctx,
 		`INSERT INTO social_moderation_actions (moderator_id, target_kind, target_id, action, note)
 		 VALUES ($1,'user',$2,'warn',$3)`, moderatorID, userID, note); err != nil {
@@ -168,11 +101,19 @@ func (s *Service) Warn(ctx context.Context, moderatorID, userID int64, note stri
 
 // Restrict mutes or bans an account for a period. A zero duration is permanent.
 func (s *Service) Restrict(ctx context.Context, issuerID, userID int64, kind, reason string, duration time.Duration) error {
+	reason = strings.TrimSpace(reason)
 	if kind != "mute" && kind != "ban" {
 		return httpapi.Validation(map[string]string{"kind": "Допустимо: mute, ban"}, "Проверьте поля")
 	}
-	if len([]rune(reason)) < 3 {
+	if len([]rune(reason)) < 3 || len([]rune(reason)) > 1000 || duration < 0 {
 		return httpapi.Validation(map[string]string{"reason": "Укажите причину"}, "Проверьте поля")
+	}
+	minimum := RoleModerator
+	if kind == "ban" {
+		minimum = RoleAdmin
+	}
+	if err := s.guardTarget(ctx, issuerID, userID, minimum); err != nil {
+		return err
 	}
 	var expires *time.Time
 	if duration > 0 {
@@ -183,6 +124,25 @@ func (s *Service) Restrict(ctx context.Context, issuerID, userID int64, kind, re
 		`INSERT INTO user_restrictions (user_id, kind, reason, issued_by, expires_at)
 		 VALUES ($1,$2,$3,$4,$5)`, userID, kind, reason, issuerID, expires)
 	return err
+}
+
+// A moderator cannot sanction a peer, an admin, or their own account.
+func (s *Service) guardTarget(ctx context.Context, issuerID, targetID int64, minimum Role) error {
+	if issuerID == targetID || targetID <= 0 {
+		return httpapi.BadRequest("invalid_user", "Некорректный пользователь")
+	}
+	var issuer, target Role
+	err := s.pool.QueryRow(ctx, `SELECT a.role,t.role FROM users a JOIN users t ON t.id=$2 WHERE a.id=$1 AND a.status='active' AND t.status='active'`, issuerID, targetID).Scan(&issuer, &target)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpapi.NotFound("Пользователь не найден")
+	}
+	if err != nil {
+		return err
+	}
+	if !issuer.AtLeast(minimum) || rank(issuer) <= rank(target) {
+		return httpapi.Forbidden("Недостаточно прав для этого действия")
+	}
+	return nil
 }
 
 // Lift removes an active restriction of one kind.

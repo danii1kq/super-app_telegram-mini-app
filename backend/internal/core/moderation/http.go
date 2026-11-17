@@ -54,6 +54,7 @@ func (h *Handler) createReport(w http.ResponseWriter, r *http.Request) {
 		TargetKind string `json:"target_kind"`
 		TargetID   string `json:"target_id"`
 		Reason     string `json:"reason"`
+		Category   string `json:"category"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 8<<10); err != nil {
 		httpapi.WriteError(w, err)
@@ -64,8 +65,11 @@ func (h *Handler) createReport(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_target", "Некорректный объект"))
 		return
 	}
-	report, err := h.service.CreateReport(r.Context(), user.ID, body.TargetKind, targetID, body.Reason)
+	report, err := h.service.CreateReport(r.Context(), user.ID, body.TargetKind, targetID, body.Reason, body.Category)
 	if err != nil {
+		if apiErr, ok := err.(*httpapi.Error); ok && apiErr.Status == http.StatusTooManyRequests {
+			w.Header().Set("Retry-After", "60")
+		}
 		httpapi.WriteError(w, err)
 		return
 	}
@@ -119,22 +123,38 @@ func (h *Handler) unblock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listReports(w http.ResponseWriter, r *http.Request) {
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	reports, err := h.service.Reports(r.Context(), r.URL.Query().Get("state"), limit)
+	before, err := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
+	if r.URL.Query().Get("before") == "" {
+		before = 0
+		err = nil
+	}
+	if err != nil || before < 0 {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_cursor", "Некорректная страница"))
+		return
+	}
+	reports, err := h.service.Reports(r.Context(), r.URL.Query().Get("state"), 21, before)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
+	var next *string
+	if len(reports) > 20 {
+		reports = reports[:20]
+		value := strconv.FormatInt(reports[19].ID, 10)
+		next = &value
+	}
 	out := make([]map[string]any, 0, len(reports))
 	for _, item := range reports {
 		entry := map[string]any{
-			"id":          strconv.FormatInt(item.ID, 10),
-			"reporter_id": strconv.FormatInt(item.ReporterID, 10),
-			"target_kind": item.TargetKind,
-			"target_id":   strconv.FormatInt(item.TargetID, 10),
-			"reason":      item.Reason,
-			"state":       item.State,
-			"created_at":  item.CreatedAt.UTC().Format(time.RFC3339),
+			"id":             strconv.FormatInt(item.ID, 10),
+			"target_kind":    item.TargetKind,
+			"target_id":      strconv.FormatInt(item.TargetID, 10),
+			"reason":         item.Reason,
+			"category":       item.Category,
+			"target_user_id": strconv.FormatInt(item.TargetUserID, 10),
+			"target_name":    item.TargetName,
+			"state":          item.State,
+			"created_at":     item.CreatedAt.UTC().Format(time.RFC3339),
 		}
 		if item.ResolvedAt != nil {
 			entry["resolved_at"] = item.ResolvedAt.UTC().Format(time.RFC3339)
@@ -144,7 +164,7 @@ func (h *Handler) listReports(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, entry)
 	}
-	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"reports": out})
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"reports": out, "next_before": next})
 }
 
 func (h *Handler) resolveReport(w http.ResponseWriter, r *http.Request) {
@@ -199,10 +219,18 @@ func (h *Handler) targetAction(kind string, hide bool) http.HandlerFunc {
 	}
 }
 
-func (h *Handler) hidePost(w http.ResponseWriter, r *http.Request)     { h.targetAction("post", true)(w, r) }
-func (h *Handler) restorePost(w http.ResponseWriter, r *http.Request)  { h.targetAction("post", false)(w, r) }
-func (h *Handler) hideComment(w http.ResponseWriter, r *http.Request)  { h.targetAction("comment", true)(w, r) }
-func (h *Handler) restoreComment(w http.ResponseWriter, r *http.Request) { h.targetAction("comment", false)(w, r) }
+func (h *Handler) hidePost(w http.ResponseWriter, r *http.Request) {
+	h.targetAction("post", true)(w, r)
+}
+func (h *Handler) restorePost(w http.ResponseWriter, r *http.Request) {
+	h.targetAction("post", false)(w, r)
+}
+func (h *Handler) hideComment(w http.ResponseWriter, r *http.Request) {
+	h.targetAction("comment", true)(w, r)
+}
+func (h *Handler) restoreComment(w http.ResponseWriter, r *http.Request) {
+	h.targetAction("comment", false)(w, r)
+}
 
 func (h *Handler) warn(w http.ResponseWriter, r *http.Request) {
 	user, ok := auth.UserFrom(r.Context())
@@ -216,9 +244,14 @@ func (h *Handler) warn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Note string `json:"note"`
+		Note     string `json:"note"`
+		ReportID string `json:"report_id"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 4<<10); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	if err := h.service.ReportAuthor(r.Context(), body.ReportID, targetID); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
@@ -242,10 +275,19 @@ func (h *Handler) mute(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Reason   string `json:"reason"`
+		ReportID string `json:"report_id"`
 		Duration int    `json:"duration_hours"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 4<<10); err != nil {
 		httpapi.WriteError(w, err)
+		return
+	}
+	if err := h.service.ReportAuthor(r.Context(), body.ReportID, targetID); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	if body.Duration < 1 || body.Duration > 720 {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_duration", "Укажите срок от 1 до 720 часов"))
 		return
 	}
 	if err := h.service.Restrict(r.Context(), user.ID, targetID, "mute", body.Reason, time.Duration(body.Duration)*time.Hour); err != nil {
