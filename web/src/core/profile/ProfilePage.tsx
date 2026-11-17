@@ -21,6 +21,7 @@ export function ProfilePage() {
   const feedback = useFeedback();
   const [theme, setTheme] = useState<ThemeMode>(loadThemeMode);
   const [weatherCity, setWeatherCity] = useState(loadWeatherCity);
+  const [friendsVisible, setFriendsVisible] = useState(true);
   const weatherSettings = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -36,6 +37,10 @@ export function ProfilePage() {
     saveThemeMode(me.theme);
     applyThemeMode(me.theme);
   }, [me?.theme]);
+
+  useEffect(() => {
+    if (typeof me?.friends_visible === 'boolean') setFriendsVisible(me.friends_visible);
+  }, [me?.friends_visible]);
 
   const patch = async (body: Record<string, unknown>) => {
     try {
@@ -75,6 +80,13 @@ export function ProfilePage() {
               icon="group"
               title={t('friendsOpen')}
               onClick={() => navigate('/friends')}
+            />
+            <Hairline />
+            <Row
+              icon="visibility"
+              title={t('friendsVisibleTitle')}
+              subtitle={t('friendsVisibleHint')}
+              trailing={<Switch checked={friendsVisible} label={t('friendsVisibleTitle')} onChange={(next) => { setFriendsVisible(next); void patch({ friends_visible: next }); }} />}
             />
           </>
         ) : null}

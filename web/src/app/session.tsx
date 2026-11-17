@@ -12,6 +12,7 @@ export interface Me {
   public_name: string;
   username?: string;
   photo_url?: string;
+  friends_visible: boolean;
   lang: 'ru' | 'kk' | 'en';
   theme: 'auto' | 'light' | 'dark';
   timezone: string;

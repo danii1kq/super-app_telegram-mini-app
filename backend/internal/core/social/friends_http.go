@@ -43,6 +43,33 @@ func (h *Handler) registerFriends(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/friend-requests/{id}/respond", h.auth.Middleware(http.HandlerFunc(h.respondFriendRequest)))
 	mux.Handle("DELETE /api/v1/friend-requests/{id}", h.auth.Middleware(http.HandlerFunc(h.cancelFriendRequest)))
 	mux.Handle("GET /api/v1/people/{id}/relation", h.auth.Middleware(http.HandlerFunc(h.relation)))
+	mux.Handle("GET /api/v1/people/{id}/friends", h.auth.Middleware(http.HandlerFunc(h.personFriends)))
+}
+
+func (h *Handler) personFriends(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	ownerID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
+		return
+	}
+	friends, visible, err := h.service.PersonFriends(r.Context(), user.ID, ownerID)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	out := make([]friendDTO, 0, len(friends))
+	for _, friend := range friends {
+		out = append(out, friendDTO{
+			personDTO: toPersonDTO(friend.Person),
+			Since:     friend.Since.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		})
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"friends": out, "visible": visible})
 }
 
 func (h *Handler) friends(w http.ResponseWriter, r *http.Request) {

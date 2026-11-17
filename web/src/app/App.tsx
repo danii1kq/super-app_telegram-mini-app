@@ -20,6 +20,7 @@ const CataloguePage = lazy(() => import('@/apps/CataloguePage').then(module => (
 const SupportPage = lazy(() => import('@/apps/SupportPage').then(module => ({ default: module.SupportPage })));
 const ProfilePage = lazy(() => import('@/core/profile/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const ChangelogPage = lazy(() => import('@/core/profile/ChangelogPage').then(module => ({ default: module.ChangelogPage })));
+const PersonFriendsPage = lazy(() => import('@/core/profile/PersonFriendsPage').then(module => ({ default: module.PersonFriendsPage })));
 const DocApp = lazy(() => import('@/apps/doc/routes'));
 const DayApp = lazy(() => import('@/apps/day/routes'));
 const PulseApp = lazy(() => import('@/apps/pulse/routes'));
@@ -72,6 +73,7 @@ export function App() {
           <Route path="/feed/new" element={<PostComposerPage />} />
           <Route path="/posts/:id" element={<PostPage />} />
           <Route path="/people/:id" element={<UserProfilePage />} />
+          <Route path="/people/:id/friends" element={<PersonFriendsPage />} />
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/friends/requests" element={<FriendsPage />} />
           <Route path="/calendar/*" element={<DayApp />} />

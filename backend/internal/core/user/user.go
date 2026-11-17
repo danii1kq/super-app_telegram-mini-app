@@ -33,25 +33,26 @@ func (s *Service) SetCiphers(content, identity *secure.Cipher) {
 }
 
 type Profile struct {
-	ID         int64
-	PublicName string
-	Username   string
-	Lang       string
-	Theme      string
-	Timezone   string
-	Pinned     []string
+	ID             int64
+	PublicName     string
+	Username       string
+	Lang           string
+	Theme          string
+	Timezone       string
+	Pinned         []string
+	FriendsVisible bool
 }
 
 func (s *Service) Get(ctx context.Context, userID int64) (Profile, error) {
 	var profile Profile
 	err := s.pool.QueryRow(ctx,
 		`SELECT u.id, u.public_name, coalesce(u.username, ''),
-		        s.lang, s.theme, s.timezone, s.pinned_apps
+		        s.lang, s.theme, s.timezone, s.pinned_apps, coalesce(s.friends_visible, true)
 		   FROM users u
 		   LEFT JOIN user_settings s ON s.user_id = u.id
 		  WHERE u.id = $1`, userID,
 	).Scan(&profile.ID, &profile.PublicName, &profile.Username,
-		&profile.Lang, &profile.Theme, &profile.Timezone, &profile.Pinned)
+		&profile.Lang, &profile.Theme, &profile.Timezone, &profile.Pinned, &profile.FriendsVisible)
 	if err == pgx.ErrNoRows {
 		return Profile{}, httpapi.NotFound("Профиль не найден")
 	}
@@ -62,10 +63,11 @@ func (s *Service) Get(ctx context.Context, userID int64) (Profile, error) {
 }
 
 type SettingsPatch struct {
-	Lang     *string   `json:"lang"`
-	Theme    *string   `json:"theme"`
-	Timezone *string   `json:"timezone"`
-	Pinned   *[]string `json:"pinned_apps"`
+	Lang           *string   `json:"lang"`
+	Theme          *string   `json:"theme"`
+	Timezone       *string   `json:"timezone"`
+	Pinned         *[]string `json:"pinned_apps"`
+	FriendsVisible *bool     `json:"friends_visible"`
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch SettingsPatch) error {
@@ -89,9 +91,10 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		     theme    = coalesce($3, theme),
 		     timezone = coalesce($4, timezone),
 		     pinned_apps = coalesce($5, pinned_apps),
+		     friends_visible = coalesce($6, friends_visible),
 		     updated_at = now()
 		   WHERE user_id = $1`,
-		userID, patch.Lang, patch.Theme, patch.Timezone, patch.Pinned,
+		userID, patch.Lang, patch.Theme, patch.Timezone, patch.Pinned, patch.FriendsVisible,
 	)
 	return err
 }
@@ -158,6 +161,7 @@ func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 		"theme":       profile.Theme,
 		"timezone":    profile.Timezone,
 		"pinned_apps": profile.Pinned,
+		"friends_visible": profile.FriendsVisible,
 	})
 }
 

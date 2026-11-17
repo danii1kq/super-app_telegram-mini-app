@@ -34,6 +34,7 @@ export const feedKeys = {
   profile: (id: string) => ['social', 'profile', id] as const,
   authorPostsAll: ['social', 'author-posts'] as const,
   authorPosts: (id: string) => ['social', 'author-posts', id] as const,
+  personFriends: (id: string) => ['social', 'person-friends', id] as const,
   viewed: (viewerId: string, postId: string) => ['social', 'viewed', viewerId, postId] as const,
 };
 
@@ -82,6 +83,8 @@ export interface UserProfile extends Person {
   is_friend: boolean;
   followers: number;
   following_count: number;
+  friends_count: number;
+  friends_visible: boolean;
   posts_count: number;
   joined_at: string;
   telegram_url: string | null;
@@ -101,6 +104,15 @@ export function useAuthorPosts(id: string, enabled = true) {
     queryFn: ({ pageParam, signal }) => api<{ posts: Post[]; next_before: string | null }>(`/people/${id}/posts?before=${pageParam}`, { signal }),
     getNextPageParam: (page) => page.next_before ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.posts), enabled: Boolean(id) && enabled,
+  });
+}
+
+/** Friends of one account, for the profile screen. */
+export function usePersonFriends(id: string, enabled = true) {
+  return useQuery({
+    queryKey: feedKeys.personFriends(id),
+    queryFn: ({ signal }) => api<{ friends: Person[]; visible: boolean }>(`/people/${id}/friends`, { signal }),
+    enabled: Boolean(id) && enabled,
   });
 }
 

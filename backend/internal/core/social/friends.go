@@ -324,6 +324,53 @@ func (s *Service) Friends(ctx context.Context, viewerID int64, query string, bef
 	return out, rows.Err()
 }
 
+// PersonFriends lists the friends of one account, for the profile screen.
+//
+// The owner always sees their own list. Anyone else sees it only when that
+// person left friends_visible on; otherwise the count stays visible but the
+// list is closed with a neutral message. A blocked pair sees nothing.
+func (s *Service) PersonFriends(ctx context.Context, viewerID, ownerID int64) ([]Friend, bool, error) {
+	var visible bool
+	if err := s.pool.QueryRow(ctx,
+		`SELECT coalesce((SELECT friends_visible FROM user_settings WHERE user_id=$1), true)
+		    AND NOT EXISTS (SELECT 1 FROM social_blocks b
+		                     WHERE (b.blocker_id=$2 AND b.blocked_id=$1)
+		                        OR (b.blocker_id=$1 AND b.blocked_id=$2))`,
+		ownerID, viewerID).Scan(&visible); err != nil {
+		return nil, false, err
+	}
+	if viewerID == ownerID {
+		visible = true
+	}
+	if !visible {
+		return nil, false, nil
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT other.id, other.public_name, coalesce(other.username, ''), f.created_at
+		   FROM social_friends f
+		   JOIN users other ON other.id = CASE WHEN f.user_low = $1 THEN f.user_high ELSE f.user_low END
+		  WHERE (f.user_low = $1 OR f.user_high = $1)
+		    AND other.status = 'active'
+		    AND NOT EXISTS (SELECT 1 FROM social_blocks b
+		                     WHERE (b.blocker_id = $2 AND b.blocked_id = other.id)
+		                        OR (b.blocker_id = other.id AND b.blocked_id = $2))
+		  ORDER BY other.public_name
+		  LIMIT 200`, ownerID, viewerID)
+	if err != nil {
+		return nil, true, err
+	}
+	defer rows.Close()
+	out := make([]Friend, 0, 16)
+	for rows.Next() {
+		var friend Friend
+		if err := rows.Scan(&friend.ID, &friend.PublicName, &friend.Username, &friend.Since); err != nil {
+			return nil, true, err
+		}
+		out = append(out, friend)
+	}
+	return out, true, rows.Err()
+}
+
 // FriendRequests lists pending requests in one direction.
 func (s *Service) FriendRequests(ctx context.Context, viewerID int64, outgoing bool, limit int) ([]FriendRequest, error) {
 	if limit <= 0 || limit > 100 {

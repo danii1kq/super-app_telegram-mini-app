@@ -88,6 +88,8 @@ type Profile struct {
 	FollowsYou     bool
 	Followers      int
 	FollowingCount int
+	FriendsCount   int
+	FriendsVisible bool
 	PostsCount     int
 	JoinedAt       time.Time
 }
@@ -102,8 +104,12 @@ func (s *Service) Profile(ctx context.Context, viewerID, userID int64) (Profile,
   EXISTS (SELECT 1 FROM social_follows f WHERE f.follower_id=$2 AND f.author_id=$1),
   (SELECT count(*) FROM social_follows f JOIN users follower ON follower.id=f.follower_id WHERE f.author_id=u.id AND follower.status='active'),
   (SELECT count(*) FROM social_follows f JOIN users followed ON followed.id=f.author_id WHERE f.follower_id=u.id AND followed.status='active'),
+  (SELECT count(*) FROM social_friends fr
+     JOIN users friend ON friend.id = CASE WHEN fr.user_low = u.id THEN fr.user_high ELSE fr.user_low END
+    WHERE (fr.user_low = u.id OR fr.user_high = u.id) AND friend.status='active'),
+  coalesce((SELECT friends_visible FROM user_settings WHERE user_id = u.id), true),
   (SELECT count(*) FROM social_posts p WHERE `+visiblePostSQL+` AND p.author_id=u.id AND p.community_id IS NULL)
-  FROM users u WHERE u.id=$2`, viewerID, userID).Scan(&profile.JoinedAt, &profile.FollowsYou, &profile.Followers, &profile.FollowingCount, &profile.PostsCount)
+  FROM users u WHERE u.id=$2`, viewerID, userID).Scan(&profile.JoinedAt, &profile.FollowsYou, &profile.Followers, &profile.FollowingCount, &profile.FriendsCount, &profile.FriendsVisible, &profile.PostsCount)
 	return profile, err
 }
 
@@ -123,6 +129,8 @@ type profileDTO struct {
 	IsFriend       bool    `json:"is_friend"`
 	Followers      int     `json:"followers"`
 	FollowingCount int     `json:"following_count"`
+	FriendsCount   int     `json:"friends_count"`
+	FriendsVisible bool    `json:"friends_visible"`
 	PostsCount     int     `json:"posts_count"`
 	JoinedAt       string  `json:"joined_at"`
 	TelegramURL    *string `json:"telegram_url"`
@@ -131,7 +139,8 @@ type profileDTO struct {
 func toProfileDTO(profile Profile) profileDTO {
 	return profileDTO{personDTO: toPersonDTO(profile.Person), FollowsYou: profile.FollowsYou,
 		IsFriend: profile.Following && profile.FollowsYou, Followers: profile.Followers,
-		FollowingCount: profile.FollowingCount, PostsCount: profile.PostsCount,
+		FollowingCount: profile.FollowingCount, FriendsCount: profile.FriendsCount,
+		FriendsVisible: profile.FriendsVisible, PostsCount: profile.PostsCount,
 		JoinedAt: profile.JoinedAt.UTC().Format(time.RFC3339), TelegramURL: telegramURL(profile.Username)}
 }
 
