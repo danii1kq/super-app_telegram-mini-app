@@ -128,7 +128,7 @@ export function ProfilePage() {
 
       <SectionLabel>{t('version')}</SectionLabel>
       <Card>
-        <Row icon="info" title={APP_VERSION} subtitle="SruNal" iconTone="ink-2" />
+        <Row icon="info" title={APP_VERSION} subtitle="SruNal" iconTone="ink-2" onClick={() => navigate('/changelog')} />
       </Card>
 
       <div className="px-1 pt-4 text-caption text-ink-2">{t('profileNote')}</div>
