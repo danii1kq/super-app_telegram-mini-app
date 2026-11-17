@@ -54,9 +54,9 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
             disabled={confirming || deletion.isPending} aria-label={t('delete')}
             className="relative z-10 -mr-2 flex size-11 items-center justify-center text-ink-2 disabled:opacity-50">
             <Icon name="delete_outline" size={20} />
-          </button> : (
-            <ReportButton kind="post" targetId={post.id} compact />
-          )}
+          </button> : post.author_id !== me?.id ? (
+            <ReportButton kind="post" targetId={post.id} targetName={post.author_name} compact />
+          ) : null}
         </div>
       </div>
       <p className="whitespace-pre-wrap break-words pt-3 text-body-lg text-ink [overflow-wrap:anywhere]">{post.body}</p>

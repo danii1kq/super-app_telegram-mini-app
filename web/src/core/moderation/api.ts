@@ -1,13 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 
 export interface Report {
   id: string;
-  reporter_id: string;
   target_kind: string;
   target_id: string;
   reason: string;
   state: string;
+  category: string;
+  target_user_id: string;
+  target_name: string;
   created_at: string;
   resolution_note?: string;
 }
@@ -37,10 +39,13 @@ export const moderationKeys = {
 };
 
 export function useReports(state: string) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: moderationKeys.reports(state),
-    queryFn: () => api<{ reports: Report[] }>(`/mod/reports?state=${state}`),
-    select: (data) => data.reports,
+    initialPageParam: '',
+    queryFn: ({ pageParam, signal }) => api<{ reports: Report[]; next_before: string | null }>(`/mod/reports?state=${encodeURIComponent(state)}&before=${pageParam}`, { signal }),
+    getNextPageParam: page => page.next_before ?? undefined,
+    select: data => data.pages.flatMap(page => page.reports),
+    staleTime: 15_000,
   });
 }
 
@@ -80,13 +85,13 @@ export function useHideTarget(kind: 'post' | 'comment') {
 
 export function useWarn() {
   return useMutation({
-    mutationFn: (input: { id: string; note: string }) => api<{ ok: boolean }>(`/mod/users/${input.id}/warn`, { method: 'POST', body: input }),
+    mutationFn: (input: { id: string; note: string; report_id: string }) => api<{ ok: boolean }>(`/mod/users/${input.id}/warn`, { method: 'POST', body: input }),
   });
 }
 
 export function useMute() {
   return useMutation({
-    mutationFn: (input: { id: string; reason: string; duration_hours: number }) => api<{ ok: boolean }>(`/mod/users/${input.id}/mute`, { method: 'POST', body: input }),
+    mutationFn: (input: { id: string; reason: string; duration_hours: number; report_id: string }) => api<{ ok: boolean }>(`/mod/users/${input.id}/mute`, { method: 'POST', body: input }),
   });
 }
 
@@ -108,6 +113,6 @@ export function useBan(ban: boolean) {
 
 export function useSubmitReport() {
   return useMutation({
-    mutationFn: (input: { target_kind: string; target_id: string; reason: string }) => api<{ id: string; state: string }>('/reports', { method: 'POST', body: input }),
+    mutationFn: (input: { target_kind: string; target_id: string; category: string; reason: string }) => api<{ id: string; state: string }>('/reports', { method: 'POST', body: input }),
   });
 }

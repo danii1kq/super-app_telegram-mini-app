@@ -1,78 +1,118 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSubmitReport } from './api';
-import { Icon } from '@/shared/ui';
+import { Icon, PrimaryButton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
-import { useT } from '@/shared/i18n';
+import { useT, type DictKey } from '@/shared/i18n';
+import { BackButton } from '@/shared/telegram/hooks';
+import { ApiError } from '@/shared/api/client';
 
-/**
- * A report action that opens a small inline form for the reason.
- *
- * The complaint goes to POST /reports and lands in the moderator queue. Nothing
- * here decides what happens next: the server owns the state and the role check.
- */
-export function ReportButton({ kind, targetId, compact = false }: {
-  kind: 'post' | 'user';
-  targetId: string;
-  compact?: boolean;
+const reasons = [
+  ['spam', 'reportSpam'], ['harassment', 'reportHarassment'], ['scam', 'reportScam'],
+  ['violence', 'reportViolence'], ['sexual', 'reportSexual'], ['privacy', 'reportPrivacy'], ['other', 'reportOther'],
+] as const satisfies readonly (readonly [string, DictKey])[];
+
+export function ReportButton({ kind, targetId, targetName, compact = false }: {
+  kind: 'post' | 'user'; targetId: string; targetName?: string; compact?: boolean;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return <>
+    <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
+      className={compact ? 'relative z-10 flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-neutral-soft focus-visible:ring-2 focus-visible:ring-accent' : 'flex min-h-11 items-center gap-2 rounded-xl bg-neutral-soft px-3 text-caption text-ink-2 focus-visible:ring-2 focus-visible:ring-accent'}
+      aria-label={t(kind === 'post' ? 'reportPost' : 'reportUser')}>
+      <Icon name="flag" size={compact ? 20 : 18} />
+      {compact ? null : t('reportAction')}
+    </button>
+    {open ? <ReportDialog kind={kind} targetId={targetId} targetName={targetName} returnFocus={trigger.current} onClose={() => setOpen(false)} /> : null}
+  </>;
+}
+
+function ReportDialog({ kind, targetId, targetName, returnFocus, onClose }: {
+  kind: 'post' | 'user'; targetId: string; targetName?: string; returnFocus: HTMLButtonElement | null; onClose: () => void;
 }) {
   const t = useT();
   const feedback = useFeedback();
-  const submit = useSubmitReport();
-  const [open, setOpen] = useState(false);
+  const request = useSubmitReport();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const details = useRef<HTMLTextAreaElement>(null);
+  const sending = useRef(false);
+  const id = useId();
+  const [category, setCategory] = useState('');
   const [reason, setReason] = useState('');
-
+  const [error, setError] = useState('');
+  const close = () => { if (!sending.current) onClose(); };
+  useEffect(() => {
+    const node = dialog.current!;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    node.showModal();
+    title.current?.focus();
+    const viewport = window.visualViewport;
+    const resize = () => {
+      if (!viewport) return;
+      node.style.maxHeight = `${Math.max(0, viewport.height - 16)}px`;
+      node.style.bottom = `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`;
+    };
+    resize();
+    viewport?.addEventListener('resize', resize);
+    viewport?.addEventListener('scroll', resize);
+    return () => {
+      viewport?.removeEventListener('resize', resize);
+      viewport?.removeEventListener('scroll', resize);
+      node.close(); document.body.style.overflow = overflow;
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    };
+  }, []);
   const send = () => {
-    const text = reason.trim();
-    if (text.length < 3) return;
-    submit.mutate(
-      { target_kind: kind, target_id: targetId, reason: text },
-      {
-        onSuccess: () => { setOpen(false); setReason(''); feedback(t('reportSent')); },
-        onError: () => feedback(t('reportFailed'), 'error'),
-      },
-    );
+    if (sending.current) return;
+    if (!category) { setError(t('reportChooseReason')); return; }
+    if ((category === 'other' || reason.trim()) && reason.trim().length < 3) {
+      setError(t('reportDetailsRequired')); details.current?.focus(); return;
+    }
+    sending.current = true;
+    setError('');
+    request.mutate({ target_kind: kind, target_id: targetId, category, reason: reason.trim() }, {
+      onSuccess: () => { feedback(t('reportSent')); onClose(); },
+      onError: cause => setError(t(cause instanceof ApiError && cause.code === 'report_rate_limited' ? 'reportRateLimited' : cause instanceof ApiError && cause.status === 404 ? 'reportUnavailable' : 'reportFailed')),
+      onSettled: () => { sending.current = false; },
+    });
   };
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={compact
-          ? 'relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2 text-ink-2'
-          : 'flex min-h-11 items-center gap-1.5 rounded-xl bg-neutral-soft px-3 text-caption text-ink-2'}
-        aria-label={kind === 'post' ? t('reportPost') : t('reportUser')}
-      >
-        <Icon name="flag" size={compact ? 20 : 18} />
-        {compact ? null : t(kind === 'post' ? 'reportPost' : 'reportUser')}
-      </button>
-    );
-  }
-
-  return (
-    <div className="relative z-20 flex flex-col gap-2 rounded-xl bg-surface p-3 shadow-[0_2px_12px_rgba(0,0,0,0.12)]">
-      <span className="text-body-strong text-ink">{t(kind === 'post' ? 'reportPost' : 'reportUser')}</span>
-      <span className="text-caption text-ink-2">{t('reportReasonHint')}</span>
-      <textarea
-        value={reason}
-        onChange={(event) => setReason(event.target.value.slice(0, 1000))}
-        placeholder={t('reportReason')}
-        rows={3}
-        maxLength={1000}
-        autoFocus
-        className="w-full resize-none rounded-lg bg-neutral-soft/60 px-3 py-2 text-body-lg text-ink outline-none placeholder:text-hint"
-      />
-      <div className="flex items-center justify-end gap-2">
-        <button type="button" onClick={() => { setOpen(false); setReason(''); }} className="min-h-11 px-3 text-body-secondary text-ink-2">{t('reportCancel')}</button>
-        <button
-          type="button"
-          disabled={reason.trim().length < 3 || submit.isPending}
-          onClick={send}
-          className="min-h-11 rounded-xl bg-accent px-4 text-body-secondary-strong text-btn-text disabled:opacity-50"
-        >
-          {t('reportSubmit')}
-        </button>
-      </div>
+  return createPortal(<dialog ref={dialog} className="report-sheet" data-no-pull-refresh aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`}
+    onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    <BackButton onClick={close} />
+    <div className="flex max-h-[inherit] flex-col">
+      <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 pb-4 pt-5">
+        <div className="min-w-0 flex-1">
+          <h2 ref={title} tabIndex={-1} id={`${id}-title`} className="text-headline-md text-ink outline-none">{t(kind === 'post' ? 'reportPost' : 'reportUser')}</h2>
+          {targetName ? <p className="truncate pt-1 text-body-secondary text-ink-2">{targetName}</p> : null}
+          <p id={`${id}-hint`} className="pt-2 text-caption text-ink-2">{t('reportPrivacyHint')}</p>
+        </div>
+        <button type="button" onClick={close} disabled={request.isPending} aria-label={t('close')} className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40"><Icon name="close" size={22} /></button>
+      </header>
+      <form id={`${id}-form`} onSubmit={event => { event.preventDefault(); send(); }} className="min-h-0 overflow-y-auto overscroll-contain px-5 py-4">
+        <fieldset disabled={request.isPending}>
+          <legend className="pb-2 text-body-strong text-ink">{t('reportChooseReason')}</legend>
+          <div className="overflow-hidden rounded-xl border border-line">
+            {reasons.map(([value, label], index) => <label key={value} className={`flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 text-body-secondary text-ink ${category === value ? 'bg-accent-soft' : ''} ${index ? 'border-t border-line' : ''}`}>
+              <input type="radio" name={`${id}-category`} value={value} checked={category === value} onChange={() => { setCategory(value); setError(''); }} className="size-4 shrink-0 accent-accent focus-visible:ring-2 focus-visible:ring-accent" />
+              {t(label)}
+            </label>)}
+          </div>
+          <label htmlFor={`${id}-details`} className="block pb-2 pt-4 text-body-secondary-strong text-ink">{t(category === 'other' ? 'reportDetailsLabel' : 'reportDetailsOptional')}</label>
+          <textarea ref={details} id={`${id}-details`} name="reason" value={reason} rows={3} maxLength={1000}
+            onChange={event => { setReason(event.target.value); setError(''); }} placeholder={t('reportDetailsPlaceholder')}
+            aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
+            className="w-full resize-none rounded-xl border border-line bg-neutral-soft/40 p-3 text-body-lg text-ink outline-none placeholder:text-hint focus-visible:ring-2 focus-visible:ring-accent" />
+        </fieldset>
+        {error ? <p id={`${id}-error`} role="alert" className="pt-2 text-caption text-danger">{error}</p> : null}
+      </form>
+      <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-line px-5 pt-3 pb-[max(1rem,var(--safe-bottom))]">
+        <button type="button" onClick={close} disabled={request.isPending} className="min-h-12 rounded-xl px-3 text-body-secondary text-ink-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40">{t('reportCancel')}</button>
+        <PrimaryButton disabled={!category} progress={request.isPending} onClick={send}>{t('reportSubmit')}</PrimaryButton>
+      </footer>
     </div>
-  );
+  </dialog>, document.body);
 }

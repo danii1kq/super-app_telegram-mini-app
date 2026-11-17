@@ -87,7 +87,7 @@ export function UserProfilePage() {
           />
           {!person.is_me ? (
             <div className="pt-1">
-              <ReportButton kind="user" targetId={person.id} />
+              <ReportButton kind="user" targetId={person.id} targetName={person.public_name} />
             </div>
           ) : null}
         </Card>
