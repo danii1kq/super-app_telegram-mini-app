@@ -9,15 +9,17 @@ import { useSession } from '@/app/session';
 import { useI18n, useT } from '@/shared/i18n';
 import { formatDayMonth } from '@/shared/i18n/date';
 import { openTelegramLink } from '@/shared/telegram/sdk';
-import { AppHeader, Avatar, Banner, Card, Icon, Screen, SecondaryButton, Skeleton } from '@/shared/ui';
+import { AppHeader, Avatar, Banner, Card, Chip, EmptyState, Icon, Screen, SecondaryButton, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 
 /**
- * A person's profile.
+ * A person's profile: their own account or someone else's.
  *
- * The header is compact on purpose: a profile is a place to see what someone
- * published, not a card that fills the screen. The posts below are a three-column
- * grid of square previews, the way a gallery reads, and a tap opens the post.
+ * The header carries the facts that make a person recognisable at a glance:
+ * photo, name, when they joined, and the three counts the server already has.
+ * A single status chip says where the two of you stand, and one row of actions
+ * holds everything you can actually do. The gallery below stays a three-column
+ * grid, with a small badge telling a photo post from a text one.
  */
 export function UserProfilePage() {
   const { id = '' } = useParams();
@@ -42,46 +44,40 @@ export function UserProfilePage() {
   return <Screen header={<AppHeader title={t('profile')} onBack={() => navigate('/feed')} />} bottomSpace>
     <div className="flex flex-col gap-3 pt-3">
       {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
-      {profile.isLoading ? <Skeleton className="h-40 w-full" /> : null}
+      {profile.isLoading ? <ProfileSkeleton /> : null}
       {profile.isError ? <Banner tone="danger" icon="error" title={t('profileUnavailable')} action={<button type="button" onClick={() => void profile.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
       {person && !profile.isError && status === 'ready' ? <>
         <Card className="gap-3 p-4">
-          <div className="flex items-center gap-3">
-            <Avatar photoUrl={avatar} name={person.public_name} size={56} />
-            <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-3">
+            <Avatar photoUrl={avatar} name={person.public_name} size={72} />
+            <div className="min-w-0 flex-1 pt-0.5">
               <h2 className="break-words text-headline-md text-ink [overflow-wrap:anywhere]">{person.public_name}</h2>
-              <p className="break-words text-caption text-ink-2">
-                {person.username ? `@${person.username} · ` : ''}
+              {person.username ? <p className="break-words text-caption text-accent">@{person.username}</p> : null}
+              <p className="pt-0.5 text-caption text-ink-2">
                 {t('profileJoined')} {formatDayMonth(person.joined_at, lang)} {new Date(person.joined_at).getFullYear()}
               </p>
             </div>
-            <div className="shrink-0 text-right">
-              <span className="block text-headline-md tabular-nums text-ink">{person.posts_count}</span>
-              <span className="block text-caption text-ink-2">{t('profilePosts')}</span>
-            </div>
           </div>
 
-          {!person.is_me ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <FriendAction
-                state={friendship}
-                busy={friendBusy}
-                onAdd={() => requestFriend.mutate(undefined, { onError: friendFailed })}
-                onCancel={() => cancelRequest.mutate(undefined, { onError: friendFailed })}
-                onAccept={() => respondRequest.mutate(true, { onError: friendFailed })}
-                onDecline={() => respondRequest.mutate(false, { onError: friendFailed })}
-                onRemove={() => removeFriend.mutate(undefined, { onError: friendFailed })}
-              />
-              <button
-                type="button"
-                disabled={!person.telegram_url}
-                onClick={() => { if (person.telegram_url) openTelegramLink(person.telegram_url); }}
-                className="flex min-h-11 items-center gap-1.5 rounded-xl bg-accent-soft px-3 text-body-secondary-strong text-accent disabled:opacity-50"
-              >
-                <Icon name="send" size={18} />{t('profileTelegram')}
-              </button>
-            </div>
-          ) : null}
+          <div className="grid grid-cols-3 gap-2 rounded-xl bg-neutral-soft/40 py-2.5">
+            <Stat value={person.posts_count} label={t('profilePosts')} />
+            <Stat value={person.followers} label={t('profileFollowers')} />
+            <Stat value={person.following_count} label={t('profileFollowing')} />
+          </div>
+
+          <StatusChip isMe={person.is_me} state={friendship} />
+          <FriendActions
+            isMe={person.is_me}
+            state={friendship}
+            telegramUrl={person.telegram_url}
+            busy={friendBusy}
+            onEdit={() => navigate('/profile')}
+            onAdd={() => requestFriend.mutate(undefined, { onError: friendFailed })}
+            onCancel={() => cancelRequest.mutate(undefined, { onError: friendFailed })}
+            onAccept={() => respondRequest.mutate(true, { onError: friendFailed })}
+            onDecline={() => respondRequest.mutate(false, { onError: friendFailed })}
+            onRemove={() => removeFriend.mutate(undefined, { onError: friendFailed })}
+          />
         </Card>
 
         {posts.isLoading ? (
@@ -90,7 +86,7 @@ export function UserProfilePage() {
           </div>
         ) : null}
         {posts.isError && !posts.isFetchNextPageError ? <Banner tone="danger" icon="error" title={t('error')} action={<button type="button" onClick={() => void posts.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
-        {posts.data?.length === 0 ? <p className="px-1 py-6 text-center text-body-secondary text-ink-2">{t('profileNoPosts')}</p> : null}
+        {posts.data?.length === 0 ? <EmptyState icon="photo_album" title={t('profileNoPosts')} /> : null}
         {posts.data?.length ? (
           <div className="grid grid-cols-3 gap-1">
             {posts.data.map((post) => <PostTile key={post.id} post={post} onOpen={() => navigate(`/posts/${post.id}`)} />)}
@@ -102,9 +98,107 @@ export function UserProfilePage() {
   </Screen>;
 }
 
+/** One of the three counts under the name. */
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center px-1 text-center">
+      <span className="text-headline-md tabular-nums text-ink">{value}</span>
+      <span className="text-caption text-ink-2">{label}</span>
+    </div>
+  );
+}
+
+/** The one chip that says how the viewer and this person stand. */
+function StatusChip({ isMe, state }: { isMe: boolean; state: RelationState }) {
+  const t = useT();
+  if (isMe) return <div><Chip tone="accent" icon="person">{t('profileOwn')}</Chip></div>;
+  if (state === 'friends') return <div><Chip tone="success" icon="group">{t('profileFriends')}</Chip></div>;
+  if (state === 'outgoing') return <div><Chip tone="neutral" icon="schedule">{t('friendRequested')}</Chip></div>;
+  if (state === 'incoming') return <div><Chip tone="warning" icon="group_add">{t('friendIncoming')}</Chip></div>;
+  if (state === 'blocked') return <div><Chip tone="danger" icon="block">{t('friendBlocked')}</Chip></div>;
+  return <div><Chip tone="neutral" icon="person_outline">{t('profileNotFriends')}</Chip></div>;
+}
+
 /**
- * One square in the gallery: the photo when the post has one, the first lines of
- * the text otherwise. The box is square so a row never jumps.
+ * One row of actions. A person owns their own profile, so friendship controls
+ * make no sense there: editing and sharing take their place.
+ */
+function FriendActions({ isMe, state, telegramUrl, busy, onEdit, onAdd, onCancel, onAccept, onDecline, onRemove }: {
+  isMe: boolean;
+  state: RelationState;
+  telegramUrl: string | null;
+  busy: boolean;
+  onEdit: () => void;
+  onAdd: () => void;
+  onCancel: () => void;
+  onAccept: () => void;
+  onDecline: () => void;
+  onRemove: () => void;
+}) {
+  const t = useT();
+  if (isMe) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onEdit} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-body-secondary-strong text-btn-text">
+          <Icon name="edit" size={18} />{t('edit')}
+        </button>
+        {telegramUrl ? (
+          <SecondaryButton onClick={() => openTelegramLink(telegramUrl)}>
+            <Icon name="share" size={18} />{t('share')}
+          </SecondaryButton>
+        ) : null}
+      </div>
+    );
+  }
+  if (state === 'blocked') return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      <FriendAction
+        state={state}
+        busy={busy}
+        onAdd={onAdd}
+        onCancel={onCancel}
+        onAccept={onAccept}
+        onDecline={onDecline}
+        onRemove={onRemove}
+      />
+      <button
+        type="button"
+        disabled={!telegramUrl}
+        onClick={() => { if (telegramUrl) openTelegramLink(telegramUrl); }}
+        className="flex min-h-11 items-center gap-1.5 rounded-xl bg-accent-soft px-3 text-body-secondary-strong text-accent disabled:opacity-50"
+      >
+        <Icon name="send" size={18} />{t('profileTelegram')}
+      </button>
+    </div>
+  );
+}
+
+/** Placeholder shaped like the real header and gallery, so the swap does not jump. */
+function ProfileSkeleton() {
+  return (
+    <Card className="gap-3 p-4" aria-hidden="true">
+      <div className="flex items-start gap-3">
+        <Skeleton className="size-[72px] shrink-0 rounded-full" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-28" />
+        </div>
+      </div>
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-7 w-28 rounded-full" />
+      <Skeleton className="h-11 w-full rounded-xl" />
+      <div className="grid grid-cols-3 gap-1">
+        {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="aspect-square w-full rounded-lg" />)}
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * One square in the gallery: the photo when the post has one, the first lines
+ * of the text otherwise. A small badge tells which is which at a glance.
  */
 function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
   const { url, holder } = useAttachment(post.attachment);
@@ -116,11 +210,21 @@ function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
       className="relative aspect-square w-full overflow-hidden rounded-lg bg-neutral-soft/60 text-left active:opacity-80"
     >
       {post.attachment ? (
-        <span ref={holder as never} className="block size-full">
-          {url ? <img src={url} alt="" className="size-full object-cover" loading="lazy" decoding="async" /> : null}
-        </span>
+        <>
+          <span ref={holder as never} className="block size-full">
+            {url ? <img src={url} alt="" className="size-full object-cover" loading="lazy" decoding="async" /> : null}
+          </span>
+          <span className="absolute bottom-1 right-1 flex size-5 items-center justify-center rounded-md bg-black/45 text-white">
+            <Icon name="photo_camera" size={13} />
+          </span>
+        </>
       ) : (
-        <span className="line-clamp-4 block size-full p-2 text-caption text-ink">{post.body}</span>
+        <>
+          <span className="flex size-full items-center justify-center text-outline-variant"><Icon name="article" size={28} /></span>
+          <span className="line-clamp-2 absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/45 to-transparent p-1.5 text-caption text-white">
+            {post.body}
+          </span>
+        </>
       )}
     </button>
   );
@@ -141,9 +245,6 @@ function FriendAction({ state, busy, onAdd, onCancel, onAccept, onDecline, onRem
 }) {
   const t = useT();
   if (state === 'self') return null;
-  if (state === 'blocked') {
-    return <p className="text-caption text-ink-2">{t('friendBlocked')}</p>;
-  }
   if (state === 'friends') {
     return <SecondaryButton disabled={busy} onClick={onRemove}>{t('friendsRemove')}</SecondaryButton>;
   }
@@ -159,8 +260,8 @@ function FriendAction({ state, busy, onAdd, onCancel, onAccept, onDecline, onRem
     );
   }
   return (
-    <button type="button" disabled={busy} onClick={onAdd} className="flex min-h-11 items-center rounded-xl bg-accent px-4 text-body-secondary-strong text-btn-text disabled:opacity-50">
-      {t('friendAdd')}
+    <button type="button" disabled={busy} onClick={onAdd} className="flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-body-secondary-strong text-btn-text disabled:opacity-50">
+      <Icon name="person_add" size={18} />{t('friendAdd')}
     </button>
   );
 }
