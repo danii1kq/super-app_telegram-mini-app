@@ -12,6 +12,7 @@ import { useI18n, useT } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/i18n/date';
 import { useSession } from '@/app/session';
 import { showConfirm } from '@/shared/telegram/sdk';
+import { ReportButton } from '@/core/moderation/ReportButton';
 
 export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { post: Post; detail?: boolean; onDeleted?: () => void; onOpenPhoto?: () => void }) {
   const t = useT();
@@ -43,18 +44,20 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
       {!detail ? <Link to={`/posts/${post.id}`} aria-label={`${t('postOpen')}: ${post.author_name}`}
         className="absolute inset-0 z-0 rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-accent" /> : null}
       <div className="flex items-center gap-2">
-        <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-w-0 flex-1 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent">
-        <Avatar photoUrl={avatar} name={post.author_name} size={36} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-w-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <Avatar photoUrl={avatar} name={post.author_name} size={36} />
           <span className="break-words text-body-strong text-ink">{post.author_name}</span>
-          <time dateTime={post.created_at} className="text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
-        </div>
         </Link>
-        {detail && post.author_id === me?.id ? <button type="button" onClick={() => void remove()}
-          disabled={confirming || deletion.isPending} aria-label={t('delete')}
-          className="relative z-10 -mr-2 flex size-11 shrink-0 items-center justify-center text-ink-2 disabled:opacity-50">
-          <Icon name="delete_outline" size={20} />
-        </button> : null}
+        <time dateTime={post.created_at} className="min-w-0 truncate text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
+        <div className="ml-auto flex shrink-0 items-center">
+          {detail && post.author_id === me?.id ? <button type="button" onClick={() => void remove()}
+            disabled={confirming || deletion.isPending} aria-label={t('delete')}
+            className="relative z-10 -mr-2 flex size-11 items-center justify-center text-ink-2 disabled:opacity-50">
+            <Icon name="delete_outline" size={20} />
+          </button> : (
+            <ReportButton kind="post" targetId={post.id} compact />
+          )}
+        </div>
       </div>
       <p className="whitespace-pre-wrap break-words pt-3 text-body-lg text-ink [overflow-wrap:anywhere]">{post.body}</p>
       {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`)} /> : null}

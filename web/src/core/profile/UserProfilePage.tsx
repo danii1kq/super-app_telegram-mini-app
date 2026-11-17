@@ -11,6 +11,7 @@ import { formatDayMonth } from '@/shared/i18n/date';
 import { openTelegramLink } from '@/shared/telegram/sdk';
 import { AppHeader, Avatar, Banner, Card, Chip, EmptyState, Icon, Screen, SecondaryButton, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
+import { ReportButton } from '@/core/moderation/ReportButton';
 
 /**
  * A person's profile: their own account or someone else's.
@@ -84,6 +85,11 @@ export function UserProfilePage() {
             onDecline={() => respondRequest.mutate(false, { onError: friendFailed })}
             onRemove={() => removeFriend.mutate(undefined, { onError: friendFailed })}
           />
+          {!person.is_me ? (
+            <div className="pt-1">
+              <ReportButton kind="user" targetId={person.id} />
+            </div>
+          ) : null}
         </Card>
 
         {posts.isLoading ? (
