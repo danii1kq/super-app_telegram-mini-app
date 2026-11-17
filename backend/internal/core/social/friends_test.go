@@ -397,6 +397,7 @@ func friendTestService(t *testing.T) (*Service, context.Context) {
 		"000002_social_chat.up.sql",
 		"000012_social_views.up.sql",
 		"000034_friends.up.sql",
+		"000042_roles_and_moderation.up.sql",
 	} {
 		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
@@ -445,5 +446,3 @@ func friendTestService(t *testing.T) (*Service, context.Context) {
 	service.SetDelivery(cipher)
 	return service, ctx
 }
-
-

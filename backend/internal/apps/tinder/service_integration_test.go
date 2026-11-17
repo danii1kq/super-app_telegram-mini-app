@@ -191,7 +191,7 @@ func TestTinderPhotoNeedsLikeAndRepeatLikeIsQuiet(t *testing.T) {
 	if _, _, err := s.Photo(ctx, 2, 1); err != nil {
 		t.Fatal("photo hidden after a like", err)
 	}
-	matched, _, err = s.Like(ctx, 1, 2)
+	matched, matchID, err = s.Like(ctx, 1, 2)
 	if err != nil || !matched || matchID == 0 {
 		t.Fatal("mutual like should match", matched, err)
 	}
