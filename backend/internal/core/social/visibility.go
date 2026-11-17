@@ -3,6 +3,10 @@ package social
 // Every post surface uses the same access rule before private text is opened.
 // $1 is the viewer and p is the post being selected.
 const visiblePostSQL = `p.deleted_at IS NULL
+ AND p.hidden_at IS NULL
+ AND NOT EXISTS (SELECT 1 FROM user_restrictions r
+   WHERE r.user_id = p.author_id AND r.kind = 'ban' AND r.revoked_at IS NULL
+     AND (r.expires_at IS NULL OR r.expires_at > now()))
  AND NOT EXISTS (SELECT 1 FROM social_blocks b
    WHERE (b.blocker_id = p.author_id AND b.blocked_id = $1)
       OR (b.blocker_id = $1 AND b.blocked_id = p.author_id))

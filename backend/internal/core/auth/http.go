@@ -36,12 +36,23 @@ type loginResponse struct {
 }
 
 type meDTO struct {
-	ID         string `json:"id"`
-	PublicName string `json:"public_name"`
-	Username   string `json:"username,omitempty"`
-	Lang       string `json:"lang"`
-	Theme      string `json:"theme"`
-	Timezone   string `json:"timezone"`
+	ID             string `json:"id"`
+	PublicName     string `json:"public_name"`
+	Username       string `json:"username,omitempty"`
+	Lang           string `json:"lang"`
+	Theme          string `json:"theme"`
+	Timezone       string `json:"timezone"`
+	Role           string `json:"role"`
+	FriendsVisible bool   `json:"friends_visible"`
+}
+
+// roleOrUser keeps the JSON honest: an empty role is the lowest one, never a
+// missing field the client has to guess about.
+func roleOrUser(role string) string {
+	if role == "" {
+		return "user"
+	}
+	return role
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -76,12 +87,14 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, http.StatusOK, loginResponse{
 		Token: token,
 		Me: meDTO{
-			ID:         formatID(user.ID),
-			PublicName: user.PublicName,
-			Username:   user.Username,
-			Lang:       settings.Lang,
-			Theme:      settings.Theme,
-			Timezone:   settings.Timezone,
+			ID:             formatID(user.ID),
+			PublicName:     user.PublicName,
+			Username:       user.Username,
+			Lang:           settings.Lang,
+			Theme:          settings.Theme,
+			Timezone:       settings.Timezone,
+			Role:           roleOrUser(user.Role),
+			FriendsVisible: settings.FriendsVisible,
 		},
 	})
 }

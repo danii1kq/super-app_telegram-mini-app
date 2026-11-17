@@ -29,7 +29,7 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 	 coalesce(c.body_public, ''), c.body_sealed, c.key_id, c.created_at
 	 FROM social_comments c JOIN social_posts p ON p.id = c.post_id
 	 JOIN users u ON u.id = c.author_id
-	 WHERE `+visiblePostSQL+` AND c.post_id = $2 AND ($3 = 0 OR c.id < $3) AND c.deleted_at IS NULL
+	 WHERE `+visiblePostSQL+` AND c.post_id = $2 AND ($3 = 0 OR c.id < $3) AND c.deleted_at IS NULL AND c.hidden_at IS NULL
 	 AND NOT EXISTS (SELECT 1 FROM social_blocks b
 	   WHERE (b.blocker_id = c.author_id AND b.blocked_id = $1)
 	      OR (b.blocker_id = $1 AND b.blocked_id = c.author_id))
@@ -58,6 +58,17 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 }
 
 func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, body string) (Comment, error) {
+	// A mute blocks writing but not reading.
+	var muted bool
+	if err := s.pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM user_restrictions
+		                 WHERE user_id=$1 AND kind='mute' AND revoked_at IS NULL
+		                   AND (expires_at IS NULL OR expires_at > now()))`, authorID).Scan(&muted); err != nil {
+		return Comment{}, err
+	}
+	if muted {
+		return Comment{}, httpapi.Forbidden("Вам запрещено писать")
+	}
 	body = strings.TrimSpace(body)
 	if body == "" || len([]rune(body)) > 2000 {
 		return Comment{}, httpapi.Validation(map[string]string{"body": "Введите комментарий до 2000 символов"}, "Проверьте текст")

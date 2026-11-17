@@ -9,10 +9,11 @@ import (
 
 // Settings is the per-user shell configuration.
 type Settings struct {
-	Lang     string
-	Theme    string
-	Timezone string
-	Pinned   []string
+	Lang           string
+	Theme          string
+	Timezone       string
+	Pinned         []string
+	FriendsVisible bool
 }
 
 // Settings reads the user's shell settings, falling back to defaults when the
@@ -20,10 +21,10 @@ type Settings struct {
 func (s *Service) Settings(ctx context.Context, userID int64) (Settings, error) {
 	var out Settings
 	err := s.pool.QueryRow(ctx,
-		`SELECT lang, theme, timezone, pinned_apps FROM user_settings WHERE user_id = $1`, userID,
-	).Scan(&out.Lang, &out.Theme, &out.Timezone, &out.Pinned)
+		`SELECT lang, theme, timezone, pinned_apps, friends_visible FROM user_settings WHERE user_id = $1`, userID,
+	).Scan(&out.Lang, &out.Theme, &out.Timezone, &out.Pinned, &out.FriendsVisible)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Settings{Lang: "ru", Theme: "auto", Timezone: "Asia/Almaty"}, nil
+		return Settings{Lang: "ru", Theme: "auto", Timezone: "Asia/Almaty", FriendsVisible: true}, nil
 	}
 	if err != nil {
 		return Settings{}, err

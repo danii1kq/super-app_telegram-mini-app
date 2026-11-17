@@ -19,6 +19,7 @@ type User struct {
 	PublicName string
 	Username   string
 	Status     string
+	Role       string
 }
 
 // Service owns accounts and sessions.
@@ -67,9 +68,9 @@ func (s *Service) Login(ctx context.Context, data InitData) (User, string, error
 			        telegram_id_sealed=excluded.telegram_id_sealed,
 			        key_id=excluded.key_id,
 			        updated_at = now()
-			 RETURNING id, public_name, coalesce(username, ''), status`,
+			 RETURNING id, public_name, coalesce(username, ''), status, role`,
 			lookup, sealed.Ciphertext, sealed.KeyID, publicName, data.Username,
-		).Scan(&id, &user.PublicName, &user.Username, &user.Status)
+		).Scan(&id, &user.PublicName, &user.Username, &user.Status, &user.Role)
 		if err != nil {
 			return err
 		}
@@ -155,13 +156,13 @@ func (s *Service) Authenticate(ctx context.Context, token string) (User, error) 
 
 	var user User
 	err := s.pool.QueryRow(ctx,
-		`SELECT u.id, u.public_name, coalesce(u.username, ''), u.status
+		`SELECT u.id, u.public_name, coalesce(u.username, ''), u.status, u.role
 		   FROM sessions s
 		   JOIN users u ON u.id = s.user_id
 		  WHERE s.token_hash = $1
 		    AND s.revoked_at IS NULL
 		    AND s.expires_at > now()`, secure.TokenHash(token),
-	).Scan(&user.ID, &user.PublicName, &user.Username, &user.Status)
+	).Scan(&user.ID, &user.PublicName, &user.Username, &user.Status, &user.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, httpapi.Unauthorized("Сессия недействительна")
 	}

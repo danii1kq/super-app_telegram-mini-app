@@ -22,6 +22,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/work"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/core/bot"
+	"github.com/danii1kq/srunal/internal/core/moderation"
 	"github.com/danii1kq/srunal/internal/core/social"
 	"github.com/danii1kq/srunal/internal/core/user"
 	"github.com/danii1kq/srunal/internal/integration"
@@ -98,6 +99,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	socialService := social.NewService(pool, content)
 	socialService.SetDelivery(delivery)
 	social.NewHandler(socialService, authService).Register(mux)
+	moderation.NewHandler(moderation.NewService(pool.Pool), authService).Register(mux)
 
 	docClient := doc.NewClient(cfg.DocAPIURL, cfg.DocAPIToken)
 	docClient.RegisterWeb(mux)

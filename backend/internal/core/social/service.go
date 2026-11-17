@@ -57,7 +57,7 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		        coalesce(p.body_public, ''), p.body_sealed, p.key_id,
 		        p.audience, p.community_id, p.created_at,
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id) AS likes,
-		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments,
+		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL) AS comments,
 		        EXISTS (SELECT 1 FROM social_reactions r2 WHERE r2.post_id = p.id AND r2.user_id = $1) AS liked,
 		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views
 		   FROM social_posts p
@@ -104,6 +104,18 @@ type NewPost struct {
 }
 
 func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost) (Post, error) {
+	// A mute blocks writing but not reading. Checked in SQL so it holds even if
+	// this method is called outside the HTTP layer.
+	var muted bool
+	if err := s.pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM user_restrictions
+		                 WHERE user_id=$1 AND kind='mute' AND revoked_at IS NULL
+		                   AND (expires_at IS NULL OR expires_at > now()))`, authorID).Scan(&muted); err != nil {
+		return Post{}, err
+	}
+	if muted {
+		return Post{}, httpapi.Forbidden("Вам запрещено писать")
+	}
 	input.Body = strings.TrimSpace(input.Body)
 	if input.Body == "" {
 		return Post{}, httpapi.Validation(map[string]string{"body": "Текст не может быть пустым"}, "Проверьте поля")
@@ -173,7 +185,7 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		`SELECT p.id, p.author_id, u.public_name, coalesce(p.body_public, ''),
 		        p.body_sealed, p.key_id, p.audience, p.community_id, p.created_at,
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id),
-		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL),
+		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL),
 		        EXISTS (SELECT 1 FROM social_reactions r WHERE r.post_id = p.id AND r.user_id = $1),
 		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id)
 		   FROM social_posts p JOIN users u ON u.id = p.author_id

@@ -41,18 +41,19 @@ type Profile struct {
 	Timezone       string
 	Pinned         []string
 	FriendsVisible bool
+	Role           string
 }
 
 func (s *Service) Get(ctx context.Context, userID int64) (Profile, error) {
 	var profile Profile
 	err := s.pool.QueryRow(ctx,
 		`SELECT u.id, u.public_name, coalesce(u.username, ''),
-		        s.lang, s.theme, s.timezone, s.pinned_apps, coalesce(s.friends_visible, true)
+		        s.lang, s.theme, s.timezone, s.pinned_apps, coalesce(s.friends_visible, true), u.role
 		   FROM users u
 		   LEFT JOIN user_settings s ON s.user_id = u.id
 		  WHERE u.id = $1`, userID,
 	).Scan(&profile.ID, &profile.PublicName, &profile.Username,
-		&profile.Lang, &profile.Theme, &profile.Timezone, &profile.Pinned, &profile.FriendsVisible)
+		&profile.Lang, &profile.Theme, &profile.Timezone, &profile.Pinned, &profile.FriendsVisible, &profile.Role)
 	if err == pgx.ErrNoRows {
 		return Profile{}, httpapi.NotFound("Профиль не найден")
 	}
@@ -162,6 +163,7 @@ func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 		"timezone":    profile.Timezone,
 		"pinned_apps": profile.Pinned,
 		"friends_visible": profile.FriendsVisible,
+		"role": profile.Role,
 	})
 }
 

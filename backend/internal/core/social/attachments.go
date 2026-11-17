@@ -181,7 +181,7 @@ func (s *Service) OpenAttachment(ctx context.Context, viewerID, attachmentID int
 	} else {
 		if err := s.pool.QueryRow(ctx,
 			`SELECT EXISTS (SELECT 1 FROM social_comments c JOIN social_posts p ON p.id = c.post_id
-			                 WHERE `+visiblePostSQL+` AND c.id = $2 AND c.deleted_at IS NULL)`,
+			                 WHERE `+visiblePostSQL+` AND c.id = $2 AND c.deleted_at IS NULL AND c.hidden_at IS NULL)`,
 			viewerID, *commentID,
 		).Scan(&visible); err != nil {
 			return Attachment{}, nil, err

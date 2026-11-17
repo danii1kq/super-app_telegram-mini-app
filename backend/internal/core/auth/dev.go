@@ -64,12 +64,14 @@ func (h *DevHandler) login(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, http.StatusOK, loginResponse{
 		Token: token,
 		Me: meDTO{
-			ID:         formatID(user.ID),
-			PublicName: user.PublicName,
-			Username:   user.Username,
-			Lang:       settings.Lang,
-			Theme:      settings.Theme,
-			Timezone:   settings.Timezone,
+			ID:             formatID(user.ID),
+			PublicName:     user.PublicName,
+			Username:       user.Username,
+			Lang:           settings.Lang,
+			Theme:          settings.Theme,
+			Timezone:       settings.Timezone,
+			Role:           roleOrUser(user.Role),
+			FriendsVisible: settings.FriendsVisible,
 		},
 	})
 }
