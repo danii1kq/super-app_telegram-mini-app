@@ -60,8 +60,6 @@ export function UserProfilePage() {
           </div>
 
           <div className="flex rounded-xl bg-neutral-soft/40 py-2.5">
-            <div className="min-w-0 flex-1"><Stat value={person.posts_count} label={t('profilePosts')} /></div>
-            <div className="w-px bg-line" aria-hidden="true" />
             {person.friends_visible || person.is_me ? (
               <button type="button" onClick={() => navigate(`/people/${id}/friends`)} className="min-w-0 flex-1 active:opacity-60">
                 <Stat value={person.friends_count} label={t('profileFriends')} />
@@ -69,6 +67,8 @@ export function UserProfilePage() {
             ) : (
               <div className="min-w-0 flex-1"><Stat value={person.friends_count} label={t('profileFriends')} /></div>
             )}
+            <div className="w-px bg-line" aria-hidden="true" />
+            <div className="min-w-0 flex-1"><Stat value={person.posts_count} label={t('profilePosts')} /></div>
           </div>
 
           <StatusChip isMe={person.is_me} state={friendship} />
