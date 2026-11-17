@@ -309,8 +309,9 @@
     }
   }
 
-  /* The pull-to-refresh ring spins while the refresh is in flight. */
+  /* The pull-to-refresh ring makes one full turn from its -90deg start. */
   @keyframes pull-spin {
+    from { transform: rotate(-90deg); }
     to { transform: rotate(270deg); }
   }
 
