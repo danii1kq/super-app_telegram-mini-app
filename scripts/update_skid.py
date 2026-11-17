@@ -1,0 +1,257 @@
+"""Refresh official Almaty offers: python scripts/update_skid.py.
+
+No credentials. Pillow (optional) optimizes cached photos to WebP.
+SMALL's scanned PDF is linked without inventing machine-readable prices.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone, timedelta
+import hashlib
+from html import unescape
+from html.parser import HTMLParser
+import io
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from urllib.parse import urljoin, urlparse
+from urllib.request import Request, urlopen
+
+OUTPUT = Path(__file__).resolve().parents[1] / 'web/public/skid'
+ALLOWED = {'magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'galmart.kz', 'www.toimart.kz'}
+NOW = datetime.now(timezone.utc).isoformat(timespec='seconds')
+TODAY = datetime.now(timezone(timedelta(hours=5))).date().isoformat()
+
+
+def fetch(url, headers=None):
+    if urlparse(url).scheme != 'https' or urlparse(url).hostname not in ALLOWED:
+        raise ValueError('Unexpected source host')
+    req = Request(url, headers={'User-Agent': 'Mozilla/5.0 SruSkid/1.0', **(headers or {})})
+    with urlopen(req, timeout=25) as response:
+        body = response.read(20_000_001)
+    if len(body) > 20_000_000:
+        raise ValueError('Source response too large')
+    return body
+
+
+def get_json(url, headers=None):
+    return json.loads(fetch(url, headers))
+
+
+def text(raw):
+    return re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]*>', ' ', raw or '')).replace(chr(0x2014), '-')).strip()
+
+
+def money(raw):
+    if raw is None or raw == '':
+        return None
+    value = float(raw)
+    return round(value * 100) if 0 < value < 100_000_000 else None
+
+
+def date(raw):
+    return datetime.strptime(raw[:10], '%Y-%m-%d').date().isoformat() if raw else None
+
+
+class Node(HTMLParser):
+    def __init__(self, tag='root', attrs=()):
+        super().__init__(convert_charrefs=True)
+        self.tag, self.attrs, self.children, self.parts = tag, dict(attrs), [], []
+        self.stack = [self]
+
+    def handle_starttag(self, tag, attrs):
+        node = Node(tag, attrs)
+        self.stack[-1].children.append(node)
+        if tag not in {'img', 'source', 'meta', 'link', 'input', 'br', 'hr', 'area', 'embed', 'wbr'}:
+            self.stack.append(node)
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, 0, -1):
+            if self.stack[i].tag == tag:
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        for node in self.stack:
+            node.parts.append(data)
+
+    def walk(self):
+        yield self
+        for node in self.children:
+            yield from node.walk()
+
+    def find(self, cls):
+        return [node for node in self.walk() if cls in node.attrs.get('class', '').split()]
+
+    def content(self):
+        return text(' '.join(self.parts))
+
+
+def html(url):
+    root = Node()
+    root.feed(fetch(url).decode('utf8'))
+    return root
+
+
+def magnum():
+    rows = get_json('https://magnum.kz:1337/api/new-product?city=almaty&cunt=500&locale=ru')
+    if not isinstance(rows, list) or not rows:
+        raise ValueError('Magnum catalogue schema changed')
+    offers = []
+    for row in rows:
+        end, start = date(row.get('action_end')), date(row.get('action_start'))
+        if not end or end < TODAY or start and start > TODAY:
+            continue
+        bonus, price, old = money(row.get('bonuses')), money(row.get('final_price')), money(row.get('start_price'))
+        if price is None and bonus is None:
+            continue
+        campaign = row.get('discount_type') or {}
+        condition = text(campaign.get('conditions', ''))
+        if row.get('mom_club'):
+            condition = 'MUM Club. ' + condition
+        if row.get('club'):
+            condition = 'Magnum Club. ' + condition
+        offers.append({'id': f"magnum-{row['id']}", 'store': 'magnum', 'title': text(row['name']),
+                       'kind': 'bonus' if bonus else 'discount', 'price': None if bonus else price,
+                       'oldPrice': old if price and old and old > price and not bonus else None,
+                       'bonus': bonus, 'category': campaign.get('label', ''), 'condition': condition,
+                       'startsAt': start, 'endsAt': end,
+                       'sourceUrl': f"https://magnum.kz/products/{row['id']}?city=almaty",
+                       'image': urljoin('https://magnum.kz:1337', row['image']) if row.get('image') else None})
+    return {'catalogUrl': 'https://magnum.kz/catalog?city=almaty', 'offers': offers}
+
+
+GAL_HEADERS = {'City': '1', 'Accept-Language': 'ru', 'App-Version': '2.2.0'}
+
+
+def galmart():
+    home = get_json('https://galmart.kz/api/v2/catalog/homepage/', GAL_HEADERS)['data']
+    offers = []
+    for promo in home['special_offers']:
+        end, start = date(promo.get('end_date')), date(promo.get('start_date'))
+        if not end or end < TODAY or start and start > TODAY:
+            continue
+        data = get_json(f"https://galmart.kz/api/v2/catalog/specials/{promo['id']}/?page=1&limit=100", GAL_HEADERS)['data']
+        condition = text(data.get('text') or data.get('text_html'))
+        common = {'store': 'galmart', 'category': '', 'bonus': None, 'condition': condition, 'startsAt': start, 'endsAt': end}
+        offers.append({**common, 'id': f"galmart-promo-{promo['id']}", 'title': text(promo['title']),
+                       'kind': 'promotion', 'price': None, 'oldPrice': None,
+                       'sourceUrl': f"https://galmart.kz/specials/{promo['id']}", 'image': promo.get('image')})
+        for group in data.get('goods_list', []):
+            for good in group.get('goods', []):
+                price, old = money(good.get('price')), money(good.get('old_price'))
+                if not price or not old or old <= price:
+                    continue
+                offers.append({**common, 'id': f"galmart-{promo['id']}-{good['id']}", 'title': text(good['title']),
+                               'kind': 'discount', 'price': price, 'oldPrice': old,
+                               'sourceUrl': f"https://galmart.kz/product/{good['id']}", 'image': (good.get('photos') or [None])[0]})
+    return {'catalogUrl': 'https://galmart.kz/', 'offers': offers}
+
+
+def toimart():
+    catalog = html('https://www.toimart.kz/catalogs')
+    cards = catalog.find('catalog-card')
+    if not cards:
+        raise ValueError('Toimart catalogue schema changed')
+    card = cards[0]
+    period = card.find('catalog-card__description')[0].content()
+    match = re.fullmatch(r'(\d{2})\.(\d{2})\s*[-–]\s*(\d{2})\.(\d{2})', period)
+    pdf = card.find('catalog-card__download')[0].attrs['href']
+    year = re.search(r'/catalogs/(\d{4})-', pdf)
+    if not match or not year:
+        raise ValueError('Unknown Toimart catalogue period')
+    d1, m1, d2, m2 = map(int, match.groups())
+    start = datetime(int(year[1]), m1, d1).date().isoformat()
+    end = datetime(int(year[1]) + (m2 < m1), m2, d2).date().isoformat()
+    link = card.find('catalog-card__link')[0].attrs['href']
+    result = {'catalogUrl': urljoin('https://www.toimart.kz', pdf), 'catalogStartsAt': start, 'catalogEndsAt': end, 'offers': []}
+    if end < TODAY or start > TODAY:
+        return result
+    for product in html('https://www.toimart.kz/').find('discount-card'):
+        if urljoin('https://www.toimart.kz', product.attrs.get('href', '')) != link:
+            continue
+        title = ' '.join(product.find(cls)[0].content() for cls in ['discount-card__title', 'discount-card__description'])
+        price, old = [money(re.sub(r'[^\d.]', '', product.find(cls)[0].content())) for cls in ['discount-card__price', 'discount-card__old-price']]
+        if not price or not old or old <= price:
+            continue
+        image = product.find('discount-card__img')[0]
+        result['offers'].append({'id': 'toimart-' + hashlib.sha256(title.encode()).hexdigest()[:12], 'store': 'toimart',
+                                 'title': title, 'kind': 'discount', 'category': '', 'condition': '', 'price': price, 'oldPrice': old,
+                                 'bonus': None, 'startsAt': start, 'endsAt': end, 'sourceUrl': link,
+                                 'image': urljoin('https://www.toimart.kz', image.attrs.get('data-src') or image.attrs['src'])})
+    return result
+
+
+def small():
+    page = html('https://small.kz/ru/almaty')
+    urls = [n.attrs.get('href', '') for n in page.walk() if n.tag == 'a' and '/catalog-pdf/' in n.attrs.get('href', '')]
+    if not urls:
+        raise ValueError('SMALL PDF link not found')
+    return {'catalogUrl': urljoin('https://small.kz', urls[0]), 'offers': []}
+
+
+def cache_image(url):
+    if not url:
+        return None
+    key = hashlib.sha256(url.encode()).hexdigest()[:20]
+    cached = list((OUTPUT / 'images').glob(key + '.*'))
+    if cached:
+        return '/skid/images/' + cached[0].name
+    try:
+        body = fetch(url)
+        try:
+            from PIL import Image, ImageOps
+            image = ImageOps.exif_transpose(Image.open(io.BytesIO(body)))
+            image.thumbnail((480, 480))
+            image = image.convert('RGBA') if 'A' in image.getbands() else image.convert('RGB')
+            out = io.BytesIO()
+            image.save(out, 'WEBP', quality=80, method=4)
+            body, ext = out.getvalue(), '.webp'
+        except ImportError:
+            ext = Path(urlparse(url).path).suffix.lower()
+            if ext not in {'.jpg', '.jpeg', '.png', '.webp'}:
+                return None
+        (OUTPUT / 'images' / (key + ext)).write_bytes(body)
+        return f'/skid/images/{key}{ext}'
+    except Exception as error:
+        print(f'Image unavailable: {urlparse(url).hostname}: {error}', file=sys.stderr)
+        return None
+
+
+def main():
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    (OUTPUT / 'images').mkdir(exist_ok=True)
+    old = json.loads((OUTPUT / 'catalog.json').read_text(encoding='utf8')) if (OUTPUT / 'catalog.json').exists() else {'stores': [], 'offers': []}
+    stores, offers = [], []
+    successful = 0
+    names = {'magnum': 'Magnum', 'small': 'SMALL', 'toimart': 'Toimart', 'galmart': 'Galmart'}
+    urls = {'magnum': 'https://magnum.kz/catalog?city=almaty', 'small': 'https://small.kz/ru/almaty', 'toimart': 'https://www.toimart.kz/catalogs', 'galmart': 'https://galmart.kz/'}
+    for store, loader in [('magnum', magnum), ('small', small), ('toimart', toimart), ('galmart', galmart)]:
+        previous = next((s for s in old['stores'] if s['id'] == store), {})
+        try:
+            imported = loader()
+            rows = imported.pop('offers')
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                images = list(pool.map(cache_image, [row.get('image') for row in rows]))
+            for row, image in zip(rows, images):
+                row['image'] = image
+            stores.append({'id': store, 'name': names[store], 'url': urls[store], 'channel': 'online' if store == 'galmart' else 'store',
+                           **imported, 'updatedAt': NOW, 'status': 'ok'})
+            offers.extend(rows)
+            successful += 1
+            print(f'{names[store]}: {len(rows)} offers', flush=True)
+        except Exception as error:
+            print(f'{names[store]}: preserved previous snapshot ({error})', file=sys.stderr)
+            stores.append({'id': store, 'name': names[store], 'url': urls[store], 'catalogUrl': urls[store], 'channel': 'store', **previous, 'status': 'unavailable'})
+            offers.extend(o for o in old['offers'] if o['store'] == store)
+    payload = {'version': 1, 'city': 'almaty', 'generatedAt': NOW, 'stores': stores, 'offers': offers}
+    temporary = OUTPUT / 'catalog.json.tmp'
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    os.replace(temporary, OUTPUT / 'catalog.json')
+    return successful > 0
+
+
+if __name__ == '__main__':
+    sys.exit(0 if main() else 1)

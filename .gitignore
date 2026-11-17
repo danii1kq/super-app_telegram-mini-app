@@ -28,6 +28,8 @@ backend/bin/
 deploy/SSH.local.md
 
 # Local dev server output
+tmp/
+scripts/__pycache__/
 web/dev.log
 api.log
 api.err.log
