@@ -10,6 +10,7 @@ package tinder
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -64,12 +65,14 @@ type Card struct {
 
 // Match is a mutual like.
 type Match struct {
-	ID        int64
-	PartnerID int64
-	Name      string
-	Username  string
-	PhotoURL  string
-	CreatedAt time.Time
+	ID           int64
+	PartnerID    int64
+	Name         string
+	Username     string
+	PhotoURL     string
+	HasPhoto     bool
+	PhotoVersion string
+	CreatedAt    time.Time
 }
 
 func profileAAD(userID int64) string {
@@ -153,8 +156,9 @@ func (s *Service) SavePhoto(ctx context.Context, userID int64, raw []byte) (stri
 
 // Photo returns the decrypted photo for a profile the viewer is allowed to see.
 //
-// Visibility follows the deck rules: the owner always sees their own, and
-// anyone else must not be blocked in either direction. The photo is not public.
+// A photo is private. The owner always sees their own; anyone else needs a like
+// in either direction or an existing match, and no block either way. Without the
+// like/match condition the endpoint would enumerate every profile photo by id.
 func (s *Service) Photo(ctx context.Context, viewerID, ownerID int64) ([]byte, string, error) {
 	if viewerID != ownerID {
 		var allowed bool
@@ -162,7 +166,13 @@ func (s *Service) Photo(ctx context.Context, viewerID, ownerID int64) ([]byte, s
 			`SELECT EXISTS (SELECT 1 FROM tinder_profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id = $1 AND p.active AND u.status='active')
 			    AND NOT EXISTS (SELECT 1 FROM social_blocks b
 			                     WHERE (b.blocker_id = $1 AND b.blocked_id = $2)
-			                        OR (b.blocker_id = $2 AND b.blocked_id = $1))`,
+			                        OR (b.blocker_id = $2 AND b.blocked_id = $1))
+			    AND (
+			      EXISTS (SELECT 1 FROM tinder_likes l
+			               WHERE (l.from_id = $2 AND l.to_id = $1) OR (l.from_id = $1 AND l.to_id = $2))
+			      OR EXISTS (SELECT 1 FROM tinder_matches m
+			               WHERE (m.user_a = $1 AND m.user_b = $2) OR (m.user_a = $2 AND m.user_b = $1))
+			    )`,
 			ownerID, viewerID,
 		).Scan(&allowed); err != nil {
 			return nil, "", err
@@ -191,6 +201,28 @@ func (s *Service) Photo(ctx context.Context, viewerID, ownerID int64) ([]byte, s
 	return data, mime, nil
 }
 
+// DeletePhoto removes the viewer's profile photo. Missing photo is a no-op.
+func (s *Service) DeletePhoto(ctx context.Context, userID int64) error {
+	_, err := s.pool.Exec(ctx,
+		`UPDATE tinder_profiles
+		    SET photo_sealed = NULL, photo_key_id = '', photo_mime = '', updated_at = now()
+		  WHERE user_id = $1`, userID)
+	return err
+}
+
+// DeactivateProfile takes the viewer out of the deck without deleting their
+// data. They can come back by saving the profile with active=true again.
+func (s *Service) DeactivateProfile(ctx context.Context, userID int64) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE tinder_profiles SET active=false, updated_at=now() WHERE user_id=$1`, userID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return httpapi.NotFound("Анкета не найдена")
+	}
+	return nil
+}
+
 // HasPhoto reports whether a profile has a stored photo, for the card flag.
 func (s *Service) HasPhoto(ctx context.Context, userID int64) (bool, error) {
 	var has bool
@@ -212,8 +244,11 @@ func (s *Service) SaveProfile(ctx context.Context, userID int64, bio, photoURL, 
 	if age != 0 && (age < 18 || age > 120) {
 		return Profile{}, httpapi.Validation(map[string]string{"age": "Возраст от 18 до 120"}, "Проверьте поля")
 	}
-	if len(photoURL) > 500 || len(university) > 80 {
-		return Profile{}, httpapi.Validation(map[string]string{"photo_url": "Слишком длинное значение"}, "Проверьте поля")
+	bio = strings.TrimSpace(bio)
+	photoURL = strings.TrimSpace(photoURL)
+	university = strings.TrimSpace(university)
+	if len(photoURL) > 500 || len([]rune(university)) > 80 {
+		return Profile{}, httpapi.Validation(map[string]string{"university": "Слишком длинное значение"}, "Проверьте поля")
 	}
 	if !validGender(gender) {
 		return Profile{}, httpapi.Validation(map[string]string{"gender": "Выберите пол"}, "Проверьте поля")
@@ -282,10 +317,15 @@ func (s *Service) OwnProfile(ctx context.Context, userID int64) (Profile, bool, 
 // preference: a card appears only when the viewer is looking for that gender
 // AND that person is looking for the viewer's gender. An empty seeking list
 // means no preference, so a player who did not choose is never hidden.
-func (s *Service) Deck(ctx context.Context, viewerID int64, limit int) ([]Card, error) {
+func (s *Service) Deck(ctx context.Context, viewerID int64, limit, offset int) ([]Card, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
+	if offset < 0 {
+		offset = 0
+	}
+	// Offset paging keeps the "liked you first" ordering intact. A timestamp
+	// cursor cannot: a new like would jump ahead of the cursor and be skipped.
 	rows, err := s.pool.Query(ctx,
 		`WITH me AS (
 		     SELECT gender, seeking FROM tinder_profiles WHERE user_id = $1
@@ -312,7 +352,7 @@ func (s *Service) Deck(ctx context.Context, viewerID int64, limit int) ([]Card, 
 		    -- This person wants the viewer's gender (or has no preference).
 		    AND (coalesce(cardinality(p.seeking), 0) = 0 OR me.gender = ANY(p.seeking))
 		  ORDER BY likes_you DESC, p.updated_at DESC
-		  LIMIT $2`, viewerID, limit)
+		  LIMIT $2 OFFSET $3`, viewerID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +450,9 @@ func (s *Service) Like(ctx context.Context, fromID, toID int64) (matched bool, m
 		if err != nil {
 			return err
 		}
-		matched = true
+		// Only the like that actually created the match celebrates. A repeat
+		// like of an existing match must not replay "It's mutual!".
+		matched = created
 		// Both sides hear about a match; the like that caused it is not
 		// announced separately, because the match already says it.
 		if s.delivery != nil && created {
@@ -427,9 +469,24 @@ func (s *Service) Like(ctx context.Context, fromID, toID int64) (matched bool, m
 }
 
 // Pass records a "no" so the card does not come back.
+//
+// It checks the same things as Like: a real, active, unblocked profile. Without
+// that a pass against a blocked or deleted account succeeds silently and leaves
+// a row pointing at nothing useful.
 func (s *Service) Pass(ctx context.Context, fromID, toID int64) error {
 	if fromID == toID {
 		return httpapi.BadRequest("own_profile", "Нельзя пропустить себя")
+	}
+	var exists bool
+	if err := s.pool.QueryRow(ctx,
+		`SELECT (SELECT count(*) FROM tinder_profiles WHERE user_id=ANY($1::bigint[]) AND active)=2
+		  AND NOT EXISTS(SELECT 1 FROM social_blocks WHERE (blocker_id=$2 AND blocked_id=$3) OR (blocker_id=$3 AND blocked_id=$2))`,
+		[]int64{fromID, toID}, fromID, toID,
+	).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return httpapi.NotFound("Анкета не найдена")
 	}
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO tinder_passes (from_id, to_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
@@ -442,7 +499,10 @@ func (s *Service) Matches(ctx context.Context, viewerID int64) ([]Match, error) 
 	rows, err := s.pool.Query(ctx,
 		`SELECT m.id,
 		        CASE WHEN m.user_a = $1 THEN m.user_b ELSE m.user_a END AS partner,
-		        u.public_name, coalesce(u.username, ''), coalesce(p.photo_url, ''), m.created_at
+		        u.public_name, coalesce(u.username, ''), coalesce(p.photo_url, ''),
+		        coalesce(p.photo_key_id <> '', false),
+		        coalesce(to_char(p.updated_at, 'YYYYMMDDHH24MISSUS'), ''),
+		        m.created_at
 		   FROM tinder_matches m
 		   JOIN users u ON u.id = CASE WHEN m.user_a = $1 THEN m.user_b ELSE m.user_a END
 		   LEFT JOIN tinder_profiles p ON p.user_id = u.id
@@ -458,7 +518,7 @@ func (s *Service) Matches(ctx context.Context, viewerID int64) ([]Match, error) 
 	out := make([]Match, 0, 8)
 	for rows.Next() {
 		var item Match
-		if err := rows.Scan(&item.ID, &item.PartnerID, &item.Name, &item.Username, &item.PhotoURL, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.PartnerID, &item.Name, &item.Username, &item.PhotoURL, &item.HasPhoto, &item.PhotoVersion, &item.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, item)
@@ -478,6 +538,109 @@ func (s *Service) LikesMe(ctx context.Context, viewerID int64) (int, error) {
 		                        OR (b.blocker_id = l.from_id AND b.blocked_id = $1))`,
 		viewerID).Scan(&count)
 	return count, err
+}
+
+// LikedMe is one person who liked the viewer and has not been liked back.
+type LikedMe struct {
+	UserID    int64
+	Name      string
+	Username  string
+	Bio       string
+	HasPhoto  bool
+	CreatedAt time.Time
+}
+
+// LikesMeList returns the people who liked the viewer, newest first, excluding
+// matches and blocked accounts. This backs the "who liked me" screen.
+func (s *Service) LikesMeList(ctx context.Context, viewerID int64) ([]LikedMe, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT l.from_id, u.public_name, coalesce(u.username, ''), p.bio_sealed, p.key_id,
+		        coalesce(p.photo_key_id <> '', false), l.created_at
+		   FROM tinder_likes l
+		   JOIN users u ON u.id = l.from_id AND u.status='active'
+		   JOIN tinder_profiles p ON p.user_id = l.from_id AND p.active
+		  WHERE l.to_id = $1
+		    AND NOT EXISTS (SELECT 1 FROM tinder_likes x WHERE x.from_id=$1 AND x.to_id=l.from_id)
+		    AND NOT EXISTS (SELECT 1 FROM social_blocks b
+		                     WHERE (b.blocker_id=$1 AND b.blocked_id=l.from_id)
+		                        OR (b.blocker_id=l.from_id AND b.blocked_id=$1))
+		  ORDER BY l.created_at DESC
+		  LIMIT 100`, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]LikedMe, 0, 8)
+	for rows.Next() {
+		var item LikedMe
+		var sealed []byte
+		var keyID string
+		if err := rows.Scan(&item.UserID, &item.Name, &item.Username, &sealed, &keyID, &item.HasPhoto, &item.CreatedAt); err != nil {
+			return nil, err
+		}
+		bio, err := s.content.OpenString(secure.Sealed{KeyID: keyID, Ciphertext: sealed}, profileAAD(item.UserID))
+		if err != nil {
+			return nil, err
+		}
+		item.Bio = bio
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
+// CardByID returns one full card for the detail screen, with the same
+// visibility rules as the deck: active, unblocked, and not the viewer.
+func (s *Service) CardByID(ctx context.Context, viewerID, targetID int64) (Card, error) {
+	var card Card
+	var sealed []byte
+	var keyID string
+	err := s.pool.QueryRow(ctx,
+		`SELECT p.user_id, u.public_name, coalesce(u.username, ''),
+		        p.bio_sealed, p.key_id, p.photo_url, p.university, coalesce(p.age, 0), p.gender,
+		        coalesce(p.photo_key_id <> '', false),
+		        coalesce(to_char(p.updated_at, 'YYYYMMDDHH24MISSUS'), ''),
+		        EXISTS (SELECT 1 FROM tinder_likes l WHERE l.from_id=p.user_id AND l.to_id=$1),
+		        p.updated_at
+		   FROM tinder_profiles p
+		   JOIN users u ON u.id = p.user_id
+		  WHERE p.user_id = $2 AND p.active AND u.status='active' AND p.user_id <> $1
+		    AND NOT EXISTS (SELECT 1 FROM social_blocks b
+		                     WHERE (b.blocker_id=$1 AND b.blocked_id=p.user_id)
+		                        OR (b.blocker_id=p.user_id AND b.blocked_id=$1))`,
+		viewerID, targetID,
+	).Scan(&card.UserID, &card.Name, &card.Username, &sealed, &keyID, &card.PhotoURL, &card.University,
+		&card.Age, &card.Gender, &card.HasPhoto, &card.PhotoVersion, &card.LikesYou, &card.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Card{}, httpapi.NotFound("Анкета не найдена")
+	}
+	if err != nil {
+		return Card{}, err
+	}
+	bio, err := s.content.OpenString(secure.Sealed{KeyID: keyID, Ciphertext: sealed}, profileAAD(card.UserID))
+	if err != nil {
+		return Card{}, err
+	}
+	card.Bio = bio
+	return card, nil
+}
+
+// RemovePass undoes a pass, so a card can come back after an accidental swipe.
+func (s *Service) RemovePass(ctx context.Context, fromID, toID int64) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM tinder_passes WHERE from_id=$1 AND to_id=$2`, fromID, toID)
+	return err
+}
+
+// Unmatch removes a match. Both sides lose it; no message is sent.
+func (s *Service) Unmatch(ctx context.Context, viewerID, matchID int64) error {
+	tag, err := s.pool.Exec(ctx,
+		`DELETE FROM tinder_matches WHERE id=$1 AND (user_a=$2 OR user_b=$2)`, matchID, viewerID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return httpapi.NotFound("Совпадение не найдено")
+	}
+	return nil
 }
 
 func itoa(value int64) string {

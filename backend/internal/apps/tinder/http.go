@@ -26,30 +26,60 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/tinder/deck", h.auth.Middleware(http.HandlerFunc(h.deck)))
 	mux.Handle("POST /api/v1/tinder/likes", h.auth.Middleware(http.HandlerFunc(h.like)))
 	mux.Handle("POST /api/v1/tinder/passes", h.auth.Middleware(http.HandlerFunc(h.pass)))
+	mux.Handle("DELETE /api/v1/tinder/passes/{id}", h.auth.Middleware(http.HandlerFunc(h.removePass)))
 	mux.Handle("GET /api/v1/tinder/matches", h.auth.Middleware(http.HandlerFunc(h.matches)))
+	mux.Handle("DELETE /api/v1/tinder/matches/{id}", h.auth.Middleware(http.HandlerFunc(h.unmatch)))
+	mux.Handle("GET /api/v1/tinder/likes", h.auth.Middleware(http.HandlerFunc(h.likes)))
+	mux.Handle("GET /api/v1/tinder/cards/{id}", h.auth.Middleware(http.HandlerFunc(h.card)))
 	mux.Handle("POST /api/v1/tinder/photo", h.auth.Middleware(http.HandlerFunc(h.uploadPhoto)))
+	mux.Handle("DELETE /api/v1/tinder/photo", h.auth.Middleware(http.HandlerFunc(h.deletePhoto)))
 	mux.Handle("GET /api/v1/tinder/photo/{id}", h.auth.Middleware(http.HandlerFunc(h.photo)))
+	mux.Handle("DELETE /api/v1/tinder/profile", h.auth.Middleware(http.HandlerFunc(h.deactivate)))
+	mux.Handle("GET /api/v1/tinder/bot-access", h.auth.Middleware(http.HandlerFunc(h.botAccess)))
 	mux.Handle("POST /api/v1/tinder/bot-access", h.auth.Middleware(http.HandlerFunc(h.botAccess)))
 }
 
+// botAccess reads and writes the two Tinder notification switches. GET returns
+// the current state; POST changes only the fields that were sent. The opt-in is
+// the master switch for all bot messages, so turning either one on sets it too.
 func (h *Handler) botAccess(w http.ResponseWriter, r *http.Request) {
-	user, _ := auth.UserFrom(r.Context())
-	var body struct {
-		Enabled *bool `json:"enabled"`
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
 	}
-	if err := httpapi.DecodeJSON(w, r, &body, 1024); err != nil {
+	if r.Method == http.MethodPost {
+		var body struct {
+			Like  *bool `json:"like"`
+			Match *bool `json:"match"`
+		}
+		if err := httpapi.DecodeJSON(w, r, &body, 1024); err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		if body.Like == nil && body.Match == nil {
+			httpapi.WriteError(w, httpapi.BadRequest("invalid_setting", "Укажите настройку уведомлений"))
+			return
+		}
+		_, err := h.service.pool.Exec(r.Context(),
+			`UPDATE user_settings
+			    SET tinder_like_notifications=coalesce($2,tinder_like_notifications),
+			        tinder_match_notifications=coalesce($3,tinder_match_notifications),
+			        bot_notifications_opt_in=bot_notifications_opt_in OR coalesce($2,false) OR coalesce($3,false)
+			  WHERE user_id=$1`, user.ID, body.Like, body.Match)
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+	}
+	var like, match, optIn bool
+	if err := h.service.pool.QueryRow(r.Context(),
+		`SELECT tinder_like_notifications,tinder_match_notifications,bot_notifications_opt_in FROM user_settings WHERE user_id=$1`,
+		user.ID).Scan(&like, &match, &optIn); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
-	if body.Enabled == nil {
-		httpapi.WriteError(w, httpapi.BadRequest("invalid_setting", "Укажите настройку уведомлений"))
-		return
-	}
-	if _, err := h.service.pool.Exec(r.Context(), `UPDATE user_settings SET tinder_like_notifications=$2,tinder_match_notifications=$2,bot_notifications_opt_in=bot_notifications_opt_in OR $2 WHERE user_id=$1`, user.ID, *body.Enabled); err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
-	httpapi.WriteJSON(w, 200, map[string]bool{"enabled": *body.Enabled})
+	httpapi.WriteJSON(w, 200, map[string]any{"like": like, "match": match, "opt_in": optIn})
 }
 
 // uploadPhoto takes a raw image body, the same shape split uses for receipts:
@@ -140,11 +170,17 @@ func (h *Handler) ownProfile(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteJSON(w, http.StatusOK, map[string]any{"profile": nil, "likes_me": likes})
 		return
 	}
+	hasPhoto, err := h.service.HasPhoto(r.Context(), user.ID)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{
 		"profile": map[string]any{
 			"user_id":    strconv.FormatInt(profile.UserID, 10),
 			"bio":        profile.Bio,
 			"photo_url":  profile.PhotoURL,
+			"has_photo":  hasPhoto,
 			"university": profile.University,
 			"gender":     profile.Gender,
 			"seeking":    seekingOrEmpty(profile.Seeking),
@@ -194,11 +230,17 @@ func (h *Handler) saveProfile(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
+	hasPhoto, err := h.service.HasPhoto(r.Context(), user.ID)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{
 		"profile": map[string]any{
 			"user_id":    strconv.FormatInt(profile.UserID, 10),
 			"bio":        profile.Bio,
 			"photo_url":  profile.PhotoURL,
+			"has_photo":  hasPhoto,
 			"university": profile.University,
 			"gender":     profile.Gender,
 			"seeking":    seekingOrEmpty(profile.Seeking),
@@ -215,7 +257,8 @@ func (h *Handler) deck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	cards, err := h.service.Deck(r.Context(), user.ID, limit)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	cards, err := h.service.Deck(r.Context(), user.ID, limit, offset)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
@@ -296,13 +339,121 @@ func (h *Handler) matches(w http.ResponseWriter, r *http.Request) {
 	out := make([]map[string]any, 0, len(list))
 	for _, item := range list {
 		out = append(out, map[string]any{
-			"id":         strconv.FormatInt(item.ID, 10),
-			"partner_id": strconv.FormatInt(item.PartnerID, 10),
-			"name":       item.Name,
-			"username":   item.Username,
-			"photo_url":  item.PhotoURL,
-			"created_at": item.CreatedAt.UTC().Format(time.RFC3339),
+			"id":            strconv.FormatInt(item.ID, 10),
+			"partner_id":    strconv.FormatInt(item.PartnerID, 10),
+			"name":          item.Name,
+			"username":      item.Username,
+			"photo_url":     item.PhotoURL,
+			"has_photo":     item.HasPhoto,
+			"photo_version": item.PhotoVersion,
+			"created_at":    item.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"matches": out})
+}
+
+func (h *Handler) deletePhoto(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	if err := h.service.DeletePhoto(r.Context(), user.ID); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (h *Handler) deactivate(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	if err := h.service.DeactivateProfile(r.Context(), user.ID); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (h *Handler) removePass(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	target, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
+		return
+	}
+	if err := h.service.RemovePass(r.Context(), user.ID, target); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (h *Handler) unmatch(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	matchID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
+		return
+	}
+	if err := h.service.Unmatch(r.Context(), user.ID, matchID); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (h *Handler) likes(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	list, err := h.service.LikesMeList(r.Context(), user.ID)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, item := range list {
+		out = append(out, map[string]any{
+			"user_id":    strconv.FormatInt(item.UserID, 10),
+			"name":       item.Name,
+			"username":   item.Username,
+			"bio":        item.Bio,
+			"has_photo":  item.HasPhoto,
+			"created_at": item.CreatedAt.UTC().Format(time.RFC3339),
+		})
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"likes": out})
+}
+
+func (h *Handler) card(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	target, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
+		return
+	}
+	card, err := h.service.CardByID(r.Context(), user.ID, target)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, cardJSON(card))
 }

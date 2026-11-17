@@ -161,3 +161,50 @@ func TestTinderConcurrentMatchPhotosAndBlocks(t *testing.T) {
 		t.Fatal("optional age prevented profile creation", err)
 	}
 }
+
+// A photo must stay private until there is a like or a match. A repeat like of
+// an existing match must not celebrate again.
+func TestTinderPhotoNeedsLikeAndRepeatLikeIsQuiet(t *testing.T) {
+	s, _ := tinderFixture(t)
+	ctx := context.Background()
+	var photo bytes.Buffer
+	if err := png.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 16, 24))); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{1, 2} {
+		if _, err := s.SaveProfile(ctx, id, "bio", "", "", "", nil, 21, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.SavePhoto(ctx, 1, photo.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	// No like yet: the photo is not enumerable by another logged-in user.
+	if _, _, err := s.Photo(ctx, 2, 1); err == nil {
+		t.Fatal("photo visible without a like or match")
+	}
+	// One like opens the photo; the mutual like makes a match.
+	matched, matchID, err := s.Like(ctx, 2, 1)
+	if err != nil || matched {
+		t.Fatal("first like should not match", matched, err)
+	}
+	if _, _, err := s.Photo(ctx, 2, 1); err != nil {
+		t.Fatal("photo hidden after a like", err)
+	}
+	matched, _, err = s.Like(ctx, 1, 2)
+	if err != nil || !matched || matchID == 0 {
+		t.Fatal("mutual like should match", matched, err)
+	}
+	// Repeating the like must not report a new match.
+	matched, _, err = s.Like(ctx, 2, 1)
+	if err != nil || matched {
+		t.Fatal("repeat like reported a match again", matched, err)
+	}
+	// A pass against a blocked or missing profile must fail.
+	if _, err := s.pool.Exec(ctx, `INSERT INTO social_blocks(blocker_id,blocked_id)VALUES(1,2)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Pass(ctx, 2, 1); err == nil {
+		t.Fatal("pass against a blocked profile succeeded")
+	}
+}
