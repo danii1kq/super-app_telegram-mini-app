@@ -59,10 +59,8 @@ export function UserProfilePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-xl bg-neutral-soft/40 py-2.5">
-            <Stat value={person.posts_count} label={t('profilePosts')} />
-            <Stat value={person.followers} label={t('profileFollowers')} />
-            <Stat value={person.following_count} label={t('profileFollowing')} />
+          <div className="flex rounded-xl bg-neutral-soft/40 py-2.5">
+            <div className="min-w-0 flex-1"><Stat value={person.posts_count} label={t('profilePosts')} /></div>
           </div>
 
           <StatusChip isMe={person.is_me} state={friendship} />
@@ -152,23 +150,25 @@ function FriendActions({ isMe, state, telegramUrl, busy, onEdit, onAdd, onCancel
   }
   if (state === 'blocked') return null;
   return (
-    <div className="flex flex-wrap gap-2">
-      <FriendAction
-        state={state}
-        busy={busy}
-        onAdd={onAdd}
-        onCancel={onCancel}
-        onAccept={onAccept}
-        onDecline={onDecline}
-        onRemove={onRemove}
-      />
+    <div className="flex gap-2">
+      <div className="min-w-0 flex-1">
+        <FriendAction
+          state={state}
+          busy={busy}
+          onAdd={onAdd}
+          onCancel={onCancel}
+          onAccept={onAccept}
+          onDecline={onDecline}
+          onRemove={onRemove}
+        />
+      </div>
       <button
         type="button"
         disabled={!telegramUrl}
         onClick={() => { if (telegramUrl) openTelegramLink(telegramUrl); }}
-        className="flex min-h-11 items-center gap-1.5 rounded-xl bg-accent-soft px-3 text-body-secondary-strong text-accent disabled:opacity-50"
+        className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent-soft px-2 text-caption font-semibold text-accent disabled:opacity-50"
       >
-        <Icon name="send" size={18} />{t('profileTelegram')}
+        <Icon name="send" size={17} />{t('profileTelegram')}
       </button>
     </div>
   );

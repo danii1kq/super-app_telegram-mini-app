@@ -18,7 +18,7 @@ export function ChangelogPage() {
         {RELEASES.map((release) => (
           <section key={release.version} className="flex flex-col gap-1.5">
             <SectionLabel>
-              <span className="flex items-baseline gap-2">
+              <span className="flex items-baseline gap-2 normal-case">
                 <span className="text-accent">v{release.version}</span>
                 <span className="text-ink-2">{release.date}</span>
               </span>
