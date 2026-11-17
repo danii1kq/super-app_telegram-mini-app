@@ -57,6 +57,7 @@ export function UserProfilePage() {
                 {t('profileJoined')} {formatDayMonth(person.joined_at, lang)} {new Date(person.joined_at).getFullYear()}
               </p>
             </div>
+            <div className="shrink-0"><StatusChip isMe={person.is_me} state={friendship} /></div>
           </div>
 
           <div className="flex rounded-xl bg-neutral-soft/40 py-2.5">
@@ -71,7 +72,6 @@ export function UserProfilePage() {
             <div className="min-w-0 flex-1"><Stat value={person.posts_count} label={t('profilePosts')} /></div>
           </div>
 
-          <StatusChip isMe={person.is_me} state={friendship} />
           <FriendActions
             isMe={person.is_me}
             state={friendship}
