@@ -21,6 +21,8 @@ const SupportPage = lazy(() => import('@/apps/SupportPage').then(module => ({ de
 const ProfilePage = lazy(() => import('@/core/profile/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const ChangelogPage = lazy(() => import('@/core/profile/ChangelogPage').then(module => ({ default: module.ChangelogPage })));
 const PersonFriendsPage = lazy(() => import('@/core/profile/PersonFriendsPage').then(module => ({ default: module.PersonFriendsPage })));
+const ModPage = lazy(() => import('@/core/moderation/ModPage').then(module => ({ default: module.ModPage })));
+const AdminPage = lazy(() => import('@/core/moderation/AdminPage').then(module => ({ default: module.AdminPage })));
 const DocApp = lazy(() => import('@/apps/doc/routes'));
 const DayApp = lazy(() => import('@/apps/day/routes'));
 const PulseApp = lazy(() => import('@/apps/pulse/routes'));
@@ -94,6 +96,8 @@ export function App() {
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/changelog" element={<ChangelogPage />} />
+          <Route path="/mod" element={<ModPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/feed" replace />} />
         </Route>
       </Routes>

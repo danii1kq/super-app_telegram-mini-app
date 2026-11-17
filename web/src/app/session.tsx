@@ -13,6 +13,7 @@ export interface Me {
   username?: string;
   photo_url?: string;
   friends_visible: boolean;
+  role: 'user' | 'moderator' | 'admin';
   lang: 'ru' | 'kk' | 'en';
   theme: 'auto' | 'light' | 'dark';
   timezone: string;

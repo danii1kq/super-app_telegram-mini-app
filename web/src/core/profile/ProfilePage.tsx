@@ -92,6 +92,21 @@ export function ProfilePage() {
         ) : null}
       </Card>
 
+      {me?.role === 'moderator' || me?.role === 'admin' ? (
+        <>
+          <SectionLabel>{t('modSection')}</SectionLabel>
+          <Card>
+            <Row icon="shield" title={t('modTitle')} onClick={() => navigate('/mod')} />
+            {me.role === 'admin' ? (
+              <>
+                <Hairline />
+                <Row icon="admin_panel_settings" title={t('adminTitle')} onClick={() => navigate('/admin')} />
+              </>
+            ) : null}
+          </Card>
+        </>
+      ) : null}
+
       <SectionLabel>{t('appearance')}</SectionLabel>
       <Card className="p-3">
         <Segmented
