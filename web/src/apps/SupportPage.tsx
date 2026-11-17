@@ -10,6 +10,22 @@ const CARD_NUMBER = '4400430373574299';
 /** Shown next to the card: the person who receives the transfer. */
 const CARD_RECIPIENT = 'Ануар А.';
 
+/**
+ * A simple Kaspi-style mark drawn inline in white so it sits on the red button.
+ * This is a hand-drawn approximation, not the official trademark: no network
+ * request and no asset file. Drop a real logo at web/public/kaspi.svg to swap it.
+ */
+function KaspiPayMark() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
+      <path
+        d="M3 6.5h11.2c3.1 0 5.3 1.9 5.3 4.7 0 2.9-2.3 4.8-5.5 4.8H8.6l-2.4 2.5H3l3.1-3.2H3V6.5Zm4 2.4v4.7h6.6c1.7 0 2.7-.9 2.7-2.4 0-1.4-1-2.3-2.7-2.3H7Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 /** The subset of Docgen settings this screen needs. */
 interface DocgenSettings {
   paymentLink?: string;
@@ -55,12 +71,9 @@ export function SupportPage() {
   const linkRecipient = settings.data?.paymentRecipient?.trim();
 
   return (
-    <Screen header={<AppHeader title={t('supportTitle')} onBack={() => navigate('/apps')} leadingIcon="volunteer_activism" />} bottomSpace>
-      <div className="flex items-center gap-2 px-1 pt-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-          <Icon name="favorite" size={20} filled />
-        </span>
-        <p className="min-w-0 flex-1 text-body-secondary text-ink-2">{t('supportHint')}</p>
+    <Screen header={<AppHeader title={t('supportTitle')} onBack={() => navigate('/apps')} />} bottomSpace>
+      <div className="px-1 pt-3">
+        <p className="text-body-secondary text-ink-2">{t('supportHint')}</p>
       </div>
 
       <div className="pt-3">
@@ -88,9 +101,10 @@ export function SupportPage() {
             <button
               type="button"
               onClick={() => openLink(link)}
-              className="mt-1 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-soft px-3 text-body-strong text-accent"
+              className="mt-1 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 text-body-strong text-white shadow-[0_4px_12px_rgba(241,70,53,0.28)] transition active:scale-[0.98]"
+              style={{ backgroundColor: '#F14635' }}
             >
-              <Icon name="open_in_new" size={18} />
+              <KaspiPayMark />
               {t('supportPayKaspi')}
             </button>
             <p className="text-caption text-ink-2">{t('supportPayHint')}</p>

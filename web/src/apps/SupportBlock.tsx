@@ -18,9 +18,6 @@ export function SupportBlock() {
       onClick={() => navigate('/support')}
       className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-[14px] bg-surface px-4 py-3 text-left transition active:scale-[0.99]"
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-        <Icon name="volunteer_activism" size={20} />
-      </span>
       <span className="min-w-0 flex-1">
         <span className="block text-body-strong text-ink">{t('supportTitle')}</span>
         <span className="block text-caption text-ink-2">{t('supportButtonHint')}</span>
