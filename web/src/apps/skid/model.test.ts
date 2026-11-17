@@ -1,0 +1,55 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { activeOffer, almatyDay, discount, filterOffers, listTotal, parseCatalog, parseSaved, safeSource, staleStore, type Offer } from './model.ts';
+
+const snapshot = JSON.parse(readFileSync(new URL('../../../public/skid/catalog.json', import.meta.url), 'utf8'));
+const sample: Offer = { id: 'magnum-1', store: 'magnum', title: 'Молоко 1 л', kind: 'discount', price: 49900, oldPrice: 68500, bonus: null,
+  category: '', condition: '', startsAt: '2026-11-12', endsAt: '2026-11-18', sourceUrl: 'https://magnum.kz/products/1', image: null };
+const now = Date.parse('2026-11-18T12:00:00Z');
+
+test('official snapshot has four stores and valid prices, sources and local images', () => {
+  const catalog = parseCatalog(snapshot);
+  assert.deepEqual(catalog.stores.map(store => store.id).sort(), ['galmart', 'magnum', 'small', 'toimart']);
+  assert.ok(catalog.offers.length > 0);
+  for (const offer of catalog.offers) if (offer.image) assert.ok(readFileSync(new URL('../../../public' + offer.image, import.meta.url)).length > 0);
+});
+
+test('a promotion lasts through its final Almaty day, independent of device timezone', () => {
+  assert.equal(almatyDay(Date.parse('2026-11-18T19:00:00Z')), '2026-11-19');
+  assert.equal(activeOffer(sample, Date.parse('2026-11-18T18:59:59.999Z')), true);
+  assert.equal(activeOffer(sample, Date.parse('2026-11-18T19:00:00Z')), false);
+  assert.equal(activeOffer(sample, Date.parse('2026-11-11T18:59:59Z')), false);
+  assert.equal(staleStore(parseCatalog(snapshot).stores[0]!, Date.parse(snapshot.stores[0].updatedAt) + 49 * 3_600_000), true);
+});
+
+test('price sorting and limits never treat a bonus as a free product', () => {
+  const bonus: Offer = { ...sample, id: 'magnum-2', kind: 'bonus', price: null, oldPrice: null, bonus: 110000 };
+  const filters = { store: 'all', kind: 'all', query: '', sort: 'price' as const, maxPrice: null };
+  assert.deepEqual(filterOffers([bonus, sample], filters, now).map(o => o.id), [sample.id, bonus.id]);
+  assert.deepEqual(filterOffers([bonus, sample], { ...filters, maxPrice: 50000 }, now).map(o => o.id), [sample.id]);
+  assert.equal(discount(bonus), 0);
+  assert.equal(filterOffers([sample], { ...filters, query: 'молоко 1' }, now).length, 1);
+  assert.equal(filterOffers([sample], { ...filters, store: 'galmart' }, now).length, 0);
+});
+
+test('shopping totals exclude checked, expired, missing and bonus-only offers', () => {
+  const items = [{ id: sample.id, title: sample.title, store: sample.store, quantity: 2, checked: false }, { id: 'own-1', title: 'Хлеб', store: null, quantity: 1, checked: false }];
+  assert.deepEqual(listTotal(items, [sample], now), { total: 99800, unknown: 1 });
+  assert.deepEqual(listTotal(items, [sample], Date.parse('2026-11-19T12:00:00Z')), { total: 0, unknown: 3 });
+  assert.deepEqual(listTotal(items.map(i => ({ ...i, checked: true })), [sample], now), { total: 0, unknown: 0 });
+});
+
+test('malformed local data cannot break the page or create negative quantities', () => {
+  assert.deepEqual(parseSaved('{broken'), { favorites: [], items: [] });
+  assert.deepEqual(parseSaved(JSON.stringify({ favorites: ['x', 'x', 3], items: [{ id: 'x', title: 'milk', store: 'magnum', quantity: -1, checked: false }] })), { favorites: ['x'], items: [] });
+});
+
+test('catalogue rejects script links, unknown sources, invalid dates and zero-priced bonus products', () => {
+  assert.equal(safeSource('javascript:alert(1)'), false);
+  assert.equal(safeSource('https://magnum.kz.evil.test/'), false);
+  assert.throws(() => parseCatalog({ ...snapshot, stores: [{ ...snapshot.stores[0], updatedAt: 'broken' }] }));
+  for (const changes of [{ sourceUrl: 'javascript:alert(1)' }, { price: -100 }, { endsAt: '2026-02-30' }, { kind: 'bonus', price: 0, bonus: 100 }]) {
+    assert.throws(() => parseCatalog({ ...snapshot, offers: [{ ...sample, ...changes }] }));
+  }
+});

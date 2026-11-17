@@ -33,6 +33,7 @@ const GameApp = lazy(() => import('@/apps/game/routes'));
 const FarmApp = lazy(() => import('@/apps/farm/routes'));
 const AuraApp = lazy(() => import('@/apps/aura/routes'));
 const TinderApp = lazy(() => import('@/apps/tinder/routes'));
+const SkidApp = lazy(() => import('@/apps/skid/routes'));
 
 export function App() {
   const {status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
@@ -54,6 +55,7 @@ export function App() {
     if (window.location.pathname !== '/' && window.location.pathname !== '/feed') return;
     const value = startParam();
     if (value === 'tinder') navigate('/apps/tinder', { replace: true });
+    else if (value === 'skid') navigate('/apps/skid', { replace: true });
     else if (/^docgen_(orders|support|new)$/.test(value)) navigate('/apps/doc/' + value.slice(7), { replace: true });
     else if (/^docgen_order_[A-Za-z0-9-]{1,48}$/.test(value)) navigate('/apps/doc/order/' + value.slice(13), { replace: true });
     else if (/^docgen_review_[A-Za-z0-9-]{1,47}$/.test(value)) navigate('/apps/doc/reviews?order=' + value.slice(14), { replace: true });
@@ -92,6 +94,7 @@ export function App() {
           <Route path="/apps/game/aura/*" element={<AuraApp />} />
           <Route path="/apps/game/tinder/*" element={<TinderApp />} />
           <Route path="/apps/tinder/*" element={<TinderApp />} />
+          <Route path="/apps/skid/*" element={<SkidApp />} />
           <Route path="/apps/farm/*" element={<Navigate to="/apps/game/farm" replace />} />
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />

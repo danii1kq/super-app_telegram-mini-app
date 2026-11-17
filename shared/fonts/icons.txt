@@ -33,6 +33,7 @@ class
 close
 cloud_off
 code
+compare_arrows
 construction
 content_copy
 crop
@@ -97,6 +98,7 @@ link
 link_off
 list
 local_fire_department
+location_on
 lock
 logout
 male
@@ -107,6 +109,7 @@ note
 note_add
 notes
 notifications
+open_in_new
 orders
 pages
 paid
@@ -129,6 +132,7 @@ privacy
 psychology
 public
 qr_code_2
+radio_button_unchecked
 rainy
 receipt
 receipt_long
@@ -153,6 +157,7 @@ send
 settings
 share
 shield
+shopping_bag
 skip_next
 slideshow
 sort

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { deviceStorage } from '@/shared/telegram/sdk';
+import { skidRu, skidKk, skidEn } from './skid';
 
 /**
  * Shell localisation: ru (default), kk, en.
@@ -13,6 +14,7 @@ export type Lang = 'ru' | 'kk' | 'en';
 const LANG_KEY = 'srunal.lang';
 
 const ru = {
+  ...skidRu,
   tinderEnableNotifications: "Уведомлять о лайках и совпадениях",
   tinderNotificationsEnabled: "Уведомления SruTinder включены",
   appTinderTagline: 'Анкеты, лайки и совпадения',
@@ -731,6 +733,7 @@ const ru = {
 export type DictKey = keyof typeof ru;
 
 const kk: Record<DictKey, string> = {
+  ...skidKk,
   tinderEnableNotifications: "Лайк пен сәйкестік туралы хабарлау",
   tinderNotificationsEnabled: "SruTinder хабарландырулары қосылды",
   appTinderTagline: 'Анкеттер, лайктар және сәйкестіктер',
@@ -1447,6 +1450,7 @@ const kk: Record<DictKey, string> = {
 };
 
 const en: Record<DictKey, string> = {
+  ...skidEn,
   tinderEnableNotifications: "Notify me about likes and matches",
   tinderNotificationsEnabled: "SruTinder notifications enabled",
   appTinderTagline: 'Profiles, likes and matches',
