@@ -58,20 +58,23 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 }
 
 func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, body string) (Comment, error) {
-	// A mute blocks writing but not reading.
-	var muted bool
-	if err := s.pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM user_restrictions
-		                 WHERE user_id=$1 AND kind='mute' AND revoked_at IS NULL
-		                   AND (expires_at IS NULL OR expires_at > now()))`, authorID).Scan(&muted); err != nil {
-		return Comment{}, err
-	}
-	if muted {
-		return Comment{}, httpapi.Forbidden("Вам запрещено писать")
-	}
 	body = strings.TrimSpace(body)
 	if body == "" || len([]rune(body)) > 2000 {
 		return Comment{}, httpapi.Validation(map[string]string{"body": "Введите комментарий до 2000 символов"}, "Проверьте текст")
+	}
+	// A mute blocks writing but not reading. Checked after validation so a bad
+	// request is rejected the same way with or without a database.
+	if s.pool != nil {
+		var muted bool
+		if err := s.pool.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM user_restrictions
+			                 WHERE user_id=$1 AND kind='mute' AND revoked_at IS NULL
+			                   AND (expires_at IS NULL OR expires_at > now()))`, authorID).Scan(&muted); err != nil {
+			return Comment{}, err
+		}
+		if muted {
+			return Comment{}, httpapi.Forbidden("Вам запрещено писать")
+		}
 	}
 	comment := Comment{PostID: postID, AuthorID: authorID, Body: body}
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {

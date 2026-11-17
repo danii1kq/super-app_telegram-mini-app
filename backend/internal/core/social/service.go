@@ -104,18 +104,6 @@ type NewPost struct {
 }
 
 func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost) (Post, error) {
-	// A mute blocks writing but not reading. Checked in SQL so it holds even if
-	// this method is called outside the HTTP layer.
-	var muted bool
-	if err := s.pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM user_restrictions
-		                 WHERE user_id=$1 AND kind='mute' AND revoked_at IS NULL
-		                   AND (expires_at IS NULL OR expires_at > now()))`, authorID).Scan(&muted); err != nil {
-		return Post{}, err
-	}
-	if muted {
-		return Post{}, httpapi.Forbidden("Вам запрещено писать")
-	}
 	input.Body = strings.TrimSpace(input.Body)
 	if input.Body == "" {
 		return Post{}, httpapi.Validation(map[string]string{"body": "Текст не может быть пустым"}, "Проверьте поля")
@@ -128,6 +116,20 @@ func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost)
 	}
 	if (input.Audience == "community") != (input.Community != nil) || (input.Community != nil && *input.Community <= 0) {
 		return Post{}, httpapi.BadRequest("invalid_community", "Проверьте сообщество и аудиторию")
+	}
+	// A mute blocks writing but not reading. Checked after validation so a bad
+	// request is rejected the same way with or without a database.
+	if s.pool != nil {
+		var muted bool
+		if err := s.pool.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM user_restrictions
+			                 WHERE user_id=$1 AND kind='mute' AND revoked_at IS NULL
+			                   AND (expires_at IS NULL OR expires_at > now()))`, authorID).Scan(&muted); err != nil {
+			return Post{}, err
+		}
+		if muted {
+			return Post{}, httpapi.Forbidden("Вам запрещено писать")
+		}
 	}
 
 	var id int64
