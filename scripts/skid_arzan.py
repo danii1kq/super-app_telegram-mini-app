@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
+from skid_units import arzan_unit_price
 
 BASE = 'https://api.arzan.kz/api/'
 CHAINS = {
@@ -49,7 +50,25 @@ def product_offers(product, now, money, clean):
         'startsAt': None, 'endsAt': None, 'image': product.get('image_url') or row.get('ext_product_image'),
         'sourceUrl': f'https://arzan.kz/ru/almaty/p/{identity}', 'source': 'arzan',
         'channel': 'online', 'priceFrom': True, 'verifiedAt': row['updated_at'],
+        'productKey': 'arzan:' + identity, 'unitPrice': arzan_unit_price(product, row),
     } for chain, row in selected.items()]
+
+
+def product_quotes(product, now, money):
+    if product.get('is_age_restricted') or not product.get('is_active'):
+        return []
+    identity = str(UUID(product['uuid']))
+    quotes = {}
+    for row in product.get('stores', []):
+        chain = row.get('chain_id')
+        if chain not in CHAINS or row.get('city_id') != 1 or row.get('in_stock') is not True or row.get('hidden') or not recent(row.get('updated_at'), now):
+            continue
+        price = money(row.get('price'))
+        if price is None:
+            continue
+        if chain not in quotes or price < quotes[chain]['price']:
+            quotes[chain] = {'productKey': 'arzan:' + identity, 'store': CHAINS[chain][0], 'price': price, 'verifiedAt': row['updated_at'], 'channel': 'online'}
+    return list(quotes.values())
 
 
 def load(get_json, money, clean, now=None):
@@ -76,13 +95,16 @@ def load(get_json, money, clean, now=None):
         for rows in pool.map(page, range(2, count + 1)):
             products.extend(rows)
     offers = {}
+    quotes = {}
     for product in products:
         for offer in product_offers(product, now, money, clean):
             offers[offer['id']] = offer
+        for quote in product_quotes(product, now, money):
+            quotes[(quote['productKey'], quote['store'])] = quote
     if not offers:
         raise ValueError('No verified Arzan discounts')
     stamp = now.isoformat(timespec='seconds')
     stores = [{'id': key, 'name': name, 'url': 'https://arzan.kz/ru/almaty', 'catalogUrl': 'https://arzan.kz/ru/almaty',
                'channel': 'online', 'updatedAt': stamp, 'status': 'ok'} for key, name in CHAINS.values()
-              if any(offer['store'] == key for offer in offers.values())]
-    return {'stores': stores, 'offers': list(offers.values())}
+              if any(offer['store'] == key for offer in offers.values()) or any(quote['store'] == key for quote in quotes.values())]
+    return {'stores': stores, 'offers': list(offers.values()), 'quotes': list(quotes.values())}

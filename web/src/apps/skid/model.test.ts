@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeOffer, almatyDay, discount, filterOffers, listTotal, parseCatalog, parseSaved, parseSourceFilter, safeSource, staleStore, type Offer } from './model.ts';
+import { activeOffer, almatyDay, buildBundle, compareBasket, discount, filterOffers, inputMoney, listTotal, mergeBundle, parseCatalog, parseSaved, parseSourceFilter, safeSource, staleStore, type Offer } from './model.ts';
 
 const snapshot = JSON.parse(readFileSync(new URL('../../../public/skid/catalog.json', import.meta.url), 'utf8'));
 const sample: Offer = { id: 'magnum-1', store: 'magnum', title: 'Молоко 1 л', kind: 'discount', price: 49900, oldPrice: 68500, bonus: null,
@@ -89,11 +89,76 @@ test('malformed local data cannot break the page or create negative quantities',
   assert.deepEqual(parseSaved(JSON.stringify({ favorites: ['x', 'x', 3], items: [{ id: 'x', title: 'milk', store: 'magnum', quantity: -1, checked: false }] })), { favorites: ['x'], items: [] });
 });
 
+test('basket comparison ranks complete exact-SKU baskets above cheaper partial totals', () => {
+  const key = 'arzan:63cec405-137a-4fdf-a282-dc21225704ad';
+  const key2 = 'arzan:7507364c-22e9-4759-abd7-a5c6d54c11bf';
+  const offers: Offer[] = [{ ...sample, productKey: key, verifiedAt: new Date(now).toISOString() },
+    { ...sample, id: 'second', title: 'Другой товар', productKey: key2, price: 100000, verifiedAt: new Date(now).toISOString() }];
+  const catalog = parseCatalog({ ...snapshot, offers, quotes: [
+    { productKey: key, store: 'small', price: 100000, verifiedAt: new Date(now).toISOString(), channel: 'online' },
+    { productKey: key2, store: 'small', price: 150000, verifiedAt: new Date(now).toISOString(), channel: 'online' },
+    { productKey: key, store: 'galmart', price: 9900, verifiedAt: new Date(now).toISOString(), channel: 'online' },
+  ] });
+  const items = offers.map(o => ({ id: o.id, title: o.title, store: o.store, quantity: 1, checked: false }));
+  const result = compareBasket(items, catalog, now);
+  assert.deepEqual(result.rows.map(row => [row.store.id, row.total, row.complete]), [['magnum', 149900, true], ['small', 250000, true], ['galmart', 9900, false]]);
+  assert.equal(result.saving, 100100);
+  assert.equal(compareBasket([...items, { id: 'own', title: 'Хлеб', store: null, quantity: 1, checked: false }], catalog, now).saving, 0);
+  assert.equal(compareBasket(items.map(row => ({ ...row, checked: true })), catalog, now).rows.length, 0);
+  assert.equal(compareBasket(items, { ...catalog, quotes: catalog.quotes.map(q => ({ ...q, verifiedAt: new Date(now - 49 * 3_600_000).toISOString() })) }, now).rows.length, 1);
+});
+
+test('budget bundles respect exact totals, source, expiry and canonical product identity', () => {
+  const key = 'arzan:63cec405-137a-4fdf-a282-dc21225704ad';
+  const offers: Offer[] = [
+    { ...sample, id: 'sweet1', title: 'Чипсы паприка', section: 'sweets', price: 10000, productKey: key },
+    { ...sample, id: 'same-sweet', title: 'Чипсы паприка', section: 'sweets', source: 'arzan', verifiedAt: new Date(now).toISOString(), price: 5000, productKey: key },
+    { ...sample, id: 'sweet2', title: 'Крекер солёный', section: 'sweets', price: 20000 },
+    { ...sample, id: 'drink', title: 'Лимонад', section: 'drinks', price: 5000 },
+    { ...sample, id: 'old', section: 'sweets', price: 1, endsAt: '2026-11-17' },
+  ];
+  const bundle = buildBundle(offers, 'cinema', 30000, 'all', now)!;
+  assert.equal(bundle.total, 30000);
+  assert.deepEqual(bundle.offers.map(o => o.id), ['same-sweet', 'sweet2', 'drink']);
+  assert.equal(buildBundle(offers, 'cinema', 29999, 'all', now), null);
+  assert.equal(buildBundle(offers, 'cinema', 30000, 'official', now), null);
+  assert.equal(buildBundle(offers, 'basics', 100000, 'all', now), null);
+  assert.equal(buildBundle(offers, 'cinema', -1, 'all', now), null);
+});
+
+test('movie snacks, tea desserts and breakfast staples are not interchangeable', () => {
+  const offer = (id: string, title: string, section: string, price: number): Offer => ({ ...sample, id, title, section, price });
+  const offers = [offer('cake', 'Пирожное картошка', 'sweets', 19900), offer('bakery', 'Круассан с шоколадом', 'sweets', 19900), offer('coffee', 'Кофе MacCoffee 3в1 20 г', 'drinks', 9900),
+    offer('chips', 'Картофельные чипсы Cheers', 'produce', 30000), offer('cracker', 'Крекер TUC паприка', 'sweets', 25000), offer('soda', 'Напиток Pepsi 1 л', 'drinks', 15000),
+    offer('milk', 'Молоко 1 л', 'dairy', 20000), offer('oats', 'Каша овсяная', 'grocery', 30000), offer('eggs', 'Яйца 10 шт', 'grocery', 35000), offer('sauce', 'Соус соевый', 'grocery', 100),
+    { ...offer('tiny-juice', 'Сок детский 200 мл', 'drinks', 100), unitPrice: { price: 500, unit: 'l' as const } }];
+  assert.deepEqual(buildBundle(offers, 'cinema', 300000, 'all', now)!.offers.map(o => o.id), ['cracker', 'chips', 'soda']);
+  assert.deepEqual(buildBundle(offers, 'tea', 300000, 'all', now)!.offers.map(o => o.id), ['cake', 'bakery', 'coffee']);
+  assert.deepEqual(buildBundle(offers, 'breakfast', 300000, 'all', now)!.offers.map(o => o.id), ['milk', 'bakery', 'eggs']);
+});
+
+test('money input is exact in minor units and rejects excessive decimals and unsafe amounts', () => {
+  assert.equal(inputMoney('499,95'), 49995);
+  assert.equal(inputMoney('0.01'), 1);
+  assert.equal(inputMoney('100'), 10000);
+  for (const bad of ['', '0', '-2', '1.001', 'NaN', 'Infinity', '1e6', '999999999999999999']) assert.equal(inputMoney(bad), null, bad);
+});
+
+test('adding a bundle is atomic and bought quantities are reset for the new trip', () => {
+  const row = { id: sample.id, title: sample.title, store: sample.store, quantity: 99, checked: false };
+  assert.equal(mergeBundle([row], [{ ...sample, id: 'new' }, sample]), null);
+  assert.equal(row.quantity, 99);
+  assert.deepEqual(mergeBundle([{ ...row, checked: true }], [sample]), [{ ...row, quantity: 1, checked: false }]);
+  const full = Array.from({ length: 500 }, (_, i) => ({ ...row, id: 'row-' + i, quantity: 1 }));
+  assert.equal(mergeBundle(full, [sample]), null);
+  assert.equal(full.length, 500);
+});
+
 test('catalogue rejects script links, unknown sources, invalid dates and zero-priced bonus products', () => {
   assert.equal(safeSource('javascript:alert(1)'), false);
   assert.equal(safeSource('https://magnum.kz.evil.test/'), false);
   assert.throws(() => parseCatalog({ ...snapshot, stores: [{ ...snapshot.stores[0], updatedAt: 'broken' }] }));
-  for (const changes of [{ sourceUrl: 'javascript:alert(1)' }, { price: -100 }, { endsAt: '2026-02-30' }, { kind: 'bonus', price: 0, bonus: 100 }]) {
+  for (const changes of [{ sourceUrl: 'javascript:alert(1)' }, { price: -100 }, { endsAt: '2026-02-30' }, { kind: 'bonus', price: 0, bonus: 100 }, { unitPrice: { price: -1, unit: 'kg' } }, { productKey: 'arzan:' + '-'.repeat(36) }]) {
     assert.throws(() => parseCatalog({ ...snapshot, offers: [{ ...sample, ...changes }] }));
   }
 });

@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import sys
 import time
+from skid_units import unit_price
 from urllib.parse import urljoin, urlparse
 from urllib.request import Request, urlopen
 
@@ -250,7 +251,7 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / 'images').mkdir(exist_ok=True)
     old = json.loads((OUTPUT / 'catalog.json').read_text(encoding='utf8')) if (OUTPUT / 'catalog.json').exists() else {'stores': [], 'offers': []}
-    stores, offers = [], []
+    stores, offers, quotes = [], [], []
     successful = 0
     names = {'magnum': 'Magnum', 'small': 'SMALL', 'toimart': 'Toimart', 'galmart': 'Galmart'}
     urls = {'magnum': 'https://magnum.kz/catalog?city=almaty', 'small': 'https://small.kz/ru/almaty', 'toimart': 'https://www.toimart.kz/catalogs', 'galmart': 'https://galmart.kz/'}
@@ -282,16 +283,24 @@ def main():
         for row, image in zip(rows, images):
             row['image'] = image
         offers.extend(rows)
+        quotes = imported['quotes']
         stores.extend(store for store in imported['stores'] if not any(current['id'] == store['id'] for current in stores))
         successful += 1
         print(f'Arzan: {len(rows)} offers inside SruSkid', flush=True)
     except Exception as error:
         print(f'Arzan: preserved previous snapshot ({error})', file=sys.stderr)
         offers.extend(row for row in old['offers'] if row.get('source') == 'arzan')
+        quotes = old.get('quotes', [])
         stores.extend({**store, 'status': 'unavailable'} for store in old['stores'] if not any(current['id'] == store['id'] for current in stores))
     for offer in offers:
         offer['section'] = section_for(offer['title'])
-    payload = {'version': 1, 'city': 'almaty', 'generatedAt': NOW, 'stores': stores, 'offers': offers}
+        if offer.get('source') != 'arzan':
+            normalized = unit_price(offer['title'], offer.get('price'))
+            if normalized:
+                offer['unitPrice'] = normalized
+            else:
+                offer.pop('unitPrice', None)
+    payload = {'version': 1, 'city': 'almaty', 'generatedAt': NOW, 'stores': stores, 'offers': offers, 'quotes': quotes}
     temporary = OUTPUT / 'catalog.json.tmp'
     temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     for attempt in range(6):

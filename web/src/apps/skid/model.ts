@@ -34,13 +34,17 @@ export interface Offer {
   channel?: 'online' | 'store';
   priceFrom?: boolean;
   verifiedAt?: string;
+  productKey?: string;
+  unitPrice?: { price: number; unit: 'kg' | 'l' } | null;
 }
+export interface PriceQuote { productKey: string; store: StoreId; price: number; verifiedAt: string; channel: 'online' }
 export interface Catalog {
   version: 1;
   city: 'almaty';
   generatedAt: string;
   stores: Store[];
   offers: Offer[];
+  quotes: PriceQuote[];
 }
 export interface ListItem { id: string; title: string; store: StoreId | null; quantity: number; checked: boolean }
 export interface Saved { favorites: string[]; items: ListItem[] }
@@ -54,6 +58,7 @@ export function matchesSource(offer: Offer, source: SourceFilter): boolean {
 }
 
 const sourceHosts = new Set(['magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'www.toimart.kz', 'galmart.kz', 'arzan.kz']);
+const productKeyPattern = /^arzan:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export function safeSource(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   try { const url = new URL(value); return url.protocol === 'https:' && sourceHosts.has(url.hostname) && !url.username && !url.password; }
@@ -91,6 +96,8 @@ export function parseCatalog(value: unknown): Catalog {
       || raw.source !== undefined && raw.source !== 'arzan' || raw.channel !== undefined && !['online', 'store'].includes(String(raw.channel))
       || raw.priceFrom !== undefined && typeof raw.priceFrom !== 'boolean'
       || raw.verifiedAt !== undefined && (typeof raw.verifiedAt !== 'string' || !Number.isFinite(Date.parse(raw.verifiedAt)))
+      || raw.productKey !== undefined && (typeof raw.productKey !== 'string' || !productKeyPattern.test(raw.productKey))
+      || raw.unitPrice != null && (!record(raw.unitPrice) || !amount(raw.unitPrice.price) || !['kg', 'l'].includes(String(raw.unitPrice.unit)))
       || raw.price !== null && !amount(raw.price) || raw.oldPrice !== null && !amount(raw.oldPrice)
       || raw.bonus !== null && !amount(raw.bonus) || typeof raw.condition !== 'string' || typeof raw.category !== 'string'
       || raw.image !== null && (typeof raw.image !== 'string' || !/^\/skid\/images\/[a-f0-9]+\.(webp|png|jpg|jpeg)$/.test(raw.image))
@@ -98,7 +105,15 @@ export function parseCatalog(value: unknown): Catalog {
     ids.add(raw.id);
     offers.push({ ...raw, section: typeof raw.section === 'string' ? raw.section : 'other' } as unknown as Offer);
   }
-  return { version: 1, city: 'almaty', generatedAt: value.generatedAt, stores, offers };
+  const quotes: PriceQuote[] = [];
+  if (value.quotes !== undefined && (!Array.isArray(value.quotes) || value.quotes.length > 20_000)) throw new Error('Invalid comparison prices');
+  for (const raw of (value.quotes ?? []) as unknown[]) {
+    if (!record(raw) || typeof raw.productKey !== 'string' || !productKeyPattern.test(raw.productKey)
+      || !stores.some(store => store.id === raw.store) || !amount(raw.price) || raw.channel !== 'online'
+      || typeof raw.verifiedAt !== 'string' || !Number.isFinite(Date.parse(raw.verifiedAt))) throw new Error('Invalid comparison price');
+    quotes.push(raw as unknown as PriceQuote);
+  }
+  return { version: 1, city: 'almaty', generatedAt: value.generatedAt, stores, offers, quotes };
 }
 
 export function almatyDay(now = Date.now()): string {
@@ -151,4 +166,73 @@ export function listTotal(items: ListItem[], offers: Offer[], now = Date.now()):
     else unknown += item.quantity;
   }
   return { total, unknown };
+}
+
+export function productKey(offer: Offer): string { return offer.productKey ?? offer.id; }
+export function compareBasket(items: ListItem[], catalog: Catalog, now = Date.now()) {
+  const wanted = items.filter(item => !item.checked);
+  const prices = new Map<string, number>();
+  const recent = (stamp?: string) => !!stamp && now - Date.parse(stamp) <= 48 * 3_600_000 && Date.parse(stamp) <= now + 300_000;
+  const put = (key: string, store: string, price: number) => { const id = key + '|' + store; prices.set(id, Math.min(prices.get(id) ?? Infinity, price)); };
+  for (const offer of catalog.offers) if (offer.price && activeOffer(offer, now) && recent(offer.verifiedAt ?? catalog.stores.find(s => s.id === offer.store)?.updatedAt)) put(productKey(offer), offer.store, offer.price);
+  for (const quote of catalog.quotes) if (recent(quote.verifiedAt)) put(quote.productKey, quote.store, quote.price);
+  const rows = catalog.stores.map(store => {
+    let total = 0, matched = 0;
+    for (const item of wanted) {
+      const offer = catalog.offers.find(row => row.id === item.id);
+      const price = offer ? prices.get(productKey(offer) + '|' + store.id) : undefined;
+      if (price !== undefined) { total += price * item.quantity; matched++; }
+    }
+    return { store, total, matched, wanted: wanted.length, complete: wanted.length > 0 && matched === wanted.length };
+  }).filter(row => row.matched > 0).sort((a, b) => Number(b.complete) - Number(a.complete) || b.matched - a.matched || a.total - b.total);
+  const complete = rows.filter(row => row.complete);
+  return { rows, saving: complete.length > 1 ? complete.at(-1)!.total - complete[0]!.total : 0 };
+}
+
+export const BUNDLE_SLOTS = { cinema: ['salty', 'salty', 'cold'], tea: ['dessert', 'dessert', 'hot'], breakfast: ['dairy', 'breakfast', 'fruitOrEggs'], basics: ['dairy', 'staple', 'meat', 'produce'] } as const;
+function matchesBundleSlot(offer: Offer, slot: string): boolean {
+  if (['care', 'home', 'pets'].includes(offer.section)) return false;
+  const text = searchText(offer.title);
+  const salty = /(?:^| )(?:чипс|сухарик|попкорн|начос|крекер)/.test(text) || /^(?:арахис|фисташк|орехи|орешки|миндаль|кешью|смесь орех)/.test(text);
+  const cold = offer.section === 'drinks' && /(?:сок|нектар|лимонад|морс|компот|вода|pepsi|кола|coca cola|fanta|sprite|буратино|fuse tea|ice tea|ai tea|piala ice)/.test(text) && !/(?:кофе|какао|пиво|вино|виски|водка|алкогол|сидр|коньяк|ликер)/.test(text)
+    && (!offer.unitPrice || offer.unitPrice.unit === 'l' && (offer.price ?? 0) / offer.unitPrice.price >= 0.44);
+  if (slot === 'salty') return salty;
+  if (slot === 'cold') return cold;
+  if (slot === 'hot') return offer.section === 'drinks' && /(?:чай|кофе|какао)/.test(text) && !cold && offer.unitPrice?.unit !== 'l';
+  if (slot === 'dessert') return offer.section === 'sweets' && !salty && /(?:печень|круассан|пирожн|пирог|торт|вафл|шоколад|конфет|зефир|мармелад|бисквит|рулет|халв|маффин|пряник|сухари сдобн)/.test(text);
+  if (slot === 'breakfast') return /(?:овсян|овсянн|хлопья|каша|мюсли|гранола|хлеб|тост|батон(?!чик)|булоч|круассан)/.test(text) && !salty;
+  if (slot === 'fruitOrEggs') return (offer.section === 'grocery' || offer.section === 'produce') && /^(?:яйц|банан|яблок|груш|мандари|апельсин)/.test(text) && !/(?:пирог|торт|сок|пюре|чипс)/.test(text);
+  if (slot === 'staple') return offer.section === 'grocery' && /(?:^| )(?:рис(?: |$)|греч|макарон|крупа|мука|лапша)/.test(text);
+  return offer.section === slot && !salty;
+}
+export function mergeBundle(items: ListItem[], offers: Offer[]): ListItem[] | null {
+  const next = items.map(item => ({ ...item }));
+  for (const offer of offers) {
+    const item = next.find(row => row.id === offer.id);
+    if (item) {
+      if (!item.checked && item.quantity >= 99) return null;
+      item.quantity = item.checked ? 1 : item.quantity + 1;
+      item.checked = false;
+    } else next.push({ id: offer.id, title: offer.title, store: offer.store, quantity: 1, checked: false });
+  }
+  return next.length <= 500 ? next : null;
+}
+export type BundleKind = keyof typeof BUNDLE_SLOTS;
+export function inputMoney(value: string): number | null {
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(value.trim())) return null;
+  const [whole, fraction = ''] = value.trim().replace(',', '.').split('.');
+  const amount = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(amount) && amount > 0 && amount < 10_000_000_000 ? amount : null;
+}
+export function buildBundle(offers: Offer[], kind: BundleKind, budget: number, source: SourceFilter, now = Date.now()): { offers: Offer[]; total: number } | null {
+  if (!Number.isSafeInteger(budget) || budget <= 0 || budget >= 10_000_000_000) return null;
+  const available = offers.filter(offer => activeOffer(offer, now) && matchesSource(offer, source) && offer.price !== null).sort((a, b) => a.price! - b.price!);
+  const picked: Offer[] = [];
+  for (const slot of BUNDLE_SLOTS[kind]) {
+    const offer = available.find(row => matchesBundleSlot(row, slot) && !picked.some(item => productKey(item) === productKey(row)));
+    if (!offer) return null;
+    picked.push(offer);
+  }
+  const total = picked.reduce((sum, offer) => sum + offer.price!, 0);
+  return total <= budget ? { offers: picked, total } : null;
 }

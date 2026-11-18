@@ -98,6 +98,22 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(json.loads((output/'catalog.json').read_text(encoding='utf8'))['version'], 1)
             self.assertFalse((output/'catalog.json.tmp').exists())
 
+    def test_unit_prices_keep_volume_and_mass_separate_and_reject_ambiguous_packs(self):
+        from skid_units import unit_price, arzan_unit_price
+        self.assertEqual(unit_price('Молоко 750 мл', 60000), {'price': 80000, 'unit': 'l'})
+        self.assertEqual(unit_price('Кофе 250г', 150000), {'price': 600000, 'unit': 'kg'})
+        self.assertEqual(unit_price('Сок 2x0,5 л', 100000), {'price': 100000, 'unit': 'l'})
+        self.assertIsNone(unit_price('Шампунь 1+1 250 мл', 150000))
+        self.assertIsNone(unit_price('Набор 100 г + 200 мл', 150000))
+        self.assertEqual(arzan_unit_price({'measure_unit_kind': 'g'}, {'price_per_unit': 0.875}), {'price': 87500, 'unit': 'kg'})
+
+    def test_basket_quotes_include_regular_prices_but_never_other_city_or_stale_stock(self):
+        from skid_arzan import product_quotes
+        now = datetime(2026, 11, 18, 12, tzinfo=timezone.utc)
+        store = {'chain_id': 42, 'city_id': 1, 'in_stock': True, 'is_promo': False, 'price': 299, 'updated_at': now.isoformat()}
+        product = {'uuid': '63cec405-137a-4fdf-a282-dc21225704ad', 'is_active': True, 'stores': [store, {**store, 'price': 350}, {**store, 'city_id': 2, 'price': 1}, {**store, 'in_stock': False, 'price': 2}]}
+        self.assertEqual(product_quotes(product, now, skid.money), [{'productKey': 'arzan:63cec405-137a-4fdf-a282-dc21225704ad', 'store': 'small', 'price': 29900, 'verifiedAt': now.isoformat(), 'channel': 'online'}])
+
 
 if __name__ == '__main__':
     unittest.main()
