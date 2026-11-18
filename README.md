@@ -1,69 +1,56 @@
 # SruNal
 
-Соцсеть с лентой, профилями и календарём внутри Telegram Mini App. Личные сообщения остаются в Telegram. В каталоге **Docgen**, **SruPulse**, **SruNotes**, **SruSplit**, **SruTinder** и игровой раздел **SruGame** с **SruFarm** и **SruAura**. Календарь SruDay открывается отдельной основной вкладкой.
+[Русская версия](readme-ru.md)
 
-Документация продукта и архитектуры находится в [`docs/`](docs/README.md).
+SruNal is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
-Совместные чеки, возвраты и напоминания SruSplit: [возможности и обновление](docs/srusplit-collaboration.md).
-
-Перенос Tinder, Farm и Aura с сохранением актуального main: [интеграция и миграции](docs/apps-integration.md).
-
-## Стек
-
-| Часть | Решение |
+| App | What it does |
 | --- | --- |
-| Клиент | React 19, Vite, TypeScript (strict), Tailwind 4 |
-| Данные клиента | TanStack Query и `fetch` |
-| API | Go, стандартный `net/http`, `log/slog` |
-| База | PostgreSQL 18, `pgx/v5` |
-| Уведомления | Telegram Bot API из отдельного worker |
-| Развёртывание | Docker Compose и Caddy |
+| SruDay | Personal calendar, weather and timetable import |
+| Docgen | Document orders, payment and delivery |
+| SruWork | Requests for help and offers from service providers |
+| SruSplit | Shared receipts, expenses, debts and settlements |
+| SruPulse | Availability updates for making plans with friends |
+| SruTinder | Profiles, likes and matches |
+| SruGame | SruFarm and SruAura |
+| SruSkid | Almaty grocery offers, price comparison and history, shopping lists and price alerts |
 
-## Структура
+## Stack and layout
 
-```text
-web/src/
-  app/        маршруты, провайдеры, сессия, тема, реестр приложений
-  core/       лента, публикации и профили самой SruNal
-  apps/       doc, day, pulse, notes, split
-  shared/     UI DocGen, HTTP-клиент, Telegram SDK, локализация
-  styles/     токены и общие стили
-backend/
-  cmd/        api, worker, migrate
-  internal/
-    app/            сборка сервисов и маршрутов
-    core/           auth, user, social, notify
-    apps/           doc, day, pulse, notes, split
-    integration/    подтверждённые действия между приложениями
-    platform/       httpapi, postgres, secure, telegram, config, vision
-db/migrations/      SQL по этапам
-deploy/             Dockerfile, Compose, Caddyfile
-docs/               продукт и архитектура
+The client uses React, Vite, TypeScript, Tailwind CSS and TanStack Query. The Go API uses PostgreSQL 18. A separate worker delivers Telegram bot notifications. Docker Compose runs the services behind Caddy.
+
+| Directory | Contents |
+| --- | --- |
+| `web/src` | Mini App shell, feed, app screens and shared UI |
+| `backend` | API, notification worker and migration commands |
+| `db/migrations` | PostgreSQL migrations |
+| `services/docgen` | Docgen frontend and backend |
+| `deploy` | Compose, Dockerfiles and Caddy configuration |
+
+## Local development
+
+Run these commands from the repository root. The Vite dev server runs on port 5173 and proxies API requests to port 8080.
+
+```sh
+npm ci --prefix web
+npm run dev --prefix web
 ```
 
-Правило: приложение владеет своей папкой на фронтенде и на бэкенде. Прямые импорты между
-`apps/*` запрещены, связи собирает `integration`.
+In another terminal, configure a disposable PostgreSQL database and the API environment, then run the migrations and start the API.
 
-## Разработка
-
-```powershell
-# фронтенд
-cd web
-npm install
-npm run dev          # http://localhost:5173, /api проксируется на :8080
-
-# бэкенд
+```sh
 cd backend
-go build ./...
-go test ./...
-
-# база и миграции
-docker compose -f deploy/docker-compose.yml up -d db
-$env:SRUNAL_DATABASE_URL = "postgres://srunal:...@localhost:5432/srunal?sslmode=disable"
 go run ./cmd/migrate -dir ../db/migrations
+go run ./cmd/api
 ```
 
-## Секреты
+Set `SRUNAL_DATABASE_URL` for the local database. Follow the deployment guide for the remaining environment settings. Keep database credentials, bot tokens and encryption keys in environment variables or local environment files.
 
-Ключи шифрования, HMAC-индекса, токен бота и секрет webhook задаются только окружением
-(`SRUNAL_*`). В репозитории их нет; `.env` и локальные файлы секретов игнорируются Git.
+From the repository root, run `npm run build --prefix web` and `go -C backend test ./...`. For PostgreSQL integration tests, point `SRUNAL_TEST_DATABASE_URL` at a disposable database.
+
+## Documentation
+
+- [Product and architecture](docs/README.md)
+- [SruSkid sources, catalogue refresh and price alerts](docs/16-sruskid.md)
+- [SruSplit receipts and settlements](docs/srusplit-collaboration.md)
+- [VDS deployment](docs/vds-deployment.md)
