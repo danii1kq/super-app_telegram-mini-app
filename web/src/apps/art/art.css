@@ -52,3 +52,7 @@
 @media(min-width:760px){.art-page{padding:28px 24px 40px}.art-editor{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.art-editor .art-preview{position:sticky;top:0;max-height:calc(100dvh - 190px);overflow:auto}.art-profile-intro{padding:0 36px 32px}.art-profile-blocks{padding:0 36px 36px}.art-gallery-grid{columns:3}.art-profile-intro>.art-avatar{width:110px;height:110px;margin-top:-55px}.art-profile-pinned .art-tile{max-width:500px}.art-feed-tools{padding-top:6px}.art-profile-stats{gap:40px}.art-preview .art-gallery-grid{columns:2}}
 @media(max-width:380px){.art-nav{gap:12px}.art-nav>a{min-width:90px}.art-post-actions{gap:8px}.art-profile-intro{padding-left:18px;padding-right:18px}.art-profile-blocks{padding-left:18px;padding-right:18px}.art-post-head{padding:7px 10px;gap:6px}.art-artist strong{max-width:140px}.art-color-controls{gap:12px}}
 @media(prefers-reduced-motion:reduce){.art-shell *,.art-dialog *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.art-frame .art-image {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
