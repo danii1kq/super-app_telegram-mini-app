@@ -28,6 +28,12 @@ func TestNotificationLinksAreTelegramMiniAppLinks(t *testing.T) {
 
 func TestBotStartLinksWorkWithoutRegisteredMiniApp(t *testing.T) {
 	base := MiniAppURL("srunal_test_bot", "")
+	if got := NotificationLink(base, "/apps/skid?offer=arzan-product-42"); got != "https://t.me/srunal_test_bot?start=skid_offer_arzan-product-42" {
+		t.Fatal(got)
+	}
+	if NotificationLink(base, "/apps/skid?offer=../../evil") != "" {
+		t.Fatal("unsafe product link accepted")
+	}
 	if got := NotificationLink(base, "/apps/tinder"); got != "https://t.me/srunal_test_bot?start=tinder" {
 		t.Fatal(got)
 	}

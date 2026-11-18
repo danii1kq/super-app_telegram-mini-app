@@ -24,6 +24,16 @@ The API checks the published snapshot on startup and every three minutes. First 
 
 Subscription changes cancel pending SruSkid digests. The existing worker rechecks opt-in, subscriptions and digest expiry before delivery. SruSplit's debt and amount settings do not silence or rewrite these notifications. Digests expire within 24 hours or at the earliest known promotion end. Buttons open the selected section via `skid_sweets` (or another valid section); `skid` opens all offers.
 
+## Price tools
+
+Migration `000045_skid_price_tools` adds current verified prices, observed price history and per-user watches. The API records only real eligible catalogue observations, retains history for 90 days and exposes up to 120 observations from the last 30 days with the actual minimum. A newly tracked product can initially have one point; previous prices are not fabricated. Prices which disappear from a refreshed catalogue become unavailable.
+
+Authenticated `GET /api/v1/skid/offers/{offer}/history`, `GET /api/v1/skid/watches`, `PUT /api/v1/skid/watches/{offer}` with integer minor-unit `target_price`, and `DELETE /api/v1/skid/watches/{offer}` serve the UI. Each account can watch up to 100 current priced offers. Watches are specific to an offer and retailer. The target fires once on reaching or falling below it, then re-arms after a rise above the threshold or unavailability. A newer pending alert replaces an older one for that offer. Changes and cancellation invalidate pending deliveries, and the worker rechecks the user's current target and fresh availability before sending. Browser development can save a muted watch; Telegram bot messages require explicit write access and general opt-in.
+
+The importer includes Arzan's canonical product key and fresh same-city in-stock prices from all supported chains, including non-promotional prices, as comparison quotes. Basket comparison matches exact keys only; official products without a shared identifier remain unmatched across chains. Rows show coverage and partial totals; only complete baskets can be ranked cheapest or used to calculate savings. Manual items cannot silently become priced matches. Minimum branch prices depend on the address and exclude delivery.
+
+Unit prices use Arzan's authoritative per-unit data or a conservative printed package quantity for direct sources. Ambiguous bundles and mixed quantities do not receive an invented normalization. The frontend shows prices per kg or litre. Budget bundles use semantic product slots within an exact minor-unit budget and respect the selected source: movie night has salty snacks and a cold drink, tea break has desserts and tea/coffee, breakfast uses suitable breakfast staples rather than arbitrary pantry items. Different chains' copies of a canonical product cannot fill multiple slots. Adding a bundle updates the shared shopping list together. No scanner or camera access is included.
+
 ## Local review
 
 The source switch offers All, Our sources and Arzan. Our sources is selected by default and its active button has a gold highlight. Explicit `source=all` and `source=arzan` links preserve the other modes; `source=official` is also accepted. It filters offers, favorites, counts and available store choices. The selection survives section navigation. Switching source resets the selected store; the shopping list and its total always include saved items from both sources.
@@ -42,7 +52,7 @@ The reviewed SMALL issue covers 4-17 November 2026: 69 rows are archived and two
 
 ## Verification
 
-Current checks include the production build, eight model tests, seven importer tests and Go subscription/notification/link tests. Set `SRUNAL_TEST_DATABASE_URL` to a disposable PostgreSQL database to exercise integration tests, which use isolated schemas and a fake Telegram sender. They cover baseline silence, category matching, deduplication, stale/expired offers, idempotent subscription, opt-out, cancellation and safe links. No real messages are sent. Authenticated HTTP subscribe/unsubscribe and invalid request handling were also checked locally.
+Checks include the production build, focused model/importer tests and Go subscription/notification/link tests. Set `SRUNAL_TEST_DATABASE_URL` to a disposable PostgreSQL database to exercise integration tests, which use isolated schemas and a fake Telegram sender. They cover baseline silence, category matching, deduplication, stale/expired offers, idempotent subscription, opt-out, cancellation, threshold crossings, history and safe links. No real messages are sent. Authenticated HTTP workflows and invalid request handling are checked locally.
 
 The screenshots below predate sections and subscriptions. Current browser automation is unavailable due to a desktop runtime error, so the new layout has not been visually checked in a browser. PDF pages and extracted photo samples were inspected directly.
 

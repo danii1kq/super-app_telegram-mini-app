@@ -56,4 +56,11 @@ func TestSubscriptionRoutesRequireAuthentication(t *testing.T) {
 	if err := NewService(nil, nil, "").SetSubscription(context.Background(), 1, "wrong", true); err == nil {
 		t.Fatal("unknown section accepted")
 	}
+	for _, route := range [][2]string{{"GET", "/api/v1/skid/watches"}, {"PUT", "/api/v1/skid/watches/test"}, {"DELETE", "/api/v1/skid/watches/test"}, {"GET", "/api/v1/skid/offers/test/history"}} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(route[0], route[1], nil))
+		if response.Code != http.StatusUnauthorized {
+			t.Fatalf("%s: %d", route, response.Code)
+		}
+	}
 }

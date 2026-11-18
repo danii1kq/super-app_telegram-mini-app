@@ -66,6 +66,13 @@ func leaseFixture(t *testing.T) (*Worker, *leasedBot, func(string) int64) {
 			t.Fatal(err)
 		}
 	}
+	rawPrices, err := os.ReadFile("../../../../db/migrations/000045_skid_price_tools.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, string(rawPrices)); err != nil {
+		t.Fatal(err)
+	}
 	cipher, err := secure.NewCipher(base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	if err != nil {
 		t.Fatal(err)

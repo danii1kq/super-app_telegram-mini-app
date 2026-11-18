@@ -34,6 +34,13 @@ func NotificationLink(base, route string) string {
 	if route == "/apps/skid" {
 		return DeepLink(base, "skid")
 	}
+	if offer, ok := strings.CutPrefix(route, "/apps/skid?offer="); ok && regexp.MustCompile(`^[A-Za-z0-9_-]{1,150}$`).MatchString(offer) {
+		link := DeepLink(base, "skid_offer_"+offer)
+		if link == "" {
+			return DeepLink(base, "skid")
+		}
+		return link
+	}
 	if section, ok := strings.CutPrefix(route, "/apps/skid?section="); ok && regexp.MustCompile(`^[a-z]{2,20}$`).MatchString(section) {
 		return DeepLink(base, "skid_"+section)
 	}

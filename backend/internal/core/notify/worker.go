@@ -64,11 +64,13 @@ func (w *Worker) Run(ctx context.Context, interval time.Duration) {
 
 // payload is the sealed body a delivery carries.
 type payload struct {
-	Text       string   `json:"text"`
-	ButtonURL  string   `json:"button_url"`
-	ButtonText string   `json:"button_text"`
-	Categories []string `json:"categories,omitempty"`
-	ExpiresAt  string   `json:"expires_at,omitempty"`
+	OfferID     string   `json:"offer_id,omitempty"`
+	TargetPrice *int64   `json:"target_price,omitempty"`
+	Text        string   `json:"text"`
+	ButtonURL   string   `json:"button_url"`
+	ButtonText  string   `json:"button_text"`
+	Categories  []string `json:"categories,omitempty"`
+	ExpiresAt   string   `json:"expires_at,omitempty"`
 }
 
 // job is one claimed row.
@@ -274,7 +276,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 
 	if strings.HasPrefix(item.kind, "skid.") {
 		expiry, err := time.Parse(time.RFC3339, body.ExpiresAt)
-		if item.kind != "skid.digest" || err != nil || len(body.Categories) == 0 {
+		if (item.kind != "skid.digest" && item.kind != "skid.price") || err != nil {
 			w.mark(ctx, item, "failed", "invalid skid digest")
 			return
 		}
@@ -283,7 +285,21 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			return
 		}
 		var subscribed bool
-		if err := w.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM skid_subscriptions WHERE user_id=$1 AND section=ANY($2::text[]))`, item.userID, body.Categories).Scan(&subscribed); err != nil {
+		var lookupErr error
+		if item.kind == "skid.price" {
+			if body.OfferID == "" || body.TargetPrice == nil || *body.TargetPrice <= 0 {
+				w.mark(ctx, item, "failed", "invalid price watch")
+				return
+			}
+			lookupErr = w.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM skid_price_watches w JOIN skid_current_prices p ON p.offer_id=w.offer_id WHERE w.user_id=$1 AND w.offer_id=$2 AND w.target_price=$3 AND p.available AND p.expires_at>$4 AND p.price<=w.target_price)`, item.userID, body.OfferID, *body.TargetPrice, w.now()).Scan(&subscribed)
+		} else {
+			if len(body.Categories) == 0 {
+				w.mark(ctx, item, "failed", "empty digest")
+				return
+			}
+			lookupErr = w.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM skid_subscriptions WHERE user_id=$1 AND section=ANY($2::text[]))`, item.userID, body.Categories).Scan(&subscribed)
+		}
+		if lookupErr != nil {
 			w.fail(ctx, item, "subscriptions lookup failed", time.Minute)
 			return
 		}

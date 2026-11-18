@@ -143,6 +143,9 @@ func eventKey(offer Offer) string {
 	return hex.EncodeToString(digest[:])
 }
 func Eligible(offer Offer, now time.Time) bool {
+	if offer.Price != nil && (*offer.Price <= 0 || *offer.Price >= 10_000_000_000) {
+		return false
+	}
 	if offer.ID == "" || len(offer.ID) > 150 || offer.Title == "" || len(offer.Title) > 2000 || !ValidSection(offer.Section) {
 		return false
 	}
@@ -192,6 +195,9 @@ func (s *Service) SyncCatalog(ctx context.Context, raw []byte) error {
 			return err
 		}
 		newOffers := []Offer{}
+		if _, err := tx.Exec(ctx, `UPDATE skid_current_prices SET available=false`); err != nil {
+			return err
+		}
 		for _, offer := range catalog.Offers {
 			current := fresh[offer.Store]
 			if offer.VerifiedAt != nil {
@@ -199,6 +205,20 @@ func (s *Service) SyncCatalog(ctx context.Context, raw []byte) error {
 			}
 			if !current || !Eligible(offer, now) {
 				continue
+			}
+			observed := now
+			if offer.VerifiedAt != nil {
+				observed = *offer.VerifiedAt
+			} else {
+				for _, store := range catalog.Stores {
+					if store.ID == offer.Store {
+						observed = store.UpdatedAt
+						break
+					}
+				}
+			}
+			if err := s.recordPrice(ctx, tx, offer, observed); err != nil {
+				return err
 			}
 			var key string
 			err := tx.QueryRow(ctx, `INSERT INTO skid_seen_offers(event_key) VALUES($1) ON CONFLICT DO NOTHING RETURNING event_key`, eventKey(offer)).Scan(&key)
@@ -209,6 +229,12 @@ func (s *Service) SyncCatalog(ctx context.Context, raw []byte) error {
 				return err
 			}
 			newOffers = append(newOffers, offer)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM skid_price_history WHERE observed_at<$1`, now.AddDate(0, 0, -90)); err != nil {
+			return err
+		}
+		if err := s.queuePriceAlerts(ctx, tx, 0); err != nil {
+			return err
 		}
 		if !initialized || len(newOffers) == 0 {
 			return nil
@@ -295,11 +321,13 @@ func (s *Service) SyncCatalog(ctx context.Context, raw []byte) error {
 }
 
 type digest struct {
-	Text       string   `json:"text"`
-	ButtonURL  string   `json:"button_url"`
-	ButtonText string   `json:"button_text"`
-	Categories []string `json:"categories"`
-	ExpiresAt  string   `json:"expires_at"`
+	OfferID     string   `json:"offer_id,omitempty"`
+	TargetPrice *int64   `json:"target_price,omitempty"`
+	Text        string   `json:"text"`
+	ButtonURL   string   `json:"button_url"`
+	ButtonText  string   `json:"button_text"`
+	Categories  []string `json:"categories"`
+	ExpiresAt   string   `json:"expires_at"`
 }
 
 func digestPayload(offers []Offer, lang string, now time.Time) digest {

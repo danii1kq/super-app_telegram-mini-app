@@ -79,6 +79,36 @@
 .skid-price-block strong { color: var(--app-ink); font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
 .skid-price-block del { color: var(--skid-muted); font-size: 10px; white-space: nowrap; }
 .skid-price-block > span { display: block; width: 100%; color: var(--skid-muted); font-size: 9px; }
+.skid-price-block > span.skid-unit-price { font-size: 11px; line-height: 1.5; }
+.skid-tool { border: 1px solid var(--app-line); border-radius: 14px; background: var(--app-surface); overflow: hidden; }
+.skid-tool > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 13px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; color: var(--app-ink); }
+.skid-tool > summary::-webkit-details-marker { display: none; }
+.skid-tool > summary .icon:last-child { margin-left: auto; }
+.skid-tool h3 { padding: 14px 13px 0; color: var(--app-ink); font-size: 13px; font-weight: 600; }
+.skid-tool-content { display: flex; flex-direction: column; gap: 12px; padding: 0 13px 13px; }
+.skid-tool h3 + .skid-tool-content { padding-top: 12px; }
+.skid-tool-fields { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
+.skid-tool label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--skid-muted); min-width: 0; }
+.skid-tool input, .skid-tool select { min-height: 44px; width: 100%; padding: 9px 10px; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-bg); color: var(--app-ink); font-size: 13px; }
+.skid-tool-list { display: flex; flex-direction: column; gap: 8px; list-style: none; padding: 0; }
+.skid-tool-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; padding: 9px 0; border-bottom: 1px solid var(--app-line); }
+.skid-tool-list li > span, .skid-watch-name { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; color: var(--app-ink); line-height: 1.5; }
+.skid-tool-list small { display: block; font-size: 10px; color: var(--skid-muted); margin-top: 4px; font-weight: 400; }
+.skid-tool-list strong { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--app-ink); }
+.skid-tool-list .is-best { color: var(--app-success); background: var(--app-success-soft); border-radius: 9px; padding: 10px; }
+.skid-tool-total { font-size: 12px; line-height: 1.5; color: var(--app-ink); }
+.skid-tool-total strong { font-weight: 600; }
+.skid-tool-hint { font-size: 11px; line-height: 1.6; color: var(--skid-muted); }
+.skid-watch-name { min-height: 44px; font-size: 12px; }
+.skid-history-chart { width: 100%; height: 120px; margin: 12px 0; overflow: visible; }
+.skid-history-chart polyline { fill: none; stroke: var(--app-accent); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.skid-history-chart circle { fill: var(--app-accent); }
+.skid-price-history { padding: 0 13px 13px; }
+.skid-price-history h3 { padding-left: 0; }
+.skid-price-history > .skid-tool-hint { margin-top: 10px; }
+.skid-history-records { min-height: 44px; display: flex; align-items: center; font-size: 11px; color: var(--app-accent); cursor: pointer; }
+.skid-history-points { max-height: 180px; overflow-y: auto; }
+.skid-dialog .skid-tool :is(button,input,select):focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
 .skid-price-block strong.skid-promo-title { color: var(--app-accent); font-size: 15px; letter-spacing: 0; }
 .skid-offer-bonus .skid-price-block strong { color: var(--app-warning); }
 .skid-until { color: var(--skid-muted); font-size: 10px; }
