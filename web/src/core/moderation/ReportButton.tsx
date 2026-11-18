@@ -22,7 +22,7 @@ export function ReportButton({ kind, targetId, targetName, compact = false }: {
     <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
       className={compact ? 'relative z-10 flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-neutral-soft focus-visible:ring-2 focus-visible:ring-accent' : 'flex min-h-11 items-center gap-2 rounded-xl bg-neutral-soft px-3 text-caption text-ink-2 focus-visible:ring-2 focus-visible:ring-accent'}
       aria-label={t(kind === 'post' ? 'reportPost' : 'reportUser')}>
-      <Icon name="flag" size={compact ? 20 : 18} />
+      <Icon name="report" size={compact ? 20 : 18} />
       {compact ? null : t('reportAction')}
     </button>
     {open ? <ReportDialog kind={kind} targetId={targetId} targetName={targetName} returnFocus={trigger.current} onClose={() => setOpen(false)} /> : null}

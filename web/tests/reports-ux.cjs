@@ -44,6 +44,9 @@ const server=createServer((req,res)=>{
       else if(path==='/api/v1/me')data=me;
       else if(path==='/api/v1/config')data={bot_url:'https://t.me/srunal_bot'};
       else if(path==='/api/v1/feed'||path==='/api/v1/people/20/posts')data={posts:[post],next_before:null};
+      else if(path==='/api/v1/posts/50')data=post;
+      else if(path==='/api/v1/posts/51')data={...post,id:'51',author_id:me.id,author_name:me.public_name};
+      else if(path.endsWith('/comments'))data={comments:[],next_before:null};
       else if(path==='/api/v1/people/20')data={id:'20',public_name:'Author',username:'author',is_me:false,friends_count:0,posts_count:1,joined_at:'2026-11-01T10:00:00Z',telegram_url:'https://t.me/author'};
       else if(path.includes('relation'))data={state:'none',version:0};
       else if(path==='/api/v1/reports'){
@@ -57,7 +60,24 @@ const server=createServer((req,res)=>{
     });
     await page.goto(base+'/feed');
     const trigger=page.getByRole('button',{name:'Пожаловаться на публикацию',exact:true});
+    const postLink=page.locator('article a[href="/posts/50"]');
+    await postLink.waitFor();
+    assert.equal(await trigger.count(),0,'feed must not show the report button');
+    await postLink.focus();
+    await page.keyboard.press('Enter');
     await trigger.waitFor();
+    assert.equal(new URL(page.url()).pathname,'/posts/50');
+    const icon=trigger.locator('.icon');
+    assert.equal(await icon.textContent(),'report');
+    const iconWidth=await icon.evaluate(async el=>{
+      const style=getComputedStyle(el);
+      const font=`${style.fontSize} ${style.fontFamily}`;
+      await document.fonts.load(font,'report');
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.font=font;
+      return Math.round(ctx.measureText(el.textContent).width);
+    });
+    assert.equal(iconWidth,20,'the local icon font must render a single symbol');
     const bounds=await page.locator('article').boundingBox();
     await trigger.click();
     const dialog=page.getByRole('dialog');await dialog.waitFor();
@@ -73,11 +93,14 @@ const server=createServer((req,res)=>{
     await dialog.waitFor({state:'hidden'});
     assert.equal(submissions.length,2,'double click sent a duplicate');
     assert.deepEqual(submissions[1],{target_kind:'post',target_id:'50',category:'spam',reason:'Details stay after an error'});
-    assert.equal(new URL(page.url()).pathname,'/feed');
+    assert.equal(new URL(page.url()).pathname,'/posts/50');
     await trigger.click();await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
     assert.equal(await trigger.evaluate(node=>document.activeElement===node),true);
     await trigger.click();await page.evaluate(()=>window.__nativeBack());await dialog.waitFor({state:'hidden'});
-    assert.equal(new URL(page.url()).pathname,'/feed');
+    assert.equal(new URL(page.url()).pathname,'/posts/50');
+    await page.goto(base+'/posts/51');
+    await page.getByRole('button',{name:'Удалить',exact:true}).waitFor();
+    assert.equal(await trigger.count(),0,'own posts must not be reportable');
     await page.goto(base+'/people/20');
     await page.getByRole('button',{name:'Пожаловаться на пользователя',exact:true}).click();
     await dialog.waitFor();
