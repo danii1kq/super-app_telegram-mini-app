@@ -13,7 +13,10 @@ func TestNotificationLinksAreTelegramMiniAppLinks(t *testing.T) {
 	if NotificationLink(base, "/apps/split/42/receipts/17") != "https://t.me/srunal_test_bot/app?startapp=split_receipt_17" {
 		t.Fatal("invalid receipt link")
 	}
-	for _, value := range []string{"https://evil.test", "javascript:alert(1)", "/apps/split/../debts"} {
+	if NotificationLink(base, "/apps/skid?section=sweets") != "https://t.me/srunal_test_bot/app?startapp=skid_sweets" || NotificationLink(base, "/apps/skid") != "https://t.me/srunal_test_bot/app?startapp=skid" {
+		t.Fatal("invalid skid link")
+	}
+	for _, value := range []string{"https://evil.test", "javascript:alert(1)", "/apps/split/../debts", "/apps/skid?section=sweets&redirect=evil", "/apps/skid?section=../"} {
 		if NotificationLink(base, value) != "" {
 			t.Fatal("unsafe link", value)
 		}

@@ -58,6 +58,8 @@ services:
       SRUNAL_DAY_API_TOKEN: ${SRUNAL_DAY_API_TOKEN:-}
       SRUNAL_DOC_API_URL: http://docgen:8080
       SRUNAL_DOC_API_TOKEN: ${SRUNAL_WEBHOOK_SECRET}
+    volumes:
+      - ../web/public/skid:/app/web/skid:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

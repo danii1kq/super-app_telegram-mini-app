@@ -7,3 +7,5 @@
 **/var
 **/.git
 **/*.exe
+tmp
+**/__pycache__

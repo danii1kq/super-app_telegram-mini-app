@@ -56,6 +56,7 @@ export function App() {
     const value = startParam();
     if (value === 'tinder') navigate('/apps/tinder', { replace: true });
     else if (value === 'skid') navigate('/apps/skid', { replace: true });
+    else if (/^skid_[a-z]{2,20}$/.test(value)) navigate('/apps/skid?section=' + value.slice(5), { replace: true });
     else if (/^docgen_(orders|support|new)$/.test(value)) navigate('/apps/doc/' + value.slice(7), { replace: true });
     else if (/^docgen_order_[A-Za-z0-9-]{1,48}$/.test(value)) navigate('/apps/doc/order/' + value.slice(13), { replace: true });
     else if (/^docgen_review_[A-Za-z0-9-]{1,47}$/.test(value)) navigate('/apps/doc/reviews?order=' + value.slice(14), { replace: true });

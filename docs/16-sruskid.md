@@ -8,13 +8,21 @@ Keep the shell, routes, Telegram light/dark tokens, Inter typography and Materia
 
 ## Data
 
-Public offers are a dated snapshot, never inventory guarantees. A refresh script imports official sources into `web/public/skid/catalog.json`; the app filters expired offers in the Almaty timezone. It preserves each store's last successful update when a source fails. Imported images are stored locally. Prices, bonuses and conditional promotions have different types.
+Public offers are a dated snapshot, never inventory guarantees. A refresh script imports official sources into `web/public/skid/catalog.json`; known expired offers are hidden from current results and basket totals, and available in a labelled archive. Unknown expiry is null, never invented. No end-date labels are shown. Each store's last successful verification time survives source failures. Images are cached locally as WebP. Prices, bonuses and conditional promotions have different types.
 
-Magnum: public catalogue API with `city=almaty`. Galmart: public catalogue API with `City: 1` (2 is Astana); prices are explicitly online prices. SMALL: official PDF catalogue, currently a scan with no text layer, so no unverified product prices are extracted. Toimart: official catalogues and public product cards, tied to their actual catalogue period.
+Magnum: public catalogue API with `city=almaty`. Galmart: public catalogue API with `City: 1` (2 is Astana); prices are explicitly online prices. Toimart: public product cards tied to their actual catalogue period. SMALL: the scanned PDF was read with OCR and visually verified page by page. `scripts/small_catalog_reviewed.json` binds titles, prices, dates and image crops to the source SHA-256. Changed PDFs require new OCR and price review before publishing. Install the importer dependencies with `python -m pip install -r scripts/requirements-skid.txt`.
 
-Favorites and shopping lists are stored on this device, scoped to the signed-in SruNal user. They are not shared or synced across devices. Basket comparisons and notifications are outside this first release.
+Twelve product sections, including Treats, Drinks and Dairy, use common labels and classification keywords from `backend/internal/apps/skid/sections.json`. Product type takes priority over flavour by choosing the earliest matching keyword. Broad campaign titles without a product type stay Other. Favorites and shopping lists are stored on this device, scoped to the signed-in user. Subscriptions belong to the authenticated server account.
 
-Run `python scripts/update_skid.py` to refresh before a build. Run daily using your scheduler when deploying; the app itself never claims a refresh happened just because it fetched the snapshot. No new server service or database migration is needed.
+Run `python scripts/update_skid.py` to refresh before a build and daily using the deployment host's scheduler. Browser refresh only reads the snapshot. Compose mounts `web/public/skid` read-only into the API so atomic imports are visible without rebuilding. Apply migration `000044_skid_subscriptions`, and enable the existing Compose `notifications` profile with the existing bot username, token and delivery/identity keys. These are deployment preparations; the live server has not been changed.
+
+## Subscriptions
+
+Authenticated `GET /api/v1/skid/subscriptions` returns this user's sections and general bot opt-in. `PUT /api/v1/skid/subscriptions/{section}` accepts `{"enabled":true}` or `false`. Unknown sections and fields are rejected. Bot write access is requested through Telegram before enabling general notifications via the existing bot-access endpoint. Anonymous preview cannot pretend a server subscription was saved. Unsubscribing leaves other apps' notifications alone.
+
+The API checks the published snapshot on startup and every three minutes. First use establishes a quiet baseline. New eligible offers are grouped into one encrypted outbox digest per matching user per import. Transaction locks and event keys prevent duplicate imports across API instances. Only active users with general opt-in receive deliveries. Sources must have been successfully verified within 48 hours; archive rows never enter the queue.
+
+Subscription changes cancel pending SruSkid digests. The existing worker rechecks opt-in, subscriptions and digest expiry before delivery. SruSplit's debt and amount settings do not silence or rewrite these notifications. Digests expire within 24 hours or at the earliest known promotion end. Buttons open the selected section via `skid_sweets` (or another valid section); `skid` opens all offers.
 
 ## Local review
 
@@ -24,11 +32,13 @@ Arzan is linked as an external comparison service. No Arzan data, API credential
 
 Checks: `node --test src/apps/skid/model.test.ts` from `web`; `python -m unittest discover -s scripts -p test_update_skid.py` from the project root; `npm run build` from `web`.
 
-The committed snapshot is a reviewable first dataset. A production rollout needs a scheduled importer; browser refresh reads the last snapshot and does not run the importer. SMALL can reject server requests with 403, in which case the previous PDF link and its real verification time are retained, with a source-update warning.
+The reviewed SMALL issue covers 4-17 November 2026: 69 rows are archived and two inset promotions have their own later expiry. Two ambiguous cover bundles were omitted. Its index can return 403; the importer then checks the last verified PDF directly. A changed scan or failed fetch preserves the old snapshot with an unavailable-source warning, rather than making expired prices current.
 
 ## Verification
 
-Production build and eight focused tests passed. Browser checks covered searching for milk, filtering prices up to 300 KZT, Galmart promotion conditions, the SMALL PDF entry, favorites, adding a manual item, quantities, marking purchases and persistence across reload. No console errors or horizontal overflow at 390 px and 1024 px. The development entry was confirmed absent from the production output.
+Current checks include the production build, seven model tests, four importer tests and Go subscription/notification/link tests. Set `SRUNAL_TEST_DATABASE_URL` to a disposable PostgreSQL database to exercise integration tests, which use isolated schemas and a fake Telegram sender. They cover baseline silence, category matching, deduplication, stale/expired offers, idempotent subscription, opt-out, cancellation and safe links. No real messages are sent. Authenticated HTTP subscribe/unsubscribe and invalid request handling were also checked locally.
+
+The screenshots below predate sections and subscriptions. Current browser automation is unavailable due to a desktop runtime error, so the new layout has not been visually checked in a browser. PDF pages and extracted photo samples were inspected directly.
 
 - [Mobile, light theme](screenshots/sruskid-mobile-light.jpg)
 - [Wide screen, dark theme](screenshots/sruskid-desktop-dark.jpg)

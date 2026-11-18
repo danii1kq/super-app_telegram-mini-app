@@ -1,7 +1,7 @@
 """Refresh official Almaty offers: python scripts/update_skid.py.
 
 No credentials. Pillow (optional) optimizes cached photos to WebP.
-SMALL's scanned PDF is linked without inventing machine-readable prices.
+SMALL's scanned PDF uses reviewed OCR rows bound to its SHA-256.
 """
 from __future__ import annotations
 
@@ -23,6 +23,14 @@ OUTPUT = Path(__file__).resolve().parents[1] / 'web/public/skid'
 ALLOWED = {'magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'galmart.kz', 'www.toimart.kz'}
 NOW = datetime.now(timezone.utc).isoformat(timespec='seconds')
 TODAY = datetime.now(timezone(timedelta(hours=5))).date().isoformat()
+SECTIONS = json.loads((Path(__file__).resolve().parents[1] / 'backend/internal/apps/skid/sections.json').read_text(encoding='utf8'))
+
+
+def section_for(title):
+    normalized = text(title).casefold().replace('ё', 'е')
+    matches = [(normalized.index(word), -len(word), order, section['id']) for order, section in enumerate(SECTIONS)
+               for keyword in section['keywords'] if (word := keyword.casefold().replace('ё', 'е')) in normalized]
+    return min(matches)[3] if matches else 'other'
 
 
 def fetch(url, headers=None):
@@ -102,7 +110,7 @@ def magnum():
     offers = []
     for row in rows:
         end, start = date(row.get('action_end')), date(row.get('action_start'))
-        if not end or end < TODAY or start and start > TODAY:
+        if end and end < TODAY or start and start > TODAY:
             continue
         bonus, price, old = money(row.get('bonuses')), money(row.get('final_price')), money(row.get('start_price'))
         if price is None and bonus is None:
@@ -131,7 +139,7 @@ def galmart():
     offers = []
     for promo in home['special_offers']:
         end, start = date(promo.get('end_date')), date(promo.get('start_date'))
-        if not end or end < TODAY or start and start > TODAY:
+        if end and end < TODAY or start and start > TODAY:
             continue
         data = get_json(f"https://galmart.kz/api/v2/catalog/specials/{promo['id']}/?page=1&limit=100", GAL_HEADERS)['data']
         condition = text(data.get('text') or data.get('text_html'))
@@ -185,16 +193,26 @@ def toimart():
 
 
 def small():
-    page = html('https://small.kz/ru/almaty')
-    urls = [n.attrs.get('href', '') for n in page.walk() if n.tag == 'a' and '/catalog-pdf/' in n.attrs.get('href', '')]
-    if not urls:
-        raise ValueError('SMALL PDF link not found')
-    return {'catalogUrl': urljoin('https://small.kz', urls[0]), 'offers': []}
+    from skid_pdf import reviewed_offers
+    manifest_path = Path(__file__).with_name('small_catalog_reviewed.json')
+    manifest = json.loads(manifest_path.read_text(encoding='utf8'))
+    source = manifest['sourceUrl']
+    try:
+        page = html('https://small.kz/ru/almaty')
+        urls = [n.attrs.get('href', '') for n in page.walk() if n.tag == 'a' and '/catalog-pdf/' in n.attrs.get('href', '')]
+        if urls:
+            source = urljoin('https://small.kz', urls[0])
+    except Exception as error:
+        print(f'SMALL index unavailable; checking the last verified PDF: {error}', file=sys.stderr)
+    # A changed file cannot silently reuse prices reviewed for an older scan.
+    return reviewed_offers(fetch(source), manifest_path, OUTPUT)
 
 
 def cache_image(url):
     if not url:
         return None
+    if re.fullmatch(r'/skid/images/[a-f0-9]+\.(webp|png|jpe?g)', url):
+        return url if (OUTPUT / url.removeprefix('/skid/')).is_file() else None
     key = hashlib.sha256(url.encode()).hexdigest()[:20]
     cached = list((OUTPUT / 'images').glob(key + '.*'))
     if cached:
@@ -246,6 +264,8 @@ def main():
             print(f'{names[store]}: preserved previous snapshot ({error})', file=sys.stderr)
             stores.append({'id': store, 'name': names[store], 'url': urls[store], 'catalogUrl': urls[store], 'channel': 'store', **previous, 'status': 'unavailable'})
             offers.extend(o for o in old['offers'] if o['store'] == store)
+    for offer in offers:
+        offer['section'] = section_for(offer['title'])
     payload = {'version': 1, 'city': 'almaty', 'generatedAt': NOW, 'stores': stores, 'offers': offers}
     temporary = OUTPUT / 'catalog.json.tmp'
     temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(',', ':')), encoding='utf8')

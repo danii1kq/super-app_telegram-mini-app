@@ -5,6 +5,7 @@ COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
 COPY shared/ /app/shared/
+COPY backend/internal/apps/skid/sections.json /app/backend/internal/apps/skid/sections.json
 RUN npm run build
 
 # Go version follows go.mod, and the patch level is pinned: 1.27.4 carries the

@@ -17,6 +17,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/farm"
 	"github.com/danii1kq/srunal/internal/apps/notes"
 	"github.com/danii1kq/srunal/internal/apps/pulse"
+	"github.com/danii1kq/srunal/internal/apps/skid"
 	"github.com/danii1kq/srunal/internal/apps/split"
 	"github.com/danii1kq/srunal/internal/apps/tinder"
 	"github.com/danii1kq/srunal/internal/apps/work"
@@ -135,6 +136,15 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	}
 
 	pulse.NewHandler(pulse.NewService(pool, content), authService).Register(mux)
+	skidPath := filepath.Join(cfg.WebDir, "skid", "catalog.json")
+	if cfg.WebDir == "" {
+		skidPath = filepath.Join("..", "web", "public", "skid", "catalog.json")
+	}
+	skidService := skid.NewService(pool, delivery, skidPath)
+	skid.NewHandler(skidService, authService).Register(mux)
+	if pool != nil {
+		go skidService.Run(ctx)
+	}
 	tinderService := tinder.NewService(pool, content)
 	tinderService.SetDelivery(delivery)
 	tinder.NewHandler(tinderService, authService).Register(mux)

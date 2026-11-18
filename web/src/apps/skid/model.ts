@@ -1,3 +1,6 @@
+import definitions from '../../../../backend/internal/apps/skid/sections.json' with { type: 'json' };
+
+export const SECTIONS = definitions;
 export const STORE_IDS = ['magnum', 'small', 'toimart', 'galmart'] as const;
 export type StoreId = typeof STORE_IDS[number];
 export type OfferKind = 'discount' | 'bonus' | 'promotion';
@@ -21,9 +24,10 @@ export interface Offer {
   oldPrice: number | null;
   bonus: number | null;
   category: string;
+  section: string;
   condition: string;
   startsAt: string | null;
-  endsAt: string;
+  endsAt: string | null;
   sourceUrl: string;
   image: string | null;
 }
@@ -70,14 +74,15 @@ export function parseCatalog(value: unknown): Catalog {
   for (const raw of value.offers) {
     if (!record(raw) || typeof raw.id !== 'string' || ids.has(raw.id) || !stores.some(store => store.id === raw.store)
       || typeof raw.title !== 'string' || !raw.title.trim() || !['discount', 'bonus', 'promotion'].includes(String(raw.kind))
-      || !safeSource(raw.sourceUrl) || !day(raw.endsAt) || raw.startsAt !== null && !day(raw.startsAt)
-      || raw.startsAt && String(raw.startsAt) > raw.endsAt
+      || !safeSource(raw.sourceUrl) || raw.endsAt !== null && !day(raw.endsAt) || raw.startsAt !== null && !day(raw.startsAt)
+      || raw.startsAt && raw.endsAt && String(raw.startsAt) > raw.endsAt
+      || raw.section !== undefined && !SECTIONS.some(section => section.id === raw.section)
       || raw.price !== null && !amount(raw.price) || raw.oldPrice !== null && !amount(raw.oldPrice)
       || raw.bonus !== null && !amount(raw.bonus) || typeof raw.condition !== 'string' || typeof raw.category !== 'string'
       || raw.image !== null && (typeof raw.image !== 'string' || !/^\/skid\/images\/[a-f0-9]+\.(webp|png|jpg|jpeg)$/.test(raw.image))
       || raw.kind === 'discount' && !amount(raw.price) || raw.kind === 'bonus' && (!amount(raw.bonus) || raw.price !== null)) throw new Error('Invalid SruSkid offer');
     ids.add(raw.id);
-    offers.push(raw as unknown as Offer);
+    offers.push({ ...raw, section: typeof raw.section === 'string' ? raw.section : 'other' } as unknown as Offer);
   }
   return { version: 1, city: 'almaty', generatedAt: value.generatedAt, stores, offers };
 }
@@ -87,8 +92,9 @@ export function almatyDay(now = Date.now()): string {
 }
 export function activeOffer(offer: Offer, now = Date.now()): boolean {
   const today = almatyDay(now);
-  return offer.endsAt >= today && (!offer.startsAt || offer.startsAt <= today);
+  return (!offer.endsAt || offer.endsAt >= today) && (!offer.startsAt || offer.startsAt <= today);
 }
+export function archivedOffer(offer: Offer, now = Date.now()): boolean { return !!offer.endsAt && offer.endsAt < almatyDay(now); }
 export function staleStore(store: Store, now = Date.now()): boolean {
   return !store.updatedAt || !Number.isFinite(Date.parse(store.updatedAt)) || now - Date.parse(store.updatedAt) > 48 * 60 * 60_000;
 }
@@ -96,14 +102,15 @@ export function discount(offer: Offer): number {
   return offer.price && offer.oldPrice && offer.oldPrice > offer.price ? Math.floor((1 - offer.price / offer.oldPrice) * 100) : 0;
 }
 export function searchText(value: string): string { return value.toLocaleLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
-export function filterOffers(offers: Offer[], options: { store: string; kind: string; query: string; sort: Sort; maxPrice: number | null }, now = Date.now()): Offer[] {
+export function filterOffers(offers: Offer[], options: { store: string; kind: string; query: string; sort: Sort; maxPrice: number | null; section?: string; archive?: boolean }, now = Date.now()): Offer[] {
   const words = searchText(options.query).split(' ').filter(Boolean);
-  return offers.filter(offer => activeOffer(offer, now) && (options.store === 'all' || offer.store === options.store)
+  return offers.filter(offer => (options.archive ? archivedOffer(offer, now) : activeOffer(offer, now)) && (options.store === 'all' || offer.store === options.store)
+    && (!options.section || options.section === 'all' || offer.section === options.section)
     && (options.kind === 'all' || offer.kind === options.kind)
     && (options.maxPrice === null || offer.price !== null && offer.price <= options.maxPrice)
     && words.every(word => searchText(offer.title + ' ' + offer.category).includes(word)))
     .sort((a, b) => options.sort === 'price' ? (a.price ?? Infinity) - (b.price ?? Infinity) || a.title.localeCompare(b.title)
-      : options.sort === 'ending' ? a.endsAt.localeCompare(b.endsAt) || discount(b) - discount(a) : discount(b) - discount(a) || a.title.localeCompare(b.title));
+      : options.sort === 'ending' ? (a.endsAt ?? '9999').localeCompare(b.endsAt ?? '9999') || discount(b) - discount(a) : discount(b) - discount(a) || a.title.localeCompare(b.title));
 }
 
 export function parseSaved(raw: string | null): Saved {

@@ -5,7 +5,7 @@ import { activeOffer, almatyDay, discount, filterOffers, listTotal, parseCatalog
 
 const snapshot = JSON.parse(readFileSync(new URL('../../../public/skid/catalog.json', import.meta.url), 'utf8'));
 const sample: Offer = { id: 'magnum-1', store: 'magnum', title: 'Молоко 1 л', kind: 'discount', price: 49900, oldPrice: 68500, bonus: null,
-  category: '', condition: '', startsAt: '2026-11-12', endsAt: '2026-11-18', sourceUrl: 'https://magnum.kz/products/1', image: null };
+  category: '', section: 'dairy', condition: '', startsAt: '2026-11-12', endsAt: '2026-11-18', sourceUrl: 'https://magnum.kz/products/1', image: null };
 const now = Date.parse('2026-11-18T12:00:00Z');
 
 test('official snapshot has four stores and valid prices, sources and local images', () => {
@@ -38,6 +38,17 @@ test('shopping totals exclude checked, expired, missing and bonus-only offers', 
   assert.deepEqual(listTotal(items, [sample], now), { total: 99800, unknown: 1 });
   assert.deepEqual(listTotal(items, [sample], Date.parse('2026-11-19T12:00:00Z')), { total: 0, unknown: 3 });
   assert.deepEqual(listTotal(items.map(i => ({ ...i, checked: true })), [sample], now), { total: 0, unknown: 0 });
+});
+
+test('sections filter independently of stores and unknown expiry stays unknown', () => {
+  const unknown: Offer = { ...sample, id: 'unknown', section: 'sweets', endsAt: null };
+  const expired: Offer = { ...sample, id: 'old', endsAt: '2026-11-17' };
+  const filters = { store: 'all', kind: 'all', query: '', sort: 'ending' as const, maxPrice: null };
+  assert.deepEqual(filterOffers([unknown, sample, expired], filters, now).map(o => o.id), [sample.id, unknown.id]);
+  assert.deepEqual(filterOffers([unknown, sample], { ...filters, section: 'sweets' }, now).map(o => o.id), [unknown.id]);
+  assert.deepEqual(filterOffers([unknown, sample, expired], { ...filters, archive: true }, now).map(o => o.id), [expired.id]);
+  assert.equal(parseCatalog({ ...snapshot, offers: [unknown] }).offers[0]!.endsAt, null);
+  assert.throws(() => parseCatalog({ ...snapshot, offers: [{ ...sample, section: 'not-real' }] }));
 });
 
 test('malformed local data cannot break the page or create negative quantities', () => {

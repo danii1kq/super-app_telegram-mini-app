@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { useI18n, useT } from '@/shared/i18n';
 import { AppHeader, EmptyState, Icon, Screen, Skeleton } from '@/shared/ui';
 import { useToast } from '@/shared/ui/toast';
-import { copyText, deviceStorage, haptic, openLink } from '@/shared/telegram/sdk';
+import { copyText, deviceStorage, haptic, openLink, requestBotWriteAccess } from '@/shared/telegram/sdk';
+import { api } from '@/shared/api/client';
 import { useNow } from '@/shared/useNow';
-import { useSkidCatalog } from './api';
-import { activeOffer, almatyDay, discount, filterOffers, listTotal, parseSaved, staleStore, type Offer, type Saved, type Sort, type Store } from './model';
+import { useSetSkidSubscription, useSkidCatalog, useSkidSubscriptions } from './api';
+import { activeOffer, archivedOffer, discount, filterOffers, listTotal, parseSaved, SECTIONS, staleStore, type Offer, type Saved, type Sort, type Store } from './model';
 import './skid.css';
 
 function Photo({ offer }: { offer: Offer }) {
@@ -23,11 +24,20 @@ export function SkidHomePage() {
 }
 
 function SkidScreen({ storageKey }: { storageKey: string }) {
+  const { me } = useSession();
   const t = useT();
   const { lang } = useI18n();
   const navigate = useNavigate();
   const { show } = useToast();
   const catalog = useSkidCatalog();
+  const subscriptions = useSkidSubscriptions(me?.id);
+  const setSubscription = useSetSkidSubscription(me?.id);
+  const [params, setParams] = useSearchParams();
+  const section = SECTIONS.some(row => row.id === params.get('section')) ? params.get('section')! : 'all';
+  const currentSection = SECTIONS.find(row => row.id === section);
+  const followed = subscriptions.data?.sections.includes(section) ?? false;
+  const [permitting, setPermitting] = useState(false);
+  const [archive, setArchive] = useState(false);
   const now = useNow(30_000);
   const [saved, setSaved] = useState<Saved>(() => parseSaved(deviceStorage.get(storageKey)));
   const [tab, setTab] = useState<'offers' | 'favorites' | 'list'>('offers');
@@ -52,8 +62,8 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
   const data = catalog.data;
   const active = useMemo(() => data?.offers.filter(offer => activeOffer(offer, now)) ?? [], [data, now]);
   const favorites = active.filter(offer => saved.favorites.includes(offer.id));
-  const filtered = useMemo(() => filterOffers(tab === 'favorites' ? active.filter(offer => saved.favorites.includes(offer.id)) : active,
-    { store, kind, query, sort, maxPrice: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null }, now), [active, saved.favorites, tab, store, kind, query, sort, maxPrice, now]);
+  const filtered = useMemo(() => filterOffers((data?.offers ?? []).filter(offer => tab !== 'favorites' || saved.favorites.includes(offer.id)),
+    { store, kind, query, sort, section, archive, maxPrice: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null }, now), [data, saved.favorites, tab, store, kind, query, sort, section, archive, maxPrice, now]);
   const offer = data?.offers.find(row => row.id === selected);
   const offerStore = data?.stores.find(row => row.id === offer?.store);
   const totals = listTotal(saved.items, data?.offers ?? [], now);
@@ -69,7 +79,22 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
     setSaved(current => ({ ...current, items: [...current.items, { id: offer.id, title: offer.title, store: offer.store, checked: false, quantity: 1 }] }));
     haptic.tap(); show(t('skidAddedToast'));
   }
-  function reset() { setStore('all'); setKind('all'); setQuery(''); setMaxPrice(''); }
+  function chooseSection(id: string) { setParams(id === 'all' ? {} : { section: id }, { replace: true }); }
+  function reset() { setStore('all'); setKind('all'); setQuery(''); setMaxPrice(''); setArchive(false); chooseSection('all'); }
+  async function toggleSubscription() {
+    if (!me || !currentSection || !subscriptions.data) return;
+    try {
+      setPermitting(true);
+      if (!followed && !subscriptions.data.bot_opt_in) {
+        if (!await requestBotWriteAccess()) { show(t('skidTelegramOnly'), 'error'); return; }
+        await api('/split/bot-access', { method: 'POST', body: { opt_in: true } });
+      }
+      const enabled = !followed;
+      await setSubscription.mutateAsync({ section, enabled });
+      haptic.tap(); show(t(enabled ? 'skidFollowedToast' : 'skidUnfollowedToast'));
+    } catch { show(t('retryConnection'), 'error'); }
+    finally { setPermitting(false); }
+  }
   function ownItem(event: React.FormEvent) {
     event.preventDefault();
     if (!manual.trim()) return;
@@ -89,12 +114,10 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
           : <strong className="skid-promo-title">{t('skidPromotion')}</strong>}
     </div>;
   }
-  function catalogCard(source: Store, compact = false) {
-    const expired = !!source.catalogEndsAt && source.catalogEndsAt < almatyDay(now);
-    return <button type="button" key={source.id} className={`skid-catalog ${compact ? 'is-featured' : ''}`} onClick={() => openLink(expired ? source.url : source.catalogUrl)}>
-      <div className="skid-catalog-copy"><strong>{source.name}</strong><span>{source.id === 'small' ? t('skidSmallHint') : expired ? t('skidCatalogExpired') : t('skidCatalog')}</span>
-        {source.catalogEndsAt && !expired ? <small>{t('skidUntil')} {shortDate(source.catalogEndsAt)}</small> : null}</div>
-      <span className="skid-catalog-icon"><Icon name={source.catalogUrl.includes('.pdf') ? 'description' : 'open_in_new'} size={25} /></span>
+  function catalogCard(source: Store) {
+    return <button type="button" key={source.id} className="skid-catalog" onClick={() => { reset(); setTab('offers'); setStore(source.id); }}>
+      <div className="skid-catalog-copy"><strong>{source.name}</strong><span>{t('skidCatalog')}</span></div>
+      <span className="skid-catalog-icon"><Icon name="shopping_bag" size={25} /></span>
     </button>;
   }
 
@@ -114,8 +137,18 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
       {tab !== 'list' ? <>
         <div className="skid-store-filters" aria-label={t('skidCatalogs')}>
           <button type="button" aria-pressed={store === 'all'} onClick={() => setStore('all')}>{t('skidAll')}</button>
-          {data?.stores.map(source => <button type="button" key={source.id} aria-pressed={store === source.id} onClick={() => setStore(source.id)}>{source.name}{source.id === 'small' ? <span>PDF</span> : null}</button>)}
+          {data?.stores.map(source => <button type="button" key={source.id} aria-pressed={store === source.id} onClick={() => setStore(source.id)}>{source.name}</button>)}
         </div>
+        <nav className="skid-section-filters" aria-label={t('skidSections')}>
+          <button type="button" aria-pressed={section === 'all'} onClick={() => chooseSection('all')}>{t('skidAllSections')}</button>
+          {SECTIONS.map(row => <button type="button" key={row.id} aria-pressed={section === row.id} onClick={() => chooseSection(row.id)}>{row.labels[lang]}{subscriptions.data?.sections.includes(row.id) ? <Icon name="check" size={14} /> : null}</button>)}
+        </nav>
+        <section className="skid-subscribe" aria-label={t('skidSubscriptions')}>
+          <Icon name="notifications" size={23} />
+          <div><strong>{currentSection ? currentSection.labels[lang] : t('skidSubscriptions')}</strong><p>{!currentSection ? t('skidChooseSection') : !me || followed && !subscriptions.data?.bot_opt_in ? t('skidTelegramOnly') : followed ? t('skidFollowingHint') : t('skidFollowHint')}</p></div>
+          {currentSection && me ? <button type="button" disabled={permitting || setSubscription.isPending || !subscriptions.data} onClick={() => void toggleSubscription()}>{permitting ? t('skidSaving') : followed ? t('skidUnfollow') : subscriptions.data && !subscriptions.data.bot_opt_in ? t('skidAllowFollow') : t('skidFollow')}</button> : null}
+          {subscriptions.isError ? <button type="button" onClick={() => void subscriptions.refetch()}>{t('skidRetry')}</button> : null}
+        </section>
         <div className="skid-search"><Icon name="search" size={23} /><input type="search" value={query} onChange={event => setQuery(event.target.value.slice(0, 150))} placeholder={t('skidSearch')} aria-label={t('skidSearch')} />{query ? <button type="button" onClick={() => setQuery('')} aria-label={t('skidClearSearch')}><Icon name="close" size={20} /></button> : null}</div>
         <details className="skid-filter-panel"><summary><Icon name="search" size={20} />{t('skidFilters')}{kind !== 'all' || maxPrice ? <span>•</span> : null}<Icon name="expand_more" size={20} /></summary><div className="skid-kind-filters">
           {([['all', 'skidAll'], ['discount', 'skidDiscounts'], ['bonus', 'skidBonuses'], ['promotion', 'skidPromos']] as const).map(([value, key]) => <button type="button" key={value} aria-pressed={kind === value} onClick={() => setKind(value)}>{t(key)}</button>)}
@@ -128,9 +161,9 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
         {catalog.isPending ? <div className="skid-grid" role="status" aria-label={t('skidLoading')}>{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-72 rounded-[18px]" />)}</div>
           : catalog.isError && !data ? <EmptyState icon="cloud_off" title={t('skidLoadFailed')} action={<button type="button" className="skid-link-button" onClick={() => void catalog.refetch()}>{t('skidRetry')}</button>} />
             : <>
-              {store === 'small' && tab === 'offers' && data?.stores.find(source => source.id === 'small') ? catalogCard(data.stores.find(source => source.id === 'small')!, true) : null}
               {store !== 'all' && data?.stores.find(source => source.id === store && (source.status === 'unavailable' || staleStore(source, now))) ? <p className="skid-notice"><Icon name="info" size={18} />{t(data.stores.find(source => source.id === store)?.status === 'unavailable' ? 'skidRefreshFailed' : 'skidStale')}</p> : null}
-              <div className="skid-results"><span aria-live="polite">{t('skidResults')}: <strong>{filtered.length}</strong></span><button type="button" aria-label={t('skidRefresh')} disabled={catalog.isFetching} onClick={() => void catalog.refetch()}><Icon name="refresh" size={20} /></button></div>
+              <div className="skid-results"><span aria-live="polite">{t('skidResults')}: <strong>{filtered.length}</strong></span><div className="skid-results-actions"><button type="button" className="skid-archive-toggle" aria-pressed={archive} onClick={() => setArchive(!archive)}>{t(archive ? 'skidCurrent' : 'skidArchive')}</button><button type="button" aria-label={t('skidRefresh')} disabled={catalog.isFetching} onClick={() => void catalog.refetch()}><Icon name="refresh" size={20} /></button></div></div>
+              {archive ? <p className="skid-notice"><Icon name="info" size={18} />{t('skidArchiveHint')}</p> : null}
               {filtered.length ? <div className="skid-grid">{filtered.map(item => {
                 const source = data?.stores.find(row => row.id === item.store);
                 const isFavorite = saved.favorites.includes(item.id);
@@ -146,12 +179,12 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
                     <div className="skid-store-name"><span>{source?.name}</span>{source?.channel === 'online' ? <small>{t('skidOnline')}</small> : null}</div>
                     <button type="button" className="skid-offer-title" onClick={() => setSelected(item.id)}>{item.title}</button>
                     {priceBlock(item)}
-                    <span className="skid-until">{t('skidUntil')} {shortDate(item.endsAt)}</span>
+                    {archivedOffer(item, now) ? <span className="skid-archive-label">{t('skidArchive')}</span> : null}
                     {source?.updatedAt ? <span className="skid-until">{t('skidUpdated')}: {shortDate(source.updatedAt)}</span> : null}
-                    <button type="button" className={`skid-add ${onList ? 'is-added' : ''}`} onClick={() => add(item)}><Icon name={onList ? 'check' : 'add'} size={18} />{t(onList ? 'skidAdded' : 'skidAdd')}</button>
+                    <button type="button" disabled={archive} className={`skid-add ${onList ? 'is-added' : ''}`} onClick={() => add(item)}><Icon name={onList ? 'check' : 'add'} size={18} />{t(onList ? 'skidAdded' : 'skidAdd')}</button>
                   </div>
                 </article>;
-              })}</div> : store === 'small' && tab === 'offers' ? null : <EmptyState icon={tab === 'favorites' && !saved.favorites.length ? 'favorite' : 'search'} title={t(tab === 'favorites' && !saved.favorites.length ? 'skidEmptyFavorites' : 'skidNoResults')} text={t(tab === 'favorites' && !saved.favorites.length ? 'skidEmptyFavoritesHint' : 'skidNoResultsHint')} action={saved.favorites.length || tab !== 'favorites' ? <button type="button" className="skid-link-button" onClick={reset}>{t('skidReset')}</button> : undefined} />}
+              })}</div> : <EmptyState icon={tab === 'favorites' && !saved.favorites.length ? 'favorite' : 'search'} title={t(tab === 'favorites' && !saved.favorites.length ? 'skidEmptyFavorites' : 'skidNoResults')} text={t(tab === 'favorites' && !saved.favorites.length ? 'skidEmptyFavoritesHint' : 'skidNoResultsHint')} action={saved.favorites.length || tab !== 'favorites' ? <button type="button" className="skid-link-button" onClick={reset}>{t('skidReset')}</button> : undefined} />}
             </>}
       </> : <>
         <form className="skid-manual" onSubmit={ownItem}><label className="sr-only" htmlFor="skid-manual">{t('skidManual')}</label><input id="skid-manual" value={manual} maxLength={300} placeholder={t('skidManualPlaceholder')} onChange={event => setManual(event.target.value)} /><button type="submit" disabled={!manual.trim()} aria-label={t('skidManualAdd')}><Icon name="add" size={23} /></button></form>
@@ -177,7 +210,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
     <dialog ref={dialog} className="skid-dialog" onCancel={() => setSelected(null)} onClose={() => setSelected(null)} onClick={event => { if (event.target === event.currentTarget) setSelected(null); }} aria-labelledby="skid-detail-title">
       {offer && offerStore ? <div className="skid-detail"><button type="button" className="skid-detail-close" autoFocus aria-label={t('skidClose')} onClick={() => setSelected(null)}><Icon name="close" size={23} /></button><div className="skid-detail-photo"><Photo key={offer.id} offer={offer} /></div>
         <p className="skid-detail-store">{offerStore.name} · {t('skidCity')} · {t(offerStore.channel === 'online' ? 'skidOnline' : 'skidStorePrice')}</p><h2 id="skid-detail-title">{offer.title}</h2>{priceBlock(offer, true)}
-        <p className="skid-until">{t('skidUntil')} {shortDate(offer.endsAt)}</p>{offer.condition ? <section className="skid-terms"><h3>{t('skidConditions')}</h3><p>{offer.condition}</p></section> : null}
+        {offer.condition ? <section className="skid-terms"><h3>{t('skidConditions')}</h3><p>{offer.condition}</p></section> : null}
         {offerStore.updatedAt ? <p className="skid-checked-at">{t('skidUpdated')}: {shortDate(offerStore.updatedAt)} · {new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' }).format(new Date(offerStore.updatedAt))}</p> : null}
         {staleStore(offerStore, now) || offerStore.status === 'unavailable' ? <p className="skid-notice">{t('skidStale')}</p> : null}
         {!activeOffer(offer, now) ? <p className="skid-notice">{t('skidExpired')}</p> : <button type="button" className="skid-add" onClick={() => add(offer)}><Icon name="add" size={20} />{t('skidAdd')}</button>}

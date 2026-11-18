@@ -64,9 +64,11 @@ func (w *Worker) Run(ctx context.Context, interval time.Duration) {
 
 // payload is the sealed body a delivery carries.
 type payload struct {
-	Text       string `json:"text"`
-	ButtonURL  string `json:"button_url"`
-	ButtonText string `json:"button_text"`
+	Text       string   `json:"text"`
+	ButtonURL  string   `json:"button_url"`
+	ButtonText string   `json:"button_text"`
+	Categories []string `json:"categories,omitempty"`
+	ExpiresAt  string   `json:"expires_at,omitempty"`
 }
 
 // job is one claimed row.
@@ -136,7 +138,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		w.fail(ctx, item, "settings lookup failed", time.Minute)
 		return
 	}
-	if !allowed || (!enabled && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.")) {
+	if !allowed || (!enabled && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
 		return
 	}
@@ -256,6 +258,8 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		aad = "tinder_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
 	} else if strings.HasPrefix(item.kind, "friend.") {
 		aad = "friend_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
+	} else if strings.HasPrefix(item.kind, "skid.") {
+		aad = "skid_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
 	}
 	raw, err := w.delivery.Open(secure.Sealed{KeyID: item.keyID, Ciphertext: item.sealed}, aad)
 	if err != nil {
@@ -268,7 +272,28 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		return
 	}
 
-	if !showAmounts && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") {
+	if strings.HasPrefix(item.kind, "skid.") {
+		expiry, err := time.Parse(time.RFC3339, body.ExpiresAt)
+		if item.kind != "skid.digest" || err != nil || len(body.Categories) == 0 {
+			w.mark(ctx, item, "failed", "invalid skid digest")
+			return
+		}
+		if !w.now().Before(expiry) {
+			w.mark(ctx, item, "skipped", "offers expired")
+			return
+		}
+		var subscribed bool
+		if err := w.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM skid_subscriptions WHERE user_id=$1 AND section=ANY($2::text[]))`, item.userID, body.Categories).Scan(&subscribed); err != nil {
+			w.fail(ctx, item, "subscriptions lookup failed", time.Minute)
+			return
+		}
+		if !subscribed {
+			w.mark(ctx, item, "skipped", "unsubscribed")
+			return
+		}
+	}
+
+	if !showAmounts && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.") {
 		body.Text = "SruSplit: есть обновление. Откройте приложение для подробностей."
 		if lang == "kk" {
 			body.Text = "SruSplit: жаңарту бар. Мәліметтерді қолданбадан қараңыз."
