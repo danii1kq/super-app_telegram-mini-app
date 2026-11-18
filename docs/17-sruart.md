@@ -17,7 +17,7 @@ An artist can set their display name, bio, style tags, commission/personal/colla
 
 Banner format is 1500 × 500 px, displayed at 3:1. The editor downloads a PNG guide at those dimensions. Uploaded art belongs to the artist; no stock works or invented artists are inserted into the production feed.
 
-Profiles support custom background, text and accent colors, sans/serif/mono fonts, grid/large artwork layouts, corner rounding and borders. Sketchbook and Dark gallery are starting presets. Button foregrounds adapt to the accent color. Authors can name and reorder up to twelve sections, select their own published artwork as a section cover, move works between sections, and pin a favorite. Bio, pinned work, sections and gallery blocks can be reordered.
+Profiles support three header arrangements, three avatar shapes, banner positioning and fit, background textures and photo opacity, custom colors and fonts. Choose from four artwork layouts and adjust spacing, corners, borders, and title visibility. Five presets are available as starting points. Authors can add a tagline and up to four labeled HTTPS links. Sections can have descriptions and covers from the author's published work. Profile blocks can be reordered, and optional blocks can be hidden without deleting their content.
 
 Desktop editing has a side preview; mobile editing has a preview button. Appearance stays inside the artist gallery. The feed and app navigation retain SruNal tokens and controls.
 

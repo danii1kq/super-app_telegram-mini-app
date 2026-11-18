@@ -11,6 +11,7 @@ import { ContestsPage, ContestPage } from './Contests';
 import { artPath } from './model';
 import { ArtDirtyContext } from './unsaved';
 import './art.css';
+import './profile.css';
 
 function Layout() {
   const { me } = useSession(); const t = useT(); const navigate = useNavigate(); const location = useLocation();

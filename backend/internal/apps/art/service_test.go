@@ -7,6 +7,8 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -60,6 +62,56 @@ func TestInputsAndTransparency(t *testing.T) {
 	}
 	if _, err = normalize([]byte("<svg onload=alert(1)>")); err == nil {
 		t.Fatal("active content accepted")
+	}
+}
+
+func TestAppearanceSettingsValidation(t *testing.T) {
+	p := defaults()
+	p.Tagline = "  Мой уголок  "
+	p.Links = []Link{{Label: " Портфолио ", URL: " HTTPS://example.com/portfolio "}}
+	p.Sections = []Section{{ID: "ink", Name: "Ink", Description: "  Line work  "}}
+	p.HiddenBlocks = []string{"pinned", "links"}
+	p.Blocks = []string{"pinned", "categories", "bio", "gallery"}
+	p.Theme.Layout = "uniform"
+	p.Theme.BannerX = new(0)
+	p.Theme.BackgroundOpacity = new(0)
+	if err := validateSettings(&p); err != nil {
+		t.Fatal(err)
+	}
+	if p.Tagline != "Мой уголок" || p.Sections[0].Description != "Line work" || p.Links[0] != (Link{Label: "Портфолио", URL: "https://example.com/portfolio"}) {
+		t.Fatalf("appearance text was not normalized: %+v", p)
+	}
+	if !reflect.DeepEqual(p.Blocks, []string{"pinned", "categories", "bio", "gallery", "links"}) || *p.Theme.BannerX != 0 || *p.Theme.BackgroundOpacity != 0 {
+		t.Fatal("legacy normalization changed the chosen order or zero values")
+	}
+
+	cases := map[string]func(*Settings){
+		"long tagline": func(p *Settings) { p.Tagline = strings.Repeat("Я", 101) },
+		"long description": func(p *Settings) {
+			p.Sections = []Section{{ID: "ink", Name: "Ink", Description: strings.Repeat("Я", 121)}}
+		},
+		"hidden gallery":    func(p *Settings) { p.HiddenBlocks = []string{"gallery"} },
+		"duplicate hidden":  func(p *Settings) { p.HiddenBlocks = []string{"bio", "bio"} },
+		"missing gallery":   func(p *Settings) { p.Blocks = []string{"bio", "pinned", "categories", "links"} },
+		"bad header":        func(p *Settings) { p.Theme.Header = "fixed" },
+		"bad banner focus":  func(p *Settings) { p.Theme.BannerY = new(101) },
+		"bad background":    func(p *Settings) { p.Theme.BackgroundOpacity = new(71) },
+		"bad gap":           func(p *Settings) { p.Theme.Gap = new(0) },
+		"too many links":    func(p *Settings) { p.Links = make([]Link, 5) },
+		"insecure link":     func(p *Settings) { p.Links = []Link{{Label: "Link", URL: "http://example.com"}} },
+		"script link":       func(p *Settings) { p.Links = []Link{{Label: "Link", URL: "javascript:alert(1)"}} },
+		"credential link":   func(p *Settings) { p.Links = []Link{{Label: "Link", URL: "https://example.com@other.example"}} },
+		"ambiguous link":    func(p *Settings) { p.Links = []Link{{Label: "Link", URL: `https://example.com\@other.example`}} },
+		"missing link host": func(p *Settings) { p.Links = []Link{{Label: "Link", URL: "https:///portfolio"}} },
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			p := defaults()
+			change(&p)
+			if err := validateSettings(&p); err == nil {
+				t.Fatal("invalid setting accepted")
+			}
+		})
 	}
 }
 func TestRoutesNeedSession(t *testing.T) {

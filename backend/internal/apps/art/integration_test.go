@@ -162,7 +162,12 @@ func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	settings.Name = "Ink room"
 	settings.Banner = fmt.Sprint(banner.ID)
 	settings.Pinned = fmt.Sprint(n)
-	settings.Sections = []Section{{ID: "ink", Name: "Тушь", Cover: fmt.Sprint(n)}}
+	settings.Tagline = "Ink and color"
+	settings.Links = []Link{{Label: "Portfolio", URL: "https://example.com/ink"}}
+	settings.HiddenBlocks = []string{"bio"}
+	settings.Theme.Header = "centered"
+	settings.Theme.BannerX = new(0)
+	settings.Sections = []Section{{ID: "ink", Name: "Тушь", Cover: fmt.Sprint(n), Description: "Line work"}}
 	if err = s.SaveProfile(ctx, 1, settings); err != nil {
 		t.Fatal(err)
 	}
@@ -198,9 +203,44 @@ func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	if err != nil || pr.Settings.Pinned != "" || pr.Settings.Sections[0].Cover != "" {
 		t.Fatal("stale pin", pr, err)
 	}
+	if pr.Settings.Tagline != settings.Tagline || len(pr.Settings.Links) != 1 || pr.Settings.Links[0] != settings.Links[0] ||
+		len(pr.Settings.HiddenBlocks) != 1 || pr.Settings.HiddenBlocks[0] != "bio" || pr.Settings.Theme.Header != "centered" ||
+		pr.Settings.Theme.BannerX == nil || *pr.Settings.Theme.BannerX != 0 || pr.Settings.Sections[0].Description != "Line work" {
+		t.Fatal("deleting artwork lost appearance settings", pr.Settings)
+	}
 	if _, _, err = s.OpenMedia(ctx, 1, p.ID); err == nil {
 		t.Fatal("deleted artwork still accessible")
 	}
+}
+
+func TestArtLegacyProfileAppearance(t *testing.T) {
+	s, mux := fixture(t)
+	ctx := context.Background()
+	legacy := json.RawMessage(`{"name":"Legacy","blocks":["pinned","gallery","categories","bio"],"theme":{"background":"#111111","text":"#ffffff","accent":"#3688cc","font":"mono","layout":"large","radius":0,"border":true}}`)
+	if _, err := s.pool.Exec(ctx, `INSERT INTO art_profiles(user_id,settings) VALUES(1,$1)`, legacy); err != nil {
+		t.Fatal(err)
+	}
+	verify := func(w *httptest.ResponseRecorder) {
+		t.Helper()
+		if w.Code != http.StatusOK {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		var profile Profile
+		if err := json.Unmarshal(w.Body.Bytes(), &profile); err != nil {
+			t.Fatal(err)
+		}
+		p := profile.Settings
+		if strings.Join(p.Blocks, ",") != "pinned,gallery,categories,bio,links" || p.Theme.Background != "#111111" ||
+			p.Theme.Font != "mono" || p.Theme.Layout != "large" || p.Theme.Radius != 0 || !p.Theme.Border ||
+			p.Theme.Header != "classic" || p.Theme.AvatarShape != "circle" || p.Theme.BannerFit != "cover" || p.Theme.Pattern != "none" ||
+			p.Theme.BannerX == nil || *p.Theme.BannerX != 50 || p.Theme.BannerY == nil || *p.Theme.BannerY != 50 ||
+			p.Theme.BackgroundOpacity == nil || *p.Theme.BackgroundOpacity != 22 || p.Theme.Gap == nil || *p.Theme.Gap != 14 ||
+			p.Links == nil || p.HiddenBlocks == nil || p.Sections == nil || p.Tags == nil {
+			t.Fatal("legacy appearance changed or incomplete", p)
+		}
+	}
+	verify(request(t, mux, 2, "GET", "/profiles/1", nil))
+	verify(request(t, mux, 1, "PUT", "/profile", legacy))
 }
 func TestArtConcurrentPublishAndContest(t *testing.T) {
 	s, _ := fixture(t)

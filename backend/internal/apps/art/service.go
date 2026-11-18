@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -90,21 +92,36 @@ func tags(values []string) ([]string, error) {
 }
 
 type Section struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Cover string `json:"cover"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Cover       string `json:"cover"`
+	Description string `json:"description"`
+}
+type Link struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
 }
 type Theme struct {
-	Background string `json:"background"`
-	Text       string `json:"text"`
-	Accent     string `json:"accent"`
-	Font       string `json:"font"`
-	Layout     string `json:"layout"`
-	Radius     int    `json:"radius"`
-	Border     bool   `json:"border"`
+	Background        string `json:"background"`
+	Text              string `json:"text"`
+	Accent            string `json:"accent"`
+	Font              string `json:"font"`
+	Layout            string `json:"layout"`
+	Radius            int    `json:"radius"`
+	Border            bool   `json:"border"`
+	Header            string `json:"header"`
+	AvatarShape       string `json:"avatar_shape"`
+	BannerFit         string `json:"banner_fit"`
+	BannerX           *int   `json:"banner_x"`
+	BannerY           *int   `json:"banner_y"`
+	Pattern           string `json:"pattern"`
+	BackgroundOpacity *int   `json:"background_opacity"`
+	Gap               *int   `json:"gap"`
+	HideTitles        bool   `json:"hide_titles"`
 }
 type Settings struct {
 	Name            string    `json:"name"`
+	Tagline         string    `json:"tagline"`
 	Bio             string    `json:"bio"`
 	Tags            []string  `json:"tags"`
 	Status          string    `json:"status"`
@@ -114,21 +131,74 @@ type Settings struct {
 	Pinned          string    `json:"pinned"`
 	Sections        []Section `json:"sections"`
 	Blocks          []string  `json:"blocks"`
+	HiddenBlocks    []string  `json:"hidden_blocks"`
+	Links           []Link    `json:"links"`
 	Theme           Theme     `json:"theme"`
 }
 
 func defaults() Settings {
-	return Settings{Tags: []string{}, Sections: []Section{}, Blocks: []string{"bio", "pinned", "categories", "gallery"}, Theme: Theme{"#f6f3ed", "#292822", "#2481cc", "sans", "grid", 16, false}}
+	p := Settings{
+		Tags: []string{}, Sections: []Section{}, Blocks: []string{"bio", "pinned", "categories", "gallery", "links"},
+		Theme: Theme{Background: "#f6f3ed", Text: "#292822", Accent: "#2481cc", Font: "sans", Layout: "grid", Radius: 16},
+	}
+	completeAppearance(&p)
+	return p
+}
+
+// Settings saved before these controls existed may omit them on both reads and writes.
+func completeAppearance(p *Settings) {
+	t := &p.Theme
+	if t.Header == "" {
+		t.Header = "classic"
+	}
+	if t.AvatarShape == "" {
+		t.AvatarShape = "circle"
+	}
+	if t.BannerFit == "" {
+		t.BannerFit = "cover"
+	}
+	if t.Pattern == "" {
+		t.Pattern = "none"
+	}
+	if t.BannerX == nil {
+		t.BannerX = new(50)
+	}
+	if t.BannerY == nil {
+		t.BannerY = new(50)
+	}
+	if t.BackgroundOpacity == nil {
+		t.BackgroundOpacity = new(22)
+	}
+	if t.Gap == nil {
+		t.Gap = new(14)
+	}
+	if p.HiddenBlocks == nil {
+		p.HiddenBlocks = []string{}
+	}
+	if p.Links == nil {
+		p.Links = []Link{}
+	}
+	if p.Sections == nil {
+		p.Sections = []Section{}
+	}
+	if p.Tags == nil {
+		p.Tags = []string{}
+	}
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 var sectionID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,48}$`)
 
 func validateSettings(p *Settings) error {
+	completeAppearance(p)
 	p.Name = strings.TrimSpace(p.Name)
+	p.Tagline = strings.TrimSpace(p.Tagline)
 	p.Bio = strings.TrimSpace(p.Bio)
 	if !textOK(p.Name, 80) || !textOK(p.Bio, 1000) {
 		return httpapi.BadRequest("invalid_profile", "Имя до 80, описание до 1000 символов")
+	}
+	if !textOK(p.Tagline, 100) {
+		return httpapi.BadRequest("invalid_tagline", "Подпись до 100 символов")
 	}
 	var err error
 	p.Tags, err = tags(p.Tags)
@@ -139,7 +209,15 @@ func validateSettings(p *Settings) error {
 		return httpapi.BadRequest("invalid_status", "Выберите статус")
 	}
 	t := p.Theme
-	if !hexColor.MatchString(t.Background) || !hexColor.MatchString(t.Text) || !hexColor.MatchString(t.Accent) || (t.Font != "sans" && t.Font != "serif" && t.Font != "mono") || (t.Layout != "grid" && t.Layout != "large") || t.Radius < 0 || t.Radius > 32 {
+	if !hexColor.MatchString(t.Background) || !hexColor.MatchString(t.Text) || !hexColor.MatchString(t.Accent) ||
+		(t.Font != "sans" && t.Font != "serif" && t.Font != "mono") ||
+		(t.Layout != "grid" && t.Layout != "large" && t.Layout != "masonry" && t.Layout != "uniform") || t.Radius < 0 || t.Radius > 32 ||
+		(t.Header != "classic" && t.Header != "centered" && t.Header != "minimal") ||
+		(t.AvatarShape != "circle" && t.AvatarShape != "rounded" && t.AvatarShape != "square") ||
+		(t.BannerFit != "cover" && t.BannerFit != "contain") ||
+		(t.Pattern != "none" && t.Pattern != "dots" && t.Pattern != "grid" && t.Pattern != "paper") ||
+		*t.BannerX < 0 || *t.BannerX > 100 || *t.BannerY < 0 || *t.BannerY > 100 ||
+		*t.BackgroundOpacity < 0 || *t.BackgroundOpacity > 70 || *t.Gap < 8 || *t.Gap > 32 {
 		return httpapi.BadRequest("invalid_theme", "Проверьте оформление")
 	}
 	if len(p.Sections) > 12 {
@@ -148,21 +226,28 @@ func validateSettings(p *Settings) error {
 	seen := map[string]bool{}
 	for i, c := range p.Sections {
 		c.Name = strings.TrimSpace(c.Name)
+		c.Description = strings.TrimSpace(c.Description)
 		if !sectionID.MatchString(c.ID) || c.Name == "" || !textOK(c.Name, 40) || seen[c.ID] {
 			return httpapi.BadRequest("invalid_sections", "Проверьте названия разделов")
+		}
+		if !textOK(c.Description, 120) {
+			return httpapi.BadRequest("invalid_sections", "Описание раздела до 120 символов")
 		}
 		seen[c.ID] = true
 		p.Sections[i] = c
 	}
-	if len(p.Blocks) != 4 {
-		return httpapi.BadRequest("invalid_blocks", "Проверьте порядок блоков")
+	if err := completeBlockOrder(p); err != nil {
+		return err
 	}
 	seen = map[string]bool{}
-	for _, b := range p.Blocks {
-		if (b != "bio" && b != "pinned" && b != "categories" && b != "gallery") || seen[b] {
-			return httpapi.BadRequest("invalid_blocks", "Проверьте порядок блоков")
+	for _, b := range p.HiddenBlocks {
+		if (b != "bio" && b != "pinned" && b != "categories" && b != "links") || seen[b] {
+			return httpapi.BadRequest("invalid_hidden_blocks", "Проверьте скрытые блоки")
 		}
 		seen[b] = true
+	}
+	if err := validateLinks(p.Links); err != nil {
+		return err
 	}
 	for _, v := range []string{p.Avatar, p.Banner, p.BackgroundImage, p.Pinned} {
 		if v != "" {
@@ -170,6 +255,47 @@ func validateSettings(p *Settings) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+func completeBlockOrder(p *Settings) error {
+	invalid := httpapi.BadRequest("invalid_blocks", "Проверьте порядок блоков")
+	if len(p.Blocks) != 4 && len(p.Blocks) != 5 {
+		return invalid
+	}
+	seen := map[string]bool{}
+	for _, b := range p.Blocks {
+		if (b != "bio" && b != "pinned" && b != "categories" && b != "gallery" && b != "links") || seen[b] {
+			return invalid
+		}
+		seen[b] = true
+	}
+	if len(p.Blocks) == 4 {
+		if seen["links"] {
+			return invalid
+		}
+		p.Blocks = append(p.Blocks, "links")
+	}
+	return nil
+}
+
+func validateLinks(links []Link) error {
+	if len(links) > 4 {
+		return httpapi.BadRequest("invalid_links", "До 4 ссылок в профиле")
+	}
+	for i, link := range links {
+		link.Label = strings.TrimSpace(link.Label)
+		link.URL = strings.TrimSpace(link.URL)
+		if link.Label == "" || !textOK(link.Label, 60) || !textOK(link.URL, 500) || strings.ContainsRune(link.URL, '\\') || strings.IndexFunc(link.URL, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) >= 0 {
+			return httpapi.BadRequest("invalid_links", "Укажите подпись до 60 символов и действительную ссылку HTTPS")
+		}
+		parsed, err := url.Parse(link.URL)
+		if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil {
+			return httpapi.BadRequest("invalid_links", "Укажите действительную ссылку HTTPS без логина и пароля")
+		}
+		link.URL = parsed.String()
+		links[i] = link
 	}
 	return nil
 }
@@ -212,6 +338,10 @@ func (s *Service) Profile(ctx context.Context, viewer, owner int64) (Profile, er
 	if len(raw) > 0 {
 		if err = json.Unmarshal(raw, &p.Settings); err != nil {
 			return p, err
+		}
+		completeAppearance(&p.Settings)
+		if err = completeBlockOrder(&p.Settings); err != nil {
+			return p, fmt.Errorf("invalid saved SruArt block order for user %d", owner)
 		}
 	}
 	if p.Settings.Name == "" {
