@@ -116,7 +116,10 @@ func (h *Handler) react(w http.ResponseWriter, r *http.Request, v int64) (any, e
 	if r.URL.Path[len(r.URL.Path)-4:] == "save" {
 		kind = "save"
 	}
-	return map[string]bool{"ok": true}, h.service.React(r.Context(), v, n, kind, p.Enabled)
+	if err = h.service.React(r.Context(), v, n, kind, p.Enabled); err != nil {
+		return nil, err
+	}
+	return h.service.Post(r.Context(), v, n)
 }
 func (h *Handler) profile(w http.ResponseWriter, r *http.Request, v int64) (any, error) {
 	n, err := pathID(r)

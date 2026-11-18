@@ -134,7 +134,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
  (SELECT count(*) FROM art_votes WHERE post_id=p.id AND contest_id=$9),EXISTS(SELECT 1 FROM art_votes WHERE post_id=p.id AND contest_id=$9 AND user_id=$1)
  FROM art_posts p JOIN users u ON u.id=p.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
  WHERE `+visibleUser+` AND ($2::bigint=0 OR p.id<$2) AND ($3::bigint=0 OR u.id=$3) AND ($4::bigint=0 OR p.id=$4)
- AND ($5='' OR $5=ANY(p.tags)) AND ($6='' OR position(lower($6) in lower(p.title||' '||p.caption))>0)
+ AND ($5='' OR $5=ANY(p.tags)) AND ($6='' OR position(lower($6) in lower(p.title||' '||p.caption||' '||array_to_string(p.tags,' ')))>0)
  AND ($7='' OR p.section=$7) AND ($9::bigint=0 OR EXISTS(SELECT 1 FROM art_entries e JOIN art_contests c ON c.id=e.contest_id JOIN users cu ON cu.id=c.author_id WHERE e.post_id=p.id AND e.contest_id=$9 AND cu.status='active' AND NOT EXISTS(SELECT 1 FROM social_blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=cu.id) OR (b.blocker_id=cu.id AND b.blocked_id=$1))))
  AND ($8 NOT IN ('following','saved') OR ($8='following' AND EXISTS(SELECT 1 FROM art_follows WHERE author_id=u.id AND follower_id=$1))
  OR ($8='saved' AND EXISTS(SELECT 1 FROM art_saves WHERE post_id=p.id AND user_id=$1)))
@@ -257,27 +257,28 @@ func (s *Service) DeletePost(ctx context.Context, owner, n int64) error {
 	})
 }
 func (s *Service) Move(ctx context.Context, owner, n int64, section string) error {
-	p, err := s.Profile(ctx, owner, owner)
-	if err != nil {
-		return err
-	}
-	valid := section == ""
-	for _, c := range p.Settings.Sections {
-		if c.ID == section {
-			valid = true
+	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		if err := writable(ctx, tx, owner); err != nil {
+			return err
 		}
-	}
-	if !valid {
-		return httpapi.BadRequest("invalid_section", "Раздел не найден")
-	}
-	result, err := s.pool.Exec(ctx, `UPDATE art_posts SET section=$3 WHERE id=$1 AND author_id=$2`, n, owner, section)
-	if err != nil {
-		return err
-	}
-	if result.RowsAffected() == 0 {
-		return httpapi.NotFound("Работа не найдена")
-	}
-	return nil
+		if section != "" {
+			var valid bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM art_profiles a,jsonb_array_elements(a.settings->'sections') c WHERE a.user_id=$1 AND c->>'id'=$2)`, owner, section).Scan(&valid); err != nil {
+				return err
+			}
+			if !valid {
+				return httpapi.BadRequest("invalid_section", "Раздел не найден")
+			}
+		}
+		result, err := tx.Exec(ctx, `UPDATE art_posts SET section=$3 WHERE id=$1 AND author_id=$2`, n, owner, section)
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected() == 0 {
+			return httpapi.NotFound("Работа не найдена")
+		}
+		return nil
+	})
 }
 
 type Comment struct {

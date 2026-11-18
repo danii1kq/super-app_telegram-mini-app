@@ -17,6 +17,8 @@ import (
 )
 
 const maxUpload = 10 << 20
+
+// shortcut: gallery bytes stay in Postgres under this quota; move to object storage when gallery storage dominates the database.
 const quota = 200 << 20
 
 type Picture struct {
