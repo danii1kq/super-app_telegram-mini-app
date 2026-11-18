@@ -62,6 +62,10 @@ export function Icon({
   );
 }
 
+export function BetaBadge() {
+  return <span className="inline-flex shrink-0 items-center rounded-md bg-danger-soft px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-wide text-danger">BETA</span>;
+}
+
 /** Fixed Telegram-style header with an optional leading control. */
 export function AppHeader({
   title,
@@ -69,7 +73,7 @@ export function AppHeader({
   trailing,
   leadingIcon,
 }: {
-  title: string;
+  title: ReactNode;
   onBack?: () => void;
   trailing?: ReactNode;
   leadingIcon?: string;

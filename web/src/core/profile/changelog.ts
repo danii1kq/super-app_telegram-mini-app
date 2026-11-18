@@ -22,6 +22,21 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.2.2',
+    date: '2026-11-19',
+    added: [
+      n('SruArt BETA: лента артов, подписки на художников, лайки, комментарии и сохранённые работы.',
+        'SruArt BETA: суреттер лентасы, суретшілерге жазылу, лайктар, пікірлер және сақталған жұмыстар.',
+        'SruArt BETA adds an art feed, artist follows, likes, comments and saved artworks.'),
+      n('Своя галерея с баннером, темами, разделами и настройками оформления. Готовый арт можно дополнить скетчами и этапами работы.',
+        'Баннері, тақырыптары, бөлімдері және безендіру баптаулары бар өз галереяң. Дайын жұмысқа нобайлар мен кезеңдер қосуға болады.',
+        'Customize your gallery with a banner, themes and sections. Add sketches and process images alongside finished artwork.'),
+      n('Конкурсы художников с голосованием и файлами задания для участников.',
+        'Қатысушыларға арналған тапсырма файлдары және дауыс беруі бар суретшілер байқаулары.',
+        'Artist contests include voting and downloadable task files for participants.'),
+    ],
+  },
+  {
     version: '0.2.1',
     date: '2026-11-18',
     added: [
