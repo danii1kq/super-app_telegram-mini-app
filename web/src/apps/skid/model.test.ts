@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeOffer, almatyDay, discount, filterOffers, listTotal, parseCatalog, parseSaved, safeSource, staleStore, type Offer } from './model.ts';
+import { activeOffer, almatyDay, discount, filterOffers, listTotal, parseCatalog, parseSaved, parseSourceFilter, safeSource, staleStore, type Offer } from './model.ts';
 
 const snapshot = JSON.parse(readFileSync(new URL('../../../public/skid/catalog.json', import.meta.url), 'utf8'));
 const sample: Offer = { id: 'magnum-1', store: 'magnum', title: 'Молоко 1 л', kind: 'discount', price: 49900, oldPrice: 68500, bonus: null,
@@ -75,6 +75,13 @@ test('source switching separates official and Arzan offers while combining with 
   const ended = offers.map(o => ({ ...o, endsAt: '2026-11-17' }));
   assert.deepEqual(filterOffers(ended, { ...filters, source: 'official', archive: true }, now).map(o => o.id), [sample.id]);
   assert.deepEqual(listTotal([{ id: arzan.id, title: arzan.title, store: arzan.store, quantity: 1, checked: false }], offers, now), { total: 29900, unknown: 0 });
+});
+
+test('opening without a source selects our feed while explicit source links still work', () => {
+  assert.equal(parseSourceFilter(null), 'official');
+  assert.equal(parseSourceFilter(''), 'official');
+  assert.equal(parseSourceFilter('invalid'), 'official');
+  for (const source of ['official', 'all', 'arzan'] as const) assert.equal(parseSourceFilter(source), source);
 });
 
 test('malformed local data cannot break the page or create negative quantities', () => {

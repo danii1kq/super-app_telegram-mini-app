@@ -46,6 +46,9 @@ export interface ListItem { id: string; title: string; store: StoreId | null; qu
 export interface Saved { favorites: string[]; items: ListItem[] }
 export type Sort = 'discount' | 'price' | 'ending';
 export type SourceFilter = 'all' | 'official' | 'arzan';
+export function parseSourceFilter(value: string | null): SourceFilter {
+  return value === 'all' || value === 'arzan' ? value : 'official';
+}
 export function matchesSource(offer: Offer, source: SourceFilter): boolean {
   return source === 'all' || (offer.source === 'arzan' ? 'arzan' : 'official') === source;
 }

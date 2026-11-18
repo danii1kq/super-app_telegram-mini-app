@@ -26,7 +26,7 @@ Subscription changes cancel pending SruSkid digests. The existing worker recheck
 
 ## Local review
 
-The source switch offers All, Our sources and Arzan. It filters offers, favorites, counts and available store choices. The selection is kept in the `source=official` or `source=arzan` URL parameter and survives section navigation. Switching source resets the selected store; the shopping list and its total always include saved items from both sources.
+The source switch offers All, Our sources and Arzan. Our sources is selected by default and its active button has a gold highlight. Explicit `source=all` and `source=arzan` links preserve the other modes; `source=official` is also accepted. It filters offers, favorites, counts and available store choices. The selection survives section navigation. Switching source resets the selected store; the shopping list and its total always include saved items from both sources.
 
 In `web`, run `npm ci` and `npm run dev -- --host 127.0.0.1 --port 5184`. Open `http://localhost:5184/skid-preview.html` for a development-only preview without a database or Telegram login. This entry point is not part of the production build. Production access remains `/apps/skid` inside the existing session gate; Telegram start parameter: `skid`.
 

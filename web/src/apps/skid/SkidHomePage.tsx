@@ -8,7 +8,7 @@ import { copyText, deviceStorage, haptic, openLink, requestBotWriteAccess } from
 import { api } from '@/shared/api/client';
 import { useNow } from '@/shared/useNow';
 import { useSetSkidSubscription, useSkidCatalog, useSkidSubscriptions } from './api';
-import { activeOffer, archivedOffer, discount, filterOffers, listTotal, matchesSource, parseSaved, SECTIONS, staleStore, type Offer, type Saved, type Sort, type SourceFilter, type Store } from './model';
+import { activeOffer, archivedOffer, discount, filterOffers, listTotal, matchesSource, parseSaved, parseSourceFilter, SECTIONS, staleStore, type Offer, type Saved, type Sort, type SourceFilter, type Store } from './model';
 import './skid.css';
 
 function Photo({ offer }: { offer: Offer }) {
@@ -35,7 +35,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
   const subscriptions = useSkidSubscriptions(me?.id);
   const setSubscription = useSetSkidSubscription(me?.id);
   const [params, setParams] = useSearchParams();
-  const source: SourceFilter = params.get('source') === 'arzan' ? 'arzan' : params.get('source') === 'official' ? 'official' : 'all';
+  const source = parseSourceFilter(params.get('source'));
   const section = SECTIONS.some(row => row.id === params.get('section')) ? params.get('section')! : 'all';
   const currentSection = SECTIONS.find(row => row.id === section);
   const followed = subscriptions.data?.sections.includes(section) ?? false;
@@ -86,7 +86,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
   }
   function chooseSection(id: string) { setParams(current => { const next = new URLSearchParams(current); if (id === 'all') next.delete('section'); else next.set('section', id); return next; }, { replace: true }); }
   function chooseSource(value: SourceFilter) {
-    setParams(current => { const next = new URLSearchParams(current); if (value === 'all') next.delete('source'); else next.set('source', value); return next; }, { replace: true });
+    setParams(current => { const next = new URLSearchParams(current); if (value === 'official') next.delete('source'); else next.set('source', value); return next; }, { replace: true });
     setStore('all');
   }
   function reset() { setStore('all'); setKind('all'); setQuery(''); setMaxPrice(''); setArchive(false); chooseSection('all'); }
@@ -142,7 +142,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
       </nav>
 
       {tab !== 'list' ? <div className="skid-tabs" role="group" aria-label={t('skidSources')}>
-        {([['all', 'skidAll'], ['official', 'skidOurSources'], ['arzan', 'skidArzan']] as const).map(([value, key]) => <button type="button" key={value} aria-pressed={source === value} className={source === value ? 'is-active' : ''} onClick={() => chooseSource(value)}>{t(key)}</button>)}
+        {([['all', 'skidAll'], ['official', 'skidOurSources'], ['arzan', 'skidArzan']] as const).map(([value, key]) => <button type="button" key={value} data-source={value} aria-pressed={source === value} className={source === value ? 'is-active' : ''} onClick={() => chooseSource(value)}>{t(key)}</button>)}
       </div> : null}
 
       <details className="skid-catalog-section"><summary><Icon name="description" size={20} />{t('skidCatalogs')}<Icon name="expand_more" size={20} /></summary><div className="skid-catalog-grid">{sourceStores?.map(store => catalogCard(store))}</div></details>
