@@ -22,6 +22,20 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.2.1',
+    date: '2026-11-18',
+    added: [
+      n('В приложениях появился SruSkid: акции магазинов Алматы, сравнение цен, списки покупок и уведомления о скидках.',
+        'Қолданбаларға SruSkid қосылды: Алматы дүкендерінің акциялары, бағаларды салыстыру, сатып алу тізімдері және жеңілдік хабарламалары.',
+        'SruSkid is now in Apps: Almaty grocery deals, price comparisons, shopping lists and price alerts.'),
+    ],
+    fixed: [
+      n('На публикацию можно пожаловаться после её открытия. Кнопка получила понятный значок.',
+        'Жарияланымды ашқаннан кейін шағым беруге болады. Түйменің белгішесі жаңартылды.',
+        'Open a post to report it using the updated report icon.'),
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-11-17',
     fixed: [
