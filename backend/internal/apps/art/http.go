@@ -25,7 +25,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		"GET /art/people": h.people, "GET /art/tags": h.tags,
 		"GET /art/contests": h.contests, "POST /art/contests": h.createContest, "GET /art/contests/{id}": h.contest,
 		"PUT /art/contests/{id}/entry": h.contestAction, "PUT /art/contests/{id}/vote": h.contestAction,
-		"DELETE /art/media/{id}": h.deleteMedia,
+		"DELETE /art/media/{id}":         h.deleteMedia,
+		"DELETE /art/contest-files/{id}": h.deleteContestFile,
 	}
 	for route, fn := range routes {
 		method, path, _ := strings.Cut(route, " ")
@@ -41,6 +42,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	}
 	mux.Handle("POST /api/v1/art/media", h.auth.Middleware(http.HandlerFunc(h.upload)))
 	mux.Handle("GET /api/v1/art/media/{id}", h.auth.Middleware(http.HandlerFunc(h.picture)))
+	mux.Handle("POST /api/v1/art/contest-files", h.auth.Middleware(http.HandlerFunc(h.uploadContestFile)))
+	mux.Handle("POST /api/v1/art/contests/{id}/files", h.auth.Middleware(http.HandlerFunc(h.uploadContestFile)))
+	mux.Handle("GET /api/v1/art/contest-files/{id}", h.auth.Middleware(http.HandlerFunc(h.contestFile)))
 }
 func body(w http.ResponseWriter, r *http.Request, dst any) error {
 	return httpapi.DecodeJSON(w, r, dst, 32<<10)

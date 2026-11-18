@@ -56,3 +56,13 @@
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
 }
+.art-task-files { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+.art-task-files ul { display: flex; flex-direction: column; gap: 8px; }
+.art-task-files li { display: flex; align-items: center; background: var(--app-surface); border: 1px solid var(--app-outline-variant); border-radius: 14px; }
+.art-task-file { display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 56px; flex: 1; min-width: 0; text-align: left; }
+.art-task-file > span:not(.icon) { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.art-task-file strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.art-task-file small { color: var(--app-ink-2); font-size: 11px; }
+.art-task-file > .icon { flex-shrink: 0; color: var(--app-accent); }
+.art-task-upload.art-button { flex-direction: row; background: var(--app-accent-soft); color: var(--app-ink); border: 1px solid var(--app-accent); }
+.art-task-upload:focus-within { outline: 2px solid var(--app-accent); outline-offset: 3px; }

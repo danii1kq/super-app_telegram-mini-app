@@ -25,6 +25,8 @@ Design read: Extension mode, artist portfolio inside the existing SruNal shell. 
 
 ## Contests
 
+Organizers can attach task references before publishing a contest or add them from its page while it remains open. Up to five files are allowed, at most 10 MiB each and 25 MiB combined. Supported formats are JPEG, PNG, WebP, PDF, DOCX, UTF-8 TXT, PSD and ZIP. Participants can download the original files using authenticated requests. Unpublished files remain visible to their uploader. Creating the contest and attaching staged files is atomic. Migration `000048_art_contest_files` adds storage for these attachments, sharing the 200 MiB account quota with artwork images.
+
 An authenticated user can create a title, drawing task and deadline from one minute to ninety days ahead. Each account can enter one of its own published works and cast one vote for another author. Repeating the same entry is idempotent; entering a second work is rejected. Voting again changes the vote, without adding a second vote. The server locks the contest and checks the database clock after acquiring the lock; entries and votes close together at the deadline.
 
 The highest vote total wins. Ties use original artwork publication time, then ID. Banned/inactive artists do not receive the winning spot; blocking an artist does not choose a different winner for each viewer. An unavailable winning artwork is not opened. Removing a work removes its entry and votes. There are no automated prizes or bot notifications.

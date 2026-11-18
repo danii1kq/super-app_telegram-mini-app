@@ -79,17 +79,8 @@ func (s *Service) Upload(ctx context.Context, owner int64, raw []byte) (Picture,
 		if err := writable(ctx, tx, owner); err != nil {
 			return err
 		}
-		// Abandoned drafts expire, while saved profile images and published art stay.
-		if _, err := tx.Exec(ctx, `DELETE FROM art_media m WHERE m.owner_id=$1 AND m.post_id IS NULL AND m.created_at<now()-interval '1 day'
-  AND NOT EXISTS(SELECT 1 FROM art_profiles a WHERE a.user_id=$1 AND m.id::text IN (a.settings->>'avatar',a.settings->>'banner',a.settings->>'background_image'))`, owner); err != nil {
+		if err := checkUploadQuota(ctx, tx, owner, len(normalized.Data)); err != nil {
 			return err
-		}
-		var used int64
-		if err := tx.QueryRow(ctx, `SELECT coalesce(sum(size_bytes),0) FROM art_media WHERE owner_id=$1`, owner).Scan(&used); err != nil {
-			return err
-		}
-		if used+int64(len(normalized.Data)) > quota {
-			return httpapi.Conflict("quota_exceeded", "Лимит галереи 200 МБ, удалите ненужные работы")
 		}
 		if err := tx.QueryRow(ctx, `INSERT INTO art_media(owner_id,mime,width,height,size_bytes,content_sealed,key_id)VALUES($1,$2,$3,$4,$5,''::bytea,'pending') RETURNING id`, owner, normalized.Mime, p.Width, p.Height, len(normalized.Data)).Scan(&p.ID); err != nil {
 			return err
@@ -134,4 +125,23 @@ func (s *Service) DeleteMedia(ctx context.Context, owner, n int64) error {
 		}
 		return nil
 	})
+}
+
+func checkUploadQuota(ctx context.Context, tx pgx.Tx, owner int64, incoming int) error {
+	// Abandoned drafts expire; published art and referenced profile images stay.
+	if _, err := tx.Exec(ctx, `DELETE FROM art_media m WHERE m.owner_id=$1 AND m.post_id IS NULL AND m.created_at<now()-interval '1 day'
+ AND NOT EXISTS(SELECT 1 FROM art_profiles a WHERE a.user_id=$1 AND m.id::text IN (a.settings->>'avatar',a.settings->>'banner',a.settings->>'background_image'))`, owner); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM art_contest_files WHERE owner_id=$1 AND contest_id IS NULL AND created_at<now()-interval '1 day'`, owner); err != nil {
+		return err
+	}
+	var used int64
+	if err := tx.QueryRow(ctx, `SELECT (SELECT coalesce(sum(size_bytes),0) FROM art_media WHERE owner_id=$1)+(SELECT coalesce(sum(size_bytes),0) FROM art_contest_files WHERE owner_id=$1)`, owner).Scan(&used); err != nil {
+		return err
+	}
+	if used+int64(incoming) > quota {
+		return httpapi.Conflict("quota_exceeded", "Лимит файлов SruArt 200 МБ, удалите ненужные материалы")
+	}
+	return nil
 }

@@ -1,4 +1,10 @@
 export const artRu = {
+ artTaskFiles: 'Файлы задания',
+ artAttachFile: 'Прикрепить файл',
+ artTaskFilesHint: 'Референсы и ТЗ · JPEG, PNG, WebP, PDF, DOCX, TXT, PSD, ZIP. До 5 файлов, каждый до 10 МБ, вместе до 25 МБ.',
+ artFileSizeError: 'Выбери непустой файл размером до 10 МБ.',
+ artFileLimitError: 'Можно прикрепить до 5 файлов общим размером до 25 МБ.',
+ artDownloadFile: 'Скачать файл',
  artRecommendedSize: 'Рекомендуется',
  artIdentity: 'Профиль',
  artStyle: 'Оформление',
@@ -60,6 +66,12 @@ export const artRu = {
  artDiscard: 'Уйти и потерять несохранённые изменения?', artFinishRequired: 'Выбери готовую работу и введи название.', artUploadFirst: 'Сначала загрузи свою работу',
 };
 export const artEn: Record<keyof typeof artRu, string> = {
+ artTaskFiles: 'Task files',
+ artAttachFile: 'Attach file',
+ artTaskFilesHint: 'References and brief · JPEG, PNG, WebP, PDF, DOCX, TXT, PSD, ZIP. Up to 5 files, 10 MB each, 25 MB total.',
+ artFileSizeError: 'Choose a nonempty file up to 10 MB.',
+ artFileLimitError: 'Attach up to 5 files with a combined size of 25 MB.',
+ artDownloadFile: 'Download file',
  artRecommendedSize: 'Recommended',
  artIdentity: 'Profile',
  artStyle: 'Appearance',
@@ -104,6 +116,12 @@ export const artEn: Record<keyof typeof artRu, string> = {
  appArtTagline: 'Art, artists and your own gallery', artFeed: 'Feed', artFollowing: 'Following', artAll: 'Explore', artGallery: 'My gallery', artPublish: 'Publish', artNew: 'New artwork', artTitle: 'Title', artCaption: 'The story behind this artwork', artTags: 'Tags', artTagsHint: '#sketch #character #watercolor', artSection: 'Gallery section', artNoSection: 'No section', artFinished: 'Finished artwork', artProcess: 'Sketches and process', artChoose: 'Choose image', artAddProcess: 'Add a sketch', artImageHint: 'JPEG, PNG or WebP up to 10 MB. Up to 6 images per post.', artCover: 'Show first', artHasSketch: 'Sketch included', artSwipe: 'Sideways: process · Up: next artwork', artFollow: 'Follow', artUnfollow: 'Following', artFollowers: 'Followers', artSaved: 'Saved', artLike: 'Like', artSave: 'Save', artUnsave: 'Unsave', artComments: 'Comments', artCommentHint: 'What do you think?', artSend: 'Send', artEmpty: 'Art will appear here', artEmptyHint: 'Upload your first artwork and welcome people to your gallery.', artFollowingEmpty: 'Find your artists', artFollowingHint: 'Follow artists in Explore to see their new work here.', artSavedEmpty: 'Collect your inspiration', artSavedHint: 'Save artworks you love. Only you can see this collection.', artSearch: 'Art, tags and artists', artArtists: 'Artists', artNoResults: 'Nothing found yet', artEdit: 'Customize profile', artEditTitle: 'Your gallery, your rules', artPreview: 'Preview', artAbout: 'About the artist', artName: 'Gallery name', artBio: 'A little about you', artStatus: 'Status', artStatusNone: 'No status', artCommissions: 'Open for commissions', artPersonal: 'Drawing for myself', artCollab: 'Looking for collaborators', artContact: 'Message on Telegram', artBanner: 'Banner', artBannerHint: 'Draw your own 1500 × 500 px banner. We keep the 3:1 ratio on every screen.', artTemplate: 'Download template', artAvatar: 'Avatar', artBackgroundImage: 'Your background', artColors: 'Colors and style', artBackground: 'Background', artText: 'Text', artAccent: 'Accent', artFont: 'Font', artSans: 'Sans serif', artSerif: 'Serif', artMono: 'Monospace', artLayout: 'Gallery layout', artGrid: 'Grid', artLarge: 'Large artworks', artRadius: 'Corners', artBorder: 'Artwork borders', artSketchbook: 'Sketchbook', artDark: 'Dark gallery', artCategories: 'Your sections', artCategoryName: 'Section name', artAddCategory: 'Add section', artCategoryCover: 'Section cover', artBlocks: 'Block order', artPinned: 'Favorite artwork', artWorks: 'Artworks', artNone: 'None selected', artUp: 'Move up', artDown: 'Move down', artRemove: 'Remove', artDelete: 'Delete', artDeleteConfirm: 'Delete this artwork and its comments? This cannot be undone.', artMove: 'Move to section', artSaveChanges: 'Save appearance', artCancel: 'Cancel', artClose: 'Close', artBack: 'Back', artRetry: 'Retry', artMore: 'Load more', artLoading: 'Loading…', artBusy: 'Saving…', artError: 'Could not load. Please try again.', artImageError: 'Could not load image', artEmptyComments: 'Start the conversation', artZoom: 'View artwork', artReset: 'Clear filter', artContests: 'Contests', artCreateContest: 'Create contest', artContestTask: 'What are we drawing?', artDeadline: 'Entries and voting close on', artContestRules: 'One entry and one vote per account. Change your vote before closing. Ties go to the artwork published first.', artEnter: 'Enter', artChooseEntry: 'Choose your artwork', artVote: 'Vote', artVoted: 'Your vote', artEnded: 'Closed', artWinner: 'Winning artwork', artEntries: 'Entries', artNoContests: 'Set the first theme', artNoContestsHint: 'Write a challenge, set a deadline and invite artists.', artDiscard: 'Leave and lose unsaved changes?', artFinishRequired: 'Choose the finished artwork and enter a title.', artUploadFirst: 'Upload your artwork first',
 };
 export const artKk: Record<keyof typeof artRu, string> = {
+ artTaskFiles: 'Тапсырма файлдары',
+ artAttachFile: 'Файл тіркеу',
+ artTaskFilesHint: 'Референстер мен тапсырма · JPEG, PNG, WebP, PDF, DOCX, TXT, PSD, ZIP. 5 файлға дейін, әрқайсысы 10 МБ, жалпы 25 МБ дейін.',
+ artFileSizeError: '10 МБ дейінгі бос емес файлды таңда.',
+ artFileLimitError: 'Жалпы көлемі 25 МБ дейінгі 5 файл тіркеуге болады.',
+ artDownloadFile: 'Файлды жүктеу',
  artRecommendedSize: 'Ұсынылады',
  artIdentity: 'Профиль',
  artStyle: 'Безендіру',

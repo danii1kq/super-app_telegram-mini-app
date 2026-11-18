@@ -13,16 +13,18 @@ type NewContest struct {
 	Title  string    `json:"title"`
 	Task   string    `json:"task"`
 	EndsAt time.Time `json:"ends_at"`
+	Files  []string  `json:"files"`
 }
 type Contest struct {
-	ID      int64     `json:"id,string"`
-	Author  Person    `json:"author"`
-	Title   string    `json:"title"`
-	Task    string    `json:"task"`
-	EndsAt  time.Time `json:"ends_at"`
-	Entries int       `json:"entries"`
-	Ended   bool      `json:"ended"`
-	Winner  string    `json:"winner"`
+	ID      int64         `json:"id,string"`
+	Author  Person        `json:"author"`
+	Title   string        `json:"title"`
+	Task    string        `json:"task"`
+	EndsAt  time.Time     `json:"ends_at"`
+	Entries int           `json:"entries"`
+	Ended   bool          `json:"ended"`
+	Winner  string        `json:"winner"`
+	Files   []ContestFile `json:"files"`
 }
 
 func (s *Service) CreateContest(ctx context.Context, owner int64, c NewContest) (int64, error) {
@@ -36,7 +38,10 @@ func (s *Service) CreateContest(ctx context.Context, owner int64, c NewContest) 
 		if err := writable(ctx, tx, owner); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `INSERT INTO art_contests(author_id,title,task,ends_at)VALUES($1,$2,$3,$4)RETURNING id`, owner, c.Title, c.Task, c.EndsAt).Scan(&n)
+		if err := tx.QueryRow(ctx, `INSERT INTO art_contests(author_id,title,task,ends_at)VALUES($1,$2,$3,$4)RETURNING id`, owner, c.Title, c.Task, c.EndsAt).Scan(&n); err != nil {
+			return err
+		}
+		return s.attachContestFiles(ctx, tx, owner, n, c.Files)
 	})
 	return n, err
 }
@@ -53,14 +58,40 @@ func (s *Service) Contests(ctx context.Context, viewer, n, before int64) ([]Cont
 	}
 	defer rows.Close()
 	items := []Contest{}
+	ids := []int64{}
 	for rows.Next() {
 		var c Contest
+		c.Files = []ContestFile{}
 		if err = rows.Scan(&c.ID, &c.Author.ID, &c.Author.Name, &c.Author.Avatar, &c.Title, &c.Task, &c.EndsAt, &c.Entries, &c.Ended, &c.Winner); err != nil {
 			return nil, err
 		}
 		items = append(items, c)
+		ids = append(ids, c.ID)
 	}
-	return items, rows.Err()
+	err = rows.Err()
+	rows.Close()
+	if err != nil || len(items) == 0 {
+		return items, err
+	}
+	files, err := s.pool.Query(ctx, `SELECT id,contest_id,name,mime,size_bytes FROM art_contest_files WHERE contest_id=ANY($1) ORDER BY id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer files.Close()
+	indices := map[int64]int{}
+	for i, c := range items {
+		indices[c.ID] = i
+	}
+	for files.Next() {
+		var file ContestFile
+		var contest int64
+		if err = files.Scan(&file.ID, &contest, &file.Name, &file.Mime, &file.Size); err != nil {
+			return nil, err
+		}
+		i := indices[contest]
+		items[i].Files = append(items[i].Files, file)
+	}
+	return items, files.Err()
 }
 func (s *Service) ContestAction(ctx context.Context, viewer, n, post int64, vote bool) error {
 	contests, err := s.Contests(ctx, viewer, n, 0)
