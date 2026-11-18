@@ -8,9 +8,9 @@ const sample: Offer = { id: 'magnum-1', store: 'magnum', title: 'Молоко 1 
   category: '', section: 'dairy', condition: '', startsAt: '2026-11-12', endsAt: '2026-11-18', sourceUrl: 'https://magnum.kz/products/1', image: null };
 const now = Date.parse('2026-11-18T12:00:00Z');
 
-test('official snapshot has four stores and valid prices, sources and local images', () => {
+test('snapshot keeps the original stores and validates every price, source and local image', () => {
   const catalog = parseCatalog(snapshot);
-  assert.deepEqual(catalog.stores.map(store => store.id).sort(), ['galmart', 'magnum', 'small', 'toimart']);
+  for (const id of ['galmart', 'magnum', 'small', 'toimart']) assert.ok(catalog.stores.some(store => store.id === id));
   assert.ok(catalog.offers.length > 0);
   for (const offer of catalog.offers) if (offer.image) assert.ok(readFileSync(new URL('../../../public' + offer.image, import.meta.url)).length > 0);
 });
@@ -49,6 +49,19 @@ test('sections filter independently of stores and unknown expiry stays unknown',
   assert.deepEqual(filterOffers([unknown, sample, expired], { ...filters, archive: true }, now).map(o => o.id), [expired.id]);
   assert.equal(parseCatalog({ ...snapshot, offers: [unknown] }).offers[0]!.endsAt, null);
   assert.throws(() => parseCatalog({ ...snapshot, offers: [{ ...sample, section: 'not-real' }] }));
+});
+
+test('Arzan offers use local cards and keep per-offer verification without an invented deadline', () => {
+  const offer: Offer = { ...sample, source: 'arzan', channel: 'online', priceFrom: true,
+    verifiedAt: '2026-11-18T12:00:00Z', endsAt: null, sourceUrl: 'https://arzan.kz/ru/almaty/p/63cec405-137a-4fdf-a282-dc21225704ad' };
+  const parsed = parseCatalog({ ...snapshot, offers: [offer] }).offers[0]!;
+  assert.equal(parsed.source, 'arzan');
+  assert.equal(parsed.endsAt, null);
+  assert.equal(activeOffer(parsed, now), true);
+  assert.equal(activeOffer(parsed, now + 49 * 3_600_000), false);
+  for (const changes of [{ verifiedAt: 'broken' }, { priceFrom: 'yes' }, { channel: 'unknown' }]) {
+    assert.throws(() => parseCatalog({ ...snapshot, offers: [{ ...offer, ...changes }] }));
+  }
 });
 
 test('malformed local data cannot break the page or create negative quantities', () => {

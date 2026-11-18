@@ -68,7 +68,9 @@ func TestSkidSubscriptionsDelivery(t *testing.T) {
 	}
 	expired := offer("expired", "sweets")
 	expired["endsAt"] = time.Now().Add(-48 * time.Hour).UTC().Format("2006-01-02")
-	offers = append(offers, offer("new", "sweets"), offer("unrelated", "drinks"), expired)
+	oldObservation := offer("stale-observation", "sweets")
+	oldObservation["verifiedAt"] = time.Now().Add(-72 * time.Hour)
+	offers = append(offers, offer("new", "sweets"), offer("unrelated", "drinks"), expired, oldObservation)
 	sync(time.Now())
 	sync(time.Now())
 	if count("pending") != 1 {

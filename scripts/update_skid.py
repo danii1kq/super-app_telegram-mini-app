@@ -16,11 +16,16 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 from urllib.parse import urljoin, urlparse
 from urllib.request import Request, urlopen
 
 OUTPUT = Path(__file__).resolve().parents[1] / 'web/public/skid'
-ALLOWED = {'magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'galmart.kz', 'www.toimart.kz'}
+ALLOWED = {'magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'galmart.kz', 'www.toimart.kz',
+           'api.arzan.kz', 'arzan.kz', 'arbuz.kz', 'catalog-cdn.detmir.st', 'avatars.mds.yandex.net',
+           's3-pic.e-magnum.kz', 'mobile.adk.kz', 'lavka.object.pscloud.io', 'imageproxy.wolt.com',
+           'ecotabys.kz', 'cdn.metro-group.com', 'wolt-menu-images-cdn.wolt.com', 'img.fix-price.kz'}
+USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 SruSkid/1.0'
 NOW = datetime.now(timezone.utc).isoformat(timespec='seconds')
 TODAY = datetime.now(timezone(timedelta(hours=5))).date().isoformat()
 SECTIONS = json.loads((Path(__file__).resolve().parents[1] / 'backend/internal/apps/skid/sections.json').read_text(encoding='utf8'))
@@ -36,7 +41,7 @@ def section_for(title):
 def fetch(url, headers=None):
     if urlparse(url).scheme != 'https' or urlparse(url).hostname not in ALLOWED:
         raise ValueError('Unexpected source host')
-    req = Request(url, headers={'User-Agent': 'Mozilla/5.0 SruSkid/1.0', **(headers or {})})
+    req = Request(url, headers={'User-Agent': USER_AGENT, **(headers or {})})
     with urlopen(req, timeout=25) as response:
         body = response.read(20_000_001)
     if len(body) > 20_000_000:
@@ -213,6 +218,9 @@ def cache_image(url):
         return None
     if re.fullmatch(r'/skid/images/[a-f0-9]+\.(webp|png|jpe?g)', url):
         return url if (OUTPUT / url.removeprefix('/skid/')).is_file() else None
+    if urlparse(url).scheme == 'http' and urlparse(url).hostname in ALLOWED:
+        url = 'https:' + url.removeprefix('http:')
+    url = url.replace('%w', '480').replace('%h', '480')
     key = hashlib.sha256(url.encode()).hexdigest()[:20]
     cached = list((OUTPUT / 'images').glob(key + '.*'))
     if cached:
@@ -255,6 +263,7 @@ def main():
                 images = list(pool.map(cache_image, [row.get('image') for row in rows]))
             for row, image in zip(rows, images):
                 row['image'] = image
+                row['verifiedAt'] = NOW
             stores.append({'id': store, 'name': names[store], 'url': urls[store], 'channel': 'online' if store == 'galmart' else 'store',
                            **imported, 'updatedAt': NOW, 'status': 'ok'})
             offers.extend(rows)
@@ -263,13 +272,36 @@ def main():
         except Exception as error:
             print(f'{names[store]}: preserved previous snapshot ({error})', file=sys.stderr)
             stores.append({'id': store, 'name': names[store], 'url': urls[store], 'catalogUrl': urls[store], 'channel': 'store', **previous, 'status': 'unavailable'})
-            offers.extend(o for o in old['offers'] if o['store'] == store)
+            offers.extend(o for o in old['offers'] if o['store'] == store and o.get('source') != 'arzan')
+    try:
+        from skid_arzan import load
+        imported = load(get_json, money, text)
+        rows = imported['offers']
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            images = list(pool.map(cache_image, [row.get('image') for row in rows]))
+        for row, image in zip(rows, images):
+            row['image'] = image
+        offers.extend(rows)
+        stores.extend(store for store in imported['stores'] if not any(current['id'] == store['id'] for current in stores))
+        successful += 1
+        print(f'Arzan: {len(rows)} offers inside SruSkid', flush=True)
+    except Exception as error:
+        print(f'Arzan: preserved previous snapshot ({error})', file=sys.stderr)
+        offers.extend(row for row in old['offers'] if row.get('source') == 'arzan')
+        stores.extend({**store, 'status': 'unavailable'} for store in old['stores'] if not any(current['id'] == store['id'] for current in stores))
     for offer in offers:
         offer['section'] = section_for(offer['title'])
     payload = {'version': 1, 'city': 'almaty', 'generatedAt': NOW, 'stores': stores, 'offers': offers}
     temporary = OUTPUT / 'catalog.json.tmp'
     temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
-    os.replace(temporary, OUTPUT / 'catalog.json')
+    for attempt in range(6):
+        try:
+            os.replace(temporary, OUTPUT / 'catalog.json')
+            break
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(0.1 * (attempt + 1))
     return successful > 0
 
 

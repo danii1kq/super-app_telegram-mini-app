@@ -1,7 +1,7 @@
 import definitions from '../../../../backend/internal/apps/skid/sections.json' with { type: 'json' };
 
 export const SECTIONS = definitions;
-export const STORE_IDS = ['magnum', 'small', 'toimart', 'galmart'] as const;
+export const STORE_IDS = ['magnum', 'small', 'toimart', 'galmart', 'arbuz', 'astore', 'carefood', 'ryadom', 'fixprice', 'magnumgo', 'metro', 'detmir', 'lavka'] as const;
 export type StoreId = typeof STORE_IDS[number];
 export type OfferKind = 'discount' | 'bonus' | 'promotion';
 export interface Store {
@@ -30,6 +30,10 @@ export interface Offer {
   endsAt: string | null;
   sourceUrl: string;
   image: string | null;
+  source?: 'arzan';
+  channel?: 'online' | 'store';
+  priceFrom?: boolean;
+  verifiedAt?: string;
 }
 export interface Catalog {
   version: 1;
@@ -42,7 +46,7 @@ export interface ListItem { id: string; title: string; store: StoreId | null; qu
 export interface Saved { favorites: string[]; items: ListItem[] }
 export type Sort = 'discount' | 'price' | 'ending';
 
-const sourceHosts = new Set(['magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'www.toimart.kz', 'galmart.kz']);
+const sourceHosts = new Set(['magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'www.toimart.kz', 'galmart.kz', 'arzan.kz']);
 export function safeSource(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   try { const url = new URL(value); return url.protocol === 'https:' && sourceHosts.has(url.hostname) && !url.username && !url.password; }
@@ -77,6 +81,9 @@ export function parseCatalog(value: unknown): Catalog {
       || !safeSource(raw.sourceUrl) || raw.endsAt !== null && !day(raw.endsAt) || raw.startsAt !== null && !day(raw.startsAt)
       || raw.startsAt && raw.endsAt && String(raw.startsAt) > raw.endsAt
       || raw.section !== undefined && !SECTIONS.some(section => section.id === raw.section)
+      || raw.source !== undefined && raw.source !== 'arzan' || raw.channel !== undefined && !['online', 'store'].includes(String(raw.channel))
+      || raw.priceFrom !== undefined && typeof raw.priceFrom !== 'boolean'
+      || raw.verifiedAt !== undefined && (typeof raw.verifiedAt !== 'string' || !Number.isFinite(Date.parse(raw.verifiedAt)))
       || raw.price !== null && !amount(raw.price) || raw.oldPrice !== null && !amount(raw.oldPrice)
       || raw.bonus !== null && !amount(raw.bonus) || typeof raw.condition !== 'string' || typeof raw.category !== 'string'
       || raw.image !== null && (typeof raw.image !== 'string' || !/^\/skid\/images\/[a-f0-9]+\.(webp|png|jpg|jpeg)$/.test(raw.image))
@@ -92,6 +99,7 @@ export function almatyDay(now = Date.now()): string {
 }
 export function activeOffer(offer: Offer, now = Date.now()): boolean {
   const today = almatyDay(now);
+  if (offer.source === 'arzan' && (!offer.verifiedAt || now - Date.parse(offer.verifiedAt) > 48 * 60 * 60_000)) return false;
   return (!offer.endsAt || offer.endsAt >= today) && (!offer.startsAt || offer.startsAt <= today);
 }
 export function archivedOffer(offer: Offer, now = Date.now()): boolean { return !!offer.endsAt && offer.endsAt < almatyDay(now); }

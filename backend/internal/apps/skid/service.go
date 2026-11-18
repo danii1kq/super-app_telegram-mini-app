@@ -113,15 +113,16 @@ func (s *Service) SetSubscription(ctx context.Context, userID int64, section str
 }
 
 type Offer struct {
-	ID       string  `json:"id"`
-	Store    string  `json:"store"`
-	Title    string  `json:"title"`
-	Section  string  `json:"section"`
-	Kind     string  `json:"kind"`
-	Price    *int64  `json:"price"`
-	Bonus    *int64  `json:"bonus"`
-	StartsAt *string `json:"startsAt"`
-	EndsAt   *string `json:"endsAt"`
+	ID         string     `json:"id"`
+	Store      string     `json:"store"`
+	Title      string     `json:"title"`
+	Section    string     `json:"section"`
+	Kind       string     `json:"kind"`
+	Price      *int64     `json:"price"`
+	Bonus      *int64     `json:"bonus"`
+	StartsAt   *string    `json:"startsAt"`
+	EndsAt     *string    `json:"endsAt"`
+	VerifiedAt *time.Time `json:"verifiedAt,omitempty"`
 }
 type catalogStore struct {
 	ID        string    `json:"id"`
@@ -136,6 +137,7 @@ type Catalog struct {
 }
 
 func eventKey(offer Offer) string {
+	offer.VerifiedAt = nil
 	raw, _ := json.Marshal(offer)
 	digest := sha256.Sum256(raw)
 	return hex.EncodeToString(digest[:])
@@ -191,7 +193,11 @@ func (s *Service) SyncCatalog(ctx context.Context, raw []byte) error {
 		}
 		newOffers := []Offer{}
 		for _, offer := range catalog.Offers {
-			if !fresh[offer.Store] || !Eligible(offer, now) {
+			current := fresh[offer.Store]
+			if offer.VerifiedAt != nil {
+				current = !offer.VerifiedAt.IsZero() && now.Sub(*offer.VerifiedAt) <= 48*time.Hour && offer.VerifiedAt.Sub(now) < 5*time.Minute
+			}
+			if !current || !Eligible(offer, now) {
 				continue
 			}
 			var key string
@@ -353,9 +359,12 @@ func (s *Service) Run(ctx context.Context) {
 			slog.Warn("skid catalogue unavailable")
 			return
 		}
-		defer file.Close()
 		raw, err := io.ReadAll(io.LimitReader(file, (4<<20)+1))
+		closeErr := file.Close()
 		if err != nil {
+			return
+		}
+		if closeErr != nil {
 			return
 		}
 		hash := sha256.Sum256(raw)

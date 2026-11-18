@@ -18,6 +18,8 @@ function Photo({ offer }: { offer: Offer }) {
     : <span className="skid-photo-fallback"><Icon name="shopping_bag" size={34} /><span>{t('skidNoPhoto')}</span></span>;
 }
 
+function documentPromo(offer: Offer) { return offer.kind === 'promotion' && /\.pdf(?:[#?]|$)/i.test(offer.sourceUrl); }
+
 export function SkidHomePage() {
   const { me } = useSession();
   return <SkidScreen key={me?.id ?? 'preview'} storageKey={`srunal.skid.v1.${me?.id ?? 'preview'}`} />;
@@ -110,8 +112,8 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
   function priceBlock(item: Offer, large = false) {
     return <div className={`skid-price-block ${large ? 'is-large' : ''}`}>
       {item.kind === 'bonus' ? <><strong>+{new Intl.NumberFormat(locale).format((item.bonus ?? 0) / 100)} {t('skidPoints')}</strong><span>{t('skidBonusLabel')}</span></>
-        : item.price !== null ? <><strong>{currency(item.price)}</strong>{item.oldPrice ? <del>{currency(item.oldPrice)}</del> : <span>{t('skidPromotion')}</span>}</>
-          : <strong className="skid-promo-title">{t('skidPromotion')}</strong>}
+        : item.price !== null ? <><strong>{item.priceFrom ? t('skidPriceFrom') + ' ' : ''}{currency(item.price)}</strong>{item.oldPrice ? <del>{currency(item.oldPrice)}</del> : <span>{t('skidPromotion')}</span>}</>
+          : null}
     </div>;
   }
   function catalogCard(source: Store) {
@@ -170,18 +172,19 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
                 const onList = saved.items.some(row => row.id === item.id);
                 const percent = discount(item);
                 return <article key={item.id} className={`skid-offer skid-offer-${item.kind}`}>
-                  <div className="skid-image-wrap">
-                    <button type="button" className="skid-image-button" onClick={() => setSelected(item.id)} aria-label={item.title}><Photo offer={item} /></button>
+                  <div className={`skid-image-wrap ${documentPromo(item) ? 'is-document-promo' : ''}`}>
+                    <button type="button" className="skid-image-button" onClick={() => setSelected(item.id)} aria-label={item.title}>{documentPromo(item) ? <Icon name="description" size={25} /> : <Photo offer={item} />}</button>
                     {percent > 0 ? <span className="skid-badge">-{percent}%</span> : <span className={`skid-badge ${item.kind === 'bonus' ? 'is-bonus' : 'is-promo'}`}>{t(item.kind === 'bonus' ? 'skidBonuses' : 'skidPromos')}</span>}
                     <button type="button" className="skid-favorite" aria-label={t(isFavorite ? 'skidFavoriteRemove' : 'skidFavoriteAdd') + ': ' + item.title} aria-pressed={isFavorite} onClick={() => favorite(item.id)}><Icon name="favorite" size={21} filled={isFavorite} /></button>
                   </div>
                   <div className="skid-offer-body">
-                    <div className="skid-store-name"><span>{source?.name}</span>{source?.channel === 'online' ? <small>{t('skidOnline')}</small> : null}</div>
+                    <div className="skid-store-name"><span>{source?.name}</span>{(item.channel ?? source?.channel) === 'online' ? <small>{t('skidOnline')}</small> : null}{item.source === 'arzan' ? <small>{t('skidViaArzan')}</small> : null}</div>
                     <button type="button" className="skid-offer-title" onClick={() => setSelected(item.id)}>{item.title}</button>
+                    {item.kind === 'promotion' && item.condition ? <p className="skid-card-terms">{item.condition}</p> : null}
                     {priceBlock(item)}
                     {archivedOffer(item, now) ? <span className="skid-archive-label">{t('skidArchive')}</span> : null}
-                    {source?.updatedAt ? <span className="skid-until">{t('skidUpdated')}: {shortDate(source.updatedAt)}</span> : null}
-                    <button type="button" disabled={archive} className={`skid-add ${onList ? 'is-added' : ''}`} onClick={() => add(item)}><Icon name={onList ? 'check' : 'add'} size={18} />{t(onList ? 'skidAdded' : 'skidAdd')}</button>
+                    {item.verifiedAt || source?.updatedAt ? <span className="skid-until">{t('skidUpdated')}: {shortDate((item.verifiedAt ?? source!.updatedAt)!)}</span> : null}
+                    {item.kind === 'promotion' && item.price === null ? <button type="button" className="skid-add" onClick={() => setSelected(item.id)}>{t('skidDetails')}</button> : <button type="button" disabled={archive} className={`skid-add ${onList ? 'is-added' : ''}`} onClick={() => add(item)}><Icon name={onList ? 'check' : 'add'} size={18} />{t(onList ? 'skidAdded' : 'skidAdd')}</button>}
                   </div>
                 </article>;
               })}</div> : <EmptyState icon={tab === 'favorites' && !saved.favorites.length ? 'favorite' : 'search'} title={t(tab === 'favorites' && !saved.favorites.length ? 'skidEmptyFavorites' : 'skidNoResults')} text={t(tab === 'favorites' && !saved.favorites.length ? 'skidEmptyFavoritesHint' : 'skidNoResultsHint')} action={saved.favorites.length || tab !== 'favorites' ? <button type="button" className="skid-link-button" onClick={reset}>{t('skidReset')}</button> : undefined} />}
@@ -203,18 +206,17 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
         </>}
       </>}
 
-      <a className="skid-arzan" href="https://arzan.kz/ru/almaty" target="_blank" rel="noopener noreferrer" onClick={event => { event.preventDefault(); openLink('https://arzan.kz/ru/almaty'); }}><span className="skid-arzan-icon"><Icon name="compare_arrows" size={25} /></span><span><strong>{t('skidArzanTitle')}</strong><span>{t('skidArzanText')}</span></span><Icon name="open_in_new" size={20} /></a>
       <footer className="skid-footer"><p>{t('skidDisclaimer')}</p><p>{t('skidDevice')}</p><p>{t('skidOnlyActive')}</p></footer>
     </div>
 
     <dialog ref={dialog} className="skid-dialog" onCancel={() => setSelected(null)} onClose={() => setSelected(null)} onClick={event => { if (event.target === event.currentTarget) setSelected(null); }} aria-labelledby="skid-detail-title">
-      {offer && offerStore ? <div className="skid-detail"><button type="button" className="skid-detail-close" autoFocus aria-label={t('skidClose')} onClick={() => setSelected(null)}><Icon name="close" size={23} /></button><div className="skid-detail-photo"><Photo key={offer.id} offer={offer} /></div>
-        <p className="skid-detail-store">{offerStore.name} · {t('skidCity')} · {t(offerStore.channel === 'online' ? 'skidOnline' : 'skidStorePrice')}</p><h2 id="skid-detail-title">{offer.title}</h2>{priceBlock(offer, true)}
+      {offer && offerStore ? <div className={`skid-detail ${documentPromo(offer) ? 'is-document-promo' : ''}`}><button type="button" className="skid-detail-close" autoFocus aria-label={t('skidClose')} onClick={() => setSelected(null)}><Icon name="close" size={23} /></button>{documentPromo(offer) ? null : <div className="skid-detail-photo"><Photo key={offer.id} offer={offer} /></div>}
+        <p className="skid-detail-store">{offerStore.name} · {t('skidCity')} · {t((offer.channel ?? offerStore.channel) === 'online' ? 'skidOnline' : 'skidStorePrice')}{offer.source === 'arzan' ? ' · ' + t('skidViaArzan') : ''}</p><h2 id="skid-detail-title">{offer.title}</h2>{priceBlock(offer, true)}
         {offer.condition ? <section className="skid-terms"><h3>{t('skidConditions')}</h3><p>{offer.condition}</p></section> : null}
-        {offerStore.updatedAt ? <p className="skid-checked-at">{t('skidUpdated')}: {shortDate(offerStore.updatedAt)} · {new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' }).format(new Date(offerStore.updatedAt))}</p> : null}
-        {staleStore(offerStore, now) || offerStore.status === 'unavailable' ? <p className="skid-notice">{t('skidStale')}</p> : null}
-        {!activeOffer(offer, now) ? <p className="skid-notice">{t('skidExpired')}</p> : <button type="button" className="skid-add" onClick={() => add(offer)}><Icon name="add" size={20} />{t('skidAdd')}</button>}
-        <button type="button" className="skid-source" onClick={() => openLink(offer.sourceUrl)}>{t('skidOpenSource')}<Icon name="open_in_new" size={18} /></button>
+        {offer.verifiedAt || offerStore.updatedAt ? <p className="skid-checked-at">{t('skidUpdated')}: {shortDate((offer.verifiedAt ?? offerStore.updatedAt)!)} · {new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' }).format(new Date((offer.verifiedAt ?? offerStore.updatedAt)!))}</p> : null}
+        {staleStore({ ...offerStore, updatedAt: offer.verifiedAt ?? offerStore.updatedAt }, now) ? <p className="skid-notice">{t('skidStale')}</p> : null}
+        {!activeOffer(offer, now) ? <p className="skid-notice">{t('skidExpired')}</p> : offer.kind === 'promotion' && offer.price === null ? null : <button type="button" className="skid-add" onClick={() => add(offer)}><Icon name="add" size={20} />{t('skidAdd')}</button>}
+        <button type="button" className="skid-source" onClick={() => openLink(offer.sourceUrl)}>{t(offer.source === 'arzan' ? 'skidArzanSource' : 'skidOpenSource')}<Icon name="open_in_new" size={18} /></button>
       </div> : null}
     </dialog>
   </Screen>;

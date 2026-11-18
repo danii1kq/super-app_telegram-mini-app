@@ -32,6 +32,11 @@ func TestEligibleHonorsKnownDatesAndAllowsUnknownEnd(t *testing.T) {
 	if eventKey(offer) == eventKey(Offer{ID: offer.ID, Title: offer.Title}) {
 		t.Fatal("changed prices must have a different key")
 	}
+	before := eventKey(offer)
+	offer.VerifiedAt = &now
+	if eventKey(offer) != before {
+		t.Fatal("verification alone must not trigger a new digest")
+	}
 }
 
 func TestSubscriptionRoutesRequireAuthentication(t *testing.T) {
