@@ -26,8 +26,8 @@ export default defineConfig({
     // refuses to serve files outside its root unless they are allowed here.
     fs: { allow: ['..'] },
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/bot': 'http://localhost:8080',
+      '/api': 'http://localhost:8090',
+      '/bot': 'http://localhost:8090',
       // Docgen is a separate service; in production Caddy routes this path.
       '/docgen': 'http://localhost:8081',
     },
