@@ -64,6 +64,19 @@ test('Arzan offers use local cards and keep per-offer verification without an in
   }
 });
 
+test('source switching separates official and Arzan offers while combining with existing filters', () => {
+  const arzan: Offer = { ...sample, id: 'arzan-1', source: 'arzan', verifiedAt: new Date(now).toISOString(), price: 29900 };
+  const filters = { store: 'all', kind: 'all', query: '', sort: 'price' as const, maxPrice: null };
+  const offers = [sample, arzan];
+  assert.deepEqual(filterOffers(offers, { ...filters, source: 'all' }, now).map(o => o.id), [arzan.id, sample.id]);
+  assert.deepEqual(filterOffers(offers, { ...filters, source: 'official' }, now).map(o => o.id), [sample.id]);
+  assert.deepEqual(filterOffers(offers, { ...filters, source: 'arzan', section: 'dairy', query: 'молоко', maxPrice: 30000 }, now).map(o => o.id), [arzan.id]);
+  assert.equal(filterOffers(offers, { ...filters, source: 'official', maxPrice: 30000 }, now).length, 0);
+  const ended = offers.map(o => ({ ...o, endsAt: '2026-11-17' }));
+  assert.deepEqual(filterOffers(ended, { ...filters, source: 'official', archive: true }, now).map(o => o.id), [sample.id]);
+  assert.deepEqual(listTotal([{ id: arzan.id, title: arzan.title, store: arzan.store, quantity: 1, checked: false }], offers, now), { total: 29900, unknown: 0 });
+});
+
 test('malformed local data cannot break the page or create negative quantities', () => {
   assert.deepEqual(parseSaved('{broken'), { favorites: [], items: [] });
   assert.deepEqual(parseSaved(JSON.stringify({ favorites: ['x', 'x', 3], items: [{ id: 'x', title: 'milk', store: 'magnum', quantity: -1, checked: false }] })), { favorites: ['x'], items: [] });

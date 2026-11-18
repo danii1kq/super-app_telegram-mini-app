@@ -45,6 +45,10 @@ export interface Catalog {
 export interface ListItem { id: string; title: string; store: StoreId | null; quantity: number; checked: boolean }
 export interface Saved { favorites: string[]; items: ListItem[] }
 export type Sort = 'discount' | 'price' | 'ending';
+export type SourceFilter = 'all' | 'official' | 'arzan';
+export function matchesSource(offer: Offer, source: SourceFilter): boolean {
+  return source === 'all' || (offer.source === 'arzan' ? 'arzan' : 'official') === source;
+}
 
 const sourceHosts = new Set(['magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'www.toimart.kz', 'galmart.kz', 'arzan.kz']);
 export function safeSource(value: unknown): value is string {
@@ -110,9 +114,10 @@ export function discount(offer: Offer): number {
   return offer.price && offer.oldPrice && offer.oldPrice > offer.price ? Math.floor((1 - offer.price / offer.oldPrice) * 100) : 0;
 }
 export function searchText(value: string): string { return value.toLocaleLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
-export function filterOffers(offers: Offer[], options: { store: string; kind: string; query: string; sort: Sort; maxPrice: number | null; section?: string; archive?: boolean }, now = Date.now()): Offer[] {
+export function filterOffers(offers: Offer[], options: { store: string; kind: string; query: string; sort: Sort; maxPrice: number | null; section?: string; archive?: boolean; source?: SourceFilter }, now = Date.now()): Offer[] {
   const words = searchText(options.query).split(' ').filter(Boolean);
   return offers.filter(offer => (options.archive ? archivedOffer(offer, now) : activeOffer(offer, now)) && (options.store === 'all' || offer.store === options.store)
+    && matchesSource(offer, options.source ?? 'all')
     && (!options.section || options.section === 'all' || offer.section === options.section)
     && (options.kind === 'all' || offer.kind === options.kind)
     && (options.maxPrice === null || offer.price !== null && offer.price <= options.maxPrice)

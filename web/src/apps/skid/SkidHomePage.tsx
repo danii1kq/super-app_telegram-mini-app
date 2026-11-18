@@ -8,7 +8,7 @@ import { copyText, deviceStorage, haptic, openLink, requestBotWriteAccess } from
 import { api } from '@/shared/api/client';
 import { useNow } from '@/shared/useNow';
 import { useSetSkidSubscription, useSkidCatalog, useSkidSubscriptions } from './api';
-import { activeOffer, archivedOffer, discount, filterOffers, listTotal, parseSaved, SECTIONS, staleStore, type Offer, type Saved, type Sort, type Store } from './model';
+import { activeOffer, archivedOffer, discount, filterOffers, listTotal, matchesSource, parseSaved, SECTIONS, staleStore, type Offer, type Saved, type Sort, type SourceFilter, type Store } from './model';
 import './skid.css';
 
 function Photo({ offer }: { offer: Offer }) {
@@ -35,6 +35,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
   const subscriptions = useSkidSubscriptions(me?.id);
   const setSubscription = useSetSkidSubscription(me?.id);
   const [params, setParams] = useSearchParams();
+  const source: SourceFilter = params.get('source') === 'arzan' ? 'arzan' : params.get('source') === 'official' ? 'official' : 'all';
   const section = SECTIONS.some(row => row.id === params.get('section')) ? params.get('section')! : 'all';
   const currentSection = SECTIONS.find(row => row.id === section);
   const followed = subscriptions.data?.sections.includes(section) ?? false;
@@ -63,9 +64,11 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
 
   const data = catalog.data;
   const active = useMemo(() => data?.offers.filter(offer => activeOffer(offer, now)) ?? [], [data, now]);
-  const favorites = active.filter(offer => saved.favorites.includes(offer.id));
+  const sourceActive = active.filter(offer => matchesSource(offer, source));
+  const sourceStores = data?.stores.filter(store => data.offers.some(offer => offer.store === store.id && matchesSource(offer, source)));
+  const favorites = sourceActive.filter(offer => saved.favorites.includes(offer.id));
   const filtered = useMemo(() => filterOffers((data?.offers ?? []).filter(offer => tab !== 'favorites' || saved.favorites.includes(offer.id)),
-    { store, kind, query, sort, section, archive, maxPrice: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null }, now), [data, saved.favorites, tab, store, kind, query, sort, section, archive, maxPrice, now]);
+    { store, kind, query, sort, section, archive, source, maxPrice: maxPrice.trim() ? Math.round(Number(maxPrice) * 100) : null }, now), [data, saved.favorites, tab, store, kind, query, sort, section, archive, source, maxPrice, now]);
   const offer = data?.offers.find(row => row.id === selected);
   const offerStore = data?.stores.find(row => row.id === offer?.store);
   const totals = listTotal(saved.items, data?.offers ?? [], now);
@@ -81,7 +84,11 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
     setSaved(current => ({ ...current, items: [...current.items, { id: offer.id, title: offer.title, store: offer.store, checked: false, quantity: 1 }] }));
     haptic.tap(); show(t('skidAddedToast'));
   }
-  function chooseSection(id: string) { setParams(id === 'all' ? {} : { section: id }, { replace: true }); }
+  function chooseSection(id: string) { setParams(current => { const next = new URLSearchParams(current); if (id === 'all') next.delete('section'); else next.set('section', id); return next; }, { replace: true }); }
+  function chooseSource(value: SourceFilter) {
+    setParams(current => { const next = new URLSearchParams(current); if (value === 'all') next.delete('source'); else next.set('source', value); return next; }, { replace: true });
+    setStore('all');
+  }
   function reset() { setStore('all'); setKind('all'); setQuery(''); setMaxPrice(''); setArchive(false); chooseSection('all'); }
   async function toggleSubscription() {
     if (!me || !currentSection || !subscriptions.data) return;
@@ -130,16 +137,20 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
         <span className="skid-hero-symbol" aria-hidden="true">%</span>
       </section> : null}
       <nav className="skid-tabs" aria-label="SruSkid">
-        {([['offers', 'skidDeals', active.length], ['favorites', 'skidFavorites', favorites.length], ['list', 'skidList', saved.items.filter(item => !item.checked).length]] as const).map(([value, key, count]) =>
+        {([['offers', 'skidDeals', sourceActive.length], ['favorites', 'skidFavorites', favorites.length], ['list', 'skidList', saved.items.filter(item => !item.checked).length]] as const).map(([value, key, count]) =>
           <button type="button" key={value} aria-current={tab === value ? 'page' : undefined} onClick={() => setTab(value)} className={tab === value ? 'is-active' : ''}>{t(key)}<span>{count}</span></button>)}
       </nav>
 
-      <details className="skid-catalog-section"><summary><Icon name="description" size={20} />{t('skidCatalogs')}<Icon name="expand_more" size={20} /></summary><div className="skid-catalog-grid">{data?.stores.map(source => catalogCard(source))}</div></details>
+      {tab !== 'list' ? <div className="skid-tabs" role="group" aria-label={t('skidSources')}>
+        {([['all', 'skidAll'], ['official', 'skidOurSources'], ['arzan', 'skidArzan']] as const).map(([value, key]) => <button type="button" key={value} aria-pressed={source === value} className={source === value ? 'is-active' : ''} onClick={() => chooseSource(value)}>{t(key)}</button>)}
+      </div> : null}
+
+      <details className="skid-catalog-section"><summary><Icon name="description" size={20} />{t('skidCatalogs')}<Icon name="expand_more" size={20} /></summary><div className="skid-catalog-grid">{sourceStores?.map(store => catalogCard(store))}</div></details>
 
       {tab !== 'list' ? <>
         <div className="skid-store-filters" aria-label={t('skidCatalogs')}>
           <button type="button" aria-pressed={store === 'all'} onClick={() => setStore('all')}>{t('skidAll')}</button>
-          {data?.stores.map(source => <button type="button" key={source.id} aria-pressed={store === source.id} onClick={() => setStore(source.id)}>{source.name}</button>)}
+          {sourceStores?.map(row => <button type="button" key={row.id} aria-pressed={store === row.id} onClick={() => setStore(row.id)}>{row.name}</button>)}
         </div>
         <nav className="skid-section-filters" aria-label={t('skidSections')}>
           <button type="button" aria-pressed={section === 'all'} onClick={() => chooseSection('all')}>{t('skidAllSections')}</button>

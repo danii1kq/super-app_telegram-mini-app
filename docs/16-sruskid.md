@@ -26,6 +26,8 @@ Subscription changes cancel pending SruSkid digests. The existing worker recheck
 
 ## Local review
 
+The source switch offers All, Our sources and Arzan. It filters offers, favorites, counts and available store choices. The selection is kept in the `source=official` or `source=arzan` URL parameter and survives section navigation. Switching source resets the selected store; the shopping list and its total always include saved items from both sources.
+
 In `web`, run `npm ci` and `npm run dev -- --host 127.0.0.1 --port 5184`. Open `http://localhost:5184/skid-preview.html` for a development-only preview without a database or Telegram login. This entry point is not part of the production build. Production access remains `/apps/skid` inside the existing session gate; Telegram start parameter: `skid`.
 
 Arzan is imported into the same product feed, search, sections, favorites and shopping list. There is no outbound comparison banner. The adapter uses the public website's anonymous session flow, verifies Almaty as city 1, and reads up to ten pages of its discounts endpoint (currently nine pages). It imports in-stock, non-hidden, non-age-restricted rows with a real promotion and a lower price than the regular price of that same store. A different chain's maximum price is never presented as a discount. Existing Magnum shelf prices remain distinct from MagnumGO online offers.

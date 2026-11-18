@@ -1,4 +1,5 @@
 export const skidRu = {
+  skidSources: 'Источник предложений', skidOurSources: 'Наши источники', skidArzan: 'Arzan',
   skidDetails: 'Подробнее',
   skidPriceFrom: 'от', skidViaArzan: 'По данным Arzan', skidArzanSource: 'Источник: Arzan',
   skidSections: 'Разделы', skidAllSections: 'Все разделы', skidSubscriptions: 'Мои подписки',
@@ -34,6 +35,7 @@ export const skidRu = {
   skidFull: 'В списке уже 500 товаров', skidCatalogExpired: 'Срок каталога закончился. Проверь новый на сайте.', skidOnlyActive: 'Завершённые акции доступны отдельно в архиве. Сроки, которых нет у магазина, не придумываем.',
 };
 export const skidKk: Record<keyof typeof skidRu, string> = {
+  skidSources: 'Ұсыныс дереккөзі', skidOurSources: 'Біздің дереккөздер', skidArzan: 'Arzan',
   skidDetails: 'Толығырақ',
   skidPriceFrom: 'бастап', skidViaArzan: 'Arzan деректері', skidArzanSource: 'Дереккөз: Arzan',
   skidSections: 'Бөлімдер', skidAllSections: 'Барлық бөлімдер', skidSubscriptions: 'Жазылымдарым',
@@ -69,6 +71,7 @@ export const skidKk: Record<keyof typeof skidRu, string> = {
   skidFull: 'Тізімде 500 тауар бар', skidCatalogExpired: 'Каталог мерзімі аяқталды. Жаңасын сайттан тексер.', skidOnlyActive: 'Аяқталған акциялар мұрағатта. Дүкен көрсетпеген мерзімді ойдан қоспаймыз.',
 };
 export const skidEn: Record<keyof typeof skidRu, string> = {
+  skidSources: 'Offer source', skidOurSources: 'Our sources', skidArzan: 'Arzan',
   skidDetails: 'Details',
   skidPriceFrom: 'from', skidViaArzan: 'Via Arzan', skidArzanSource: 'Source: Arzan',
   skidSections: 'Sections', skidAllSections: 'All sections', skidSubscriptions: 'My subscriptions',
