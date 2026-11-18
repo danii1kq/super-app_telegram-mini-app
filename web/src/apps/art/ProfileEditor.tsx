@@ -15,6 +15,7 @@ const panels = { identity: 'artIdentity', style: 'artStyle', structure: 'artStru
 const blockLabels: Record<string, DictKey> = { bio: 'artAbout', pinned: 'artPinned', categories: 'artCategories', gallery: 'artWorks', links: 'artLinks' };
 const presetLabels: Record<keyof typeof presets, DictKey> = { sketchbook: 'artSketchbook', dark: 'artDark', blueprint: 'artBlueprint', rose: 'artRose', studio: 'artStudio' };
 const imageLabels = { banner: 'artBanner', avatar: 'artAvatar', background_image: 'artBackgroundImage' } as const;
+const imageSizes = { avatar: '512 × 512 px', banner: '1500 × 500 px', background_image: '1080 × 1920 px' } as const;
 type ImageField = keyof typeof imageLabels;
 
 export function ProfileEditor() {
@@ -198,8 +199,12 @@ function Editor({ profile }: { profile: Profile }) {
             change={value => changeTheme('avatar_shape', value)} />
           {(['avatar', 'banner', 'background_image'] as const).map(field => <div className="art-profile-upload" key={field}>
             {p[field] && <ArtImage id={p[field]} />}
-            <label className="art-button art-secondary">
-              {t(imageLabels[field])}
+            <label className={`art-button art-secondary${busy ? ' disabled' : ''}`} aria-disabled={busy}>
+              <Icon name={field === 'avatar' ? 'person' : field === 'banner' ? 'image' : 'palette'} size={22} />
+              <span className="art-upload-label">
+                <strong>{t(imageLabels[field])}</strong>
+                <small>{t('artRecommendedSize')} {imageSizes[field]}</small>
+              </span>
               <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => {
                 const file = e.target.files?.[0];
                 e.target.value = '';

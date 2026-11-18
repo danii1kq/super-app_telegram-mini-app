@@ -133,6 +133,29 @@
 }
 .art-preset-sample > span { pointer-events: none; }
 .art-editor-panel { display: flex; flex-direction: column; gap: 18px; }
+.art-profile-upload > label.art-button {
+  flex: 1;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  padding: 12px 16px;
+  background: var(--app-accent-soft);
+  border: 1px solid var(--app-accent);
+  color: var(--app-ink);
+  font-size: 14px;
+  text-align: left;
+}
+.art-profile-upload > label.art-button > .icon { color: var(--app-accent); }
+.art-upload-label { display: grid; gap: 3px; min-width: 0; }
+.art-upload-label small { font-size: 12px; font-weight: 400; line-height: 1.4; opacity: .85; }
+.art-profile-upload > label.art-button:hover:not([aria-disabled='true']) {
+  box-shadow: 0 0 0 1px var(--app-accent);
+}
+.art-profile-upload > .art-icon {
+  background: var(--app-surface);
+  border: 1px solid var(--app-outline-variant);
+}
 .art-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
 .art-preset {
   display: grid;
