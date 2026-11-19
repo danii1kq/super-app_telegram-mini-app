@@ -104,14 +104,15 @@ export function applyThemeMode(mode: ThemeMode = loadThemeMode()): void {
   document.documentElement.dataset.themeMode = mode;
   applyPalette(mode, scheme);
 
+  const telegramBackground = mode === 'auto' ? tg?.themeParams?.secondary_bg_color : undefined;
+  const background = telegramBackground ?? (scheme === 'dark' ? TG_DARK.bg : TG_LIGHT.bg);
   // The browser chrome follows the scheme even outside Telegram.
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', scheme === 'dark' ? '#17212b' : '#efeff4');
+  if (meta) meta.setAttribute('content', background);
 
   if (!tg) return;
 
-  const followTelegram = mode === 'auto' && versionAtLeast('7.0');
-  const bar = followTelegram ? 'secondary_bg_color' : scheme === 'dark' ? '#17212b' : '#efeff4';
+  const bar = telegramBackground && versionAtLeast('7.0') ? 'secondary_bg_color' : background;
   try {
     if (versionAtLeast('6.1')) {
       tg.setHeaderColor(bar);

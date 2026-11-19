@@ -12,6 +12,10 @@ export function hasNativeButtons(): boolean {
   return Boolean(tg && tg.initData && tg.platform !== 'unknown');
 }
 
+export function hasNativeBackButton(): boolean {
+  return hasNativeButtons() && Boolean(tg?.BackButton) && versionAtLeast('6.1');
+}
+
 /** Raw initData string; empty outside Telegram. */
 export function initData(): string {
   return tg?.initData ?? '';

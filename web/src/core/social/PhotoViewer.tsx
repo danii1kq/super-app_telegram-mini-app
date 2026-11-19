@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAttachment, type AttachmentMeta } from './useAttachment';
 import { Icon } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
+import { BackButton } from '@/shared/telegram/hooks';
 
 /**
  * Full-screen photo.
@@ -17,12 +18,19 @@ export function PhotoViewer({ photos, index, onClose }: {
 }) {
   const t = useT();
   const [current, setCurrent] = useState(index);
+  const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<{ x: number; y: number } | undefined>(undefined);
   const photo = photos[current];
 
   useEffect(() => {
+    const viewer = dialog.current;
+    if (!viewer) return;
+    viewer.showModal();
+    return () => viewer.close();
+  }, []);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
       if (event.key === 'ArrowRight') setCurrent((value) => Math.min(value + 1, photos.length - 1));
       if (event.key === 'ArrowLeft') setCurrent((value) => Math.max(value - 1, 0));
     };
@@ -34,16 +42,18 @@ export function PhotoViewer({ photos, index, onClose }: {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = previous;
     };
-  }, [onClose, photos.length]);
+  }, [photos.length]);
 
   if (!photo) return null;
 
   return (
-    <div
-      role="dialog"
+    <dialog
+      ref={dialog}
+      data-no-pull-refresh
       aria-modal="true"
       aria-label={t('postPhoto')}
-      className="fixed inset-0 z-[70] flex flex-col bg-black/95"
+      className="fixed inset-0 m-0 size-full max-h-none max-w-none flex-col border-0 bg-black/95 p-0 open:flex"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={onClose}
       onTouchStart={(event) => {
         const touch = event.touches[0];
@@ -61,8 +71,9 @@ export function PhotoViewer({ photos, index, onClose }: {
         setCurrent((value) => dx < 0 ? Math.min(value + 1, photos.length - 1) : Math.max(value - 1, 0));
       }}
     >
+      <BackButton onClick={onClose} />
       <div className="flex items-center justify-between px-2 pt-[calc(var(--safe-top)+0.5rem)] text-white">
-        <button type="button" onClick={onClose} aria-label={t('close')} className="flex size-11 items-center justify-center">
+        <button type="button" autoFocus onClick={(event) => { event.stopPropagation(); onClose(); }} aria-label={t('close')} className="flex size-11 items-center justify-center">
           <Icon name="close" size={24} />
         </button>
         {photos.length > 1 ? (
@@ -87,7 +98,7 @@ export function PhotoViewer({ photos, index, onClose }: {
           ))}
         </div>
       ) : null}
-    </div>
+    </dialog>
   );
 }
 

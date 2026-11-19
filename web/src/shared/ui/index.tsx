@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BackButton } from '@/shared/telegram/hooks';
+import { hasNativeBackButton } from '@/shared/telegram/sdk';
 import { useT } from '@/shared/i18n';
 
 /** Telegram avatar with a graceful fallback to initials. */
@@ -85,14 +86,14 @@ export function AppHeader({
     else navigate('/feed', { replace: true });
   });
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-surface/88 shadow-[0_1px_0_var(--app-line),0_6px_18px_#1725540d] backdrop-blur-xl">
+    <header className="fixed inset-x-0 top-0 z-50 bg-page">
       <BackButton onClick={back} />
       <div
         className="mx-auto flex h-14 w-full max-w-[480px] items-center justify-between px-4 md:max-w-[900px] xl:max-w-[1100px]"
         style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <button
+          {!hasNativeBackButton() ? <button
             type="button"
             aria-label={t('back')}
             onClick={back}
@@ -101,7 +102,7 @@ export function AppHeader({
             <span className="flex size-8 items-center justify-center rounded-[11px] bg-neutral-soft/65 transition-colors group-hover:bg-neutral-soft group-active:bg-accent-soft">
               <Icon name="arrow_back_ios_new" size={17} />
             </span>
-          </button>
+          </button> : null}
           {leadingIcon ? (
             <span className="flex size-8 shrink-0 items-center justify-center rounded-[11px] bg-accent-soft text-accent ring-1 ring-accent/10 ring-inset">
               <Icon name={leadingIcon} size={19} />

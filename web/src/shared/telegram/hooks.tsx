@@ -1,6 +1,6 @@
 import { bindBackButton } from '../../../../shared/miniapp';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { tg, haptic, hasNativeButtons } from '@/shared/telegram/sdk';
+import { tg, haptic, hasNativeBackButton, hasNativeButtons } from '@/shared/telegram/sdk';
 
 /**
  * Telegram MainButton bound to a React component. Inside Telegram it drives the
@@ -100,7 +100,7 @@ export function MainButton({
 export function BackButton({ visible = true, onClick }: { visible?: boolean; onClick: () => void }) {
   const handler = useRef(onClick);
   handler.current = onClick;
-  const native = hasNativeButtons();
+  const native = hasNativeBackButton();
   useLayoutEffect(() => {
     if (!native || !visible || !tg?.BackButton) return;
     return bindBackButton(tg.BackButton, () => handler.current());
