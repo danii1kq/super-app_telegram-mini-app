@@ -8,11 +8,11 @@ export function SupportBlock() {
   return (
     <Link to="/support" className="catalogue-tile catalogue-support">
       <span className="catalogue-tile-icon"><Icon name="handshake" size={22} /></span>
-      <Icon name="north_east" size={17} className="catalogue-tile-arrow" />
       <span className="catalogue-tile-copy">
         <strong>{t('supportTitle')}</strong>
         <small>{t('supportButtonHint')}</small>
       </span>
+      <Icon name="chevron_right" size={20} className="catalogue-tile-arrow" />
     </Link>
   );
 }

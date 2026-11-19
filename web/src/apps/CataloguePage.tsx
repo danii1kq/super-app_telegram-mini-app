@@ -15,7 +15,6 @@ export function CataloguePage() {
         <div className="catalogue-grid">
           {APPS.map(app => (
             <Link key={app.id} to={app.path} className="catalogue-tile" data-app={app.id}>
-              {app.id === 'game' && <img className="catalogue-game-art" src="/aura/silent-warden.webp" alt="" width={1254} height={1254} />}
               <span className="catalogue-tile-icon"><Icon name={app.icon} size={22} /></span>
               <Icon name="north_east" size={17} className="catalogue-tile-arrow" />
               <span className="catalogue-tile-copy">
@@ -24,8 +23,8 @@ export function CataloguePage() {
               </span>
             </Link>
           ))}
-          <SupportBlock />
         </div>
+        <SupportBlock />
       </section>
     </Screen>
   );
