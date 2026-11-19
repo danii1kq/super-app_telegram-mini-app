@@ -34,6 +34,7 @@ services:
       dockerfile: deploy/Dockerfile
     environment:
       SRUNAL_ADDR: ":8080"
+      SRUNAL_TRUST_PROXY_IP: "true"
       GOMEMLIMIT: 768MiB
       # The API serves the built SPA from here: one origin for the app and the API.
       SRUNAL_WEB_DIR: /app/web

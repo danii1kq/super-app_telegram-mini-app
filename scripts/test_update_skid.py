@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -41,6 +42,34 @@ class ImportTest(unittest.TestCase):
                                 ('Торт Птичье молоко', 'sweets'), ('Шампунь с шоколадом', 'care'),
                                 ('Корм для кошек с говядиной', 'pets'), ('Паста зубная Colgate', 'care'), ('Что-то неизвестное', 'other')]:
             self.assertEqual(skid.section_for(title), expected, title)
+
+    def test_redirect_revalidates_source(self):
+        handler = skid.SourceRedirect()
+        request = skid.Request('https://magnum.kz/catalog')
+        allowed = handler.redirect_request(request, None, 302, '', {}, 'https://www.magnum.kz/catalog')
+        self.assertEqual(allowed.full_url, 'https://www.magnum.kz/catalog')
+        with self.assertRaises(ValueError):
+            handler.redirect_request(request, None, 302, '', {}, 'https://other.example/catalog')
+        with self.assertRaises(ValueError):
+            skid.source_url('https://magnum.kz:444/catalog')
+        guest = skid.Request('https://api.arzan.kz/discounts/', headers={'X-Guest-UUID': 'fixture'})
+        with self.assertRaises(ValueError):
+            handler.redirect_request(guest, None, 302, '', {}, 'https://magnum.kz/catalog')
+
+    def test_image_cache_publishes_only_bounded_webp(self):
+        from PIL import Image
+        image = io.BytesIO()
+        Image.new('RGB', (600, 300)).save(image, 'PNG')
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            (output / 'images').mkdir()
+            with patch.object(skid, 'OUTPUT', output), patch.object(skid, 'fetch', return_value=image.getvalue()):
+                url = skid.cache_image('https://magnum.kz/test.png')
+            with Image.open(output / url.removeprefix('/skid/')) as cached:
+                self.assertEqual((cached.format, cached.size), ('WEBP', (480, 240)))
+            with patch.object(skid, 'OUTPUT', output), patch.object(skid, 'fetch', return_value=b'invalid data'):
+                self.assertIsNone(skid.cache_image('https://magnum.kz/unreadable.png'))
+            self.assertEqual(len(list((output / 'images').iterdir())), 1)
 
     def test_changed_pdf_cannot_reuse_reviewed_prices(self):
         from skid_pdf import reviewed_offers

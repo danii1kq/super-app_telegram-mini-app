@@ -14,10 +14,10 @@ type Handler struct {
 	limiter  *loginLimiter
 }
 
-func NewHandler(verifier *Verifier, service *Service) *Handler {
+func NewHandler(verifier *Verifier, service *Service, trustProxyIP bool) *Handler {
 	// Twenty attempts per address per minute: a person retrying a broken client
 	// stays under it, a script does not.
-	return &Handler{verifier: verifier, service: service, limiter: newLoginLimiter(20, time.Minute)}
+	return &Handler{verifier: verifier, service: service, limiter: newLoginLimiter(20, time.Minute, trustProxyIP)}
 }
 
 // Register mounts the public auth routes on mux.

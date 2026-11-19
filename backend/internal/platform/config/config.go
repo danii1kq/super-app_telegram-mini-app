@@ -17,7 +17,8 @@ import (
 
 type Config struct {
 	// HTTP
-	Addr string
+	Addr         string
+	TrustProxyIP bool // Caddy overwrites X-Real-IP and the API is private.
 
 	// PostgreSQL
 	DatabaseURL string
@@ -76,6 +77,7 @@ func LoadDatabase() (Config, error) {
 func load(worker bool) (Config, error) {
 	cfg := Config{
 		Addr:              env("SRUNAL_ADDR", ":8080"),
+		TrustProxyIP:      envBool("SRUNAL_TRUST_PROXY_IP", false),
 		DatabaseURL:       env("SRUNAL_DATABASE_URL", ""),
 		BotToken:          env("SRUNAL_BOT_TOKEN", ""),
 		BotUsername:       env("SRUNAL_BOT_USERNAME", ""),

@@ -1,6 +1,6 @@
 """Refresh official Almaty offers: python scripts/update_skid.py.
 
-No credentials. Pillow (optional) optimizes cached photos to WebP.
+No credentials. Pillow is required to cache new photos as WebP.
 SMALL's scanned PDF uses reviewed OCR rows bound to its SHA-256.
 """
 from __future__ import annotations
@@ -16,10 +16,11 @@ import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 import time
 from skid_units import unit_price
 from urllib.parse import urljoin, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 OUTPUT = Path(__file__).resolve().parents[1] / 'web/public/skid'
 ALLOWED = {'magnum.kz', 'www.magnum.kz', 'small.kz', 'minio.skiftrade.kz', 'galmart.kz', 'www.toimart.kz',
@@ -39,13 +40,30 @@ def section_for(title):
     return min(matches)[3] if matches else 'other'
 
 
-def fetch(url, headers=None):
-    if urlparse(url).scheme != 'https' or urlparse(url).hostname not in ALLOWED:
-        raise ValueError('Unexpected source host')
+def source_url(url):
+    parsed = urlparse(url)
+    if (parsed.scheme != 'https' or parsed.hostname not in ALLOWED or parsed.port not in (None, 443)
+            or parsed.username is not None or '\\' in parsed.netloc):
+        raise ValueError('Unexpected source URL')
+    return parsed
+
+
+class SourceRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if source_url(newurl).netloc != urlparse(req.full_url).netloc and req.has_header('X-guest-uuid'):
+            raise ValueError('Unexpected Arzan session redirect')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = build_opener(SourceRedirect())
+
+
+def fetch(url, headers=None, max_bytes=20_000_000):
+    source_url(url)
     req = Request(url, headers={'User-Agent': USER_AGENT, **(headers or {})})
-    with urlopen(req, timeout=25) as response:
-        body = response.read(20_000_001)
-    if len(body) > 20_000_000:
+    with OPENER.open(req, timeout=25) as response:
+        body = response.read(max_bytes + 1)
+    if len(body) > max_bytes:
         raise ValueError('Source response too large')
     return body
 
@@ -219,32 +237,36 @@ def cache_image(url):
         return None
     if re.fullmatch(r'/skid/images/[a-f0-9]+\.(webp|png|jpe?g)', url):
         return url if (OUTPUT / url.removeprefix('/skid/')).is_file() else None
-    if urlparse(url).scheme == 'http' and urlparse(url).hostname in ALLOWED:
-        url = 'https:' + url.removeprefix('http:')
-    url = url.replace('%w', '480').replace('%h', '480')
-    key = hashlib.sha256(url.encode()).hexdigest()[:20]
-    cached = list((OUTPUT / 'images').glob(key + '.*'))
-    if cached:
-        return '/skid/images/' + cached[0].name
+    temp = None
     try:
-        body = fetch(url)
-        try:
-            from PIL import Image, ImageOps
-            image = ImageOps.exif_transpose(Image.open(io.BytesIO(body)))
+        if url.startswith('http:'):
+            url = 'https:' + url.removeprefix('http:')
+        url = url.replace('%w', '480').replace('%h', '480')
+        source_url(url)
+        key = hashlib.sha256(url.encode()).hexdigest()[:20]
+        path = OUTPUT / 'images' / (key + '.webp')
+        if path.is_file():
+            return '/skid/images/' + path.name
+        from PIL import Image, ImageOps
+        body = fetch(url, max_bytes=5_000_000)
+        with Image.open(io.BytesIO(body), formats=['JPEG', 'PNG', 'WEBP', 'GIF']) as source:
+            if source.width * source.height > 12_000_000:
+                raise ValueError('Image exceeds pixel limit')
+            image = ImageOps.exif_transpose(source)
             image.thumbnail((480, 480))
             image = image.convert('RGBA') if 'A' in image.getbands() else image.convert('RGB')
-            out = io.BytesIO()
-            image.save(out, 'WEBP', quality=80, method=4)
-            body, ext = out.getvalue(), '.webp'
-        except ImportError:
-            ext = Path(urlparse(url).path).suffix.lower()
-            if ext not in {'.jpg', '.jpeg', '.png', '.webp'}:
-                return None
-        (OUTPUT / 'images' / (key + ext)).write_bytes(body)
-        return f'/skid/images/{key}{ext}'
+            with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.', suffix='.tmp', delete=False) as out:
+                temp = Path(out.name)
+                image.save(out, 'WEBP', quality=80, method=4)
+        temp.chmod(0o644)
+        os.replace(temp, path)
+        return '/skid/images/' + path.name
     except Exception as error:
-        print(f'Image unavailable: {urlparse(url).hostname}: {error}', file=sys.stderr)
+        print(f'Image unavailable: {type(error).__name__}', file=sys.stderr)
         return None
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def main():

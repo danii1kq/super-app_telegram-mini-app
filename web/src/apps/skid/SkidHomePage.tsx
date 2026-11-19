@@ -12,6 +12,8 @@ import { activeOffer, archivedOffer, discount, filterOffers, listTotal, matchesS
 import './skid.css';
 import { BasketComparison, BudgetBuilder, PriceTools, WatchedProducts } from './PriceTools';
 
+const OFFERS_PER_PAGE = 48;
+
 function Photo({ offer }: { offer: Offer }) {
   const t = useT();
   const [failed, setFailed] = useState(false);
@@ -50,13 +52,18 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('discount');
   const [maxPrice, setMaxPrice] = useState('');
+  const [page, setPage] = useState({ filter: '', limit: OFFERS_PER_PAGE });
   const [manual, setManual] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const openedOffer = useRef('');
   const locale = lang === 'ru' ? 'ru-RU' : lang === 'kk' ? 'kk-KZ' : 'en-GB';
-  const currency = (minor: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(minor / 100) + ' ₸';
-  const shortDate = (day: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'Asia/Almaty' }).format(new Date(day.length === 10 ? day + 'T12:00:00Z' : day));
+  const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale]);
+  const date = useMemo(() => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'Asia/Almaty' }), [locale]);
+  const currency = (minor: number) => number.format(minor / 100) + ' ₸';
+  const shortDate = (day: string) => date.format(new Date(day.length === 10 ? day + 'T12:00:00Z' : day));
+  const filter = JSON.stringify([tab, store, kind, query, sort, section, archive, source, maxPrice]);
+  const visible = page.filter === filter ? page.limit : OFFERS_PER_PAGE;
 
   useEffect(() => { deviceStorage.set(storageKey, JSON.stringify(saved)); }, [saved, storageKey]);
   useEffect(() => {
@@ -129,7 +136,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
   }
   function priceBlock(item: Offer, large = false) {
     return <div className={`skid-price-block ${large ? 'is-large' : ''}`}>
-      {item.kind === 'bonus' ? <><strong>+{new Intl.NumberFormat(locale).format((item.bonus ?? 0) / 100)} {t('skidPoints')}</strong><span>{t('skidBonusLabel')}</span></>
+      {item.kind === 'bonus' ? <><strong>+{number.format((item.bonus ?? 0) / 100)} {t('skidPoints')}</strong><span>{t('skidBonusLabel')}</span></>
         : item.price !== null ? <><strong>{item.priceFrom ? t('skidPriceFrom') + ' ' : ''}{currency(item.price)}</strong>{item.oldPrice ? <del>{currency(item.oldPrice)}</del> : <span>{t('skidPromotion')}</span>}</>
           : null}
       {item.unitPrice && item.price !== null ? <span className="skid-unit-price">{currency(item.unitPrice.price)} / {t(item.unitPrice.unit === 'kg' ? 'skidKg' : 'skidL')}</span> : null}
@@ -190,7 +197,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
               {store !== 'all' && data?.stores.find(source => source.id === store && (source.status === 'unavailable' || staleStore(source, now))) ? <p className="skid-notice"><Icon name="info" size={18} />{t(data.stores.find(source => source.id === store)?.status === 'unavailable' ? 'skidRefreshFailed' : 'skidStale')}</p> : null}
               <div className="skid-results"><span aria-live="polite">{t('skidResults')}: <strong>{filtered.length}</strong></span><div className="skid-results-actions"><button type="button" className="skid-archive-toggle" aria-pressed={archive} onClick={() => setArchive(!archive)}>{t(archive ? 'skidCurrent' : 'skidArchive')}</button><button type="button" aria-label={t('skidRefresh')} disabled={catalog.isFetching} onClick={() => void catalog.refetch()}><Icon name="refresh" size={20} /></button></div></div>
               {archive ? <p className="skid-notice"><Icon name="info" size={18} />{t('skidArchiveHint')}</p> : null}
-              {filtered.length ? <div className="skid-grid">{filtered.map(item => {
+              {filtered.length ? <div className="skid-grid">{filtered.slice(0, visible).map(item => {
                 const source = data?.stores.find(row => row.id === item.store);
                 const isFavorite = saved.favorites.includes(item.id);
                 const onList = saved.items.some(row => row.id === item.id);
@@ -212,6 +219,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
                   </div>
                 </article>;
               })}</div> : <EmptyState icon={tab === 'favorites' && !saved.favorites.length ? 'favorite' : 'search'} title={t(tab === 'favorites' && !saved.favorites.length ? 'skidEmptyFavorites' : 'skidNoResults')} text={t(tab === 'favorites' && !saved.favorites.length ? 'skidEmptyFavoritesHint' : 'skidNoResultsHint')} action={saved.favorites.length || tab !== 'favorites' ? <button type="button" className="skid-link-button" onClick={reset}>{t('skidReset')}</button> : undefined} />}
+              {filtered.length > visible ? <button type="button" className="skid-link-button skid-load-more" onClick={() => setPage({ filter, limit: visible + OFFERS_PER_PAGE })}>{t('loadMore')}</button> : null}
             </>}
       </> : <>
         <form className="skid-manual" onSubmit={ownItem}><label className="sr-only" htmlFor="skid-manual">{t('skidManual')}</label><input id="skid-manual" value={manual} maxLength={300} placeholder={t('skidManualPlaceholder')} onChange={event => setManual(event.target.value)} /><button type="submit" disabled={!manual.trim()} aria-label={t('skidManualAdd')}><Icon name="add" size={23} /></button></form>
