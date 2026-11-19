@@ -122,6 +122,9 @@ func (h *Handler) loadShare(r *http.Request, viewer, target int64, kind string) 
 	case "post":
 		post, err := h.service.Post(r.Context(), viewer, target)
 		card := shareCard{title: post.Title, author: post.Author.Name}
+		if card.title == "" {
+			card.title = "SruArt"
+		}
 		if len(post.Pictures) > 0 {
 			card.cover = post.Pictures[0].ID
 		}

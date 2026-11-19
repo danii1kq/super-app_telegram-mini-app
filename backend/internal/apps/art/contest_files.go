@@ -182,8 +182,25 @@ func (s *Service) DeleteContestFile(ctx context.Context, owner, n int64) error {
 			}
 		}
 		_, err := tx.Exec(ctx, `DELETE FROM art_contest_files WHERE id=$1 AND owner_id=$2`, n, owner)
-		return err
+		if err != nil || contest == nil {
+			return err
+		}
+		return checkEventReference(ctx, tx, *contest)
 	})
+}
+
+func checkEventReference(ctx context.Context, tx pgx.Tx, event int64) error {
+	var missing bool
+	err := tx.QueryRow(ctx, `SELECT kind='dtiys' AND NOT EXISTS(
+ SELECT 1 FROM art_contest_files WHERE contest_id=$1 AND mime IN ('image/png','image/jpeg','image/webp')
+ ) FROM art_contests WHERE id=$1`, event).Scan(&missing)
+	if err != nil {
+		return err
+	}
+	if missing {
+		return httpapi.BadRequest("reference_required", "Для DTIYS нужен референс JPEG, PNG или WebP")
+	}
+	return nil
 }
 
 func (s *Service) attachContestFiles(ctx context.Context, tx pgx.Tx, owner, contest int64, files []string) error {

@@ -45,8 +45,8 @@ func validatePost(p *NewPost) error {
 	if !textOK(p.FeedbackQuestion, 240) {
 		return httpapi.BadRequest("invalid_feedback_question", "Вопрос должен быть не длиннее 240 символов")
 	}
-	if p.Title == "" || !textOK(p.Title, 160) || !textOK(p.Caption, 2000) || len(p.Pictures) < 1 || len(p.Pictures) > 6 {
-		return httpapi.BadRequest("invalid_post", "Нужны название до 160 символов и от 1 до 6 изображений")
+	if !textOK(p.Title, 160) || !textOK(p.Caption, 2000) || len(p.Pictures) < 1 || len(p.Pictures) > 6 {
+		return httpapi.BadRequest("invalid_post", "Добавьте от 1 до 6 изображений. Название до 160 символов, описание до 2000")
 	}
 	seen := map[string]bool{}
 	for _, v := range p.Pictures {

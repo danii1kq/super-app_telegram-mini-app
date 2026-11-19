@@ -6,7 +6,7 @@ import { useT } from '@/shared/i18n';
 import { useArtAction } from './api';
 import { artPath, type Person } from './model';
 
-export function ArtImage({ id, alt = '', className = '' }: { id?: string; alt?: string; className?: string }) {
+export function ArtImage({ id, alt = '', className = '', source = 'media' }: { id?: string; alt?: string; className?: string; source?: 'media' | 'contest-files' }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
   const [url, setUrl] = useState('');
@@ -25,7 +25,7 @@ export function ArtImage({ id, alt = '', className = '' }: { id?: string; alt?: 
     if (!near || !id) return;
     const request = new AbortController();
     let objectUrl = '';
-    apiBlob(`/art/media/${id}`, request.signal).then(blob => {
+    apiBlob(`/art/${source}/${id}`, request.signal).then(blob => {
       if (request.signal.aborted) return;
       objectUrl = URL.createObjectURL(blob);
       setUrl(objectUrl);
@@ -36,7 +36,7 @@ export function ArtImage({ id, alt = '', className = '' }: { id?: string; alt?: 
       request.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [id, near]);
+  }, [id, near, source]);
   return <span ref={ref} className={`art-image ${className}`}>
     {url ? <img src={url} alt={alt} draggable={false} /> : failed ? <span role="img" title={t('artImageError')} aria-label={t('artImageError')}><Icon name="image" /></span> : id ? <span className="art-image-loading" aria-label={t('artLoading')} /> : null}
   </span>;

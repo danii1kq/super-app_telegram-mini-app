@@ -142,7 +142,7 @@ function Editor({ profile }: { profile: Profile }) {
   const workSelect = (value: string, change: (id: string) => void) => <select value={value} onChange={e => change(e.target.value)}>
     <option value="">{t('artNone')}</option>
     {value && !items.some(post => post.id === value) && <option value={value}>#{value}</option>}
-    {items.map(post => <option key={post.id} value={post.id}>{post.title}</option>)}
+    {items.map(post => <option key={post.id} value={post.id}>{post.title || t('artUntitled')}</option>)}
   </select>;
 
   return <div className="art-editor">

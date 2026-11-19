@@ -124,6 +124,56 @@ func post(t *testing.T, s *Service, owner int64, pictures ...Picture) int64 {
 	return n
 }
 
+func TestPhotoOnlyAndEventFormats(t *testing.T) {
+	s, mux := fixture(t)
+	ctx := context.Background()
+	draft := picture(t, s, 1)
+	created := request(t, mux, 1, "POST", "/posts", NewPost{Pictures: []string{fmt.Sprint(draft.ID)}})
+	var artwork Post
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &artwork) != nil || artwork.Title != "" || len(artwork.Pictures) != 1 {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	input := NewContest{Title: "Color study", Task: "Draw", EndsAt: time.Now().Add(time.Hour), Kind: "palette", Palette: []string{"#123456", "#123456", "#abcdef", "#ddaa88", "#111111"}}
+	if request(t, mux, 1, "POST", "/contests", input).Code != 400 {
+		t.Fatal("duplicate palette allowed")
+	}
+	input.Palette[1] = "#222222"
+	created = request(t, mux, 1, "POST", "/contests", input)
+	var event Contest
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &event) != nil || event.Kind != "palette" || len(event.Palette) != 5 || event.Palette[2] != "#ABCDEF" {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	input.Kind, input.TrackURL = "music", "http://example.com/track"
+	if request(t, mux, 1, "POST", "/contests", input).Code != 400 {
+		t.Fatal("non-HTTPS track allowed")
+	}
+	input.TrackURL = "https://example.com/track"
+	created = request(t, mux, 1, "POST", "/contests", input)
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &event) != nil || event.TrackURL != input.TrackURL || len(event.Palette) != 0 {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	input.Kind = "dtiys"
+	if request(t, mux, 1, "POST", "/contests", input).Code != 400 {
+		t.Fatal("DTIYS without reference allowed")
+	}
+	var raw bytes.Buffer
+	if err := png.Encode(&raw, image.NewNRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := s.UploadContestFile(ctx, 1, 0, "reference.png", raw.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Files = []string{fmt.Sprint(ref.ID)}
+	created = request(t, mux, 1, "POST", "/contests", input)
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &event) != nil || event.Kind != "dtiys" || len(event.Files) != 1 || event.Files[0].ID != ref.ID {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	if err = s.DeleteContestFile(ctx, 1, ref.ID); err == nil {
+		t.Fatal("last reference deleted")
+	}
+}
+
 func TestFeedbackQuestion(t *testing.T) {
 	s, mux := fixture(t)
 	draft := picture(t, s, 1)

@@ -30,12 +30,12 @@ export function Composer() {
       {index > 1 && <button type="button" title={t('artUp')} disabled={busy} onClick={() => setPictures(items => moveItem(items, index, index - 1))}><Icon name="chevron_left" size={18} /></button>}
       <button type="button" title={t('artRemove')} disabled={busy} onClick={() => remove.mutate(picture.id)}><Icon name="delete" size={18} /></button></div></div>)}
     </div>{pictures.length < 6 && <label className={`art-button art-secondary ${busy ? 'disabled' : ''}`}><Icon name="add" size={18} />{t(upload.isPending ? 'artLoading' : 'artAddProcess')}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={pick} /></label>}</>}
-    <label>{t('artTitle')}<input value={title} maxLength={160} required onChange={e => setTitle(e.target.value)} /></label>
+    <label>{t('artOptionalTitle')}<input value={title} maxLength={160} onChange={e => setTitle(e.target.value)} /></label>
     <label>{t('artCaption')}<textarea value={caption} rows={4} maxLength={2000} onChange={e => setCaption(e.target.value)} /></label>
     <label>{t('artFeedbackOptional')}<input value={feedbackQuestion} maxLength={240} placeholder={t('artFeedbackExample')} onChange={event => setFeedbackQuestion(event.target.value)} /></label>
     <label>{t('artTags')}<input value={tagText} maxLength={400} placeholder={t('artTagsHint')} onChange={e => setTagText(e.target.value)} /></label>
     {!!suggestions.data?.length && <div className="art-tags">{suggestions.data.filter(tag => !splitTags(tagText).includes(tag)).slice(0, 5).map(tag => <button type="button" key={tag} onClick={() => setTagText(text => completeTag(text, tag))}>#{tag}</button>)}</div>}
     <label>{t('artSection')}<select value={section} onChange={e => setSection(e.target.value)}><option value="">{t('artNoSection')}</option>{profile.data?.settings.sections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-    <button type="submit" className="art-button" disabled={busy || !pictures.length || !title.trim()}>{t(publish.isPending ? 'artBusy' : 'artPublish')}</button>
+    <button type="submit" className="art-button" disabled={busy || !pictures.length}>{t(publish.isPending ? 'artBusy' : 'artPublish')}</button>
   </form></div>;
 }

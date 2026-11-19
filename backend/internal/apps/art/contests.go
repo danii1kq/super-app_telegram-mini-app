@@ -10,21 +10,64 @@ import (
 )
 
 type NewContest struct {
-	Title  string    `json:"title"`
-	Task   string    `json:"task"`
-	EndsAt time.Time `json:"ends_at"`
-	Files  []string  `json:"files"`
+	Title    string    `json:"title"`
+	Task     string    `json:"task"`
+	EndsAt   time.Time `json:"ends_at"`
+	Files    []string  `json:"files"`
+	Kind     string    `json:"kind"`
+	Palette  []string  `json:"palette"`
+	TrackURL string    `json:"track_url"`
 }
 type Contest struct {
-	ID      int64         `json:"id,string"`
-	Author  Person        `json:"author"`
-	Title   string        `json:"title"`
-	Task    string        `json:"task"`
-	EndsAt  time.Time     `json:"ends_at"`
-	Entries int           `json:"entries"`
-	Ended   bool          `json:"ended"`
-	Winner  string        `json:"winner"`
-	Files   []ContestFile `json:"files"`
+	ID       int64         `json:"id,string"`
+	Author   Person        `json:"author"`
+	Title    string        `json:"title"`
+	Task     string        `json:"task"`
+	EndsAt   time.Time     `json:"ends_at"`
+	Entries  int           `json:"entries"`
+	Ended    bool          `json:"ended"`
+	Winner   string        `json:"winner"`
+	Files    []ContestFile `json:"files"`
+	Kind     string        `json:"kind"`
+	Palette  []string      `json:"palette"`
+	TrackURL string        `json:"track_url"`
+}
+
+func validateEventFormat(c *NewContest) error {
+	if c.Kind == "" {
+		c.Kind = "classic"
+	}
+	switch c.Kind {
+	case "palette":
+		if len(c.Palette) != 5 {
+			return httpapi.BadRequest("invalid_palette", "Выберите ровно пять цветов")
+		}
+		seen := map[string]bool{}
+		for i, color := range c.Palette {
+			color = strings.ToUpper(color)
+			if !hexColor.MatchString(color) || seen[color] {
+				return httpapi.BadRequest("invalid_palette", "Выберите пять разных цветов")
+			}
+			seen[color] = true
+			c.Palette[i] = color
+		}
+	case "music":
+		link := []Link{{Label: "Track", URL: c.TrackURL}}
+		if err := validateLinks(link); err != nil {
+			return httpapi.BadRequest("invalid_track", "Добавьте действительную HTTPS-ссылку на трек")
+		}
+		c.TrackURL = link[0].URL
+	case "classic", "dtiys":
+	default:
+		return httpapi.BadRequest("invalid_event_kind", "Выберите формат ивента")
+	}
+	if c.Kind != "palette" {
+		c.Palette = []string{}
+	}
+	if c.Kind != "music" {
+		c.TrackURL = ""
+	}
+	return nil
 }
 
 func (s *Service) CreateContest(ctx context.Context, owner int64, c NewContest) (int64, error) {
@@ -33,20 +76,29 @@ func (s *Service) CreateContest(ctx context.Context, owner int64, c NewContest) 
 	if c.Title == "" || c.Task == "" || !textOK(c.Title, 100) || !textOK(c.Task, 2000) || c.EndsAt.Before(time.Now().Add(time.Minute)) || c.EndsAt.After(time.Now().Add(90*24*time.Hour)) {
 		return 0, httpapi.BadRequest("invalid_contest", "Укажите тему, задание и срок от минуты до 90 дней")
 	}
+	if err := validateEventFormat(&c); err != nil {
+		return 0, err
+	}
 	var n int64
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
 		if err := writable(ctx, tx, owner); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `INSERT INTO art_contests(author_id,title,task,ends_at)VALUES($1,$2,$3,$4)RETURNING id`, owner, c.Title, c.Task, c.EndsAt).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO art_contests(author_id,title,task,ends_at,kind,palette,track_url)VALUES($1,$2,$3,$4,$5,$6,$7)RETURNING id`, owner, c.Title, c.Task, c.EndsAt, c.Kind, c.Palette, c.TrackURL).Scan(&n); err != nil {
 			return err
 		}
-		return s.attachContestFiles(ctx, tx, owner, n, c.Files)
+		if err := s.attachContestFiles(ctx, tx, owner, n, c.Files); err != nil {
+			return err
+		}
+		if c.Kind == "dtiys" {
+			return checkEventReference(ctx, tx, n)
+		}
+		return nil
 	})
 	return n, err
 }
 func (s *Service) Contests(ctx context.Context, viewer, n, before int64) ([]Contest, error) {
-	rows, err := s.pool.Query(ctx, `SELECT c.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),c.title,c.task,c.ends_at,
+	rows, err := s.pool.Query(ctx, `SELECT c.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),c.title,c.task,c.ends_at,c.kind,c.palette,c.track_url,
  (SELECT count(*) FROM art_entries WHERE contest_id=c.id),c.ends_at<=statement_timestamp(),
  CASE WHEN c.ends_at<=statement_timestamp() THEN coalesce((
  SELECT e.post_id::text FROM art_entries e JOIN art_posts p ON p.id=e.post_id JOIN users eu ON eu.id=e.author_id
@@ -63,7 +115,7 @@ func (s *Service) Contests(ctx context.Context, viewer, n, before int64) ([]Cont
 	for rows.Next() {
 		var c Contest
 		c.Files = []ContestFile{}
-		if err = rows.Scan(&c.ID, &c.Author.ID, &c.Author.Name, &c.Author.Avatar, &c.Title, &c.Task, &c.EndsAt, &c.Entries, &c.Ended, &c.Winner); err != nil {
+		if err = rows.Scan(&c.ID, &c.Author.ID, &c.Author.Name, &c.Author.Avatar, &c.Title, &c.Task, &c.EndsAt, &c.Kind, &c.Palette, &c.TrackURL, &c.Entries, &c.Ended, &c.Winner); err != nil {
 			return nil, err
 		}
 		items = append(items, c)

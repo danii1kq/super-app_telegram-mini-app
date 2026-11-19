@@ -12,13 +12,14 @@ import { artPath, buttonText, editableSettings, type Person, type Post, type Pro
 export function ArtTile({ post, title = true }: { post: Post; title?: boolean }) {
   const t = useT();
   const cover = post.pictures[0];
-  const label = post.pictures.length > 1 ? `${post.title} · ${t('artHasSketch')}` : post.title;
+  const name = post.title || t('artUntitled');
+  const label = post.pictures.length > 1 ? `${name} · ${t('artHasSketch')}` : name;
   return <Link to={`${artPath}/post/${post.id}`} className="art-tile" aria-label={label}>
     <div className="art-tile-image" style={cover ? { '--tile-ratio': Math.max(.5, Math.min(2.2, cover.width / cover.height)) } as CSSProperties : undefined}>
       <ArtImage id={cover?.id} />
       {post.pictures.length > 1 && <span className="art-tile-sketch" aria-hidden="true">✏️</span>}
     </div>
-    {title && <strong>{post.title}</strong>}
+    {title && post.title && <strong>{post.title}</strong>}
   </Link>;
 }
 function Featured({ id, loaded, coverOnly = false }: { id: string; loaded: Post[]; coverOnly?: boolean }) {
