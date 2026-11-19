@@ -216,7 +216,14 @@ func serveSPA(mux *http.ServeMux, dir string) {
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
 			// Hashed assets never change, so they can be cached hard.
 			if strings.HasPrefix(r.URL.Path, "/assets/") {
+				if strings.HasSuffix(path, ".br") || strings.HasSuffix(path, ".gz") {
+					http.NotFound(w, r)
+					return
+				}
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				if serveEncodedAsset(w, r, path, info) {
+					return
+				}
 			}
 			files.ServeHTTP(w, r)
 			return

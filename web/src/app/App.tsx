@@ -10,7 +10,7 @@ import { startParam } from '@/shared/telegram/sdk';
 import { BackButton } from '@/shared/telegram/hooks';
 import { AppShell } from './AppShell';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
-import { startWarmUp, tabLoaders } from './warmup';
+import { startWarmUp } from './warmup';
 import { FeedPage } from '@/core/social/FeedPage';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
@@ -52,7 +52,7 @@ export function App() {
   useEffect(() => {
     if (status !== 'ready') return;
     // After the first useful paint, warm the other tabs one at a time.
-    startWarmUp(tabLoaders);
+    return startWarmUp();
   }, [status]);
   useEffect(() => {
     if (status !== 'ready' || launched.current) return;

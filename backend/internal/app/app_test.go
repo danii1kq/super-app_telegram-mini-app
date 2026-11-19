@@ -91,3 +91,43 @@ func TestSPAShellIsRevalidatedAfterRelease(t *testing.T) {
 		}
 	}
 }
+
+func TestSPAEncodedAssets(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "assets"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{"main.js": "original", "main.js.br": "brotli data", "main.js.gz": "gzip data"} {
+		if err := os.WriteFile(filepath.Join(dir, "assets", name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mux := http.NewServeMux()
+	serveSPA(mux, dir)
+	for _, test := range []struct {
+		accept, encoding, body string
+		status                 int
+	}{
+		{"br, gzip", "br", "brotli data", 200},
+		{"br;q=0.5, gzip;q=1", "gzip", "gzip data", 200},
+		{"br;q=0, gzip;q=0.5", "gzip", "gzip data", 200},
+		{"br;q=0.6, identity;q=1", "", "original", 200},
+		{"identity", "", "original", 200},
+		{"", "", "original", 200},
+		{"*;q=0", "", "No acceptable encoding\n", 406},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/assets/main.js", nil)
+		r.Header.Set("Accept-Encoding", test.accept)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != test.status || w.Header().Get("Content-Encoding") != test.encoding ||
+			w.Header().Get("Vary") != "Accept-Encoding" || w.Body.String() != test.body {
+			t.Fatalf("%q: %d %v %q", test.accept, w.Code, w.Header(), w.Body.String())
+		}
+	}
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/assets/main.js.br", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("sidecar was publicly accessible: %d", w.Code)
+	}
+}

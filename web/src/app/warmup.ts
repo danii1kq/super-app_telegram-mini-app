@@ -1,66 +1,61 @@
-/**
- * Background warm-up for the lazy routes.
- *
- * A first visit to a section is slow only because its module has not been
- * downloaded yet. Warming the module after the first useful paint makes the
- * second visit instant without changing what the current screen renders.
- *
- * Rules:
- *   - one warm-up at a time, so a phone on a slow network is not flooded;
- *   - nothing runs while the app is hidden;
- *   - a failed warm-up is ignored: it must never reload or disturb the screen;
- *   - Docgen is a separate SPA and is warmed by its own entry, never imported
- *     into this bundle.
- */
+import { onAppActivityChange } from '../../../shared/miniapp';
 
-type Loader = () => Promise<unknown>;
-
-const queue: Loader[] = [];
-let running = false;
-
-/** Adds a loader to the warm-up queue. A duplicate is ignored. */
-export function warmUp(loader: Loader) {
-  if (queue.includes(loader)) return;
-  queue.push(loader);
-  void drain();
-}
-
-async function drain() {
-  if (running) return;
-  running = true;
-  try {
-    while (queue.length > 0) {
-      if (document.visibilityState === 'hidden') return;
-      const next = queue.shift();
-      if (!next) continue;
-      try {
-        await next();
-      } catch {
-        // A warm-up is an optimisation: a failure changes nothing.
-      }
-    }
-  } finally {
-    running = false;
-  }
-}
-
-/** Starts the warm-up once the first screen has painted. */
-export function startWarmUp(loaders: Loader[]) {
-  if (typeof window === 'undefined') return;
-  const run = () => {
-    // requestIdleCallback is not everywhere; a timeout is a fine fallback.
-    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
-    if (idle) idle(() => loaders.forEach(warmUp));
-    else setTimeout(() => loaders.forEach(warmUp), 1200);
-  };
-  if (document.readyState === 'complete') run();
-  else window.addEventListener('load', run, { once: true });
-}
-
-/** The loaders for the main tabs, in the order a person is likely to visit them. */
-export const tabLoaders: Loader[] = [
+const loaders = [
   () => import('@/apps/CataloguePage'),
   () => import('@/core/profile/ProfilePage'),
-  () => import('@/apps/split/routes'),
-  () => import('@/apps/work/routes'),
 ];
+
+type Connection = EventTarget & { effectiveType?: string; saveData?: boolean };
+
+/** Downloads the next main tab only when the current screen can spare the bandwidth. */
+export function startWarmUp(): () => void {
+  const connection = (navigator as Navigator & { connection?: Connection }).connection;
+  let next = 0;
+  let active = false;
+  let stopped = false;
+  let running = false;
+  let cancelPending: (() => void) | undefined;
+
+  const canRun = () => !stopped && active && document.readyState === 'complete' && navigator.onLine &&
+    !connection?.saveData && !['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '');
+
+  async function run() {
+    cancelPending = undefined;
+    if (!canRun()) return;
+    const load = loaders[next++];
+    if (!load) return;
+    running = true;
+    try {
+      await load();
+    } catch {
+      // Navigation can retry the import when the user actually opens the tab.
+    } finally {
+      running = false;
+      schedule();
+    }
+  }
+
+  function schedule() {
+    if (!canRun() || running || cancelPending || next >= loaders.length) return;
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => void run());
+      cancelPending = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(() => void run(), 1200);
+      cancelPending = () => window.clearTimeout(id);
+    }
+  }
+
+  const unsubscribe = onAppActivityChange(value => { active = value; schedule(); });
+  window.addEventListener('load', schedule, { once: true });
+  window.addEventListener('online', schedule);
+  connection?.addEventListener('change', schedule);
+  return () => {
+    stopped = true;
+    cancelPending?.();
+    unsubscribe();
+    window.removeEventListener('load', schedule);
+    window.removeEventListener('online', schedule);
+    connection?.removeEventListener('change', schedule);
+  };
+}
