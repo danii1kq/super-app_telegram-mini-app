@@ -9,17 +9,28 @@ import (
 )
 
 type commentDTO struct {
+	ID         string           `json:"id"`
+	PostID     string           `json:"post_id"`
+	AuthorID   string           `json:"author_id"`
+	AuthorName string           `json:"author_name"`
+	Body       string           `json:"body"`
+	CreatedAt  string           `json:"created_at"`
+	ReplyTo    *commentQuoteDTO `json:"reply_to,omitempty"`
+}
+
+type commentQuoteDTO struct {
 	ID         string `json:"id"`
-	PostID     string `json:"post_id"`
-	AuthorID   string `json:"author_id"`
 	AuthorName string `json:"author_name"`
 	Body       string `json:"body"`
-	CreatedAt  string `json:"created_at"`
 }
 
 func commentToDTO(comment Comment) commentDTO {
-	return commentDTO{ID: itoa(comment.ID), PostID: itoa(comment.PostID), AuthorID: itoa(comment.AuthorID),
+	out := commentDTO{ID: itoa(comment.ID), PostID: itoa(comment.PostID), AuthorID: itoa(comment.AuthorID),
 		AuthorName: comment.AuthorName, Body: comment.Body, CreatedAt: comment.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00")}
+	if quote := comment.ReplyTo; quote != nil {
+		out.ReplyTo = &commentQuoteDTO{ID: itoa(quote.ID), AuthorName: quote.AuthorName, Body: quote.Body}
+	}
+	return out
 }
 
 func (h *Handler) comments(w http.ResponseWriter, r *http.Request) {
@@ -68,13 +79,22 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Body string `json:"body"`
+		Body      string `json:"body"`
+		ReplyToID string `json:"reply_to_id"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 16<<10); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
-	comment, err := h.service.CreateComment(r.Context(), user.ID, postID, body.Body)
+	input := NewComment{Body: body.Body}
+	if body.ReplyToID != "" {
+		input.ReplyToID, err = strconv.ParseInt(body.ReplyToID, 10, 64)
+		if err != nil || input.ReplyToID <= 0 {
+			httpapi.WriteError(w, httpapi.BadRequest("invalid_reply_to_id", "Некорректный ID комментария"))
+			return
+		}
+	}
+	comment, err := h.service.CreateComment(r.Context(), user.ID, postID, input)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

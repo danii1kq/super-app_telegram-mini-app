@@ -34,7 +34,8 @@ export function useToggleReaction() {
 export function useCreateComment(postId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: string) => api<Comment>(`/posts/${postId}/comments`, { method: 'POST', body: { body } }),
+    mutationFn: (input: { body: string; reply_to_id?: string }) =>
+      api<Comment>(`/posts/${postId}/comments`, { method: 'POST', body: input }),
     onSuccess: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: feedKeys.comments(postId) }),
       queryClient.invalidateQueries({ queryKey: feedKeys.all }),

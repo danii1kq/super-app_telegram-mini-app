@@ -33,7 +33,7 @@ func TestPostAndCommentValidation(t *testing.T) {
 		}
 	}
 	for _, body := range []string{" \n", strings.Repeat("я", 2001)} {
-		if _, err := s.CreateComment(context.Background(), 1, 1, body); err == nil {
+		if _, err := s.CreateComment(context.Background(), 1, 1, NewComment{Body: body}); err == nil {
 			t.Fatal("accepted invalid comment")
 		}
 	}
@@ -70,7 +70,7 @@ func TestFeedCommentsAndReactionsAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comment, err := s.CreateComment(ctx, follower, private.ID, " Secret comment ")
+	comment, err := s.CreateComment(ctx, follower, private.ID, NewComment{Body: " Secret comment "})
 	if err != nil || comment.Body != "Secret comment" {
 		t.Fatalf("create private comment: %#v %v", comment, err)
 	}
@@ -88,7 +88,7 @@ func TestFeedCommentsAndReactionsAccess(t *testing.T) {
 	}
 	_, err = s.Comments(ctx, stranger, private.ID, 0)
 	requireHidden(t, err)
-	_, err = s.CreateComment(ctx, stranger, private.ID, "intrusion")
+	_, err = s.CreateComment(ctx, stranger, private.ID, NewComment{Body: "intrusion"})
 	requireHidden(t, err)
 	_, err = s.ToggleReaction(ctx, stranger, private.ID, "like")
 	requireHidden(t, err)
@@ -111,7 +111,7 @@ func TestFeedCommentsAndReactionsAccess(t *testing.T) {
 	if err := s.DeletePost(ctx, author, private.ID); err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.CreateComment(ctx, follower, private.ID, "deleted")
+	_, err = s.CreateComment(ctx, follower, private.ID, NewComment{Body: "deleted"})
 	requireHidden(t, err)
 
 	var community int64
@@ -154,7 +154,7 @@ func TestFeedCommentsAndReactionsAccess(t *testing.T) {
 		seen[post.ID] = true
 	}
 	for i := 0; i < 23; i++ {
-		if _, err := s.CreateComment(ctx, follower, public.ID, "Page"); err != nil {
+		if _, err := s.CreateComment(ctx, follower, public.ID, NewComment{Body: "Page"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -211,7 +211,7 @@ func socialTestService(t *testing.T) (*Service, context.Context) {
 		_, _ = admin.Exec(context.Background(), `DROP SCHEMA `+name+` CASCADE`)
 		_ = admin.Close(context.Background())
 	})
-	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000012_social_views.up.sql", "000034_friends.up.sql", "000041_friends_visible.up.sql", "000042_roles_and_moderation.up.sql"} {
+	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000012_social_views.up.sql", "000034_friends.up.sql", "000041_friends_visible.up.sql", "000042_roles_and_moderation.up.sql", "000055_core_comment_replies.up.sql"} {
 		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
 			t.Fatal(err)

@@ -1,0 +1,82 @@
+package social
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestCommentRepliesRespectVisibility(t *testing.T) {
+	s, ctx := socialTestService(t)
+	people := attachmentIDs(t, s, ctx, "author", "parent", "reader", "stranger")
+	author, parentAuthor, reader, stranger := people[0], people[1], people[2], people[3]
+	for _, follower := range []int64{parentAuthor, reader} {
+		if err := s.Follow(ctx, follower, author); err != nil {
+			t.Fatal(err)
+		}
+	}
+	post, err := s.CreatePost(ctx, author, NewPost{Body: "For followers", Audience: "followers"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.CreatePost(ctx, author, NewPost{Body: "Other post", Audience: "public"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := s.CreateComment(ctx, parentAuthor, post.ID, NewComment{Body: strings.Repeat("я", 170)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 20 {
+		if _, err := s.CreateComment(ctx, reader, post.ID, NewComment{Body: "Another comment"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := NewComment{Body: "A reply", ReplyToID: parent.ID}
+	_, err = s.CreateComment(ctx, author, other.ID, input)
+	requireHidden(t, err)
+	_, err = s.CreateComment(ctx, stranger, post.ID, input)
+	requireHidden(t, err)
+
+	reply, err := s.CreateComment(ctx, author, post.ID, input)
+	wantQuote := CommentQuote{ID: parent.ID, AuthorName: "parent", Body: strings.Repeat("я", 160) + "…"}
+	if err != nil || reply.ReplyTo == nil || *reply.ReplyTo != wantQuote {
+		t.Fatalf("create reply: %#v %v", reply, err)
+	}
+	dto := commentToDTO(reply)
+	if dto.ReplyTo == nil || dto.ReplyTo.ID != itoa(parent.ID) || dto.ReplyTo.Body != wantQuote.Body {
+		t.Fatalf("wrong reply DTO: %#v", dto.ReplyTo)
+	}
+	var publicBody *string
+	var ciphertext []byte
+	if err := s.pool.QueryRow(ctx, `SELECT body_public, body_sealed FROM social_comments WHERE id = $1`, reply.ID).Scan(&publicBody, &ciphertext); err != nil {
+		t.Fatal(err)
+	}
+	if publicBody != nil || len(ciphertext) == 0 {
+		t.Fatal("private replies must remain encrypted")
+	}
+	comments, err := s.Comments(ctx, reader, post.ID, 0)
+	if err != nil || len(comments) != 21 || comments[0].ID != reply.ID ||
+		comments[0].ReplyTo == nil || *comments[0].ReplyTo != wantQuote || comments[20].ID == parent.ID {
+		t.Fatalf("reply quote for a parent on the next page: %#v %v", comments, err)
+	}
+
+	if _, err := s.pool.Exec(ctx, `INSERT INTO social_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, reader, parentAuthor); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.CreateComment(ctx, reader, post.ID, input)
+	requireHidden(t, err)
+	comments, err = s.Comments(ctx, reader, post.ID, 0)
+	if err != nil || len(comments) != 21 || comments[0].ReplyTo != nil {
+		t.Fatalf("blocked comment must not appear in a quote: %#v %v", comments, err)
+	}
+
+	if _, err := s.pool.Exec(ctx, `UPDATE social_comments SET hidden_at = now() WHERE id = $1`, parent.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.CreateComment(ctx, author, post.ID, input)
+	requireHidden(t, err)
+	comments, err = s.Comments(ctx, author, post.ID, 0)
+	if err != nil || len(comments) != 21 || comments[0].ReplyTo != nil {
+		t.Fatalf("hidden comment must not appear in a quote: %#v %v", comments, err)
+	}
+}

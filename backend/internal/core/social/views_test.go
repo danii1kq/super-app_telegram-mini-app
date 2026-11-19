@@ -68,7 +68,7 @@ func TestUniqueViewsAndProfiles(t *testing.T) {
 	if _, err := s.ToggleReaction(ctx, viewer, public.ID, "like"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateComment(ctx, viewer, public.ID, "A comment"); err != nil {
+	if _, err := s.CreateComment(ctx, viewer, public.ID, NewComment{Body: "A comment"}); err != nil {
 		t.Fatal(err)
 	}
 	detail, err := s.byID(ctx, public.ID, viewer)

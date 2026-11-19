@@ -56,6 +56,7 @@ export interface Comment {
   author_name: string;
   body: string;
   created_at: string;
+  reply_to?: { id: string; author_name: string; body: string };
 }
 
 export function useComments(postId: string, enabled = true) {
