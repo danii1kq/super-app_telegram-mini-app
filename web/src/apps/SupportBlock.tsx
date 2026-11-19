@@ -6,13 +6,13 @@ export function SupportBlock() {
   const t = useT();
 
   return (
-    <Link to="/support" className="catalogue-entry catalogue-support">
-      <span className="catalogue-entry-icon"><Icon name="handshake" size={22} /></span>
-      <span className="catalogue-entry-copy">
+    <Link to="/support" className="catalogue-support">
+      <span className="catalogue-support-icon"><Icon name="handshake" size={22} /></span>
+      <span className="catalogue-copy">
         <strong>{t('supportTitle')}</strong>
         <small>{t('supportButtonHint')}</small>
       </span>
-      <Icon name="chevron_right" size={19} className="catalogue-entry-arrow" />
+      <Icon name="chevron_right" size={19} className="text-ink-2" />
     </Link>
   );
 }
