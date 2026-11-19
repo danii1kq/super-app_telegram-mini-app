@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { openLink } from '@/shared/telegram/sdk';
 import { AppHeader, Card, Icon, Screen } from '@/shared/ui';
@@ -9,39 +8,14 @@ import donationAlertsLogo from '@/assets/donationalerts.svg';
 
 /** The card number people copy. Digits only, so a paste lands in a payment app. */
 const CARD_NUMBER = '4400430373574299';
+const CARD_DISPLAY = CARD_NUMBER.replace(/(\d{4})(?=\d)/g, '$1 ');
 /** Shown next to the card: the person who receives the transfer. */
 const CARD_RECIPIENT = 'Ануар А.';
 
-/** The subset of Docgen settings this screen needs. */
-interface DocgenSettings {
-  paymentLink?: string;
-  paymentRecipient?: string;
-}
-
-/**
- * Support the project: the ways to pay, on their own screen.
- *
- * The catalogue keeps one button, because two payment blocks under the app grid
- * made a launcher look like a checkout. Two separate ways with two different
- * recipients stay separate here: the card is Anuar's, the Docgen link is Daniil's,
- * and they are never merged under one name.
- */
 export function SupportPage() {
   const t = useT();
   const navigate = useNavigate();
   const feedback = useFeedback();
-
-  const settings = useQuery({
-    queryKey: ['docgen', 'settings', 'support'],
-    // Docgen lives on its own path, not under /api/v1, so this is a plain fetch.
-    queryFn: async (): Promise<DocgenSettings> => {
-      const response = await fetch('/docgen/api/settings', { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error('settings unavailable');
-      return (await response.json()) as DocgenSettings;
-    },
-    staleTime: 10 * 60 * 1000,
-    retry: 1,
-  });
 
   const copyCard = async () => {
     try {
@@ -53,9 +27,6 @@ export function SupportPage() {
     }
   };
 
-  const link = settings.data?.paymentLink?.trim();
-  const linkRecipient = settings.data?.paymentRecipient?.trim();
-
   return (
     <Screen header={<AppHeader title={t('supportTitle')} onBack={() => navigate('/apps')} />} bottomSpace>
       <div className="px-1 pt-3">
@@ -63,14 +34,21 @@ export function SupportPage() {
       </div>
 
       <div className="pt-3">
-        <Card className="gap-2 p-4">
-          <p className="text-body-strong text-ink">{t('supportCardTitle')}</p>
-          <p className="select-all text-headline-md tabular-nums tracking-wide text-ink">{CARD_NUMBER}</p>
-          <p className="text-caption text-ink-2">{t('supportRecipient')}: {CARD_RECIPIENT}</p>
+        <Card className="mx-auto gap-3 p-4">
+          <h2 className="text-body-strong text-ink">{t('supportCardTitle')}</h2>
+          <div className="flex min-h-40 flex-col justify-between gap-4 rounded-2xl border border-[#f7daa0] p-4 text-[#3e290d] shadow-sm"
+            style={{ background: 'linear-gradient(135deg, #f9e7b5, #e9c16c 56%, #f4d891)' }}>
+            <div className="flex items-center gap-2">
+              <img src={kaspiLogo} alt="" className="size-7 shrink-0 rounded-full bg-white" />
+              <span className="text-body-strong">Kaspi Gold</span>
+            </div>
+            <p className="select-all whitespace-nowrap font-mono text-[clamp(1rem,5vw,1.45rem)] font-semibold tabular-nums tracking-[.035em]">{CARD_DISPLAY}</p>
+            <p className="text-caption font-semibold">{CARD_RECIPIENT}</p>
+          </div>
           <button
             type="button"
             onClick={() => void copyCard()}
-            className="mt-1 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent-soft px-3 text-body-strong text-accent"
+            className="motion-tap flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent-soft px-3 text-body-strong text-accent"
           >
             <Icon name="content_copy" size={18} />
             {t('supportCopyCard')}
@@ -79,23 +57,6 @@ export function SupportPage() {
         </Card>
       </div>
 
-      {link ? (
-        <div className="pt-3">
-          <Card className="gap-2 p-4">
-            <p className="text-body-strong text-ink">{t('supportKaspi')}</p>
-            {linkRecipient ? <p className="text-caption text-ink-2">{t('supportRecipient')}: {linkRecipient}</p> : null}
-            <button
-              type="button"
-              onClick={() => openLink(link)}
-              className="motion-tap mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#c63129] px-3 text-body-strong text-white"
-            >
-              <img src={kaspiLogo} alt="" className="size-6 shrink-0 rounded-full bg-white" />
-              {t('supportPayKaspi')}
-            </button>
-            <p className="text-caption text-ink-2">{t('supportPayHint')}</p>
-          </Card>
-        </div>
-      ) : null}
       <div className="pt-3">
         <Card className="p-4">
           <button type="button" onClick={() => openLink('https://www.donationalerts.com/r/newsikosh')}
