@@ -28,7 +28,9 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
     state: detailed ? { artDiscussionFromPost: true } : undefined,
   };
   const selectedPicture = post.pictures[frame];
-  const tone = detailed && !concealed && selectedPicture ? frameTones[selectedPicture.id] : undefined;
+  const tone = !concealed && selectedPicture ? frameTones[selectedPicture.id] : undefined;
+  const ratio = selectedPicture && selectedPicture.width > 0 && selectedPicture.height > 0
+    ? `${selectedPicture.width} / ${selectedPicture.height}` : '1';
   useEffect(() => {
     if (track.current) track.current.scrollLeft = initialFrame * track.current.clientWidth;
   }, [initialFrame]);
@@ -36,13 +38,13 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
   return <article className={`art-post${detailed ? ' detailed' : ''}${tone ? ' art-post-toned' : ''}`} aria-label={title}
     style={tone ? { '--artwork-tone': tone } as CSSProperties : undefined}>
     <div className="art-post-head"><ArtistLink person={post.author} />{post.author.id !== me?.id ? <><FollowButton person={post.author} />{detailed && <ReportButton kind="art_post" targetId={post.id} targetName={title} compact />}</> : <button type="button" className="art-icon" aria-label={t('artEdit')} onClick={() => setManage(true)}><Icon name="edit" /></button>}</div>
-    <div className="art-viewer">
+    <div className="art-viewer" style={{ '--artwork-ratio': ratio } as CSSProperties}>
       <div className="art-frames" ref={track} onScroll={event => setFrame(Math.max(0, Math.min(post.pictures.length - 1, Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))))}>
         {post.pictures.map((picture, index) => {
           const className = `art-frame${concealed ? ' art-frame-spoiler' : ''}`;
           const image = <ArtImage id={picture.id} alt={index === 0 ? title : `${title} · ${t('artStage')} ${index}`}
-            spoiler={concealed ? detailed ? 'tap' : 'badge' : undefined} ambient={detailed}
-            onTone={detailed && !concealed ? next => setFrameTones(tones => tones[picture.id] === next ? tones : { ...tones, [picture.id]: next }) : undefined} />;
+            spoiler={concealed ? detailed ? 'tap' : 'badge' : undefined} ambient
+            onTone={!concealed ? next => setFrameTones(tones => tones[picture.id] === next ? tones : { ...tones, [picture.id]: next }) : undefined} />;
           const label = `${title}, ${index + 1}/${post.pictures.length}`;
           return detailed ? <button type="button" key={picture.id} className={className}
             aria-label={`${t(concealed ? 'artRevealSensitive' : 'artZoom')}: ${label}`}
@@ -63,9 +65,23 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
         <div className="art-dots">{post.pictures.map((p, index) => <button type="button" key={p.id} aria-label={`${index === 0 ? t('artFinished') : t('artProcess')} ${index + 1}`} aria-current={index === frame ? 'step' : undefined} onClick={() => show(index)}><span className={index === frame ? 'active' : ''} /></button>)}</div>
       </>}
     </div>
-    <div className="art-post-info"><div className="art-post-title">{post.title && <h2>{detailed ? title : <Link to={path}>{title}</Link>}</h2>}<span>{frame + 1}/{post.pictures.length}</span></div>
+    {detailed && !concealed && post.pictures.length > 1 && <div className="art-stage-strip" role="group" aria-label={t('artProcess')}>
+      {post.pictures.map((picture, index) => {
+        const label = index === 0 ? t('artFinished') : `${t('artStage')} ${index}`;
+        return <button key={picture.id} type="button" className="art-stage-thumb" aria-label={label}
+          aria-pressed={frame === index} onClick={() => show(index)}>
+          {concealed ? <span className="art-stage-locked"><Icon name="visibility_off" size={18} /></span> : <ArtImage id={picture.id} />}
+          <span>{label}</span>
+        </button>;
+      })}
+    </div>}
+    <div className="art-post-info">
+      {(post.title || post.pictures.length > 1) && <div className="art-post-title">
+        {post.title && <h2>{detailed ? title : <Link to={path}>{title}</Link>}</h2>}
+        {post.pictures.length > 1 && !(detailed && !concealed) && <span className="art-stage-count">{frame + 1}/{post.pictures.length}</span>}
+      </div>}
       {post.caption && (detailed ? <p className="art-caption">{post.caption}</p> : <Link to={`${artPath}/post/${post.id}`} className="art-caption">{post.caption}</Link>)}
-      <div className="art-tags">{post.tags.map(tag => <Link key={tag} to={`${artPath}?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>
+      {post.tags.length > 0 && <div className="art-tags">{post.tags.map(tag => <Link key={tag} to={`${artPath}?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>}
       <div className="art-post-actions">
         <button type="button" className={post.liked ? 'selected' : ''} aria-label={t('artLike')} aria-pressed={post.liked} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/like`, body: { enabled: !post.liked } })}><Icon name="favorite" filled={post.liked} />{post.likes}</button>
         <Link {...discussionLink} className={detailed ? 'art-discussion-trigger' : undefined}
@@ -76,16 +92,6 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
         <button type="button" className={`art-save ${post.saved ? 'selected' : ''}`} aria-label={t(post.saved ? 'artUnsave' : 'artSave')} aria-pressed={post.saved} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/save`, body: { enabled: !post.saved } })}><Icon name="bookmark" filled={post.saved} /></button>
       </div><ErrorMessage error={action.error} />
     </div>
-    {detailed && post.pictures.length > 1 && <div className="art-stage-strip" role="group" aria-label={t('artProcess')}>
-      {post.pictures.map((picture, index) => {
-        const label = index === 0 ? t('artFinished') : `${t('artStage')} ${index}`;
-        return <button key={picture.id} type="button" className="art-stage-thumb" aria-label={label}
-          aria-pressed={frame === index} onClick={() => show(index)}>
-          {concealed ? <span className="art-stage-locked"><Icon name="visibility_off" size={18} /></span> : <ArtImage id={picture.id} />}
-          <span>{label}</span>
-        </button>;
-      })}
-    </div>}
     {manage && <Manage post={post} close={() => setManage(false)} onSensitiveChange={() => { setRevealed(false); setZoom(false); }} />}
     {zoom && !concealed && selectedPicture && <ArtworkViewer key={selectedPicture.id} picture={selectedPicture} title={title} close={() => setZoom(false)} />}
     {discussion && <ArtComments post={post} open={discussion.open} onClose={discussion.onClose} />}
