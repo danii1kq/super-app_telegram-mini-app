@@ -228,6 +228,22 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 	return comment, err
 }
 
+func (s *Service) DeleteComment(ctx context.Context, authorID, commentID int64) error {
+	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE social_comments
+		 SET deleted_at = now(), body_public = NULL, body_sealed = NULL, key_id = NULL
+		 WHERE id = $1 AND author_id = $2 AND deleted_at IS NULL`, commentID, authorID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return httpapi.NotFound("Комментарий не найден")
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM social_attachments WHERE comment_id = $1`, commentID)
+		return err
+	})
+}
+
 func (s *Service) commentByRequest(ctx context.Context, tx pgx.Tx, author, post int64, key string) (Comment, error) {
 	comment := Comment{PostID: post, AuthorID: author}
 	var file Attachment

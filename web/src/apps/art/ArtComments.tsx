@@ -15,7 +15,7 @@ export function ArtComments({ post }: { post: Post }) {
       <p>{post.feedback_question}</p>
     </section>}
     <Discussion source="art" postId={post.id}
-      canDelete={authorId => authorId === me?.id || post.author.id === me?.id}
+      canDeleteOthers={post.author.id === me?.id}
       renderAuthor={author => <ArtistLink person={{ ...author, avatar: author.avatar ?? '', following: false }} />} />
   </section>;
 }

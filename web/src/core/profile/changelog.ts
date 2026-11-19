@@ -36,6 +36,9 @@ export const RELEASES: Release[] = [
       n('Сжатые скрипты и стили уменьшают трафик, а на медленной сети приложение откладывает фоновые загрузки.',
         'Сығылған скрипттер мен стильдер трафикті азайтады, ал баяу желіде фондық жүктеулер кейінге қалдырылады.',
         'Compressed scripts and styles reduce traffic, and background downloads wait on slow connections.'),
+      n('В Ленте можно удалить свои комментарии и ответы. Лента и SruArt спрашивают подтверждение перед удалением.',
+        'Лентада өз пікірлеріңіз бен жауаптарыңызды жоя аласыз. Лента мен SruArt жою алдында растауды сұрайды.',
+        'You can delete your own comments and replies in the feed. The feed and SruArt ask for confirmation before deleting.'),
     ],
   },
   {

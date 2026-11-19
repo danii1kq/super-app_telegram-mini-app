@@ -7,6 +7,7 @@ import { api } from '@/shared/api/client';
 import { useI18n, useT } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/i18n/date';
 import { BackButton } from '@/shared/telegram/hooks';
+import { showConfirm } from '@/shared/telegram/sdk';
 import { Avatar, Banner, Icon, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { feedKeys, type Comment } from './api';
@@ -57,7 +58,7 @@ interface DiscussionProps {
   postId: string;
   enabled?: boolean;
   renderAuthor?: (author: Author) => ReactNode;
-  canDelete?: (authorId: string) => boolean;
+  canDeleteOthers?: boolean;
 }
 
 interface Thread {
@@ -71,13 +72,13 @@ interface Thread {
   editor: Editor | null;
   form: ReactNode;
   renderAuthor?: DiscussionProps['renderAuthor'];
-  canDelete?: DiscussionProps['canDelete'];
+  canDelete: (authorId: string) => boolean;
   remove: (id: string) => void;
   removing: boolean;
   sending: boolean;
 }
 
-export function Discussion({ source, postId, enabled = true, renderAuthor, canDelete }: DiscussionProps) {
+export function Discussion({ source, postId, enabled = true, renderAuthor, canDeleteOthers = false }: DiscussionProps) {
   const t = useT();
   const { me } = useSession();
   const cache = useQueryClient();
@@ -115,8 +116,13 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
     }
   };
   const remove = useMutation({
-    mutationFn: (id: string) => api(`/art/comments/${id}`, { method: 'DELETE' }),
-    onSuccess: (_, id) => {
+    mutationFn: async (id: string) => {
+      if (!(await showConfirm(t('confirmDeleteComment')))) return false;
+      await api(`${source === 'art' ? '/art' : ''}/comments/${id}`, { method: 'DELETE' });
+      return true;
+    },
+    onSuccess: (deleted, id) => {
+      if (!deleted) return;
       if (editor?.parent?.id === id) close();
       drafts.current.delete(id);
       void cache.invalidateQueries({ queryKey: key });
@@ -140,7 +146,8 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
       close();
     }} /> : null;
   const thread: Thread = {
-    source, url, key, enabled: enabled && Boolean(me), open, editor, form, select, renderAuthor, canDelete,
+    source, url, key, enabled: enabled && Boolean(me), open, editor, form, select, renderAuthor,
+    canDelete: authorId => authorId === me?.id || canDeleteOthers,
     removing: remove.isPending, sending, remove: id => remove.mutate(id),
     toggle: id => setOpen(current => {
       const next = new Set(current);
@@ -221,7 +228,7 @@ function CommentRow({ entry, thread, listing }: { entry: Entry; thread: Thread; 
         aria-expanded={expanded} aria-controls={expanded ? `replies-${entry.id}` : undefined} onClick={() => thread.toggle(entry.id)}>
         <Icon name={expanded ? 'expand_less' : 'expand_more'} size={17} />{t('commentReplies')} · {entry.replies}
       </button> : null}
-      {thread.canDelete?.(entry.author.id) ? <button type="button" disabled={thread.removing || thread.sending} className="min-h-11 text-danger"
+      {thread.canDelete(entry.author.id) ? <button type="button" disabled={thread.removing || thread.sending} className="min-h-11 text-danger"
         onClick={() => thread.remove(entry.id)}>{t('delete')}</button> : null}
     </div>
   </article>;

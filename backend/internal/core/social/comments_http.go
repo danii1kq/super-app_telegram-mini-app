@@ -136,6 +136,24 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, http.StatusCreated, commentToDTO(comment))
 }
 
+func (h *Handler) deleteComment(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	commentID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || commentID <= 0 {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
+		return
+	}
+	if err := h.service.DeleteComment(r.Context(), user.ID, commentID); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 func cursorID(raw string) (int64, error) {
 	if raw == "" {
 		return 0, nil

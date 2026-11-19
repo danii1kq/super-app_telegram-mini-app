@@ -163,3 +163,48 @@ func TestCommentRepliesRespectVisibility(t *testing.T) {
 	_, err = s.comments(ctx, reader, other.ID, 0, &reply.ID)
 	requireHidden(t, err)
 }
+
+func TestDeleteOwnCommentPreservesReplies(t *testing.T) {
+	s, ctx := socialTestService(t)
+	people := attachmentIDs(t, s, ctx, "post author", "comment author")
+	postAuthor, commentAuthor := people[0], people[1]
+	post, err := s.CreatePost(ctx, postAuthor, NewPost{Body: "Discussion", Audience: "public"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := NewComment{Body: "Parent", image: gifBytes(t), requestKey: "f4cd807d-5d63-4cd5-8963-dd5d4dc26269"}
+	parent, err := s.CreateComment(ctx, commentAuthor, post.ID, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := s.CreateComment(ctx, postAuthor, post.ID, NewComment{Body: "Answer", ReplyToID: parent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireHidden(t, s.DeleteComment(ctx, postAuthor, parent.ID))
+	if err := s.DeleteComment(ctx, commentAuthor, parent.ID); err != nil {
+		t.Fatal(err)
+	}
+	roots, err := s.comments(ctx, postAuthor, post.ID, 0, new(int64))
+	if err != nil || len(roots) != 1 || roots[0].ID != reply.ID || roots[0].ReplyTo != nil {
+		t.Fatalf("the reply should become a root without a quote: %#v %v", roots, err)
+	}
+	_, err = s.comments(ctx, postAuthor, post.ID, 0, &parent.ID)
+	requireHidden(t, err)
+	_, err = s.CreateComment(ctx, commentAuthor, post.ID, input)
+	requireHidden(t, err)
+	var cleared bool
+	err = s.pool.QueryRow(ctx, `SELECT body_public IS NULL AND body_sealed IS NULL
+		AND NOT EXISTS (SELECT 1 FROM social_attachments WHERE comment_id = $1)
+		FROM social_comments WHERE id = $1`, parent.ID).Scan(&cleared)
+	if err != nil || !cleared {
+		t.Fatalf("deleted content was retained: %v", err)
+	}
+	if err := s.DeleteComment(ctx, postAuthor, reply.ID); err != nil {
+		t.Fatal(err)
+	}
+	updatedPost, err := s.byID(ctx, post.ID, postAuthor)
+	if err != nil || updatedPost.Comments != 0 {
+		t.Fatalf("post should have no comments: %#v %v", updatedPost, err)
+	}
+}
