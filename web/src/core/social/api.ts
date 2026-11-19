@@ -52,18 +52,7 @@ export interface Comment {
   created_at: string;
   reply_to?: { id: string; author_name: string; body: string };
   attachment?: AttachmentMeta;
-}
-
-export function useComments(postId: string, enabled = true) {
-  return useInfiniteQuery({
-    queryKey: feedKeys.comments(postId),
-    staleTime: 0,
-    initialPageParam: '',
-    queryFn: ({ pageParam, signal }) => api<{ comments: Comment[]; next_before: string | null }>(`/posts/${postId}/comments?before=${pageParam}`, { signal }),
-    getNextPageParam: (last) => last.next_before ?? undefined,
-    select: (data) => data.pages.flatMap((page) => page.comments),
-    enabled,
-  });
+  reply_count?: number;
 }
 
 export interface Person {

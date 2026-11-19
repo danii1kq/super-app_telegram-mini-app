@@ -1,0 +1,310 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import type { Comment as ArtComment, Page as ArtPage } from '@/apps/art/model';
+import { useSession } from '@/app/session';
+import { api } from '@/shared/api/client';
+import { useI18n, useT } from '@/shared/i18n';
+import { formatDateTime } from '@/shared/i18n/date';
+import { BackButton } from '@/shared/telegram/hooks';
+import { Avatar, Banner, Icon, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
+import { useFeedback } from '@/shared/ui/toast';
+import { feedKeys, type Comment } from './api';
+import { PostAttachment, type DisplayAttachment } from './PostAttachment';
+import { useAvatar } from './useAvatar';
+
+type Source = 'feed' | 'art';
+type Author = { id: string; name: string; avatar?: string };
+type Entry = {
+  id: string;
+  author: Author;
+  body: string;
+  created: string;
+  replies: number;
+  quote?: { name: string; body: string };
+  attachment?: DisplayAttachment;
+};
+type Draft = { body: string; file: File | null; key?: string };
+type Editor = { parent: Entry | null; listing: string };
+
+async function readPage(source: Source, url: string, parent: string, before: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ view: 'thread', before });
+  if (parent) query.set('parent_id', parent);
+  if (source === 'art') {
+    const page = await api<ArtPage<ArtComment>>(`${url}?${query}`, { signal });
+    return {
+      next: page.next,
+      items: page.items.map((row): Entry => ({
+        id: row.id, author: row.author, body: row.body, created: row.created_at,
+        replies: row.reply_count ?? 0, attachment: row.attachment,
+        quote: row.reply_to ? { name: row.reply_to.author.name, body: row.reply_to.body } : undefined,
+      })),
+    };
+  }
+  const page = await api<{ comments: Comment[]; next_before: string | null }>(`${url}?${query}`, { signal });
+  return {
+    next: page.next_before,
+    items: page.comments.map((row): Entry => ({
+      id: row.id, author: { id: row.author_id, name: row.author_name }, body: row.body, created: row.created_at,
+      replies: row.reply_count ?? 0, attachment: row.attachment,
+      quote: row.reply_to ? { name: row.reply_to.author_name, body: row.reply_to.body } : undefined,
+    })),
+  };
+}
+
+interface DiscussionProps {
+  source: Source;
+  postId: string;
+  enabled?: boolean;
+  renderAuthor?: (author: Author) => ReactNode;
+  canDelete?: (authorId: string) => boolean;
+}
+
+interface Thread {
+  source: Source;
+  url: string;
+  key: readonly unknown[];
+  enabled: boolean;
+  open: ReadonlySet<string>;
+  toggle: (id: string) => void;
+  select: (parent: Entry | null, listing: string, opener: HTMLButtonElement) => void;
+  editor: Editor | null;
+  form: ReactNode;
+  renderAuthor?: DiscussionProps['renderAuthor'];
+  canDelete?: DiscussionProps['canDelete'];
+  remove: (id: string) => void;
+  removing: boolean;
+  sending: boolean;
+}
+
+export function Discussion({ source, postId, enabled = true, renderAuthor, canDelete }: DiscussionProps) {
+  const t = useT();
+  const { me } = useSession();
+  const cache = useQueryClient();
+  const feedback = useFeedback();
+  const url = `${source === 'art' ? '/art' : ''}/posts/${postId}/comments`;
+  const key = source === 'art' ? ['art', me?.id, 'discussion', postId] : [...feedKeys.comments(postId), me?.id];
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [sending, setSending] = useState(false);
+  const drafts = useRef(new Map<string, Draft>());
+  const opener = useRef<HTMLButtonElement | null>(null);
+
+  const select = (parent: Entry | null, listing: string, button: HTMLButtonElement) => {
+    if (sending) return;
+    opener.current = button;
+    setEditor({ parent, listing });
+  };
+  const close = () => {
+    const button = opener.current;
+    setEditor(null);
+    requestAnimationFrame(() => button?.focus({ preventScroll: true }));
+  };
+  const refreshPost = () => {
+    if (source === 'art') {
+      void cache.invalidateQueries({ queryKey: ['art', me?.id, `/posts/${postId}`] });
+      void cache.invalidateQueries({
+        queryKey: ['art', me?.id, 'pages'],
+        predicate: query => String(query.queryKey.at(-1)).startsWith('/feed'),
+        refetchType: 'none',
+      });
+    } else {
+      void cache.invalidateQueries({ queryKey: feedKeys.post(postId) });
+      void cache.invalidateQueries({ queryKey: feedKeys.all, refetchType: 'none' });
+      void cache.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' });
+    }
+  };
+  const remove = useMutation({
+    mutationFn: (id: string) => api(`/art/comments/${id}`, { method: 'DELETE' }),
+    onSuccess: (_, id) => {
+      if (editor?.parent?.id === id) close();
+      drafts.current.delete(id);
+      void cache.invalidateQueries({ queryKey: key });
+      refreshPost();
+    },
+    onError: () => feedback(t('error'), 'error'),
+  });
+
+  const editing = editor?.parent?.id ?? '';
+  const form = editor ? <Composer key={editing} source={source} url={url} target={editor}
+    initial={drafts.current.get(editing)}
+    onBusy={setSending}
+    onDraft={draft => drafts.current.set(editing, draft)}
+    onClose={close}
+    onSaved={() => {
+      if (editor.parent) setOpen(current => new Set([...current, editing]));
+      drafts.current.delete(editing);
+      void cache.invalidateQueries({ queryKey: [...key, editing], exact: true });
+      if (editor.parent) void cache.invalidateQueries({ queryKey: [...key, editor.listing], exact: true });
+      refreshPost();
+      close();
+    }} /> : null;
+  const thread: Thread = {
+    source, url, key, enabled: enabled && Boolean(me), open, editor, form, select, renderAuthor, canDelete,
+    removing: remove.isPending, sending, remove: id => remove.mutate(id),
+    toggle: id => setOpen(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    }),
+  };
+  return <>
+    {editor && !editor.parent ? form : <button type="button" disabled={sending} onClick={event => select(null, '', event.currentTarget)}
+      className="motion-tap flex min-h-11 w-full items-center gap-2 rounded-xl bg-neutral-soft/60 px-3 text-left text-body text-ink-2">
+      <Icon name="edit" size={18} className="text-accent" />{t('commentWrite')}
+    </button>}
+    <Branch thread={thread} parent="" depth={0} />
+  </>;
+}
+
+function Branch({ thread, parent, depth }: { thread: Thread; parent: string; depth: number }) {
+  const t = useT();
+  const page = useInfiniteQuery({
+    queryKey: [...thread.key, parent],
+    queryFn: ({ pageParam, signal }) => readPage(thread.source, thread.url, parent, pageParam, signal),
+    initialPageParam: '',
+    getNextPageParam: last => last.next || undefined,
+    enabled: thread.enabled,
+  });
+  if (page.isPending) return <Skeleton className="mt-2 h-12 rounded-xl" />;
+  if (page.isError && !page.isFetchNextPageError) {
+    return <Banner tone="danger" icon="error" title={t('commentLoadFailed')}
+      action={<button type="button" onClick={() => void page.refetch()}>{t('retry')}</button>} />;
+  }
+  const entries = page.data?.pages.flatMap(part => part.items) ?? [];
+  if (!entries.length) return <p className="py-2 text-caption text-ink-2">{t('commentEmpty')}</p>;
+
+  const inset = depth > 0 && depth <= 3 ? 'border-s border-line ps-2.5' : '';
+  return <div id={parent ? `replies-${parent}` : undefined}
+    className={`flex min-w-0 flex-col gap-2 pt-2 ${inset} ${parent ? 'motion-screen' : ''}`}>
+    {entries.map(entry => <div key={entry.id} className="min-w-0">
+      <CommentRow entry={entry} thread={thread} listing={parent} />
+      {thread.editor?.parent?.id === entry.id ? thread.form : null}
+      {entry.replies > 0 && thread.open.has(entry.id) ? <Branch thread={thread} parent={entry.id} depth={depth + 1} /> : null}
+    </div>)}
+    {page.hasNextPage ? <SecondaryButton onClick={() => void page.fetchNextPage()} disabled={page.isFetching}>
+      {t(page.isFetchNextPageError ? 'retry' : 'loadMore')}
+    </SecondaryButton> : null}
+  </div>;
+}
+
+function FeedAuthor({ author }: { author: Author }) {
+  const photo = useAvatar(author.id);
+  return <Link to={`/people/${author.id}`} className="flex min-h-11 min-w-0 items-center gap-2 text-body-secondary-strong text-ink">
+    <Avatar photoUrl={photo} name={author.name} size={28} />
+    <span className="break-words [overflow-wrap:anywhere]">{author.name}</span>
+  </Link>;
+}
+
+function CommentRow({ entry, thread, listing }: { entry: Entry; thread: Thread; listing: string }) {
+  const t = useT();
+  const { lang } = useI18n();
+  const expanded = thread.open.has(entry.id);
+  return <article className="min-w-0 rounded-xl bg-neutral-soft/40 px-3 pb-1">
+    <div className="flex min-w-0 items-center justify-between gap-2">
+      {thread.renderAuthor?.(entry.author) ?? <FeedAuthor author={entry.author} />}
+      <time dateTime={entry.created} className="shrink-0 text-caption text-ink-2">{formatDateTime(entry.created, lang)}</time>
+    </div>
+    {entry.quote ? <blockquote className="rounded-lg border-s-2 border-accent bg-accent-soft px-3 py-1.5 text-caption">
+      <p className="truncate font-semibold text-accent">{entry.quote.name}</p>
+      <p className="line-clamp-2 text-ink-2 [overflow-wrap:anywhere]">{entry.quote.body || t('postPhoto')}</p>
+    </blockquote> : null}
+    {entry.body ? <p className="whitespace-pre-wrap py-1 text-body-lg [overflow-wrap:anywhere]">{entry.body}</p> : null}
+    {entry.attachment ? <PostAttachment attachment={entry.attachment} alt={t('postPhoto')}
+      mediaPath={thread.source === 'art' ? `/art/comments/${entry.id}/image` : undefined} /> : null}
+    <div className="flex flex-wrap items-center gap-x-3 text-body-secondary-strong">
+      <button type="button" disabled={thread.sending} className="min-h-11 text-accent" onClick={event => thread.select(entry, listing, event.currentTarget)}>
+        {t('commentReply')}
+      </button>
+      {entry.replies > 0 ? <button type="button" disabled={thread.sending} className="flex min-h-11 items-center gap-1 text-accent"
+        aria-expanded={expanded} aria-controls={expanded ? `replies-${entry.id}` : undefined} onClick={() => thread.toggle(entry.id)}>
+        <Icon name={expanded ? 'expand_less' : 'expand_more'} size={17} />{t('commentReplies')} · {entry.replies}
+      </button> : null}
+      {thread.canDelete?.(entry.author.id) ? <button type="button" disabled={thread.removing || thread.sending} className="min-h-11 text-danger"
+        onClick={() => thread.remove(entry.id)}>{t('delete')}</button> : null}
+    </div>
+  </article>;
+}
+
+function Composer({ source, url, target, initial, onDraft, onBusy, onClose, onSaved }: {
+  source: Source; url: string; target: Editor; initial?: Draft;
+  onDraft: (draft: Draft) => void; onBusy: (busy: boolean) => void; onClose: () => void; onSaved: () => void;
+}) {
+  const t = useT();
+  const feedback = useFeedback();
+  const [draft, setDraft] = useState<Draft>(initial ?? { body: '', file: null });
+  const [preview, setPreview] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  useEffect(() => {
+    if (!draft.file) { setPreview(undefined); return; }
+    const url = URL.createObjectURL(draft.file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [draft.file]);
+
+  const update = (next: Draft) => { setDraft(next); onDraft(next); };
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current || (!draft.body.trim() && !draft.file)) return;
+    const key = draft.key ?? crypto.randomUUID();
+    const parent = target.parent?.id;
+    let body: unknown;
+    if (draft.file) {
+      const form = new FormData();
+      form.set('body', draft.body);
+      if (parent) form.set('reply_to_id', parent);
+      form.set('image', draft.file);
+      body = form;
+    } else {
+      body = source === 'art' ? { body: draft.body, reply_to: parent } : { body: draft.body, reply_to_id: parent };
+    }
+    submitting.current = true;
+    setBusy(true);
+    onBusy(true);
+    update({ ...draft, key });
+    try {
+      await api(url, { method: 'POST', body, clientId: key });
+      onSaved();
+      feedback(t('commentSent'));
+    } catch {
+      feedback(t('commentFailed'), 'error');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+      onBusy(false);
+    }
+  }
+  return <form className="motion-screen my-2 flex min-w-0 flex-col gap-2 rounded-xl border border-line p-2" onSubmit={submit}>
+    <BackButton onClick={() => { if (!submitting.current) onClose(); }} />
+    {target.parent ? <p className="truncate px-1 text-caption font-semibold text-accent">
+      {t('commentReplyingTo').replace('{name}', () => target.parent!.author.name)}
+    </p> : null}
+    <textarea rows={2} autoFocus disabled={busy} maxLength={source === 'art' ? 1000 : 2000}
+      aria-label={t('commentPlaceholder')} placeholder={t('commentPlaceholder')} value={draft.body}
+      className="w-full resize-y rounded-xl bg-neutral-soft/60 p-3 text-body-lg text-ink focus-visible:outline-2 focus-visible:outline-accent"
+      onChange={event => update({ body: event.target.value, file: draft.file })} />
+    {preview ? <div className="relative overflow-hidden rounded-xl">
+      <img src={preview} alt={t('postPhoto')} className="max-h-40 w-full object-contain" />
+      <button type="button" disabled={busy} aria-label={t('delete')} onClick={() => update({ body: draft.body, file: null })}
+        className="absolute end-0 top-0 grid size-11 place-items-center rounded-full bg-black/65 text-white"><Icon name="close" size={20} /></button>
+    </div> : null}
+    <div className="flex flex-wrap items-center justify-between gap-1">
+      <label className="flex min-h-11 cursor-pointer items-center gap-1 rounded-xl px-1 text-body-secondary text-accent focus-within:outline-2">
+        <Icon name="add_photo_alternate" size={20} />{t('commentAttach')}
+        <input type="file" className="sr-only" disabled={busy}
+          accept={source === 'art' ? 'image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,image/gif'}
+          onChange={event => {
+            const file = event.target.files?.[0];
+            if (file) update({ body: draft.body, file });
+            event.target.value = '';
+          }} />
+      </label>
+      <div className="ml-auto flex gap-1">
+        <SecondaryButton onClick={onClose} disabled={busy}>{t('cancel')}</SecondaryButton>
+        <PrimaryButton type="submit" disabled={busy || (!draft.body.trim() && !draft.file)} progress={busy}>{t('send')}</PrimaryButton>
+      </div>
+    </div>
+  </form>;
+}

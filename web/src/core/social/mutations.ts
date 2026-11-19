@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
-import { feedKeys, type Comment, type Post } from './api';
+import { feedKeys, type Post } from './api';
 
 export function useCreatePost() {
   const queryClient = useQueryClient();
@@ -28,19 +28,6 @@ export function useToggleReaction() {
       queryClient.invalidateQueries({ queryKey: feedKeys.post(postId) }),
       queryClient.invalidateQueries({ queryKey: feedKeys.authorPostsAll }),
     ]),
-  });
-}
-
-export function useCreateComment(postId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { body: string; reply_to_id?: string }) =>
-      api<Comment>(`/posts/${postId}/comments`, { method: 'POST', body: input }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: feedKeys.post(postId) });
-      void queryClient.invalidateQueries({ queryKey: feedKeys.all, refetchType: 'none' });
-      void queryClient.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' });
-    },
   });
 }
 

@@ -38,6 +38,8 @@ export interface Comment {
   body: string;
   created_at: string;
   reply_to?: Pick<Comment, 'id' | 'author' | 'body'> | null;
+  attachment?: Picture;
+  reply_count?: number;
 }
 export interface ContestFile { id: string; name: string; mime: string; size: number }
 export type EventKind = 'classic' | 'palette' | 'music' | 'dtiys';

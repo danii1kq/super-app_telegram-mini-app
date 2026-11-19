@@ -8,8 +8,15 @@ import { Skeleton } from '@/shared/ui';
  * jump when the bytes arrive. A GIF keeps its animation; a still image is a
  * plain img.
  */
-export function PostAttachment({ attachment, onOpen }: { attachment: AttachmentMeta; onOpen?: () => void }) {
-  const { url, holder } = useAttachment(attachment);
+export type DisplayAttachment = Pick<AttachmentMeta, 'id' | 'width' | 'height'> & Partial<Pick<AttachmentMeta, 'kind'>>;
+
+export function PostAttachment({ attachment, onOpen, mediaPath, alt = '' }: {
+  attachment: DisplayAttachment;
+  onOpen?: () => void;
+  mediaPath?: string;
+  alt?: string;
+}) {
+  const { url, holder } = useAttachment(attachment, mediaPath);
   // A phone-width card: the height follows the real aspect ratio.
   const ratio = attachment.height / Math.max(attachment.width, 1);
   const height = Math.min(Math.round(320 * ratio), 480);
@@ -19,7 +26,7 @@ export function PostAttachment({ attachment, onOpen }: { attachment: AttachmentM
       {url ? (
         <img
           src={url}
-          alt=""
+          alt={alt}
           width={attachment.width}
           height={attachment.height}
           className="size-full object-cover"

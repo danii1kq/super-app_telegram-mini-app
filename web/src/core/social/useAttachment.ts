@@ -17,14 +17,14 @@ export interface AttachmentMeta {
  * request when the card is close, and the object URL is released on unmount so a
  * long scroll does not hold every blob in memory.
  */
-export function useAttachment(attachment?: AttachmentMeta) {
-  const id = attachment?.id;
-  const [image, setImage] = useState<{ id: string; url: string }>();
+export function useAttachment(attachment?: Pick<AttachmentMeta, 'id'>, mediaPath?: string) {
+  const path = attachment ? mediaPath ?? `/attachments/${attachment.id}` : undefined;
+  const [image, setImage] = useState<{ path: string; url: string }>();
   const [visible, setVisible] = useState(false);
   const holder = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!id) return;
+    if (!path) return;
     const node = holder.current;
     if (!node) return;
     if (typeof IntersectionObserver === 'undefined') {
@@ -42,18 +42,18 @@ export function useAttachment(attachment?: AttachmentMeta) {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [id]);
+  }, [path]);
 
   useEffect(() => {
-    if (!id || !visible) return;
+    if (!path || !visible) return;
     const request = new AbortController();
     let objectURL: string | undefined;
 
-    apiBlob(`/attachments/${id}`, request.signal)
+    apiBlob(path, request.signal)
       .then((blob) => {
         if (request.signal.aborted) return;
         objectURL = URL.createObjectURL(blob);
-        setImage({ id, url: objectURL });
+        setImage({ path, url: objectURL });
       })
       .catch(() => {
         if (!request.signal.aborted) setImage(undefined);
@@ -63,7 +63,7 @@ export function useAttachment(attachment?: AttachmentMeta) {
       request.abort();
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
-  }, [id, visible]);
+  }, [path, visible]);
 
-  return { url: image?.id === id ? image?.url : undefined, holder };
+  return { url: image?.path === path ? image?.url : undefined, holder };
 }

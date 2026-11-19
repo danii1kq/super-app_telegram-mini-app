@@ -43,13 +43,14 @@ interface RequestOptions {
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  const form = options.body instanceof FormData ? options.body : undefined;
+  if (!form && options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.clientId) headers['Idempotency-Key'] = options.clientId;
 
   const response = await fetch(`/api/v1${path}`, {
     method: options.method ?? 'GET',
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     signal: options.signal,
   });
 

@@ -429,19 +429,21 @@ export function EmptyState({
 export function PrimaryButton({
   children,
   onClick,
+  type = 'button',
   full = false,
   disabled = false,
   progress = false,
 }: {
   children: ReactNode;
-  onClick: () => void;
+  onClick?: () => void;
+  type?: 'button' | 'submit';
   full?: boolean;
   disabled?: boolean;
   progress?: boolean;
 }) {
   return (
     <button
-      type="button"
+      type={type}
       onClick={onClick}
       disabled={disabled || progress}
       className={`motion-tap h-12 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-button text-btn-text shadow-[0_4px_12px_rgba(36,129,204,0.25)] disabled:opacity-50 ${full ? 'flex w-full' : 'inline-flex'}`}
