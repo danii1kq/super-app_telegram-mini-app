@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { useT } from '@/shared/i18n';
@@ -11,10 +11,14 @@ import { ShareButton } from './ShareButton';
 import { ArtworkViewer } from './ArtworkViewer';
 import { ReportButton } from '@/core/moderation/ReportButton';
 
-export function Artwork({ post, contest, ended = false, detailed = false, initialFrame = 0 }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean; initialFrame?: number }) {
+export function Artwork({ post, contest, ended = false, detailed = false, initialFrame = 0, discussion }: {
+  post: Post; contest?: string; ended?: boolean; detailed?: boolean; initialFrame?: number;
+  discussion?: { open: boolean; onClose: () => void };
+}) {
   const t = useT(); const { me } = useSession(); const action = useArtAction(); const track = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState(initialFrame); const [zoom, setZoom] = useState(false); const [manage, setManage] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [frameTones, setFrameTones] = useState<Record<string, string>>({});
   const concealed = post.nsfw && !revealed;
   const title = post.title || t('artUntitled');
   const path = `${artPath}/post/${post.id}`;
@@ -24,18 +28,21 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
     state: detailed ? { artDiscussionFromPost: true } : undefined,
   };
   const selectedPicture = post.pictures[frame];
+  const tone = detailed && !concealed && selectedPicture ? frameTones[selectedPicture.id] : undefined;
   useEffect(() => {
     if (track.current) track.current.scrollLeft = initialFrame * track.current.clientWidth;
   }, [initialFrame]);
   function show(index: number) { track.current?.scrollTo({ left: index * track.current.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
-  return <article className={`art-post ${detailed ? 'detailed' : ''}`} aria-label={title}>
+  return <article className={`art-post${detailed ? ' detailed' : ''}${tone ? ' art-post-toned' : ''}`} aria-label={title}
+    style={tone ? { '--artwork-tone': tone } as CSSProperties : undefined}>
     <div className="art-post-head"><ArtistLink person={post.author} />{post.author.id !== me?.id ? <><FollowButton person={post.author} />{detailed && <ReportButton kind="art_post" targetId={post.id} targetName={title} compact />}</> : <button type="button" className="art-icon" aria-label={t('artEdit')} onClick={() => setManage(true)}><Icon name="edit" /></button>}</div>
     <div className="art-viewer">
       <div className="art-frames" ref={track} onScroll={event => setFrame(Math.max(0, Math.min(post.pictures.length - 1, Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))))}>
         {post.pictures.map((picture, index) => {
           const className = `art-frame${concealed ? ' art-frame-spoiler' : ''}`;
           const image = <ArtImage id={picture.id} alt={index === 0 ? title : `${title} · ${t('artStage')} ${index}`}
-            spoiler={concealed ? detailed ? 'tap' : 'badge' : undefined} ambient={detailed} />;
+            spoiler={concealed ? detailed ? 'tap' : 'badge' : undefined} ambient={detailed}
+            onTone={detailed && !concealed ? next => setFrameTones(tones => tones[picture.id] === next ? tones : { ...tones, [picture.id]: next }) : undefined} />;
           const label = `${title}, ${index + 1}/${post.pictures.length}`;
           return detailed ? <button type="button" key={picture.id} className={className}
             aria-label={`${t(concealed ? 'artRevealSensitive' : 'artZoom')}: ${label}`}
@@ -81,6 +88,7 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
     </div>}
     {manage && <Manage post={post} close={() => setManage(false)} onSensitiveChange={() => { setRevealed(false); setZoom(false); }} />}
     {zoom && !concealed && selectedPicture && <ArtworkViewer key={selectedPicture.id} picture={selectedPicture} title={title} close={() => setZoom(false)} />}
+    {discussion && <ArtComments post={post} open={discussion.open} onClose={discussion.onClose} />}
   </article>;
 }
 
@@ -143,7 +151,6 @@ export function ArtPostPage() {
   }
   return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <>
     <div className="art-single-share"><ShareButton kind="post" id={data.data.id} /></div>
-    <Artwork key={data.data.id} post={data.data} detailed initialFrame={start} />
-    <ArtComments key={data.data.id} post={data.data} open={discussionOpen} onClose={closeDiscussion} />
+    <Artwork key={data.data.id} post={data.data} detailed initialFrame={start} discussion={{ open: discussionOpen, onClose: closeDiscussion }} />
   </>}</div>;
 }

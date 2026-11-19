@@ -130,6 +130,26 @@
 .art-single>.art-post{height:auto;min-height:0}
 .art-post.detailed .art-viewer{flex:none;height:clamp(180px,53dvh,560px)}
 .art-post.detailed .art-post-info{max-height:none;overflow:visible}
+.art-post-toned {
+  --app-accent: color-mix(in srgb, var(--app-ink) 66%, var(--artwork-tone));
+  --app-accent-soft: color-mix(in srgb, var(--app-surface) 74%, var(--artwork-tone));
+  --art-sheet-surface: color-mix(in srgb, var(--app-surface) 76%, var(--artwork-tone));
+  --art-sheet-header: color-mix(in srgb, var(--app-surface) 67%, var(--artwork-tone));
+  --art-sheet-input: color-mix(in srgb, var(--app-surface) 90%, var(--artwork-tone));
+  background-color: color-mix(in srgb, var(--app-surface) 86%, var(--artwork-tone));
+  transition: background-color 180ms ease;
+}
+.art-post-toned .art-dialog-sheet { background-color: var(--art-sheet-surface); }
+.art-post-toned .art-dialog-sheet .art-dialog-head { background-color: var(--art-sheet-header); }
+.art-post-toned .art-dialog-sheet .art-comment-input textarea { background-color: var(--art-sheet-input); }
+.art-post-toned .art-dialog-sheet .art-comment-input .art-button {
+  background-color: var(--app-accent);
+  color: var(--app-surface);
+}
+.art-post-toned .art-dialog-sheet :is(.art-comment-quote, .art-comment-reply-target, .art-comment[data-highlighted='true']) {
+  background-color: var(--art-sheet-header);
+}
+.art-post-toned .art-dialog-sheet .art-comment-reply-target .art-comment-quote { background-color: transparent; }
 .art-image-ambient {
   isolation: isolate;
   padding: 10px 12px;

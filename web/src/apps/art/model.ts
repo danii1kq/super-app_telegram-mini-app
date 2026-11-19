@@ -52,6 +52,38 @@ export function updateReaction(items: Post[], changed: Post, savedOnly = false):
 export const artPath = '/apps/art';
 export const splitTags = (text: string) => [...new Set(text.split(/[\s,#]+/u).map(tag => tag.toLowerCase()).filter(Boolean))];
 export const completeTag = (text: string, tag: string) => text.replace(/[^,\s]*$/u, `#${tag} `);
+
+export function artworkTone(pixels: Uint8ClampedArray): string | undefined {
+  const hues = Array.from({ length: 12 }, () => ({ weight: 0, red: 0, green: 0, blue: 0 }));
+
+  for (let index = 0; index + 3 < pixels.length; index += 4) {
+    const red = pixels[index]!;
+    const green = pixels[index + 1]!;
+    const blue = pixels[index + 2]!;
+    const alpha = pixels[index + 3]!;
+    const max = Math.max(red, green, blue);
+    const chroma = max - Math.min(red, green, blue);
+    if (!alpha || chroma < 12) continue;
+
+    let hue: number;
+    if (max === red) hue = (green - blue) / chroma;
+    else if (max === green) hue = 2 + (blue - red) / chroma;
+    else hue = 4 + (red - green) / chroma;
+    const bucketIndex = Math.round(hue * hues.length / 6);
+    const bucket = hues[(bucketIndex + hues.length) % hues.length]!;
+    const weight = alpha * chroma;
+    bucket.weight += weight;
+    bucket.red += red * weight;
+    bucket.green += green * weight;
+    bucket.blue += blue * weight;
+  }
+
+  const dominant = hues.reduce((best, bucket) => bucket.weight > best.weight ? bucket : best);
+  if (!dominant.weight) return undefined;
+  const channels = [dominant.red, dominant.green, dominant.blue].map(value => Math.round(value / dominant.weight));
+  return `rgb(${channels.join(', ')})`;
+}
+
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
   return .2126 * channels[0]! + .7152 * channels[1]! + .0722 * channels[2]!;

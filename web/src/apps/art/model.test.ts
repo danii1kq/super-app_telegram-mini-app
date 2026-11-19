@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buttonText, completeTag, coverFirst, defaultTheme, editableSettings, moveItem, splitTags, updateReaction, type Picture, type Post, type Settings } from './model.ts';
+import { artworkTone, buttonText, completeTag, coverFirst, defaultTheme, editableSettings, moveItem, splitTags, updateReaction, type Picture, type Post, type Settings } from './model.ts';
+
+test('artwork tone keeps the dominant hue instead of averaging opposite colors', () => {
+  const pixels = Uint8ClampedArray.of(
+    32, 72, 232, 255,
+    32, 72, 232, 255,
+    232, 192, 32, 255,
+  );
+  assert.equal(artworkTone(pixels), 'rgb(32, 72, 232)');
+});
+
+test('transparent and monochrome pixels leave the artwork tone unset', () => {
+  const pixels = Uint8ClampedArray.of(238, 0, 160, 0, 32, 32, 32, 255, 220, 220, 220, 255);
+  assert.equal(artworkTone(pixels), undefined);
+  assert.equal(artworkTone(Uint8ClampedArray.of(...pixels, 85, 68, 149, 255)), 'rgb(85, 68, 149)');
+});
 
 test('tags are normalized and duplicates removed', () => {
   assert.deepEqual(splitTags('#Скетч, скетч #line_art'), ['скетч', 'line_art']);

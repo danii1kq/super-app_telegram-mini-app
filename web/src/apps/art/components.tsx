@@ -6,12 +6,13 @@ import { apiBlob, ApiError } from '@/shared/api/client';
 import { Icon } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useArtAction } from './api';
-import { artPath, type Person } from './model';
+import { artPath, artworkTone, type Person } from './model';
 import { BackButton } from '@/shared/telegram/hooks';
 
-export function ArtImage({ id, alt = '', className = '', source = 'media', spoiler, full = false, avatar = false, ambient = false }: {
+export function ArtImage({ id, alt = '', className = '', source = 'media', spoiler, full = false, avatar = false, ambient = false, onTone }: {
   id?: string; alt?: string; className?: string; source?: 'media' | 'contest-files';
   spoiler?: 'tap' | 'badge'; full?: boolean; avatar?: boolean; ambient?: boolean;
+  onTone?: (tone: string) => void;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
@@ -27,13 +28,15 @@ export function ArtImage({ id, alt = '', className = '', source = 'media', spoil
   const size = avatar ? 'avatar' : 'preview';
   const path = `/art/${source}/${id}${thumbnail ? `?size=${size}` : ''}`;
   return <span ref={ref} className={`art-image ${className}${spoiler ? ' art-image-spoiler' : ambient ? ' art-image-ambient' : ''}`}>
-    {id && ((near || full) ? <ArtImageContent path={path} alt={spoiler ? '' : alt} thumbnail={thumbnail} full={full} ambient={ambient && !spoiler} />
+    {id && ((near || full) ? <ArtImageContent path={path} alt={spoiler ? '' : alt} thumbnail={thumbnail} full={full} ambient={ambient && !spoiler} onTone={onTone} />
       : <span className="art-image-loading" aria-label={t('artLoading')} />)}
     {spoiler && <span className="art-spoiler-label">NSFW{spoiler === 'tap' && <small>{t('artRevealSensitive')}</small>}</span>}
   </span>;
 }
 
-function ArtImageContent({ path, alt, thumbnail, full, ambient }: { path: string; alt: string; thumbnail: boolean; full: boolean; ambient: boolean }) {
+function ArtImageContent({ path, alt, thumbnail, full, ambient, onTone }: {
+  path: string; alt: string; thumbnail: boolean; full: boolean; ambient: boolean; onTone?: (tone: string) => void;
+}) {
   const t = useT();
   const { me } = useSession();
   const { data, isError, refetch } = useQuery({
@@ -60,10 +63,28 @@ function ArtImageContent({ path, alt, thumbnail, full, ambient }: { path: string
     {full && <button type="button" className="art-button art-secondary" onClick={() => void refetch()}>{t('artRetry')}</button>}
   </>;
   return image && image.blob === data ? <>
-    {ambient && <img src={image.url} className="art-image-glow" alt="" aria-hidden="true" decoding="async" draggable={false} />}
+    {ambient && <img src={image.url} className="art-image-glow" alt="" aria-hidden="true" decoding="async" draggable={false}
+      onLoad={onTone ? event => {
+        const tone = sampleArtworkTone(event.currentTarget);
+        if (tone) onTone(tone);
+      } : undefined} />}
     <img src={image.url} alt={alt} decoding="async" draggable={false} />
   </>
     : <span className="art-image-loading" aria-label={t('artLoading')} />;
+}
+
+function sampleArtworkTone(image: HTMLImageElement): string | undefined {
+  const canvas = document.createElement('canvas');
+  const size = 24;
+  canvas.width = canvas.height = size;
+  try {
+    const context = canvas.getContext('2d');
+    if (!context) return undefined;
+    context.drawImage(image, 0, 0, size, size);
+    return artworkTone(context.getImageData(0, 0, size, size).data);
+  } catch {
+    return undefined;
+  }
 }
 export function SensitiveToggle({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
   const t = useT();
