@@ -11,11 +11,12 @@ import { BackButton } from '@/shared/telegram/hooks';
  * between photos. The image is fetched through the same attachment hook as the
  * card, so the viewer never asks the server for bytes the feed already holds.
  */
-export function PhotoViewer({ photos, index, onClose }: {
-  photos: AttachmentMeta[];
-  index: number;
+type ViewerProps = {
   onClose: () => void;
-}) {
+} & ({ photos: AttachmentMeta[]; index: number; src?: never; label?: never } |
+     { src: string; label: string; photos?: never; index?: never });
+
+export function PhotoViewer({ photos = [], index = 0, src, label, onClose }: ViewerProps) {
   const t = useT();
   const [current, setCurrent] = useState(index);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,6 +31,7 @@ export function PhotoViewer({ photos, index, onClose }: {
   }, []);
 
   useEffect(() => {
+    if (!dialog.current) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'ArrowRight') setCurrent((value) => Math.min(value + 1, photos.length - 1));
       if (event.key === 'ArrowLeft') setCurrent((value) => Math.max(value - 1, 0));
@@ -44,14 +46,14 @@ export function PhotoViewer({ photos, index, onClose }: {
     };
   }, [photos.length]);
 
-  if (!photo) return null;
+  if (!photo && !src) return null;
 
   return (
     <dialog
       ref={dialog}
       data-no-pull-refresh
       aria-modal="true"
-      aria-label={t('postPhoto')}
+      aria-label={label ?? t('postPhoto')}
       className="fixed inset-0 m-0 size-full max-h-none max-w-none flex-col border-0 bg-black/95 p-0 open:flex"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={onClose}
@@ -63,7 +65,7 @@ export function PhotoViewer({ photos, index, onClose }: {
         const from = start.current;
         const touch = event.changedTouches[0];
         start.current = undefined;
-        if (!from || !touch) return;
+        if (!from || !touch || photos.length <= 1) return;
         const dx = touch.clientX - from.x;
         const dy = touch.clientY - from.y;
         if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
@@ -82,7 +84,8 @@ export function PhotoViewer({ photos, index, onClose }: {
         <span className="size-11" />
       </div>
       <div className="motion-dialog-content flex min-h-0 flex-1 items-center justify-center p-2">
-        <ViewerImage photo={photo} />
+        {src ? <img src={src} alt={label} className="max-h-full max-w-full object-contain" decoding="async" />
+          : photo ? <ViewerImage photo={photo} /> : null}
       </div>
       {photos.length > 1 ? (
         <div className="flex items-center justify-center gap-2 pb-[calc(var(--safe-bottom)+0.5rem)]">

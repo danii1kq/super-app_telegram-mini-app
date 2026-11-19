@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuthorPosts, useUserProfile, type Post } from '@/core/social/api';
 import { useRelation, type RelationState } from '@/core/social/friends';
 import { useAvatar } from '@/core/social/useAvatar';
 import { useAttachment } from '@/core/social/useAttachment';
+import { PhotoViewer } from '@/core/social/PhotoViewer';
 
 import { useCancelFriendRequest, useRemoveFriend, useRequestFriend, useRespondFriendRequest } from '@/core/social/friendsMutations';
 import { useSession } from '@/app/session';
@@ -38,6 +40,7 @@ export function UserProfilePage() {
   const removeFriend = useRemoveFriend(id);
   const person = profile.data;
   const avatar = useAvatar(id, status === 'ready');
+  const [avatarViewer, setAvatarViewer] = useState<string>();
   const friendship = relation.data?.state ?? 'none';
   const friendBusy = requestFriend.isPending || cancelRequest.isPending || respondRequest.isPending || removeFriend.isPending;
   const friendFailed = () => feedback(t('saveFailed'), 'error');
@@ -52,7 +55,11 @@ export function UserProfilePage() {
       {person && !profile.isError && status === 'ready' ? <>
         <Card className="gap-3 p-4">
           <div className="flex items-start gap-3">
-            <Avatar photoUrl={avatar} name={person.public_name} size={72} />
+            {avatar ? <button type="button" aria-label={`${t('postPhoto')}: ${person.public_name}`}
+              className="motion-tap shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+              onClick={() => setAvatarViewer(person.id)}>
+              <Avatar key={avatar} photoUrl={avatar} name={person.public_name} size={72} />
+            </button> : <Avatar name={person.public_name} size={72} />}
             <div className="min-w-0 flex-1 pt-0.5">
               <h2 className="break-words text-headline-md text-ink [overflow-wrap:anywhere]">{person.public_name}</h2>
               {person.username ? <p className="text-caption text-accent [overflow-wrap:anywhere]">@{person.username}</p> : null}
@@ -88,6 +95,8 @@ export function UserProfilePage() {
             onRemove={() => removeFriend.mutate(undefined, { onError: friendFailed })}
           />
         </Card>
+        {avatar && avatarViewer === person.id ? <PhotoViewer src={avatar}
+          label={`${t('postPhoto')}: ${person.public_name}`} onClose={() => setAvatarViewer(undefined)} /> : null}
 
         {posts.isLoading ? (
           <div className="grid grid-cols-3 gap-1">
