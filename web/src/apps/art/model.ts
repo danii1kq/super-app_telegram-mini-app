@@ -32,7 +32,13 @@ export interface Settings {
   tagline: string; links: ProfileLink[]; hidden_blocks: string[];
 }
 export interface Profile { id: string; username: string; settings: Settings; followers: number; following: number; posts: number; followed: boolean }
-export interface Comment { id: string; author: Person; body: string; created_at: string }
+export interface Comment {
+  id: string;
+  author: Person;
+  body: string;
+  created_at: string;
+  reply_to?: Pick<Comment, 'id' | 'author' | 'body'> | null;
+}
 export interface ContestFile { id: string; name: string; mime: string; size: number }
 export type EventKind = 'classic' | 'palette' | 'music' | 'dtiys';
 export interface Contest { id: string; author: Person; title: string; task: string; ends_at: string; entries: number; ended: boolean; winner: string; files: ContestFile[]; kind: EventKind; palette: string[]; track_url: string }

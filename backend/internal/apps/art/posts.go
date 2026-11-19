@@ -290,18 +290,32 @@ func (s *Service) UpdatePost(ctx context.Context, owner, n int64, section *strin
 }
 
 type Comment struct {
-	ID        int64     `json:"id,string"`
-	Author    Person    `json:"author"`
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        int64         `json:"id,string"`
+	Author    Person        `json:"author"`
+	Body      string        `json:"body"`
+	CreatedAt time.Time     `json:"created_at"`
+	ReplyTo   *CommentQuote `json:"reply_to"`
+}
+
+type CommentQuote struct {
+	ID     int64  `json:"id,string"`
+	Author Person `json:"author"`
+	Body   string `json:"body"`
 }
 
 func (s *Service) Comments(ctx context.Context, viewer, n, before int64) ([]Comment, error) {
 	if err := s.visiblePost(ctx, viewer, n); err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT c.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),c.body,c.created_at
+	rows, err := s.pool.Query(ctx, `SELECT c.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),c.body,c.created_at,
+ coalesce(q.id,0),coalesce(q.author_id,0),coalesce(q.name,''),coalesce(q.avatar,''),coalesce(q.body,'')
  FROM art_comments c JOIN users u ON u.id=c.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
+ LEFT JOIN LATERAL (
+   SELECT parent.id,parent.author_id,coalesce(nullif(a.settings->>'name',''),u.public_name) AS name,
+     coalesce(a.settings->>'avatar','') AS avatar,parent.body
+   FROM art_comments parent JOIN users u ON u.id=parent.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
+   WHERE parent.id=c.reply_to AND parent.post_id=c.post_id AND `+visibleUser+`
+ ) q ON true
  WHERE c.post_id=$2 AND ($3::bigint=0 OR c.id<$3) AND `+visibleUser+` ORDER BY c.id DESC LIMIT 31`, viewer, n, before)
 	if err != nil {
 		return nil, err
@@ -310,26 +324,40 @@ func (s *Service) Comments(ctx context.Context, viewer, n, before int64) ([]Comm
 	items := []Comment{}
 	for rows.Next() {
 		var c Comment
-		if err = rows.Scan(&c.ID, &c.Author.ID, &c.Author.Name, &c.Author.Avatar, &c.Body, &c.CreatedAt); err != nil {
+		var quote CommentQuote
+		if err = rows.Scan(&c.ID, &c.Author.ID, &c.Author.Name, &c.Author.Avatar, &c.Body, &c.CreatedAt,
+			&quote.ID, &quote.Author.ID, &quote.Author.Name, &quote.Author.Avatar, &quote.Body); err != nil {
 			return nil, err
+		}
+		if quote.ID != 0 {
+			c.ReplyTo = &quote
 		}
 		items = append(items, c)
 	}
 	return items, rows.Err()
 }
-func (s *Service) Comment(ctx context.Context, viewer, n int64, body string) error {
+func (s *Service) Comment(ctx context.Context, viewer, n int64, body string, replyTo int64) error {
 	body = strings.TrimSpace(body)
 	if body == "" || !textOK(body, 1000) {
 		return httpapi.BadRequest("invalid_comment", "Комментарий от 1 до 1000 символов")
-	}
-	if err := s.visiblePost(ctx, viewer, n); err != nil {
-		return err
 	}
 	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
 		if err := writable(ctx, tx, viewer); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO art_comments(post_id,author_id,body)VALUES($1,$2,$3)`, n, viewer, body)
+		var target int64
+		// Lock the post before its comments, matching the cascade on deletion.
+		if err := tx.QueryRow(ctx, `SELECT p.id FROM art_posts p JOIN users u ON u.id=p.author_id
+ WHERE p.id=$2 AND `+VisiblePostSQL+` FOR SHARE OF p`, viewer, n).Scan(&target); err != nil {
+			return notFound(err, "Работа не найдена")
+		}
+		if replyTo != 0 {
+			if err := tx.QueryRow(ctx, `SELECT c.id FROM art_comments c JOIN users u ON u.id=c.author_id
+ WHERE c.id=$2 AND c.post_id=$3 AND `+visibleUser+` FOR KEY SHARE OF c`, viewer, replyTo, n).Scan(&target); err != nil {
+				return notFound(err, "Комментарий не найден")
+			}
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO art_comments(post_id,author_id,body,reply_to)VALUES($1,$2,$3,nullif($4::bigint,0))`, n, viewer, body, replyTo)
 		return err
 	})
 }

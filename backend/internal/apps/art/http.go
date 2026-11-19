@@ -206,12 +206,17 @@ func (h *Handler) comment(w http.ResponseWriter, r *http.Request, v int64) (any,
 		return nil, err
 	}
 	var p struct {
-		Body string `json:"body"`
+		Body    string `json:"body"`
+		ReplyTo string `json:"reply_to"`
 	}
 	if err = body(w, r, &p); err != nil {
 		return nil, err
 	}
-	return map[string]bool{"ok": true}, h.service.Comment(r.Context(), v, n, p.Body)
+	replyTo, err := optionalID(p.ReplyTo)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]bool{"ok": true}, h.service.Comment(r.Context(), v, n, p.Body, replyTo)
 }
 func (h *Handler) deleteComment(w http.ResponseWriter, r *http.Request, v int64) (any, error) {
 	n, err := pathID(r)

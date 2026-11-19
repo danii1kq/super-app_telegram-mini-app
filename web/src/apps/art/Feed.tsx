@@ -5,7 +5,8 @@ import { useT } from '@/shared/i18n';
 import { Icon } from '@/shared/ui';
 import { useArtAction, useArtPages, useArtQuery } from './api';
 import { ArtImage, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More, SensitiveToggle } from './components';
-import { artPath, type Comment, type Page, type Person, type Post, type Profile } from './model';
+import { artPath, type Page, type Person, type Post, type Profile } from './model';
+import { ArtComments } from './ArtComments';
 import { ShareButton } from './ShareButton';
 import { ArtworkViewer } from './ArtworkViewer';
 import { ReportButton } from '@/core/moderation/ReportButton';
@@ -65,25 +66,6 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
   </article>;
 }
 
-function Comments({ post }: { post: Post }) {
-  const t = useT(); const { me } = useSession(); const [body, setBody] = useState(''); const data = useArtPages<Comment>(`/posts/${post.id}/comments`); const action = useArtAction();
-  const items = data.data?.pages.flatMap(page => page.items) ?? [];
-  return <section id="art-comments" className="art-comments-panel" aria-labelledby="art-comments-title">
-    <h2 id="art-comments-title">{t('artComments')}</h2>
-    {post.feedback_question && <section className="art-feedback-question">
-      <h3>{t('artWantsFeedback')}</h3>
-      <p>{post.feedback_question}</p>
-    </section>}
-    <ErrorMessage error={data.error || action.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}
-    {!data.isPending && !data.error && items.length === 0 && <p className="art-hint">{t('artEmptyComments')}</p>}
-    {items.map(comment => <div className="art-comment" key={comment.id}><ArtistLink person={comment.author} /><p>{comment.body}</p>{(comment.author.id === me?.id || post.author.id === me?.id) && <button type="button" className="art-link" disabled={action.isPending} onClick={() => action.mutate({ path: `/comments/${comment.id}`, method: 'DELETE' })}>{t('artDelete')}</button>}</div>)}
-    <More hasMore={data.hasNextPage} busy={data.isFetchingNextPage} load={() => void data.fetchNextPage()} />
-    <form className="art-comment-form" onSubmit={event => { event.preventDefault(); action.mutate({ path: `/posts/${post.id}/comments`, method: 'POST', body: { body } }, { onSuccess: () => setBody('') }); }}>
-      <label className="sr-only" htmlFor="art-comment">{t('artCommentHint')}</label><textarea id="art-comment" value={body} onChange={e => setBody(e.target.value)} maxLength={1000} required placeholder={t('artCommentHint')} />
-      <button type="submit" className="art-button" disabled={action.isPending || !body.trim()}>{t('artSend')}</button>
-    </form>
-  </section>;
-}
 function Manage({ post, close, onSensitiveChange }: { post: Post; close: () => void; onSensitiveChange: () => void }) {
   const t = useT(); const navigate = useNavigate(); const { me } = useSession(); const profile = useArtQuery<Profile>(`/profiles/${me!.id}`); const action = useArtAction();
   return <Dialog title={post.title || t('artUntitled')} onClose={close}><ErrorMessage error={action.error || profile.error} />
@@ -108,9 +90,15 @@ export function ArtFeed() {
   const kind = mode === 'following' ? 'Following' : mode === 'saved' ? 'Saved' : '';
   return <>
     <div className="art-feed-tools">
-      <div className="art-tabs" aria-label={t('artFeed')}>{(['all', 'following'] as const).map(value => <button type="button" key={value} aria-pressed={value === mode} className={value === mode ? 'active' : ''} onClick={() => setParams({ mode: value })}>{t(value === 'all' ? 'artAll' : 'artFollowing')}</button>)}<button type="button" className={mode === 'saved' ? 'active' : ''} aria-label={t('artSaved')} aria-pressed={mode === 'saved'} onClick={() => setParams({ mode: 'saved' })}><Icon name="bookmark" filled={mode === 'saved'} /></button></div>
+      <div className="art-tabs" role="group" aria-label={t('artFeed')}>
+        {([['all', 'artAll'], ['following', 'artFollowing'], ['saved', 'artSaved']] as const).map(([value, label]) => (
+          <button type="button" key={value} aria-pressed={value === mode} onClick={() => setParams({ mode: value })}>
+            {t(label)}
+          </button>
+        ))}
+      </div>
       <form className="art-search" onSubmit={event => { event.preventDefault(); const value = search.trim(); setParams(value.startsWith('#') ? { mode, tag: value.slice(1) } : { mode, q: value }); }}><Icon name="search" /><label className="sr-only" htmlFor="art-search">{t('artSearch')}</label><input id="art-search" type="search" placeholder={t('artSearch')} maxLength={80} value={search} onChange={e => setSearch(e.target.value)} /><button type="submit" className="art-icon" aria-label={t('artSearch')}><Icon name="arrow_forward" /></button></form>
-      {(tag || query || mode === 'saved') && <div className="art-filter"><span>{tag ? `#${tag}` : query || t('artSaved')}</span><button type="button" aria-label={t('artReset')} onClick={() => setParams({ mode: mode === 'saved' ? 'all' : mode })}><Icon name="close" size={18} /></button></div>}
+      {(tag || query) && <div className="art-filter"><span>{tag ? `#${tag}` : query}</span><button type="button" aria-label={t('artReset')} onClick={() => setParams({ mode })}><Icon name="close" size={18} /></button></div>}
       {!!people.data?.items.length && <div className="art-search-artists" aria-label={t('artArtists')}>{people.data.items.map(person => <ArtistLink key={person.id} person={person} />)}</div>}
     </div>
     <div className="art-feed-scroll" key={`${mode}:${tag}:${query}`} tabIndex={0} aria-label={t('artFeed')}>
@@ -136,6 +124,6 @@ export function ArtPostPage() {
   return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <>
     <div className="art-single-share"><ShareButton kind="post" id={data.data.id} /></div>
     <Artwork key={data.data.id} post={data.data} detailed initialFrame={start} />
-    <Comments key={data.data.id} post={data.data} />
+    <ArtComments key={data.data.id} post={data.data} />
   </>}</div>;
 }

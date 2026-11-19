@@ -268,6 +268,63 @@ func TestPublishNSFW(t *testing.T) {
 	}
 }
 
+func TestArtCommentReplies(t *testing.T) {
+	s, mux := fixture(t)
+	ctx := context.Background()
+	artwork := post(t, s, 1, picture(t, s, 1))
+	path := fmt.Sprintf("/posts/%d/comments", artwork)
+	create := func(viewer int, path string, fields map[string]string, want int) {
+		t.Helper()
+		if w := request(t, mux, viewer, "POST", path, fields); w.Code != want {
+			t.Fatalf("POST %s: %d, want %d: %s", path, w.Code, want, w.Body.String())
+		}
+	}
+	list := func(viewer int) []Comment {
+		t.Helper()
+		w := request(t, mux, viewer, "GET", path, nil)
+		if w.Code != http.StatusOK {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		var data struct{ Items []Comment }
+		if err := json.Unmarshal(w.Body.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		return data.Items
+	}
+	create(2, path, map[string]string{"body": "Nice colors"}, http.StatusOK)
+	comments := list(3)
+	if len(comments) != 1 || comments[0].ReplyTo != nil {
+		t.Fatal(comments)
+	}
+	parent := comments[0]
+	reply := map[string]string{"body": "Thank you", "reply_to": fmt.Sprint(parent.ID)}
+	create(3, path, reply, http.StatusOK)
+	comments = list(3)
+	if len(comments) != 2 || comments[0].ReplyTo == nil {
+		t.Fatal(comments)
+	}
+	quote := comments[0].ReplyTo
+	if quote.ID != parent.ID || quote.Author.ID != 2 || quote.Author.Name != "Artist 2" || quote.Body != parent.Body {
+		t.Fatal(quote)
+	}
+	other := post(t, s, 1, picture(t, s, 1))
+	create(3, fmt.Sprintf("/posts/%d/comments", other), reply, http.StatusNotFound)
+	if _, err := s.pool.Exec(ctx, `INSERT INTO social_blocks(blocker_id,blocked_id)VALUES(4,2)`); err != nil {
+		t.Fatal(err)
+	}
+	if comments := list(4); len(comments) != 1 || comments[0].ReplyTo != nil || comments[0].Body != "Thank you" {
+		t.Fatal("blocked quote exposed", comments)
+	}
+	create(4, path, reply, http.StatusNotFound)
+	if w := request(t, mux, 2, "DELETE", fmt.Sprintf("/comments/%d", parent.ID), nil); w.Code != http.StatusOK {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if comments := list(3); len(comments) != 1 || comments[0].ReplyTo != nil || comments[0].Body != "Thank you" {
+		t.Fatal("deleted quote still present or reply removed", comments)
+	}
+	create(3, path, reply, http.StatusNotFound)
+}
+
 func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	s, mux := fixture(t)
 	ctx := context.Background()
@@ -327,7 +384,7 @@ func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	if s.SaveProfile(ctx, 1, bad) == nil {
 		t.Fatal("published image reused as banner")
 	}
-	if err = s.Comment(ctx, 2, n, "Nice line work"); err != nil {
+	if err = s.Comment(ctx, 2, n, "Nice line work", 0); err != nil {
 		t.Fatal(err)
 	}
 	if w := request(t, mux, 2, "DELETE", fmt.Sprintf("/posts/%d", n), nil); w.Code != 404 {
