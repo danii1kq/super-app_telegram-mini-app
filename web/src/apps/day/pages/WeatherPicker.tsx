@@ -31,7 +31,7 @@ export function WeatherPicker({ city, onChange }: { city: WeatherCity | null; on
   return <Card className="gap-2 p-3">
     <div className="flex items-center gap-2">
       <Icon name="partly_cloudy_day" size={22} className="shrink-0 text-accent" />
-      <span className="min-w-0 flex-1 break-words text-body-strong text-ink">{city ? `${city.name}${city.country ? `, ${city.country}` : ''}` : t('dayWeatherChoose')}</span>
+      <span className="min-w-0 flex-1 break-words text-body-strong text-ink">{city ? `${city.name}${city.country ? `, ${city.country}` : ''}` : t('dayWeatherPick')}</span>
       {city ? <button type="button" onClick={() => setPicking(!picking)} aria-expanded={picking} className="min-h-11 px-2 text-body-secondary text-accent">{t('edit')}</button> : null}
     </div>
     {picking ? <>

@@ -21,7 +21,7 @@ export function FeedPage() {
   const feed = useFeed(ready);
 
   return (
-    <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
+    <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" root />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">

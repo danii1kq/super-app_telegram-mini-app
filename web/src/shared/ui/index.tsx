@@ -72,11 +72,18 @@ export function AppHeader({
   onBack,
   trailing,
   leadingIcon,
+  root = false,
 }: {
   title: ReactNode;
   onBack?: () => void;
   trailing?: ReactNode;
   leadingIcon?: string;
+  /**
+   * A tab root has nowhere to go back to. Its header keeps the title and the
+   * leading icon, and drops the back control instead of offering a button that
+   * lands the person on the screen they are already looking at.
+   */
+  root?: boolean;
 }) {
   const t = useT();
   const navigate = useNavigate();
@@ -86,12 +93,13 @@ export function AppHeader({
   });
   return (
     <header className="fixed inset-x-0 top-0 z-50 bg-surface/88 shadow-[0_1px_0_var(--app-line),0_6px_18px_#1725540d] backdrop-blur-xl">
-      <BackButton onClick={back} />
+      {root ? null : <BackButton onClick={back} />}
       <div
         className="mx-auto flex h-14 w-full max-w-[480px] items-center justify-between px-4 md:max-w-[900px] xl:max-w-[1100px]"
         style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
+          {root ? null : (
           <button
             type="button"
             aria-label={t('back')}
@@ -102,6 +110,7 @@ export function AppHeader({
               <Icon name="arrow_back_ios_new" size={17} />
             </span>
           </button>
+          )}
           {leadingIcon ? (
             <span className="flex size-8 shrink-0 items-center justify-center rounded-[11px] bg-accent-soft text-accent ring-1 ring-accent/10 ring-inset">
               <Icon name={leadingIcon} size={19} />

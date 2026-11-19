@@ -169,6 +169,7 @@ export function DayHomePage() {
         <AppHeader
           title="SruDay"
           leadingIcon="calendar_month"
+          root
           trailing={
             <>
               {weatherCity ? <Link to="/calendar/weather" aria-label={t('dayWeatherDetails')}><DayWeather date={selected} days={weather.data} loading={weather.isLoading} /></Link> : null}
