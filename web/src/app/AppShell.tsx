@@ -84,12 +84,14 @@ export function AppShell() {
                 key={tab.to}
                 to={tab.to}
                 className={({ isActive }) =>
-                  `flex flex-1 flex-col items-center gap-0.5 py-2 ${
+                  `group flex min-w-0 flex-1 flex-col items-center gap-0.5 py-1.5 transition-colors ${
                     isActive ? 'text-accent' : 'text-ink-2'
                   }`
                 }
               >
-                <Icon name={tab.icon} size={24} />
+                <span className="flex h-6 w-12 items-center justify-center rounded-full transition-colors group-aria-[current=page]:bg-accent-soft">
+                  <Icon name={tab.icon} size={22} />
+                </span>
                 <span className="text-[11px] font-medium">{t(tab.label)}</span>
               </NavLink>
             ))}

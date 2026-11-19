@@ -1,0 +1,117 @@
+.catalogue {
+  padding-block: clamp(18px, 4vw, 36px) 8px;
+}
+
+.catalogue h2 {
+  margin: 0 0 16px;
+  color: var(--app-ink);
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.1;
+}
+
+.catalogue-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.catalogue-tile {
+  --tile-accent: #4845a4;
+  display: flex;
+  position: relative;
+  min-height: 128px;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--app-line) 65%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--app-surface) 96%, var(--tile-accent));
+  color: var(--app-ink);
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.catalogue-tile:is([data-app='tinder'], [data-app='art']) { --tile-accent: #953d72; }
+.catalogue-tile:is([data-app='skid'], [data-app='split'], [data-app='pulse']) { --tile-accent: #216b63; }
+.catalogue-support { --tile-accent: #835219; }
+
+.catalogue-tile-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tile-accent) 12%, var(--app-surface));
+  color: var(--tile-accent);
+}
+
+.catalogue-tile-arrow {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  color: var(--tile-accent);
+}
+
+.catalogue-tile-copy { display: grid; gap: 4px; min-width: 0; }
+.catalogue-tile-copy strong { font-size: 16px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.catalogue-tile-copy small { color: color-mix(in srgb, var(--app-ink) 68%, var(--app-surface)); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+
+.catalogue-tile:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+@media (hover: hover) { .catalogue-tile:hover { border-color: var(--tile-accent); } }
+.catalogue-tile:active { transform: scale(.985); }
+
+.catalogue-tile[data-app='game'] {
+  --tile-accent: #d2c6ff;
+  grid-column: 1 / -1;
+  min-height: clamp(190px, 28vw, 246px);
+  justify-content: space-between;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(18px, 3vw, 30px);
+  border-color: #514673;
+  border-radius: 24px;
+  background: #1d1937;
+  color: #fff;
+}
+
+.catalogue-game-art {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 auto;
+  width: 73%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right 30%;
+}
+
+.catalogue-tile[data-app='game']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #1d1937 16%, #1d1937ee 32%, #1d193762 62%, transparent 100%),
+    linear-gradient(0deg, #17132ca8, transparent 55%);
+}
+
+.catalogue-tile[data-app='game'] .catalogue-tile-icon { background: #dccfff22; color: #eee6ff; }
+.catalogue-tile[data-app='game'] .catalogue-tile-copy { gap: 6px; }
+.catalogue-tile[data-app='game'] strong { font-size: clamp(34px, 6vw, 58px); letter-spacing: -.055em; line-height: 1; }
+.catalogue-tile[data-app='game'] small { color: #f1ebff; font-size: 14px; }
+.catalogue-tile[data-app='game'] .catalogue-tile-arrow { padding: 7px; border-radius: 50%; background: #1d1937b8; color: #fff; }
+
+[data-scheme='dark'] .catalogue-tile:not([data-app='game']) :is(.catalogue-tile-icon, .catalogue-tile-arrow) {
+  color: color-mix(in srgb, var(--tile-accent) 58%, #fff);
+}
+
+@media (min-width: 768px) {
+  .catalogue-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalogue-tile { transition: none; }
+  .catalogue-tile:active { transform: none; }
+}
