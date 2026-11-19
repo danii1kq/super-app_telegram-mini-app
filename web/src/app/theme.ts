@@ -39,11 +39,11 @@ const TG_DARK = {
   surface: '#17212b',
   surface2: '#17212b',
   ink: '#ffffff',
-  ink2: '#8a9bb0',
-  hint: '#8a9bb0',
-  link: '#6ab3f3',
+  ink2: '#9db0c6',
+  hint: '#93a6bb',
+  link: '#7cc0f8',
   button: '#5288c1',
-  line: '#2a3743',
+  line: '#33414f',
 };
 
 const TG_LIGHT = {
@@ -51,11 +51,11 @@ const TG_LIGHT = {
   surface: '#ffffff',
   surface2: '#ffffff',
   ink: '#000000',
-  ink2: '#8e8e93',
-  hint: '#8e8e93',
-  link: '#2481cc',
-  button: '#2481cc',
-  line: 'rgba(60, 60, 67, 0.2)',
+  ink2: '#5f5f66',
+  hint: '#6b6b73',
+  link: '#1c6fb5',
+  button: '#1c6fb5',
+  line: 'rgba(60, 60, 67, 0.28)',
 };
 
 /**

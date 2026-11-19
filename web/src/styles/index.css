@@ -15,19 +15,19 @@
   --app-surface: var(--tg-theme-section-bg-color, #ffffff);
   --app-surface-2: var(--tg-theme-bg-color, #ffffff);
   --app-ink: var(--tg-theme-text-color, #000000);
-  --app-ink-2: var(--tg-theme-subtitle-text-color, #8e8e93);
-  --app-hint: var(--tg-theme-hint-color, #8e8e93);
-  --app-link: var(--tg-theme-link-color, #2481cc);
-  --app-btn: var(--tg-theme-button-color, #2481cc);
+  --app-ink-2: var(--tg-theme-subtitle-text-color, #5f5f66);
+  --app-hint: var(--tg-theme-hint-color, #6b6b73);
+  --app-link: var(--tg-theme-link-color, #1c6fb5);
+  --app-btn: var(--tg-theme-button-color, #1c6fb5);
   --app-btn-text: var(--tg-theme-button-text-color, #ffffff);
-  --app-line: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.2));
+  --app-line: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.28));
 
-  --app-accent: #2481cc;
-  --app-accent-soft: #e8f1fb;
-  --app-outline: #707882;
-  --app-outline-variant: #c0c7d3;
-  --app-neutral: #6d6d72;
-  --app-neutral-soft: #ececef;
+  --app-accent: #1c6fb5;
+  --app-accent-soft: #e6f0fa;
+  --app-outline: #5c636d;
+  --app-outline-variant: #8b95a5;
+  --app-neutral: #5f5f66;
+  --app-neutral-soft: #e6e6ea;
   --app-success: #15803d;
   --app-success-soft: #e8f5ee;
   --app-warning: #b45309;
@@ -56,19 +56,19 @@
   --app-surface: var(--tg-theme-section-bg-color, #17212b);
   --app-surface-2: var(--tg-theme-bg-color, #17212b);
   --app-ink: var(--tg-theme-text-color, #ffffff);
-  --app-ink-2: var(--tg-theme-subtitle-text-color, #8a9bb0);
-  --app-hint: var(--tg-theme-hint-color, #8a9bb0);
-  --app-link: var(--tg-theme-link-color, #6ab3f3);
+  --app-ink-2: var(--tg-theme-subtitle-text-color, #9db0c6);
+  --app-hint: var(--tg-theme-hint-color, #93a6bb);
+  --app-link: var(--tg-theme-link-color, #7cc0f8);
   --app-btn: var(--tg-theme-button-color, #5288c1);
   --app-btn-text: var(--tg-theme-button-text-color, #ffffff);
-  --app-line: var(--tg-theme-section-separator-color, #2a3743);
+  --app-line: var(--tg-theme-section-separator-color, #33414f);
 
-  --app-accent: #6ab3f3;
+  --app-accent: #7cc0f8;
   --app-accent-soft: #1c2e40;
-  --app-outline: #8c939c;
-  --app-outline-variant: #3d4a57;
-  --app-neutral: #8c939c;
-  --app-neutral-soft: #232f3b;
+  --app-outline: #9aa3ad;
+  --app-outline-variant: #55677a;
+  --app-neutral: #9aa3ad;
+  --app-neutral-soft: #26333f;
   --app-success: #6ee7a0;
   --app-success-soft: #12291d;
   --app-warning: #d9a95c;
@@ -82,12 +82,12 @@
   --app-surface: #ffffff;
   --app-surface-2: #ffffff;
   --app-ink: #000000;
-  --app-ink-2: #8e8e93;
-  --app-hint: #8e8e93;
-  --app-link: #2481cc;
-  --app-btn: #2481cc;
+  --app-ink-2: #5f5f66;
+  --app-hint: #6b6b73;
+  --app-link: #1c6fb5;
+  --app-btn: #1c6fb5;
   --app-btn-text: #ffffff;
-  --app-line: rgba(60, 60, 67, 0.2);
+  --app-line: rgba(60, 60, 67, 0.28);
 }
 
 :root[data-theme-mode='dark'] {
@@ -95,12 +95,12 @@
   --app-surface: #17212b;
   --app-surface-2: #17212b;
   --app-ink: #ffffff;
-  --app-ink-2: #8a9bb0;
-  --app-hint: #8a9bb0;
-  --app-link: #6ab3f3;
+  --app-ink-2: #9db0c6;
+  --app-hint: #93a6bb;
+  --app-link: #7cc0f8;
   --app-btn: #5288c1;
   --app-btn-text: #ffffff;
-  --app-line: #2a3743;
+  --app-line: #33414f;
 }
 
 @theme inline {
@@ -326,6 +326,146 @@
     }
     to {
       opacity: 1;
+      transform: none;
+    }
+  }
+
+  /**
+   * Motion system.
+   *
+   * Three rules keep it from becoming decoration:
+   *   1. Movement is short. Nothing runs longer than 260 ms except the ambient
+   *      loops, so a screen still feels instant.
+   *   2. Movement explains a change. A card rises because it arrived, a row
+   *      slides because it opened, a press shrinks because the finger landed.
+   *   3. Movement is optional. Every rule here is switched off under
+   *      prefers-reduced-motion, and the layout stays identical without it.
+   *
+   * The easing curve overshoots slightly at the end: content settles instead of
+   * stopping dead, which is what makes a list feel physical rather than drawn.
+   */
+  :root {
+    --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.32, 0.5, 1);
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --dur-slow: 260ms;
+  }
+
+  /* A screen arrives once, when its route mounts. */
+  .screen-enter {
+    animation: screen-enter var(--dur-slow) var(--ease-out-soft) both;
+  }
+
+  @keyframes screen-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.995);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /**
+   * A list that fills in order.
+   *
+   * The delay comes from --stagger-index, set inline by the list. Capping it at
+   * eight keeps the last card from waiting half a second on a long feed.
+   */
+  .stagger-item {
+    animation: stagger-in var(--dur-base) var(--ease-out-soft) both;
+    animation-delay: calc(min(var(--stagger-index, 0), 8) * 28ms);
+  }
+
+  @keyframes stagger-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Press feedback: the surface gives under the finger and comes back. */
+  .press {
+    transition: transform var(--dur-fast) var(--ease-out-soft),
+                background-color var(--dur-fast) linear;
+  }
+
+  .press:active {
+    transform: scale(0.975);
+  }
+
+  /* A card that lifts toward the pointer, on devices that have one. */
+  .lift {
+    transition: transform var(--dur-base) var(--ease-out-soft),
+                box-shadow var(--dur-base) var(--ease-out-soft),
+                border-color var(--dur-base) linear;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .lift:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--app-ink) 55%, transparent);
+    }
+  }
+
+  .lift:active {
+    transform: translateY(0) scale(0.99);
+  }
+
+  /**
+   * The tab bar indicator.
+   *
+   * The active pill grows from the icon instead of switching on, so the eye
+   * follows one element between tabs rather than re-reading four.
+   */
+  .tab-pill {
+    transition: background-color var(--dur-base) var(--ease-out-soft),
+                color var(--dur-base) linear,
+                transform var(--dur-base) var(--ease-spring);
+  }
+
+  .tab-pill[data-active='true'] {
+    transform: scale(1.06);
+  }
+
+  /* A number that changed flashes its background once, then settles. */
+  .value-flash {
+    animation: value-flash 700ms var(--ease-out-soft);
+  }
+
+  @keyframes value-flash {
+    0% { background-color: var(--app-accent-soft); }
+    100% { background-color: transparent; }
+  }
+
+  /* The header hairline appears only once the page has scrolled under it. */
+  .header-scrolled {
+    box-shadow: 0 1px 0 var(--app-line), 0 6px 18px color-mix(in srgb, var(--app-ink) 8%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .screen-enter,
+    .stagger-item,
+    .value-flash {
+      animation: none;
+    }
+
+    .press,
+    .lift,
+    .tab-pill {
+      transition: none;
+    }
+
+    .press:active,
+    .lift:hover,
+    .lift:active,
+    .tab-pill[data-active='true'] {
       transform: none;
     }
   }

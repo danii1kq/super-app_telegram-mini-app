@@ -146,7 +146,7 @@ export function Screen({
         className="mx-auto flex w-full max-w-[480px] flex-1 flex-col bg-page px-4 md:max-w-[900px] xl:max-w-[1100px]"
         style={{ paddingTop: 'calc(3.5rem + var(--safe-top))' }}
       >
-        <div className="flex w-full flex-col" style={{ paddingBottom: bottom }}>{children}</div>
+        <div className="screen-enter flex w-full flex-col" style={{ paddingBottom: bottom }}>{children}</div>
       </main>
     </>
   );

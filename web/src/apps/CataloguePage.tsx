@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { APPS, type AppId } from '@/app/registry';
 import { SupportBlock } from './SupportBlock';
@@ -24,9 +25,9 @@ export function CataloguePage() {
       <section className="catalogue">
         <h2>{t('apps')}</h2>
         <ul className="catalogue-grid">
-          {APPS.map(app => (
-            <li key={app.id}>
-              <Link to={app.path} className="catalogue-card" data-app={app.id}>
+          {APPS.map((app, index) => (
+            <li key={app.id} className="stagger-item" style={{ '--stagger-index': index } as CSSProperties}>
+              <Link to={app.path} className="catalogue-card press" data-app={app.id}>
                 <span className="catalogue-card-art">
                   <Icon name={CARD_MOTIFS[app.id]} size={72} className="catalogue-card-motif" />
                   <span className="catalogue-card-icon"><Icon name={app.icon} size={24} filled /></span>

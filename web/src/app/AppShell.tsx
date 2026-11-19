@@ -92,7 +92,7 @@ export function AppShell() {
                   }`
                 }
               >
-                <span className="flex h-6 w-12 items-center justify-center rounded-full transition-colors group-aria-[current=page]:bg-accent group-aria-[current=page]:text-surface group-aria-[current=page]:shadow-[0_2px_8px_#17255426]">
+                <span className="tab-pill flex h-6 w-12 items-center justify-center rounded-full group-aria-[current=page]:bg-accent group-aria-[current=page]:text-surface group-aria-[current=page]:shadow-[0_2px_8px_#17255426]">
                   <Icon name={tab.icon} size={19} />
                 </span>
                 <span className="max-w-full truncate px-0.5 text-[11px] leading-4 font-medium group-aria-[current=page]:font-semibold">{t(tab.label)}</span>
