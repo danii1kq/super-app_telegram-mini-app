@@ -2,6 +2,7 @@ export interface Picture { id: string; width: number; height: number; position: 
 export interface Person { id: string; name: string; avatar: string; following: boolean }
 export interface Post {
   id: string; author: Person; title: string; caption: string; tags: string[]; section: string; created_at: string;
+  feedback_question: string;
   pictures: Picture[]; likes: number; comments: number; liked: boolean; saved: boolean; votes: number; voted: boolean;
 }
 export interface Section { id: string; name: string; cover: string; description: string }

@@ -13,32 +13,38 @@ import (
 )
 
 type Post struct {
-	ID        int64     `json:"id,string"`
-	Author    Person    `json:"author"`
-	Title     string    `json:"title"`
-	Caption   string    `json:"caption"`
-	Tags      []string  `json:"tags"`
-	Section   string    `json:"section"`
-	CreatedAt time.Time `json:"created_at"`
-	Pictures  []Picture `json:"pictures"`
-	Likes     int       `json:"likes"`
-	Comments  int       `json:"comments"`
-	Liked     bool      `json:"liked"`
-	Saved     bool      `json:"saved"`
-	Votes     int       `json:"votes"`
-	Voted     bool      `json:"voted"`
+	ID               int64     `json:"id,string"`
+	Author           Person    `json:"author"`
+	Title            string    `json:"title"`
+	Caption          string    `json:"caption"`
+	FeedbackQuestion string    `json:"feedback_question"`
+	Tags             []string  `json:"tags"`
+	Section          string    `json:"section"`
+	CreatedAt        time.Time `json:"created_at"`
+	Pictures         []Picture `json:"pictures"`
+	Likes            int       `json:"likes"`
+	Comments         int       `json:"comments"`
+	Liked            bool      `json:"liked"`
+	Saved            bool      `json:"saved"`
+	Votes            int       `json:"votes"`
+	Voted            bool      `json:"voted"`
 }
 type NewPost struct {
-	Title    string   `json:"title"`
-	Caption  string   `json:"caption"`
-	Tags     []string `json:"tags"`
-	Section  string   `json:"section"`
-	Pictures []string `json:"pictures"`
+	Title            string   `json:"title"`
+	Caption          string   `json:"caption"`
+	FeedbackQuestion string   `json:"feedback_question"`
+	Tags             []string `json:"tags"`
+	Section          string   `json:"section"`
+	Pictures         []string `json:"pictures"`
 }
 
 func validatePost(p *NewPost) error {
 	p.Title = strings.TrimSpace(p.Title)
 	p.Caption = strings.TrimSpace(p.Caption)
+	p.FeedbackQuestion = strings.TrimSpace(p.FeedbackQuestion)
+	if !textOK(p.FeedbackQuestion, 240) {
+		return httpapi.BadRequest("invalid_feedback_question", "Вопрос должен быть не длиннее 240 символов")
+	}
 	if p.Title == "" || !textOK(p.Title, 160) || !textOK(p.Caption, 2000) || len(p.Pictures) < 1 || len(p.Pictures) > 6 {
 		return httpapi.BadRequest("invalid_post", "Нужны название до 160 символов и от 1 до 6 изображений")
 	}
@@ -78,7 +84,7 @@ func (s *Service) Create(ctx context.Context, owner int64, p NewPost) (int64, er
 		if _, err := tx.Exec(ctx, `INSERT INTO art_profiles(user_id)VALUES($1)ON CONFLICT DO NOTHING`, owner); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `INSERT INTO art_posts(author_id,title,caption,tags,section)VALUES($1,$2,$3,$4,$5) RETURNING id`, owner, p.Title, p.Caption, p.Tags, p.Section).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO art_posts(author_id,title,caption,tags,section,feedback_question)VALUES($1,$2,$3,$4,$5,$6) RETURNING id`, owner, p.Title, p.Caption, p.Tags, p.Section, p.FeedbackQuestion).Scan(&n); err != nil {
 			return err
 		}
 		for position, v := range p.Pictures {
@@ -126,7 +132,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
 		}
 	}
 	rows, err := s.pool.Query(ctx, `SELECT p.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),
- EXISTS(SELECT 1 FROM art_follows WHERE follower_id=$1 AND author_id=u.id),p.title,p.caption,p.tags,p.section,p.created_at,
+ EXISTS(SELECT 1 FROM art_follows WHERE follower_id=$1 AND author_id=u.id),p.title,p.caption,p.tags,p.section,p.created_at,p.feedback_question,
  (SELECT count(*) FROM art_likes WHERE post_id=p.id), (SELECT count(*) FROM art_comments WHERE post_id=p.id),
  EXISTS(SELECT 1 FROM art_likes WHERE post_id=p.id AND user_id=$1),EXISTS(SELECT 1 FROM art_saves WHERE post_id=p.id AND user_id=$1),
  (SELECT count(*) FROM art_votes WHERE post_id=p.id AND contest_id=$9),EXISTS(SELECT 1 FROM art_votes WHERE post_id=p.id AND contest_id=$9 AND user_id=$1)
@@ -147,7 +153,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
 	for rows.Next() {
 		var p Post
 		p.Pictures = []Picture{}
-		if err = rows.Scan(&p.ID, &p.Author.ID, &p.Author.Name, &p.Author.Avatar, &p.Author.Following, &p.Title, &p.Caption, &p.Tags, &p.Section, &p.CreatedAt, &p.Likes, &p.Comments, &p.Liked, &p.Saved, &p.Votes, &p.Voted); err != nil {
+		if err = rows.Scan(&p.ID, &p.Author.ID, &p.Author.Name, &p.Author.Avatar, &p.Author.Following, &p.Title, &p.Caption, &p.Tags, &p.Section, &p.CreatedAt, &p.FeedbackQuestion, &p.Likes, &p.Comments, &p.Liked, &p.Saved, &p.Votes, &p.Voted); err != nil {
 			rows.Close()
 			return nil, err
 		}

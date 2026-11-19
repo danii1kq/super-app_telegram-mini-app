@@ -124,6 +124,25 @@ func post(t *testing.T, s *Service, owner int64, pictures ...Picture) int64 {
 	return n
 }
 
+func TestFeedbackQuestion(t *testing.T) {
+	s, mux := fixture(t)
+	draft := picture(t, s, 1)
+	input := NewPost{Title: "Study", Pictures: []string{strconv.FormatInt(draft.ID, 10)}, FeedbackQuestion: strings.Repeat("я", 241)}
+	if response := request(t, mux, 1, "POST", "/posts", input); response.Code != 400 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	input.FeedbackQuestion = "  Как читается силуэт?  "
+	created := request(t, mux, 1, "POST", "/posts", input)
+	var item Post
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &item) != nil || item.FeedbackQuestion != "Как читается силуэт?" {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	feed := request(t, mux, 2, "GET", "/feed", nil)
+	if feed.Code != 200 || !strings.Contains(feed.Body.String(), input.FeedbackQuestion[2:len(input.FeedbackQuestion)-2]) {
+		t.Fatal(feed.Code, feed.Body.String())
+	}
+}
+
 func TestSharePreview(t *testing.T) {
 	s, mux := fixture(t)
 	NewHandler(s, auth.NewService(s.pool, nil, s.content, time.Hour)).RegisterSharing(mux, "https://app.example", "https://t.me/test_bot/art")

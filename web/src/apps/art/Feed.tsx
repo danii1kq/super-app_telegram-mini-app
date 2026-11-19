@@ -18,8 +18,11 @@ export function Artwork({ post, contest, ended = false, detailed = false }: { po
       <div className="art-frames" ref={track} onScroll={event => setFrame(Math.max(0, Math.min(post.pictures.length - 1, Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))))}>
         {post.pictures.map((picture, index) => <button type="button" key={picture.id} className="art-frame" onClick={() => { setExpanded(false); setZoom(true); }} aria-label={`${t('artZoom')}: ${post.title}, ${index + 1}/${post.pictures.length}`}><ArtImage id={picture.id} alt={index === 0 ? post.title : `${post.title} · ${t('artProcess')} ${index}`} /></button>)}
       </div>
+      {(post.pictures.length > 1 || post.feedback_question) && <div className="art-viewer-badges">
+        {post.pictures.length > 1 && <button type="button" className="art-sketch" title={t('artHasSketch')} aria-label={t('artHasSketch')} onClick={() => show(frame === 0 ? 1 : 0)}>✏️</button>}
+        {post.feedback_question && <button type="button" className="art-sketch" title={t('artWantsFeedback')} aria-label={t('artWantsFeedback')} onClick={() => setComments(true)}>💬</button>}
+      </div>}
       {post.pictures.length > 1 && <>
-        <button type="button" className="art-sketch" title={t('artHasSketch')} aria-label={t('artHasSketch')} onClick={() => show(frame === 0 ? 1 : 0)}>✏️</button>
         <div className="art-dots">{post.pictures.map((p, index) => <button type="button" key={p.id} aria-label={`${index === 0 ? t('artFinished') : t('artProcess')} ${index + 1}`} aria-current={index === frame ? 'step' : undefined} onClick={() => show(index)}><span className={index === frame ? 'active' : ''} /></button>)}</div>
       </>}
     </div>
@@ -43,6 +46,10 @@ function Comments({ post, close }: { post: Post; close: () => void }) {
   const t = useT(); const { me } = useSession(); const [body, setBody] = useState(''); const data = useArtPages<Comment>(`/posts/${post.id}/comments`); const action = useArtAction();
   const items = data.data?.pages.flatMap(page => page.items) ?? [];
   return <Dialog title={t('artComments')} onClose={close}>
+    {post.feedback_question && <section className="art-feedback-question">
+      <h3>{t('artWantsFeedback')}</h3>
+      <p>{post.feedback_question}</p>
+    </section>}
     <ErrorMessage error={data.error || action.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}
     {!data.isPending && !data.error && items.length === 0 && <p className="art-hint">{t('artEmptyComments')}</p>}
     {items.map(comment => <div className="art-comment" key={comment.id}><ArtistLink person={comment.author} /><p>{comment.body}</p>{(comment.author.id === me?.id || post.author.id === me?.id) && <button type="button" className="art-link" disabled={action.isPending} onClick={() => action.mutate({ path: `/comments/${comment.id}`, method: 'DELETE' })}>{t('artDelete')}</button>}</div>)}
