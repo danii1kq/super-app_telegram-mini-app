@@ -123,6 +123,151 @@ func post(t *testing.T, s *Service, owner int64, pictures ...Picture) int64 {
 	}
 	return n
 }
+
+func TestPhotoOnlyAndEventFormats(t *testing.T) {
+	s, mux := fixture(t)
+	ctx := context.Background()
+	draft := picture(t, s, 1)
+	created := request(t, mux, 1, "POST", "/posts", NewPost{Pictures: []string{fmt.Sprint(draft.ID)}})
+	var artwork Post
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &artwork) != nil || artwork.Title != "" || len(artwork.Pictures) != 1 {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	input := NewContest{Title: "Color study", Task: "Draw", EndsAt: time.Now().Add(time.Hour), Kind: "palette", Palette: []string{"#123456", "#123456", "#abcdef", "#ddaa88", "#111111"}}
+	if request(t, mux, 1, "POST", "/contests", input).Code != 400 {
+		t.Fatal("duplicate palette allowed")
+	}
+	input.Palette[1] = "#222222"
+	created = request(t, mux, 1, "POST", "/contests", input)
+	var event Contest
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &event) != nil || event.Kind != "palette" || len(event.Palette) != 5 || event.Palette[2] != "#ABCDEF" {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	input.Kind, input.TrackURL = "music", "http://example.com/track"
+	if request(t, mux, 1, "POST", "/contests", input).Code != 400 {
+		t.Fatal("non-HTTPS track allowed")
+	}
+	input.TrackURL = "https://example.com/track"
+	created = request(t, mux, 1, "POST", "/contests", input)
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &event) != nil || event.TrackURL != input.TrackURL || len(event.Palette) != 0 {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	input.Kind = "dtiys"
+	if request(t, mux, 1, "POST", "/contests", input).Code != 400 {
+		t.Fatal("DTIYS without reference allowed")
+	}
+	var raw bytes.Buffer
+	if err := png.Encode(&raw, image.NewNRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := s.UploadContestFile(ctx, 1, 0, "reference.png", raw.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Files = []string{fmt.Sprint(ref.ID)}
+	created = request(t, mux, 1, "POST", "/contests", input)
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &event) != nil || event.Kind != "dtiys" || len(event.Files) != 1 || event.Files[0].ID != ref.ID {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	if err = s.DeleteContestFile(ctx, 1, ref.ID); err == nil {
+		t.Fatal("last reference deleted")
+	}
+}
+
+func TestFeedbackQuestion(t *testing.T) {
+	s, mux := fixture(t)
+	draft := picture(t, s, 1)
+	input := NewPost{Title: "Study", Pictures: []string{strconv.FormatInt(draft.ID, 10)}, FeedbackQuestion: strings.Repeat("я", 241)}
+	if response := request(t, mux, 1, "POST", "/posts", input); response.Code != 400 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	input.FeedbackQuestion = "  Как читается силуэт?  "
+	created := request(t, mux, 1, "POST", "/posts", input)
+	var item Post
+	if created.Code != 200 || json.Unmarshal(created.Body.Bytes(), &item) != nil || item.FeedbackQuestion != "Как читается силуэт?" {
+		t.Fatal(created.Code, created.Body.String())
+	}
+	feed := request(t, mux, 2, "GET", "/feed", nil)
+	if feed.Code != 200 || !strings.Contains(feed.Body.String(), input.FeedbackQuestion[2:len(input.FeedbackQuestion)-2]) {
+		t.Fatal(feed.Code, feed.Body.String())
+	}
+}
+
+func TestSharePreview(t *testing.T) {
+	s, mux := fixture(t)
+	NewHandler(s, auth.NewService(s.pool, nil, s.content, time.Hour)).RegisterSharing(mux, "https://app.example", "https://t.me/test_bot/art")
+	n := post(t, s, 1, picture(t, s, 1))
+	path := fmt.Sprintf("/share/post/%d", n)
+	owner := request(t, mux, 1, "POST", path, nil)
+	var share struct{ URL string }
+	if owner.Code != 200 || json.Unmarshal(owner.Body.Bytes(), &share) != nil || !strings.HasPrefix(share.URL, "https://app.example"+sharePath) {
+		t.Fatal(owner.Code, owner.Body.String())
+	}
+	previewPath := strings.TrimPrefix(share.URL, "https://app.example")
+	read := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		return w
+	}
+	html := read(previewPath)
+	if html.Code != 200 || !strings.Contains(html.Body.String(), "og:image") || !strings.Contains(html.Body.String(), fmt.Sprintf("startapp=art_post_%d", n)) {
+		t.Fatal(html.Code, html.Body.String())
+	}
+	cover := read(previewPath + "/cover")
+	if cover.Code != 200 || cover.Header().Get("Content-Type") != "image/png" {
+		t.Fatal(cover.Code, cover.Header())
+	}
+	if read(previewPath+"x/cover").Code != 404 {
+		t.Fatal("tampered preview served")
+	}
+	other := request(t, mux, 2, "POST", path, nil)
+	if other.Code != 200 || strings.Contains(other.Body.String(), sharePath) || !strings.Contains(other.Body.String(), "startapp=art_post_") {
+		t.Fatal(other.Code, other.Body.String())
+	}
+	postPath := fmt.Sprintf("/posts/%d", n)
+	if update := request(t, mux, 2, "PATCH", postPath, map[string]bool{"nsfw": true}); update.Code != 404 {
+		t.Fatal("non-owner could change NSFW", update.Code, update.Body.String())
+	}
+	if update := request(t, mux, 1, "PATCH", postPath, map[string]bool{"nsfw": true}); update.Code != 200 {
+		t.Fatal(update.Code, update.Body.String())
+	}
+	if item := request(t, mux, 2, "GET", postPath, nil); item.Code != 200 || !strings.Contains(item.Body.String(), `"nsfw":true`) {
+		t.Fatal(item.Code, item.Body.String())
+	}
+	if page := read(previewPath); page.Code != 200 || strings.Contains(page.Body.String(), "og:image") || read(previewPath+"/cover").Code != 404 {
+		t.Fatal("marked artwork exposed through a previous share", page.Code, page.Body.String())
+	}
+	gallery := request(t, mux, 1, "POST", "/share/gallery/1", nil)
+	if gallery.Code != 200 || json.Unmarshal(gallery.Body.Bytes(), &share) != nil {
+		t.Fatal(gallery.Code, gallery.Body.String())
+	}
+	galleryPath := strings.TrimPrefix(share.URL, "https://app.example")
+	if page := read(galleryPath); page.Code != 200 || strings.Contains(page.Body.String(), "og:image") || read(galleryPath+"/cover").Code != 404 {
+		t.Fatal("marked artwork exposed through gallery share", page.Code, page.Body.String())
+	}
+	if update := request(t, mux, 1, "PATCH", postPath, map[string]bool{"nsfw": false}); update.Code != 200 || read(previewPath+"/cover").Code != 200 {
+		t.Fatal("could not remove NSFW marker", update.Code, update.Body.String())
+	}
+	if err := s.DeletePost(context.Background(), 1, n); err != nil {
+		t.Fatal(err)
+	}
+	if read(previewPath+"/cover").Code != 404 {
+		t.Fatal("deleted artwork still served")
+	}
+}
+func TestPublishNSFW(t *testing.T) {
+	s, mux := fixture(t)
+	p := picture(t, s, 1)
+	w := request(t, mux, 1, "POST", "/posts", NewPost{NSFW: true, Pictures: []string{fmt.Sprint(p.ID)}})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"nsfw":true`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = request(t, mux, 2, "GET", "/feed?author=1", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"nsfw":true`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
 func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	s, mux := fixture(t)
 	ctx := context.Background()
@@ -174,7 +319,7 @@ func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	if w := request(t, mux, 2, "GET", fmt.Sprintf("/media/%d", banner.ID), nil); w.Code != 200 {
 		t.Fatal("profile media hidden", w.Code, w.Body.String())
 	}
-	if err = s.Move(ctx, 1, n, "ink"); err != nil {
+	if err = s.UpdatePost(ctx, 1, n, new("ink"), nil); err != nil {
 		t.Fatal(err)
 	}
 	bad := settings

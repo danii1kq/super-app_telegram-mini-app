@@ -19,7 +19,7 @@ func NewHandler(s *Service, a *auth.Service) *Handler { return &Handler{s, a} }
 func (h *Handler) Register(mux *http.ServeMux) {
 	routes := map[string]func(http.ResponseWriter, *http.Request, int64) (any, error){
 		"GET /art/feed": h.feed, "POST /art/posts": h.create, "GET /art/posts/{id}": h.post, "DELETE /art/posts/{id}": h.deletePost,
-		"PATCH /art/posts/{id}": h.move, "PUT /art/posts/{id}/like": h.react, "PUT /art/posts/{id}/save": h.react,
+		"PATCH /art/posts/{id}": h.updatePost, "PUT /art/posts/{id}/like": h.react, "PUT /art/posts/{id}/save": h.react,
 		"GET /art/posts/{id}/comments": h.comments, "POST /art/posts/{id}/comments": h.comment, "DELETE /art/comments/{id}": h.deleteComment,
 		"GET /art/profiles/{id}": h.profile, "PUT /art/profile": h.saveProfile, "PUT /art/profiles/{id}/follow": h.follow,
 		"GET /art/people": h.people, "GET /art/tags": h.tags,
@@ -92,18 +92,23 @@ func (h *Handler) deletePost(w http.ResponseWriter, r *http.Request, v int64) (a
 	}
 	return map[string]bool{"ok": true}, h.service.DeletePost(r.Context(), v, n)
 }
-func (h *Handler) move(w http.ResponseWriter, r *http.Request, v int64) (any, error) {
+func (h *Handler) updatePost(w http.ResponseWriter, r *http.Request, v int64) (any, error) {
 	n, err := pathID(r)
 	if err != nil {
 		return nil, err
 	}
 	var p struct {
-		Section string `json:"section"`
+		Section *string `json:"section"`
+		NSFW    *bool   `json:"nsfw"`
 	}
 	if err = body(w, r, &p); err != nil {
 		return nil, err
 	}
-	return map[string]bool{"ok": true}, h.service.Move(r.Context(), v, n, p.Section)
+	if p.Section == nil && p.NSFW == nil {
+		section := ""
+		p.Section = &section
+	}
+	return map[string]bool{"ok": true}, h.service.UpdatePost(r.Context(), v, n, p.Section, p.NSFW)
 }
 func (h *Handler) react(w http.ResponseWriter, r *http.Request, v int64) (any, error) {
 	n, err := pathID(r)

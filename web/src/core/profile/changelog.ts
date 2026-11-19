@@ -22,6 +22,18 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.1',
+    date: '2026-11-19',
+    added: [
+      n('В SruArt можно делиться работами и галереями в Telegram, просить обратную связь и скрывать изображения под спойлером NSFW.',
+        'SruArt-та жұмыстар мен галереяларды Telegram-да бөлісуге, пікір сұрауға және суреттерді NSFW спойлерінің артына жасыруға болады.',
+        'SruArt lets you share artworks and galleries in Telegram, ask for feedback, and hide images behind an NSFW spoiler.'),
+      n('Добавлены новые форматы мероприятий и публикации без заголовка.',
+        'Іс-шаралардың жаңа форматтары және тақырыпсыз жарияланымдар қосылды.',
+        'New event formats and posts without a title are now available.'),
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-11-19',
     added: [

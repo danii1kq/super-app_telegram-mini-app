@@ -137,7 +137,9 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	}
 
 	pulse.NewHandler(pulse.NewService(pool, content), authService).Register(mux)
-	art.NewHandler(art.NewService(pool, content), authService).Register(mux)
+	artHandler := art.NewHandler(art.NewService(pool, content), authService)
+	artHandler.Register(mux)
+	artHandler.RegisterSharing(mux, cfg.PublicURL, telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName))
 	skidPath := filepath.Join(cfg.WebDir, "skid", "catalog.json")
 	if cfg.WebDir == "" {
 		skidPath = filepath.Join("..", "web", "public", "skid", "catalog.json")

@@ -2,6 +2,8 @@ export interface Picture { id: string; width: number; height: number; position: 
 export interface Person { id: string; name: string; avatar: string; following: boolean }
 export interface Post {
   id: string; author: Person; title: string; caption: string; tags: string[]; section: string; created_at: string;
+  feedback_question: string;
+  nsfw: boolean;
   pictures: Picture[]; likes: number; comments: number; liked: boolean; saved: boolean; votes: number; voted: boolean;
 }
 export interface Section { id: string; name: string; cover: string; description: string }
@@ -32,7 +34,8 @@ export interface Settings {
 export interface Profile { id: string; username: string; settings: Settings; followers: number; following: number; posts: number; followed: boolean }
 export interface Comment { id: string; author: Person; body: string; created_at: string }
 export interface ContestFile { id: string; name: string; mime: string; size: number }
-export interface Contest { id: string; author: Person; title: string; task: string; ends_at: string; entries: number; ended: boolean; winner: string; files: ContestFile[] }
+export type EventKind = 'classic' | 'palette' | 'music' | 'dtiys';
+export interface Contest { id: string; author: Person; title: string; task: string; ends_at: string; entries: number; ended: boolean; winner: string; files: ContestFile[]; kind: EventKind; palette: string[]; track_url: string }
 export interface Page<T> { items: T[]; next: string }
 export function updateReaction(items: Post[], changed: Post, savedOnly = false): Post[] {
   return items.filter(post => !(savedOnly && post.id === changed.id && !changed.saved)).map(post => post.id === changed.id ? { ...post, likes: changed.likes, liked: changed.liked, saved: changed.saved, comments: changed.comments } : post);
