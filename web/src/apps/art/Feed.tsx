@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useSession } from '@/app/session';
+import { useT } from '@/shared/i18n';
+import { Icon } from '@/shared/ui';
+import { useArtAction, useArtPages, useArtQuery } from './api';
+import { ArtImage, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More } from './components';
+import { artPath, type Comment, type Page, type Person, type Post, type Profile } from './model';
+
+export function Artwork({ post, contest, ended = false, detailed = false }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean }) {
+  const t = useT(); const { me } = useSession(); const action = useArtAction(); const track = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState(0); const [comments, setComments] = useState(false); const [zoom, setZoom] = useState(false); const [expanded, setExpanded] = useState(false); const [manage, setManage] = useState(false);
+  function show(index: number) { track.current?.scrollTo({ left: index * track.current.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
+  return <article className={`art-post ${detailed ? 'detailed' : ''}`} aria-label={post.title}>
+    <div className="art-post-head"><ArtistLink person={post.author} />{post.author.id !== me?.id ? <FollowButton person={post.author} /> : <button type="button" className="art-icon" aria-label={t('artEdit')} onClick={() => setManage(true)}><Icon name="edit" /></button>}</div>
+    <div className="art-viewer">
+      <div className="art-frames" ref={track} onScroll={event => setFrame(Math.max(0, Math.min(post.pictures.length - 1, Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))))}>
+        {post.pictures.map((picture, index) => <button type="button" key={picture.id} className="art-frame" onClick={() => { setExpanded(false); setZoom(true); }} aria-label={`${t('artZoom')}: ${post.title}, ${index + 1}/${post.pictures.length}`}><ArtImage id={picture.id} alt={index === 0 ? post.title : `${post.title} · ${t('artProcess')} ${index}`} /></button>)}
+      </div>
+      {post.pictures.length > 1 && <>
+        <button type="button" className="art-sketch" title={t('artHasSketch')} aria-label={t('artHasSketch')} onClick={() => show(frame === 0 ? 1 : 0)}>✏️</button>
+        <div className="art-dots">{post.pictures.map((p, index) => <button type="button" key={p.id} aria-label={`${index === 0 ? t('artFinished') : t('artProcess')} ${index + 1}`} aria-current={index === frame ? 'step' : undefined} onClick={() => show(index)}><span className={index === frame ? 'active' : ''} /></button>)}</div>
+      </>}
+    </div>
+    <div className="art-post-info"><div className="art-post-title"><h2>{post.title}</h2><span>{frame + 1}/{post.pictures.length}</span></div>
+      {post.caption && (detailed ? <p className="art-caption">{post.caption}</p> : <Link to={`${artPath}/post/${post.id}`} className="art-caption">{post.caption}</Link>)}
+      <div className="art-tags">{post.tags.map(tag => <Link key={tag} to={`${artPath}?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>
+      <div className="art-post-actions">
+        <button type="button" className={post.liked ? 'selected' : ''} aria-label={t('artLike')} aria-pressed={post.liked} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/like`, body: { enabled: !post.liked } })}><Icon name="favorite" filled={post.liked} />{post.likes}</button>
+        <button type="button" aria-label={t('artComments')} onClick={() => setComments(true)}><Icon name="chat_bubble" />{post.comments}</button>
+        {contest && <button type="button" disabled={ended || action.isPending || post.author.id === me?.id} className={post.voted ? 'selected' : ''} aria-pressed={post.voted} onClick={() => action.mutate({ path: `/contests/${contest}/vote`, body: { post: post.id } })}><Icon name="star" filled={post.voted} />{post.votes} {t(post.voted ? 'artVoted' : 'artVote')}</button>}
+        <button type="button" className={`art-save ${post.saved ? 'selected' : ''}`} aria-label={t(post.saved ? 'artUnsave' : 'artSave')} aria-pressed={post.saved} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/save`, body: { enabled: !post.saved } })}><Icon name="bookmark" filled={post.saved} /></button>
+      </div><ErrorMessage error={action.error} />
+    </div>
+    {comments && <Comments post={post} close={() => setComments(false)} />}
+    {manage && <Manage post={post} close={() => setManage(false)} />}
+    {zoom && <Dialog title={post.title} onClose={() => setZoom(false)} wide><div className={`art-zoom ${expanded ? 'expanded' : ''}`}><button type="button" aria-label={t('artZoom')} onClick={() => setExpanded(value => !value)}><ArtImage id={post.pictures[frame]?.id} alt={post.title} /></button></div></Dialog>}
+  </article>;
+}
+
+function Comments({ post, close }: { post: Post; close: () => void }) {
+  const t = useT(); const { me } = useSession(); const [body, setBody] = useState(''); const data = useArtPages<Comment>(`/posts/${post.id}/comments`); const action = useArtAction();
+  const items = data.data?.pages.flatMap(page => page.items) ?? [];
+  return <Dialog title={t('artComments')} onClose={close}>
+    <ErrorMessage error={data.error || action.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}
+    {!data.isPending && !data.error && items.length === 0 && <p className="art-hint">{t('artEmptyComments')}</p>}
+    {items.map(comment => <div className="art-comment" key={comment.id}><ArtistLink person={comment.author} /><p>{comment.body}</p>{(comment.author.id === me?.id || post.author.id === me?.id) && <button type="button" className="art-link" disabled={action.isPending} onClick={() => action.mutate({ path: `/comments/${comment.id}`, method: 'DELETE' })}>{t('artDelete')}</button>}</div>)}
+    <More hasMore={data.hasNextPage} busy={data.isFetchingNextPage} load={() => void data.fetchNextPage()} />
+    <form className="art-comment-form" onSubmit={event => { event.preventDefault(); action.mutate({ path: `/posts/${post.id}/comments`, method: 'POST', body: { body } }, { onSuccess: () => setBody('') }); }}>
+      <label className="sr-only" htmlFor="art-comment">{t('artCommentHint')}</label><textarea id="art-comment" value={body} onChange={e => setBody(e.target.value)} maxLength={1000} required placeholder={t('artCommentHint')} />
+      <button type="submit" className="art-button" disabled={action.isPending || !body.trim()}>{t('artSend')}</button>
+    </form>
+  </Dialog>;
+}
+function Manage({ post, close }: { post: Post; close: () => void }) {
+  const t = useT(); const navigate = useNavigate(); const { me } = useSession(); const profile = useArtQuery<Profile>(`/profiles/${me!.id}`); const action = useArtAction();
+  return <Dialog title={post.title} onClose={close}><ErrorMessage error={action.error || profile.error} />
+    <label>{t('artMove')}<select disabled={action.isPending} value={post.section} onChange={e => action.mutate({ path: `/posts/${post.id}`, method: 'PATCH', body: { section: e.target.value } })}><option value="">{t('artNoSection')}</option>{profile.data?.settings.sections.map(section => <option key={section.id} value={section.id}>{section.name}</option>)}</select></label>
+    <button type="button" className="art-button art-danger" disabled={action.isPending} onClick={() => { if (window.confirm(t('artDeleteConfirm'))) action.mutate({ path: `/posts/${post.id}`, method: 'DELETE' }, { onSuccess: () => { close(); navigate(`${artPath}/gallery/${me!.id}`); } }); }}>{t('artDelete')}</button>
+  </Dialog>;
+}
+
+export function ArtFeed() {
+  const t = useT(); const [params, setParams] = useSearchParams(); const mode = params.get('mode') ?? 'all'; const tag = params.get('tag') ?? ''; const query = params.get('q') ?? '';
+  const [search, setSearch] = useState(query); const data = useArtPages<Post>(`/feed?mode=${encodeURIComponent(mode)}&tag=${encodeURIComponent(tag)}&q=${encodeURIComponent(query)}`);
+  const end = useRef<HTMLDivElement>(null);
+  const people = useArtQuery<Page<Person>>(`/people?q=${encodeURIComponent(query)}`, !!query);
+  const items = data.data?.pages.flatMap(page => page.items) ?? [];
+  useEffect(() => setSearch(tag ? `#${tag}` : query), [query, tag]);
+  useEffect(() => {
+    if (!end.current || !data.hasNextPage || data.isFetchingNextPage || data.isFetchNextPageError || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(entries => { if (entries[0]?.isIntersecting) void data.fetchNextPage(); }, { rootMargin: '350px' });
+    observer.observe(end.current); return () => observer.disconnect();
+  }, [data.hasNextPage, data.isFetchingNextPage, data.isFetchNextPageError, data.fetchNextPage]);
+  const kind = mode === 'following' ? 'Following' : mode === 'saved' ? 'Saved' : '';
+  return <>
+    <div className="art-feed-tools">
+      <div className="art-tabs" aria-label={t('artFeed')}>{(['all', 'following'] as const).map(value => <button type="button" key={value} aria-pressed={value === mode} className={value === mode ? 'active' : ''} onClick={() => setParams({ mode: value })}>{t(value === 'all' ? 'artAll' : 'artFollowing')}</button>)}<button type="button" className={mode === 'saved' ? 'active' : ''} aria-label={t('artSaved')} aria-pressed={mode === 'saved'} onClick={() => setParams({ mode: 'saved' })}><Icon name="bookmark" filled={mode === 'saved'} /></button></div>
+      <form className="art-search" onSubmit={event => { event.preventDefault(); const value = search.trim(); setParams(value.startsWith('#') ? { mode, tag: value.slice(1) } : { mode, q: value }); }}><Icon name="search" /><label className="sr-only" htmlFor="art-search">{t('artSearch')}</label><input id="art-search" type="search" placeholder={t('artSearch')} maxLength={80} value={search} onChange={e => setSearch(e.target.value)} /><button type="submit" className="art-icon" aria-label={t('artSearch')}><Icon name="arrow_forward" /></button></form>
+      {(tag || query || mode === 'saved') && <div className="art-filter"><span>{tag ? `#${tag}` : query || t('artSaved')}</span><button type="button" aria-label={t('artReset')} onClick={() => setParams({ mode: mode === 'saved' ? 'all' : mode })}><Icon name="close" size={18} /></button></div>}
+      {!!people.data?.items.length && <div className="art-search-artists" aria-label={t('artArtists')}>{people.data.items.map(person => <ArtistLink key={person.id} person={person} />)}</div>}
+    </div>
+    <div className="art-feed-scroll" key={`${mode}:${tag}:${query}`} tabIndex={0} aria-label={t('artFeed')}>
+      <ErrorMessage error={data.error} />{data.error && <button type="button" className="art-button" onClick={() => void data.refetch()}>{t('artRetry')}</button>}
+      {data.isPending && <div className="art-feed-loading" role="status">{t('artLoading')}</div>}
+      {!data.isPending && !data.error && items.length === 0 && <Empty icon={mode === 'saved' ? 'bookmark' : 'palette'} title={tag || query ? t('artNoResults') : t(kind === 'Following' ? 'artFollowingEmpty' : kind === 'Saved' ? 'artSavedEmpty' : 'artEmpty')} hint={tag || query ? undefined : t(kind === 'Following' ? 'artFollowingHint' : kind === 'Saved' ? 'artSavedHint' : 'artEmptyHint')}><Link className="art-button" to={kind ? artPath : `${artPath}/new`}>{t(kind ? 'artAll' : 'artNew')}</Link></Empty>}
+      {items.map(post => <Artwork key={post.id} post={post} />)}
+      <div ref={end} className="art-feed-end" />
+      <More hasMore={data.hasNextPage} busy={data.isFetchingNextPage} load={() => void data.fetchNextPage()} />
+    </div>
+  </>;
+}
+export function ArtPostPage() {
+  const { id } = useParams(); const data = useArtQuery<Post>(`/posts/${id}`); const t = useT();
+  return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <Artwork key={data.data.id} post={data.data} detailed />}</div>;
+}

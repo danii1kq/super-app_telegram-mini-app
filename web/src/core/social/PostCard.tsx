@@ -46,9 +46,11 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
       <div className="flex items-center gap-2">
         <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-w-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <Avatar photoUrl={avatar} name={post.author_name} size={36} />
-          <span className="break-words text-body-strong text-ink">{post.author_name}</span>
+          <div className="flex min-w-0 flex-col">
+            <span className="text-body-strong text-ink [overflow-wrap:anywhere]">{post.author_name}</span>
+            <time dateTime={post.created_at} className="text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
+          </div>
         </Link>
-        <time dateTime={post.created_at} className="min-w-0 truncate text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
         <div className="ml-auto flex shrink-0 items-center">
           {detail && post.author_id === me?.id ? <button type="button" onClick={() => void remove()}
             disabled={confirming || deletion.isPending} aria-label={t('delete')}

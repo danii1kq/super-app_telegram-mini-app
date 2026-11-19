@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { installPullToRefresh } from '../../../shared/miniapp';
@@ -34,9 +34,11 @@ const FarmApp = lazy(() => import('@/apps/farm/routes'));
 const AuraApp = lazy(() => import('@/apps/aura/routes'));
 const TinderApp = lazy(() => import('@/apps/tinder/routes'));
 const SkidApp = lazy(() => import('@/apps/skid/routes'));
+const ArtApp = lazy(() => import('@/apps/art/routes'));
 
 export function App() {
   const {status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
+  const [launchParam] = useState(startParam);
   const queryClient = useQueryClient();
   const t = useT();
   useEffect(() => installPullToRefresh(async () => {
@@ -53,8 +55,9 @@ export function App() {
     if (status !== 'ready' || launched.current) return;
     launched.current = true;
     if (window.location.pathname !== '/' && window.location.pathname !== '/feed') return;
-    const value = startParam();
+    const value = launchParam;
     if (value === 'tinder') navigate('/apps/tinder', { replace: true });
+    else if (value === 'art') navigate('/apps/art', { replace: true });
     else if (value === 'skid') navigate('/apps/skid', { replace: true });
     else if (/^skid_offer_[A-Za-z0-9_-]{1,150}$/.test(value)) navigate('/apps/skid?source=all&offer=' + value.slice(11), { replace: true });
     else if (/^skid_[a-z]{2,20}$/.test(value)) navigate('/apps/skid?section=' + value.slice(5), { replace: true });
@@ -64,7 +67,7 @@ export function App() {
     else if (/^split_join_[A-Za-z0-9_-]{32,64}$/.test(value)) navigate('/apps/split/join/' + value.slice(11), { replace: true });
     else if (/^split_receipt_[0-9]+$/.test(value)) navigate('/apps/split/open/' + value.slice(14), { replace: true });
     else if (/^split_debts_[0-9]+$/.test(value)) navigate('/apps/split/' + value.slice(12) + '/debts', { replace: true });
-  }, [status, navigate]);
+  }, [status, navigate, launchParam]);
   const home = () => navigate('/feed', { replace: true });
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
   return (
@@ -97,6 +100,7 @@ export function App() {
           <Route path="/apps/game/tinder/*" element={<TinderApp />} />
           <Route path="/apps/tinder/*" element={<TinderApp />} />
           <Route path="/apps/skid/*" element={<SkidApp />} />
+          <Route path="/apps/art/*" element={<ArtApp />} />
           <Route path="/apps/farm/*" element={<Navigate to="/apps/game/farm" replace />} />
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />

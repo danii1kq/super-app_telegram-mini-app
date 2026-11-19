@@ -22,6 +22,26 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.0',
+    date: '2026-11-19',
+    added: [
+      n('SruArt BETA: лента артов, подписки на художников, лайки, комментарии и сохранённые работы.',
+        'SruArt BETA: суреттер лентасы, суретшілерге жазылу, лайктар, пікірлер және сақталған жұмыстар.',
+        'SruArt BETA adds an art feed, artist follows, likes, comments and saved artworks.'),
+      n('Своя галерея с баннером, темами, разделами и настройками оформления. Готовый арт можно дополнить скетчами и этапами работы.',
+        'Баннері, тақырыптары, бөлімдері және безендіру баптаулары бар өз галереяң. Дайын жұмысқа нобайлар мен кезеңдер қосуға болады.',
+        'Customize your gallery with a banner, themes and sections. Add sketches and process images alongside finished artwork.'),
+      n('Конкурсы художников с голосованием и файлами задания для участников.',
+        'Қатысушыларға арналған тапсырма файлдары және дауыс беруі бар суретшілер байқаулары.',
+        'Artist contests include voting and downloadable task files for participants.'),
+    ],
+    fixed: [
+      n('Дата публикации теперь под именем автора. Статус дружбы вынесен на отдельную строку в профиле.',
+        'Жарияланым күні автор атының астында. Профильдегі достық күйі бөлек жолға шығарылды.',
+        'Post dates appear below the author name. Friendship status has its own row in profiles.'),
+    ],
+  },
+  {
     version: '0.2.1',
     date: '2026-11-18',
     added: [

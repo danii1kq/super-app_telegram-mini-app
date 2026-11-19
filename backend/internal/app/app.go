@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/danii1kq/srunal/internal/apps/art"
 	"github.com/danii1kq/srunal/internal/apps/aura"
 	"github.com/danii1kq/srunal/internal/apps/day"
 	"github.com/danii1kq/srunal/internal/apps/doc"
@@ -136,6 +137,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	}
 
 	pulse.NewHandler(pulse.NewService(pool, content), authService).Register(mux)
+	art.NewHandler(art.NewService(pool, content), authService).Register(mux)
 	skidPath := filepath.Join(cfg.WebDir, "skid", "catalog.json")
 	if cfg.WebDir == "" {
 		skidPath = filepath.Join("..", "web", "public", "skid", "catalog.json")

@@ -8,12 +8,12 @@
  * dictionary keys: an English interface must not show a Russian sentence.
  *
  * Card order is the order of this list, two per row:
- * SruGame | SruTinder, Docgen | SruWork, SruSplit | SruPulse, SruSkid.
+ * SruGame | SruTinder, Docgen | SruWork, SruSplit | SruPulse, SruSkid | SruArt.
  */
 
 import type { DictKey } from '@/shared/i18n';
 
-export type AppId = 'doc' | 'pulse' | 'work' | 'split' | 'game' | 'tinder' | 'skid';
+export type AppId = 'doc' | 'pulse' | 'work' | 'split' | 'game' | 'tinder' | 'skid' | 'art';
 
 export interface AppMeta {
   id: AppId;
@@ -35,6 +35,7 @@ export const APPS: readonly AppMeta[] = [
   { id: 'split', path: '/apps/split', title: 'SruSplit', tagline: 'appSplitTagline', icon: 'receipt_long', ready: true },
   { id: 'pulse', path: '/apps/pulse', title: 'SruPulse', tagline: 'appPulseTagline', icon: 'bolt', ready: true },
   { id: 'skid', path: '/apps/skid', title: 'SruSkid', tagline: 'appSkidTagline', icon: 'shopping_bag', ready: true },
+  { id: 'art', path: '/apps/art', title: 'SruArt', tagline: 'appArtTagline', icon: 'palette', ready: true },
 ] as const;
 
 export function appById(id: AppId): AppMeta {

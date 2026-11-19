@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { loadWeatherCity, WeatherPicker } from '@/apps/day/pages/WeatherPicker';
 import { api } from '@/shared/api/client';
-import { AppHeader, Card, Hairline, Row, Screen, Segmented, SectionLabel, Switch } from '@/shared/ui';
+import { AppHeader, BetaBadge, Card, Hairline, Row, Screen, Segmented, SectionLabel, Switch } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, type Lang } from '@/shared/i18n';
 import { saveThemeMode, applyThemeMode, loadThemeMode, type ThemeMode } from '@/app/theme';
@@ -155,7 +155,7 @@ export function ProfilePage() {
 
       <SectionLabel>{t('version')}</SectionLabel>
       <Card>
-        <Row icon="info" title={APP_VERSION} subtitle="SruNal" iconTone="ink-2" onClick={() => navigate('/changelog')} />
+        <Row icon="info" title={APP_VERSION} subtitle="SruNal" value={<BetaBadge />} iconTone="ink-2" onClick={() => navigate('/changelog')} />
       </Card>
 
       <div className="px-1 pt-4 text-caption text-ink-2">{t('profileNote')}</div>

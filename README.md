@@ -2,18 +2,19 @@
 
 [Русская версия](readme-ru.md)
 
-SruNal is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+SruNal v0.3.0 (Beta) is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
 | App | What it does |
 | --- | --- |
 | SruDay | Personal calendar, weather and timetable import |
-| Docgen | Document orders, payment and delivery |
+| SruDoc (Docgen), v1.0.1 | Document orders, payment and delivery |
 | SruWork | Requests for help and offers from service providers |
 | SruSplit | Shared receipts, expenses, debts and settlements |
 | SruPulse | Availability updates for making plans with friends |
 | SruTinder | Profiles, likes and matches |
 | SruGame | SruFarm and SruAura |
 | SruSkid | Almaty grocery offers, price comparison and history, shopping lists and price alerts |
+| SruArt (Beta) | Artwork feed, customizable galleries, process images and artist contests |
 
 ## Stack and layout
 
@@ -52,5 +53,6 @@ From the repository root, run `npm run build --prefix web` and `go -C backend te
 
 - [Product and architecture](docs/README.md)
 - [SruSkid sources, catalogue refresh and price alerts](docs/16-sruskid.md)
+- [SruArt galleries, publishing and contests](docs/17-sruart.md)
 - [SruSplit receipts and settlements](docs/srusplit-collaboration.md)
 - [VDS deployment](docs/vds-deployment.md)

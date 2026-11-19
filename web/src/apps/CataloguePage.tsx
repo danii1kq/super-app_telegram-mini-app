@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { APPS } from '@/app/registry';
 import { SupportBlock } from './SupportBlock';
-import { AppHeader, Icon, Screen } from '@/shared/ui';
+import { AppHeader, BetaBadge, Icon, Screen } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 
 /**
@@ -28,7 +28,7 @@ export function CataloguePage() {
             <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-accent-soft text-accent">
               <Icon name={app.icon} size={26} className="leading-none" />
             </span>
-            <span className="text-body-strong text-ink">{app.title}</span>
+            <span className="flex flex-wrap items-center gap-2 text-body-strong text-ink">{app.title}{app.id === 'art' && <BetaBadge />}</span>
             <span className="line-clamp-2 min-h-[2.25rem] text-caption text-ink-2">{t(app.tagline)}</span>
           </button>
         ))}

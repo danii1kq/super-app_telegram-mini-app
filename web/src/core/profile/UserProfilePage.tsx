@@ -53,13 +53,13 @@ export function UserProfilePage() {
             <Avatar photoUrl={avatar} name={person.public_name} size={72} />
             <div className="min-w-0 flex-1 pt-0.5">
               <h2 className="break-words text-headline-md text-ink [overflow-wrap:anywhere]">{person.public_name}</h2>
-              {person.username ? <p className="break-words text-caption text-accent">@{person.username}</p> : null}
+              {person.username ? <p className="text-caption text-accent [overflow-wrap:anywhere]">@{person.username}</p> : null}
               <p className="pt-0.5 text-caption text-ink-2">
                 {t('profileJoined')} {formatDayMonth(person.joined_at, lang)} {new Date(person.joined_at).getFullYear()}
               </p>
             </div>
-            <div className="shrink-0"><StatusChip isMe={person.is_me} state={friendship} /></div>
           </div>
+          <StatusChip isMe={person.is_me} state={friendship} />
 
           <div className="flex rounded-xl bg-neutral-soft/40 py-2.5">
             {person.friends_visible || person.is_me ? (
@@ -200,8 +200,8 @@ function ProfileSkeleton() {
           <Skeleton className="h-3 w-28" />
         </div>
       </div>
-      <Skeleton className="h-14 w-full rounded-xl" />
       <Skeleton className="h-7 w-28 rounded-full" />
+      <Skeleton className="h-14 w-full rounded-xl" />
       <Skeleton className="h-11 w-full rounded-xl" />
       <div className="grid grid-cols-3 gap-1">
         {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="aspect-square w-full rounded-lg" />)}
