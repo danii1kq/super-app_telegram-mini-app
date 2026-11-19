@@ -70,8 +70,7 @@
 .art-task-file > .icon { flex-shrink: 0; color: var(--app-accent); }
 .art-task-upload.art-button { flex-direction: row; background: var(--app-accent-soft); color: var(--app-ink); border: 1px solid var(--app-accent); }
 .art-task-upload:focus-within { outline: 2px solid var(--app-accent); outline-offset: 3px; }
-.art-profile-share, .art-single-share { display: flex; justify-content: flex-end; margin: 0 auto 12px; max-width: 696px; }
-.art-profile-share { padding-inline: 24px; max-width: none; }
+.art-single-share { display: flex; justify-content: flex-end; margin: 0 auto 12px; max-width: 696px; }
 .art-event-palette { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; text-align: center; }
 .art-event-palette :is(input[type='color'], span) { display: block; width: 100%; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--app-outline-variant); }
 .art-event-palette code { font-size: 10px; }

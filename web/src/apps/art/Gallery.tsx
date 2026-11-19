@@ -73,9 +73,17 @@ export function ProfileGallery({ profile, posts, own = false, preview = false, s
         {p.tagline && <p className="art-profile-tagline">{p.tagline}</p>}
         {p.status && <span className="art-profile-status">{t(p.status === 'commissions' ? 'artCommissions' : p.status === 'collab' ? 'artCollab' : 'artPersonal')}</span>}
         <div className="art-profile-stats"><span><strong>{profile.posts}</strong>{t('artWorks')}</span><button type="button" onClick={() => !preview && setPeople('followers')}><strong>{profile.followers}</strong>{t('artFollowers')}</button><button type="button" onClick={() => !preview && setPeople('following')}><strong>{profile.following}</strong>{t('artFollowing')}</button></div>
-        {!preview && <div className="art-profile-buttons">{own ? <><Link to={`${artPath}/edit`} className="art-button">{t('artEdit')}</Link><Link to={`${artPath}?mode=saved`} className="art-button art-secondary">{t('artSaved')}</Link></> : <><FollowButton person={{ id: profile.id, name: p.name, avatar: p.avatar, following: profile.followed }} />{p.status === 'commissions' && /^[a-zA-Z0-9_]{5,32}$/.test(profile.username) && <button type="button" className="art-button art-secondary" onClick={() => openLink(`https://t.me/${profile.username}`)}>{t('artContact')}</button>}</>}</div>}
+        {!preview && <div className="art-profile-buttons">
+          {own ? <>
+            <Link to={`${artPath}/edit`} className="art-button">{t('artEdit')}</Link>
+            <Link to={`${artPath}?mode=saved`} className="art-button art-secondary">{t('artSaved')}</Link>
+          </> : <>
+            <FollowButton person={{ id: profile.id, name: p.name, avatar: p.avatar, following: profile.followed }} />
+            {p.status === 'commissions' && /^[a-zA-Z0-9_]{5,32}$/.test(profile.username) && <button type="button" className="art-button art-secondary" onClick={() => openLink(`https://t.me/${profile.username}`)}>{t('artContact')}</button>}
+          </>}
+          <ShareButton kind="gallery" id={profile.id} />
+        </div>}
       </div>
-      {!preview && <div className="art-profile-share"><ShareButton kind="gallery" id={profile.id} /></div>}
       <div className="art-profile-blocks">{p.blocks.filter(block => !p.hidden_blocks.includes(block) && !!blocks[block]).map(block => <div key={block}>{blocks[block]}</div>)}</div>
     </div>
     {people && <People owner={profile.id} kind={people} close={() => setPeople(null)} />}
