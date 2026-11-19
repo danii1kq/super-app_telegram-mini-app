@@ -17,6 +17,7 @@ type commentDTO struct {
 	CreatedAt  string           `json:"created_at"`
 	ReplyTo    *commentQuoteDTO `json:"reply_to,omitempty"`
 	Attachment *attachmentDTO   `json:"attachment,omitempty"`
+	ReplyCount *int64           `json:"reply_count,omitempty"`
 }
 
 type commentQuoteDTO struct {
@@ -27,7 +28,8 @@ type commentQuoteDTO struct {
 
 func commentToDTO(comment Comment) commentDTO {
 	out := commentDTO{ID: itoa(comment.ID), PostID: itoa(comment.PostID), AuthorID: itoa(comment.AuthorID),
-		AuthorName: comment.AuthorName, Body: comment.Body, CreatedAt: comment.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00")}
+		AuthorName: comment.AuthorName, Body: comment.Body, CreatedAt: comment.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		ReplyCount: comment.ReplyCount}
 	if quote := comment.ReplyTo; quote != nil {
 		out.ReplyTo = &commentQuoteDTO{ID: itoa(quote.ID), AuthorName: quote.AuthorName, Body: quote.Body}
 	}
@@ -54,7 +56,12 @@ func (h *Handler) comments(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	comments, err := h.service.Comments(r.Context(), user.ID, postID, before)
+	thread, err := httpapi.ThreadParent(r.URL.Query())
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	comments, err := h.service.comments(r.Context(), user.ID, postID, before, thread)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

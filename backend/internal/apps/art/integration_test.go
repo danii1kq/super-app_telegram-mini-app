@@ -307,6 +307,20 @@ func TestArtCommentReplies(t *testing.T) {
 	if quote.ID != parent.ID || quote.Author.ID != 2 || quote.Author.Name != "Artist 2" || quote.Body != parent.Body {
 		t.Fatal(quote)
 	}
+	replyID := comments[0].ID
+	create(3, path, map[string]string{"body": "Nested reply", "reply_to": fmt.Sprint(replyID)}, http.StatusOK)
+	if w := request(t, mux, 3, "GET", path+"?view=thread", nil); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), `"reply_count":1`) || strings.Contains(w.Body.String(), "Nested reply") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request(t, mux, 3, "GET", fmt.Sprintf("%s?view=thread&parent_id=%d", path, replyID), nil); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), "Nested reply") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	entries := list(3)
+	if w := request(t, mux, 3, "DELETE", fmt.Sprintf("/comments/%d", entries[0].ID), nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
 	other := post(t, s, 1, picture(t, s, 1))
 	create(3, fmt.Sprintf("/posts/%d/comments", other), reply, http.StatusNotFound)
 	if _, err := s.pool.Exec(ctx, `INSERT INTO social_blocks(blocker_id,blocked_id)VALUES(4,2)`); err != nil {
@@ -316,6 +330,9 @@ func TestArtCommentReplies(t *testing.T) {
 		t.Fatal("blocked quote exposed", comments)
 	}
 	create(4, path, reply, http.StatusNotFound)
+	if w := request(t, mux, 4, "GET", fmt.Sprintf("%s?view=thread&parent_id=%d", path, parent.ID), nil); w.Code != 404 {
+		t.Fatal(w.Code, w.Body.String())
+	}
 	if w := request(t, mux, 2, "DELETE", fmt.Sprintf("/comments/%d", parent.ID), nil); w.Code != http.StatusOK {
 		t.Fatal(w.Code, w.Body.String())
 	}

@@ -290,11 +290,12 @@ func (s *Service) UpdatePost(ctx context.Context, owner, n int64, section *strin
 }
 
 type Comment struct {
-	ID        int64         `json:"id,string"`
-	Author    Person        `json:"author"`
-	Body      string        `json:"body"`
-	CreatedAt time.Time     `json:"created_at"`
-	ReplyTo   *CommentQuote `json:"reply_to"`
+	ID         int64         `json:"id,string"`
+	Author     Person        `json:"author"`
+	Body       string        `json:"body"`
+	CreatedAt  time.Time     `json:"created_at"`
+	ReplyTo    *CommentQuote `json:"reply_to"`
+	ReplyCount *int64        `json:"reply_count,omitempty"`
 }
 
 type CommentQuote struct {
@@ -304,39 +305,60 @@ type CommentQuote struct {
 }
 
 func (s *Service) Comments(ctx context.Context, viewer, n, before int64) ([]Comment, error) {
-	if err := s.visiblePost(ctx, viewer, n); err != nil {
-		return nil, err
-	}
-	rows, err := s.pool.Query(ctx, `SELECT c.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),c.body,c.created_at,
- coalesce(q.id,0),coalesce(q.author_id,0),coalesce(q.name,''),coalesce(q.avatar,''),coalesce(q.body,'')
- FROM art_comments c JOIN users u ON u.id=c.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
+	return s.comments(ctx, viewer, n, before, nil)
+}
+
+func (s *Service) comments(ctx context.Context, viewer, n, before int64, thread *int64) ([]Comment, error) {
+	rows, err := s.pool.Query(ctx, `WITH readable_comments AS NOT MATERIALIZED (
+   SELECT c.*, coalesce(nullif(a.settings->>'name',''),u.public_name) AS name, coalesce(a.settings->>'avatar','') AS avatar
+   FROM art_comments c JOIN users u ON u.id=c.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
+   WHERE c.post_id=$2 AND `+visibleUser+`
+ )
+ SELECT coalesce(c.id,0),coalesce(c.author_id,0),coalesce(c.name,''),coalesce(c.avatar,''),coalesce(c.body,''),coalesce(c.created_at,'epoch'::timestamptz),
+        coalesce(q.id,0),coalesce(q.author_id,0),coalesce(q.name,''),coalesce(q.avatar,''),coalesce(q.body,''),
+        CASE WHEN $4::bigint IS NOT NULL THEN (SELECT count(*) FROM readable_comments r WHERE r.reply_to=c.id) END
+ FROM art_posts p JOIN users u ON u.id=p.author_id
  LEFT JOIN LATERAL (
-   SELECT parent.id,parent.author_id,coalesce(nullif(a.settings->>'name',''),u.public_name) AS name,
-     coalesce(a.settings->>'avatar','') AS avatar,parent.body
-   FROM art_comments parent JOIN users u ON u.id=parent.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
-   WHERE parent.id=c.reply_to AND parent.post_id=c.post_id AND `+visibleUser+`
- ) q ON true
- WHERE c.post_id=$2 AND ($3::bigint=0 OR c.id<$3) AND `+visibleUser+`
- AND EXISTS (SELECT 1 FROM art_posts p JOIN users u ON u.id=p.author_id WHERE p.id=$2 AND `+VisiblePostSQL+`)
- ORDER BY c.id DESC LIMIT 31`, viewer, n, before)
+   SELECT c.* FROM readable_comments c
+   WHERE c.post_id=p.id AND ($3::bigint=0 OR c.id<$3)
+     AND ($4::bigint IS NULL OR c.reply_to=$4 OR ($4=0 AND NOT EXISTS (
+       SELECT 1 FROM readable_comments r WHERE r.id=c.reply_to
+     )))
+   ORDER BY c.id DESC LIMIT 31
+ ) c ON true
+ LEFT JOIN LATERAL (SELECT r.* FROM readable_comments r WHERE r.id=c.reply_to LIMIT 1) q ON true
+ WHERE p.id=$2 AND `+VisiblePostSQL+`
+   AND (coalesce($4::bigint,0)=0 OR EXISTS (SELECT 1 FROM readable_comments r WHERE r.id=$4))
+ ORDER BY c.id DESC`, viewer, n, before, thread)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	items := []Comment{}
+	found := false
 	for rows.Next() {
+		found = true
 		var c Comment
 		var quote CommentQuote
 		if err = rows.Scan(&c.ID, &c.Author.ID, &c.Author.Name, &c.Author.Avatar, &c.Body, &c.CreatedAt,
-			&quote.ID, &quote.Author.ID, &quote.Author.Name, &quote.Author.Avatar, &quote.Body); err != nil {
+			&quote.ID, &quote.Author.ID, &quote.Author.Name, &quote.Author.Avatar, &quote.Body, &c.ReplyCount); err != nil {
 			return nil, err
+		}
+		if c.ID == 0 {
+			continue
 		}
 		if quote.ID != 0 {
 			c.ReplyTo = &quote
 		}
 		items = append(items, c)
 	}
-	return items, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, httpapi.NotFound("Обсуждение не найдено")
+	}
+	return items, nil
 }
 func (s *Service) Comment(ctx context.Context, viewer, n int64, body string, replyTo int64) error {
 	body = strings.TrimSpace(body)

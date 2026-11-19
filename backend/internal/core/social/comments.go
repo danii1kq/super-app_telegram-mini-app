@@ -20,6 +20,7 @@ type Comment struct {
 	CreatedAt  time.Time
 	ReplyTo    *CommentQuote
 	Attachment *Attachment
+	ReplyCount *int64
 }
 
 type CommentQuote struct {
@@ -45,6 +46,10 @@ const visibleCommentSQL = `c.deleted_at IS NULL AND c.hidden_at IS NULL
 
 // Comments returns the next page, newest first after checking post access.
 func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64) ([]Comment, error) {
+	return s.comments(ctx, viewerID, postID, beforeID, nil)
+}
+
+func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64, thread *int64) ([]Comment, error) {
 	rows, err := s.pool.Query(ctx, `WITH readable_comments AS NOT MATERIALIZED (
 	  SELECT c.* FROM social_comments c WHERE c.post_id = $2 AND `+visibleCommentSQL+`
 	 )
@@ -53,11 +58,15 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 	  parent.id, coalesce(parent.author_id, 0), coalesce(parent_user.public_name, ''),
 	  coalesce(parent.body_public, ''), parent.body_sealed, parent.key_id,
 	  coalesce(a.id, 0), coalesce(a.kind, ''), coalesce(a.mime, ''),
-	  coalesce(a.width, 0), coalesce(a.height, 0), coalesce(a.size_bytes, 0)
+	  coalesce(a.width, 0), coalesce(a.height, 0), coalesce(a.size_bytes, 0),
+	  CASE WHEN $4::bigint IS NOT NULL THEN (SELECT count(*) FROM readable_comments r WHERE r.reply_to_id=c.id) END
 	 FROM social_posts p
 	 LEFT JOIN LATERAL (
 	   SELECT c.* FROM readable_comments c
 	   WHERE c.post_id = p.id AND ($3::bigint = 0 OR c.id < $3)
+	     AND ($4::bigint IS NULL OR c.reply_to_id = $4 OR ($4 = 0 AND NOT EXISTS (
+	       SELECT 1 FROM readable_comments r WHERE r.id = c.reply_to_id
+	     )))
 	   ORDER BY c.id DESC LIMIT 21
 	 ) c ON true
 	 LEFT JOIN users u ON u.id = c.author_id
@@ -68,7 +77,8 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 	 LEFT JOIN users parent_user ON parent_user.id = parent.author_id
 	 LEFT JOIN social_attachments a ON a.comment_id = c.id
 	 WHERE p.id = $2 AND `+visiblePostSQL+`
-	 ORDER BY c.id DESC`, viewerID, postID, beforeID)
+	   AND (coalesce($4::bigint, 0) = 0 OR EXISTS (SELECT 1 FROM readable_comments r WHERE r.id = $4))
+	 ORDER BY c.id DESC`, viewerID, postID, beforeID, thread)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +95,8 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 		var parentName string
 		if err := rows.Scan(&comment.ID, &comment.AuthorID, &comment.AuthorName, &text.public, &text.sealed, &text.keyID, &comment.CreatedAt,
 			&parentID, &parentAuthorID, &parentName, &parent.public, &parent.sealed, &parent.keyID,
-			&attachment.ID, &attachment.Kind, &attachment.Mime, &attachment.Width, &attachment.Height, &attachment.Size); err != nil {
+			&attachment.ID, &attachment.Kind, &attachment.Mime, &attachment.Width, &attachment.Height, &attachment.Size,
+			&comment.ReplyCount); err != nil {
 			return nil, err
 		}
 		if comment.ID == 0 {
@@ -110,7 +121,7 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 		return nil, err
 	}
 	if !found {
-		return nil, httpapi.NotFound("Публикация не найдена")
+		return nil, httpapi.NotFound("Обсуждение не найдено")
 	}
 	return out, nil
 }

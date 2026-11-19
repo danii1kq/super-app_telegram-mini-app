@@ -193,7 +193,11 @@ func (h *Handler) comments(w http.ResponseWriter, r *http.Request, v int64) (any
 	if err != nil {
 		return nil, err
 	}
-	items, err := h.service.Comments(r.Context(), v, n, before)
+	thread, err := httpapi.ThreadParent(r.URL.Query())
+	if err != nil {
+		return nil, err
+	}
+	items, err := h.service.comments(r.Context(), v, n, before, thread)
 	if err != nil {
 		return nil, err
 	}

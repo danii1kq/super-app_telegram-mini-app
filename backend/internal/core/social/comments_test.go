@@ -111,4 +111,22 @@ func TestCommentRepliesRespectVisibility(t *testing.T) {
 	if err != nil || len(comments) != 21 || comments[0].ReplyTo != nil {
 		t.Fatalf("hidden comment must not appear in a quote: %#v %v", comments, err)
 	}
+
+	nested, err := s.CreateComment(ctx, reader, post.ID, NewComment{Body: "Nested answer", ReplyToID: reply.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots, err := s.comments(ctx, reader, post.ID, 0, new(int64))
+	if err != nil || len(roots) != 21 || roots[0].ID != reply.ID || roots[0].ReplyTo != nil ||
+		roots[0].ReplyCount == nil || *roots[0].ReplyCount != 1 {
+		t.Fatalf("visible reply becomes a root: %#v %v", roots, err)
+	}
+	answers, err := s.comments(ctx, reader, post.ID, 0, &reply.ID)
+	if err != nil || len(answers) != 1 || answers[0].ID != nested.ID {
+		t.Fatalf("direct replies: %#v %v", answers, err)
+	}
+	_, err = s.comments(ctx, reader, post.ID, 0, &parent.ID)
+	requireHidden(t, err)
+	_, err = s.comments(ctx, reader, other.ID, 0, &reply.ID)
+	requireHidden(t, err)
 }
