@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -340,6 +341,64 @@ func TestArtCommentReplies(t *testing.T) {
 		t.Fatal("deleted quote still present or reply removed", comments)
 	}
 	create(3, path, reply, http.StatusNotFound)
+}
+
+func TestArtCommentImage(t *testing.T) {
+	s, mux := fixture(t)
+	artwork := post(t, s, 1, picture(t, s, 1))
+	path := fmt.Sprintf("/posts/%d/comments", artwork)
+	var raw bytes.Buffer
+	if err := png.Encode(&raw, image.NewNRGBA(image.Rect(0, 0, 900, 600))); err != nil {
+		t.Fatal(err)
+	}
+	var uploaded string
+	for range 2 {
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		part, err := form.CreateFormFile("image", "reply.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(raw.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+		if err := form.Close(); err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest("POST", "/api/v1/art"+path, &body)
+		r.Header.Set("Authorization", "Bearer art-2")
+		r.Header.Set("Content-Type", form.FormDataContentType())
+		r.Header.Set("Idempotency-Key", "221aec72-a78d-44da-ad9a-28f05239f748")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		var result struct{ ID string }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.ID == "" {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		if uploaded != "" && result.ID != uploaded {
+			t.Fatal("retried image created another comment")
+		}
+		uploaded = result.ID
+	}
+	preview := request(t, mux, 3, "GET", "/comments/"+uploaded+"/image", nil)
+	full := request(t, mux, 3, "GET", "/comments/"+uploaded+"/image?size=full", nil)
+	if preview.Code != 200 || full.Code != 200 || preview.Header().Get("Content-Type") != "image/webp" ||
+		full.Header().Get("Content-Type") != "image/png" || preview.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatal(preview.Code, full.Code, preview.Header(), full.Header())
+	}
+	if _, err := s.pool.Exec(t.Context(), `INSERT INTO social_blocks(blocker_id,blocked_id) VALUES(3,2)`); err != nil {
+		t.Fatal(err)
+	}
+	if w := request(t, mux, 3, "GET", "/comments/"+uploaded+"/image", nil); w.Code != 404 {
+		t.Fatalf("blocked image status %d", w.Code)
+	}
+	if w := request(t, mux, 1, "DELETE", "/comments/"+uploaded, nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	var count int
+	if err := s.pool.QueryRow(t.Context(), `SELECT count(*) FROM art_comment_media`).Scan(&count); err != nil || count != 0 {
+		t.Fatal(count, err)
+	}
 }
 
 func TestArtPublishingPrivacyAndProfile(t *testing.T) {

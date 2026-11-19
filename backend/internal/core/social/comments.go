@@ -30,8 +30,10 @@ type CommentQuote struct {
 }
 
 type NewComment struct {
-	Body      string
-	ReplyToID int64
+	Body       string
+	ReplyToID  int64
+	requestKey string
+	image      []byte
 }
 
 // The quote uses the same visibility as the comment it references.
@@ -128,7 +130,7 @@ func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64
 
 func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, input NewComment) (Comment, error) {
 	body := strings.TrimSpace(input.Body)
-	if body == "" || len([]rune(body)) > 2000 {
+	if (body == "" && len(input.image) == 0) || len([]rune(body)) > 2000 {
 		return Comment{}, httpapi.Validation(map[string]string{"body": "Введите комментарий до 2000 символов"}, "Проверьте текст")
 	}
 	// A mute blocks writing but not reading. Checked after validation so a bad
@@ -145,8 +147,21 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 			return Comment{}, httpapi.Forbidden("Вам запрещено писать")
 		}
 	}
+	var file preparedAttachment
+	if len(input.image) != 0 {
+		var err error
+		file, err = prepareAttachment(input.image)
+		if err != nil {
+			return Comment{}, err
+		}
+	}
 	comment := Comment{PostID: postID, AuthorID: authorID, Body: body}
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		if file.Size > 0 {
+			if err := lockAttachmentQuota(ctx, tx, authorID); err != nil {
+				return err
+			}
+		}
 		var audience string
 		if err := tx.QueryRow(ctx, `SELECT p.audience FROM social_posts p
 		 WHERE `+visiblePostSQL+` AND p.id = $2 FOR UPDATE OF p`, authorID, postID).Scan(&audience); err != nil {
@@ -154,6 +169,13 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 				return httpapi.NotFound("Публикация не найдена")
 			}
 			return err
+		}
+		if input.requestKey != "" {
+			existing, err := s.commentByRequest(ctx, tx, authorID, postID, input.requestKey)
+			if !errors.Is(err, pgx.ErrNoRows) {
+				comment = existing
+				return err
+			}
 		}
 		if input.ReplyToID != 0 {
 			var parent commentText
@@ -189,13 +211,45 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 			}
 			sealed, keyID = value.Ciphertext, &value.KeyID
 		}
-		if err := tx.QueryRow(ctx, `INSERT INTO social_comments (id, post_id, author_id, body_public, body_sealed, key_id, reply_to_id)
-		 OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3, $4, $5, $6, nullif($7::bigint, 0)) RETURNING created_at`,
-			comment.ID, postID, authorID, public, sealed, keyID, input.ReplyToID).Scan(&comment.CreatedAt); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO social_comments (id, post_id, author_id, body_public, body_sealed, key_id, reply_to_id, request_key)
+		 OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3, $4, $5, $6, nullif($7::bigint, 0), nullif($8,'')) RETURNING created_at`,
+			comment.ID, postID, authorID, public, sealed, keyID, input.ReplyToID, input.requestKey).Scan(&comment.CreatedAt); err != nil {
 			return err
+		}
+		if file.Size > 0 {
+			attachment, err := s.storeAttachment(ctx, tx, authorID, 0, comment.ID, file)
+			if err != nil {
+				return err
+			}
+			comment.Attachment = &attachment
 		}
 		return tx.QueryRow(ctx, `SELECT public_name FROM users WHERE id = $1`, authorID).Scan(&comment.AuthorName)
 	})
+	return comment, err
+}
+
+func (s *Service) commentByRequest(ctx context.Context, tx pgx.Tx, author, post int64, key string) (Comment, error) {
+	comment := Comment{PostID: post, AuthorID: author}
+	var file Attachment
+	var text commentText
+	var allowed bool
+	err := tx.QueryRow(ctx, `SELECT c.id, c.created_at, u.public_name, coalesce(c.body_public,''), c.body_sealed, c.key_id,
+		(`+visibleCommentSQL+`), coalesce(a.id,0), coalesce(a.kind,''), coalesce(a.mime,''),
+		coalesce(a.width,0), coalesce(a.height,0), coalesce(a.size_bytes,0)
+		FROM social_comments c JOIN users u ON u.id=c.author_id LEFT JOIN social_attachments a ON a.comment_id=c.id
+		WHERE c.author_id=$1 AND c.post_id=$2 AND c.request_key=$3`, author, post, key).
+		Scan(&comment.ID, &comment.CreatedAt, &comment.AuthorName, &text.public, &text.sealed, &text.keyID, &allowed,
+			&file.ID, &file.Kind, &file.Mime, &file.Width, &file.Height, &file.Size)
+	if err != nil {
+		return Comment{}, err
+	}
+	if !allowed {
+		return Comment{}, httpapi.NotFound("Комментарий не найден")
+	}
+	if file.ID > 0 {
+		comment.Attachment = &file
+	}
+	comment.Body, err = s.openComment(comment.ID, author, text)
 	return comment, err
 }
 

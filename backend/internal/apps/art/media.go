@@ -168,6 +168,8 @@ func checkUploadQuota(ctx context.Context, tx pgx.Tx, owner int64, incoming int)
 
 func hasMediaSpace(ctx context.Context, tx pgx.Tx, owner int64, incoming int) (bool, error) {
 	var used int64
-	err := tx.QueryRow(ctx, `SELECT (SELECT coalesce(sum(size_bytes+preview_bytes+avatar_bytes),0) FROM art_media WHERE owner_id=$1)+(SELECT coalesce(sum(size_bytes),0) FROM art_contest_files WHERE owner_id=$1)`, owner).Scan(&used)
+	err := tx.QueryRow(ctx, `SELECT (SELECT coalesce(sum(size_bytes+preview_bytes+avatar_bytes),0) FROM art_media WHERE owner_id=$1)
+		+(SELECT coalesce(sum(size_bytes),0) FROM art_contest_files WHERE owner_id=$1)
+		+(SELECT coalesce(sum(size_bytes+preview_bytes),0) FROM art_comment_media WHERE owner_id=$1)`, owner).Scan(&used)
 	return used+int64(incoming) <= quota, err
 }

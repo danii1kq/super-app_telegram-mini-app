@@ -296,6 +296,7 @@ type Comment struct {
 	CreatedAt  time.Time     `json:"created_at"`
 	ReplyTo    *CommentQuote `json:"reply_to"`
 	ReplyCount *int64        `json:"reply_count,omitempty"`
+	Attachment *Picture      `json:"attachment,omitempty"`
 }
 
 type CommentQuote struct {
@@ -316,7 +317,8 @@ func (s *Service) comments(ctx context.Context, viewer, n, before int64, thread 
  )
  SELECT coalesce(c.id,0),coalesce(c.author_id,0),coalesce(c.name,''),coalesce(c.avatar,''),coalesce(c.body,''),coalesce(c.created_at,'epoch'::timestamptz),
         coalesce(q.id,0),coalesce(q.author_id,0),coalesce(q.name,''),coalesce(q.avatar,''),coalesce(q.body,''),
-        CASE WHEN $4::bigint IS NOT NULL THEN (SELECT count(*) FROM readable_comments r WHERE r.reply_to=c.id) END
+        CASE WHEN $4::bigint IS NOT NULL THEN (SELECT count(*) FROM readable_comments r WHERE r.reply_to=c.id) END,
+        coalesce(m.comment_id,0), coalesce(m.width,0), coalesce(m.height,0)
  FROM art_posts p JOIN users u ON u.id=p.author_id
  LEFT JOIN LATERAL (
    SELECT c.* FROM readable_comments c
@@ -327,6 +329,7 @@ func (s *Service) comments(ctx context.Context, viewer, n, before int64, thread 
    ORDER BY c.id DESC LIMIT 31
  ) c ON true
  LEFT JOIN LATERAL (SELECT r.* FROM readable_comments r WHERE r.id=c.reply_to LIMIT 1) q ON true
+ LEFT JOIN art_comment_media m ON m.comment_id=c.id
  WHERE p.id=$2 AND `+VisiblePostSQL+`
    AND (coalesce($4::bigint,0)=0 OR EXISTS (SELECT 1 FROM readable_comments r WHERE r.id=$4))
  ORDER BY c.id DESC`, viewer, n, before, thread)
@@ -340,8 +343,10 @@ func (s *Service) comments(ctx context.Context, viewer, n, before int64, thread 
 		found = true
 		var c Comment
 		var quote CommentQuote
+		var picture Picture
 		if err = rows.Scan(&c.ID, &c.Author.ID, &c.Author.Name, &c.Author.Avatar, &c.Body, &c.CreatedAt,
-			&quote.ID, &quote.Author.ID, &quote.Author.Name, &quote.Author.Avatar, &quote.Body, &c.ReplyCount); err != nil {
+			&quote.ID, &quote.Author.ID, &quote.Author.Name, &quote.Author.Avatar, &quote.Body, &c.ReplyCount,
+			&picture.ID, &picture.Width, &picture.Height); err != nil {
 			return nil, err
 		}
 		if c.ID == 0 {
@@ -349,6 +354,9 @@ func (s *Service) comments(ctx context.Context, viewer, n, before int64, thread 
 		}
 		if quote.ID != 0 {
 			c.ReplyTo = &quote
+		}
+		if picture.ID != 0 {
+			c.Attachment = &picture
 		}
 		items = append(items, c)
 	}
@@ -361,11 +369,32 @@ func (s *Service) comments(ctx context.Context, viewer, n, before int64, thread 
 	return items, nil
 }
 func (s *Service) Comment(ctx context.Context, viewer, n int64, body string, replyTo int64) error {
-	body = strings.TrimSpace(body)
-	if body == "" || !textOK(body, 1000) {
-		return httpapi.BadRequest("invalid_comment", "Комментарий от 1 до 1000 символов")
+	_, err := s.createComment(ctx, viewer, n, artCommentInput{body: body, replyTo: replyTo})
+	return err
+}
+
+type artCommentInput struct {
+	body       string
+	replyTo    int64
+	requestKey string
+	image      []byte
+}
+
+func (s *Service) createComment(ctx context.Context, viewer, n int64, input artCommentInput) (int64, error) {
+	body := strings.TrimSpace(input.body)
+	if (body == "" && len(input.image) == 0) || !textOK(body, 1000) {
+		return 0, httpapi.BadRequest("invalid_comment", "Добавьте фото или текст до 1000 символов")
 	}
-	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
+	var file preparedCommentMedia
+	if len(input.image) > 0 {
+		var err error
+		file, err = prepareCommentMedia(input.image)
+		if err != nil {
+			return 0, err
+		}
+	}
+	var comment int64
+	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
 		if err := writable(ctx, tx, viewer); err != nil {
 			return err
 		}
@@ -375,15 +404,29 @@ func (s *Service) Comment(ctx context.Context, viewer, n int64, body string, rep
  WHERE p.id=$2 AND `+VisiblePostSQL+` FOR SHARE OF p`, viewer, n).Scan(&target); err != nil {
 			return notFound(err, "Работа не найдена")
 		}
-		if replyTo != 0 {
+		if input.requestKey != "" {
+			err := tx.QueryRow(ctx, `SELECT id FROM art_comments WHERE post_id=$1 AND author_id=$2 AND request_key=$3`,
+				n, viewer, input.requestKey).Scan(&comment)
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
+		if input.replyTo != 0 {
 			if err := tx.QueryRow(ctx, `SELECT c.id FROM art_comments c JOIN users u ON u.id=c.author_id
- WHERE c.id=$2 AND c.post_id=$3 AND `+visibleUser+` FOR KEY SHARE OF c`, viewer, replyTo, n).Scan(&target); err != nil {
+ WHERE c.id=$2 AND c.post_id=$3 AND `+visibleUser+` FOR KEY SHARE OF c`, viewer, input.replyTo, n).Scan(&target); err != nil {
 				return notFound(err, "Комментарий не найден")
 			}
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO art_comments(post_id,author_id,body,reply_to)VALUES($1,$2,$3,nullif($4::bigint,0))`, n, viewer, body, replyTo)
-		return err
+		if err := tx.QueryRow(ctx, `INSERT INTO art_comments(post_id,author_id,body,reply_to,request_key)
+			VALUES($1,$2,$3,nullif($4::bigint,0),nullif($5,'')) RETURNING id`, n, viewer, body, input.replyTo, input.requestKey).Scan(&comment); err != nil {
+			return err
+		}
+		if len(file.Data) > 0 {
+			return s.storeCommentMedia(ctx, tx, viewer, comment, file)
+		}
+		return nil
 	})
+	return comment, err
 }
 func (s *Service) DeleteComment(ctx context.Context, viewer, n int64) error {
 	result, err := s.pool.Exec(ctx, `DELETE FROM art_comments c USING art_posts p WHERE c.id=$1 AND p.id=c.post_id AND (c.author_id=$2 OR p.author_id=$2)`, n, viewer)

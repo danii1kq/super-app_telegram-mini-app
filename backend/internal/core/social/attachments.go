@@ -40,26 +40,27 @@ type Attachment struct {
 	Size   int64
 }
 
-// AddAttachment stores one file for a post or a comment.
-//
-// The format is decided by decoding the header, not by the declared type: a
-// file that claims to be a JPEG but decodes as something else is refused.
-func (s *Service) AddAttachment(ctx context.Context, uploaderID, postID, commentID int64, content []byte) (Attachment, error) {
+type preparedAttachment struct {
+	Attachment
+	content []byte
+}
+
+func prepareAttachment(content []byte) (preparedAttachment, error) {
 	if len(content) == 0 || len(content) > maxAttachmentBytes {
-		return Attachment{}, httpapi.Validation(map[string]string{"file": "Файл до 20 МиБ"}, "Проверьте файл")
+		return preparedAttachment{}, httpapi.Validation(map[string]string{"file": "Файл до 20 МиБ"}, "Проверьте файл")
 	}
 	mime, kind, width, height, err := sniffImage(content)
 	if err != nil {
-		return Attachment{}, err
+		return preparedAttachment{}, err
 	}
 	if kind == "gif" && len(content) > maxGifBytes {
-		return Attachment{}, httpapi.Validation(map[string]string{"file": "GIF до 8 МиБ"}, "Проверьте файл")
+		return preparedAttachment{}, httpapi.Validation(map[string]string{"file": "GIF до 8 МиБ"}, "Проверьте файл")
 	}
 	if width > maxImageSide || height > maxImageSide {
-		return Attachment{}, httpapi.Validation(map[string]string{"file": "Слишком большое изображение"}, "Проверьте файл")
+		return preparedAttachment{}, httpapi.Validation(map[string]string{"file": "Слишком большое изображение"}, "Проверьте файл")
 	}
 	if width*height > maxGifPixels && kind == "gif" {
-		return Attachment{}, httpapi.Validation(map[string]string{"file": "Слишком большой GIF"}, "Проверьте файл")
+		return preparedAttachment{}, httpapi.Validation(map[string]string{"file": "Слишком большой GIF"}, "Проверьте файл")
 	}
 
 	// A still photo is downscaled and re-encoded once, here, before it is sealed:
@@ -68,19 +69,25 @@ func (s *Service) AddAttachment(ctx context.Context, uploaderID, postID, comment
 	if kind == "image" {
 		normalized, normalizeErr := media.NormalizeFeed(content)
 		if normalizeErr != nil {
-			return Attachment{}, httpapi.Validation(map[string]string{"file": "Не удалось обработать изображение"}, "Проверьте файл")
+			return preparedAttachment{}, httpapi.Validation(map[string]string{"file": "Не удалось обработать изображение"}, "Проверьте файл")
 		}
 		content = normalized.Data
 		mime = normalized.Mime
 		width = normalized.Width
 		height = normalized.Height
 	}
+	return preparedAttachment{Attachment: Attachment{Kind: kind, Mime: mime, Width: width, Height: height, Size: int64(len(content))}, content: content}, nil
+}
 
-	var id int64
+// AddAttachment stores one file for an existing post or comment.
+func (s *Service) AddAttachment(ctx context.Context, uploaderID, postID, commentID int64, content []byte) (Attachment, error) {
+	file, err := prepareAttachment(content)
+	if err != nil {
+		return Attachment{}, err
+	}
+	var saved Attachment
 	err = s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		// Lock the quota before taking any post or comment lock.
-		var account int64
-		if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE`, uploaderID).Scan(&account); err != nil {
+		if err := lockAttachmentQuota(ctx, tx, uploaderID); err != nil {
 			return err
 		}
 		var author int64
@@ -108,45 +115,49 @@ func (s *Service) AddAttachment(ctx context.Context, uploaderID, postID, comment
 			return httpapi.Forbidden("Вложение добавляет автор")
 		}
 
-		var used int64
-		if err := tx.QueryRow(ctx,
-			`SELECT coalesce(sum(size_bytes), 0) FROM social_attachments WHERE uploader_id = $1`, uploaderID,
-		).Scan(&used); err != nil {
-			return err
-		}
-		if used+int64(len(content)) > userQuotaBytes {
-			return httpapi.Conflict("quota_exceeded", "Закончилось место для вложений: до 100 МиБ на человека")
-		}
-
-		var post, comment *int64
-		if postID != 0 {
-			post = &postID
-		} else {
-			comment = &commentID
-		}
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO social_attachments (post_id, comment_id, uploader_id, kind, mime, width, height, size_bytes, content_sealed, key_id)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ''::bytea, 'pending') RETURNING id`,
-			post, comment, uploaderID, kind, mime, width, height, len(content),
-		).Scan(&id); err != nil {
-			if isUniqueViolation(err) {
-				return httpapi.Conflict("attachment_exists", "Вложение уже добавлено")
-			}
-			return err
-		}
-		sealed, err := s.content.Seal(content, attachmentAAD(id, uploaderID))
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx,
-			`UPDATE social_attachments SET content_sealed = $2, key_id = $3 WHERE id = $1`,
-			id, sealed.Ciphertext, sealed.KeyID)
+		var err error
+		saved, err = s.storeAttachment(ctx, tx, uploaderID, postID, commentID, file)
 		return err
 	})
 	if err != nil {
 		return Attachment{}, err
 	}
-	return Attachment{ID: id, Kind: kind, Mime: mime, Width: width, Height: height, Size: int64(len(content))}, nil
+	return saved, err
+}
+
+func lockAttachmentQuota(ctx context.Context, tx pgx.Tx, uploaderID int64) error {
+	// Both upload paths take this lock before taking a post or comment lock.
+	var account int64
+	return tx.QueryRow(ctx, `SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE`, uploaderID).Scan(&account)
+}
+
+func (s *Service) storeAttachment(ctx context.Context, tx pgx.Tx, uploaderID, postID, commentID int64, file preparedAttachment) (Attachment, error) {
+	var used int64
+	if err := tx.QueryRow(ctx,
+		`SELECT coalesce(sum(size_bytes), 0) FROM social_attachments WHERE uploader_id = $1`, uploaderID,
+	).Scan(&used); err != nil {
+		return Attachment{}, err
+	}
+	if used+file.Size > userQuotaBytes {
+		return Attachment{}, httpapi.Conflict("quota_exceeded", "Закончилось место для вложений: до 100 МиБ на человека")
+	}
+	saved := file.Attachment
+	if err := tx.QueryRow(ctx,
+		`INSERT INTO social_attachments (post_id, comment_id, uploader_id, kind, mime, width, height, size_bytes, content_sealed, key_id)
+		 VALUES (nullif($1::bigint,0), nullif($2::bigint,0), $3, $4, $5, $6, $7, $8, ''::bytea, 'pending') RETURNING id`,
+		postID, commentID, uploaderID, file.Kind, file.Mime, file.Width, file.Height, file.Size,
+	).Scan(&saved.ID); err != nil {
+		if isUniqueViolation(err) {
+			return Attachment{}, httpapi.Conflict("attachment_exists", "Вложение уже добавлено")
+		}
+		return Attachment{}, err
+	}
+	sealed, err := s.content.Seal(file.content, attachmentAAD(saved.ID, uploaderID))
+	if err != nil {
+		return Attachment{}, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE social_attachments SET content_sealed=$2,key_id=$3 WHERE id=$1`, saved.ID, sealed.Ciphertext, sealed.KeyID)
+	return saved, err
 }
 
 // OpenAttachment selects ciphertext only after checking its post or comment.

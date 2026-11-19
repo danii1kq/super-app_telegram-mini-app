@@ -6,6 +6,39 @@ import (
 	"testing"
 )
 
+func TestAtomicCommentAttachment(t *testing.T) {
+	s, ctx := socialTestService(t)
+	people := attachmentIDs(t, s, ctx, "author", "stranger")
+	author, stranger := people[0], people[1]
+	post, err := s.CreatePost(ctx, author, NewPost{Body: "Private with photo", Audience: "followers"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := NewComment{image: gifBytes(t), requestKey: "227aec72-a78d-44da-ad9a-28f05239f748"}
+	type result struct {
+		comment Comment
+		err     error
+	}
+	results := make(chan result, 2)
+	for range 2 {
+		go func() {
+			comment, err := s.CreateComment(ctx, author, post.ID, input)
+			results <- result{comment, err}
+		}()
+	}
+	first, replay := <-results, <-results
+	if first.err != nil || replay.err != nil || first.comment.ID != replay.comment.ID ||
+		first.comment.Attachment == nil || replay.comment.Attachment == nil || *first.comment.Attachment != *replay.comment.Attachment {
+		t.Fatalf("upload was duplicated or incomplete: %#v %#v", first, replay)
+	}
+	_, _, err = s.OpenAttachment(ctx, stranger, first.comment.Attachment.ID)
+	requireHidden(t, err)
+	roots, err := s.comments(ctx, author, post.ID, 0, new(int64))
+	if err != nil || len(roots) != 1 || roots[0].Body != "" || roots[0].Attachment == nil {
+		t.Fatalf("image-only comment was not stored: %#v %v", roots, err)
+	}
+}
+
 func TestCommentRepliesRespectVisibility(t *testing.T) {
 	s, ctx := socialTestService(t)
 	people := attachmentIDs(t, s, ctx, "author", "parent", "reader", "stranger")

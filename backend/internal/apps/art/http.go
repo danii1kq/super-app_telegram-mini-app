@@ -3,6 +3,7 @@ package art
 import (
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/danii1kq/srunal/internal/core/auth"
@@ -42,6 +43,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	}
 	mux.Handle("POST /api/v1/art/media", h.auth.ArtMiddleware(http.HandlerFunc(h.upload)))
 	mux.Handle("GET /api/v1/art/media/{id}", h.auth.ArtMiddleware(http.HandlerFunc(h.picture)))
+	mux.Handle("GET /api/v1/art/comments/{id}/image", h.auth.ArtMiddleware(http.HandlerFunc(h.commentImage)))
 	mux.Handle("POST /api/v1/art/contest-files", h.auth.ArtMiddleware(http.HandlerFunc(h.uploadContestFile)))
 	mux.Handle("POST /api/v1/art/contests/{id}/files", h.auth.ArtMiddleware(http.HandlerFunc(h.uploadContestFile)))
 	mux.Handle("GET /api/v1/art/contest-files/{id}", h.auth.ArtMiddleware(http.HandlerFunc(h.contestFile)))
@@ -213,14 +215,40 @@ func (h *Handler) comment(w http.ResponseWriter, r *http.Request, v int64) (any,
 		Body    string `json:"body"`
 		ReplyTo string `json:"reply_to"`
 	}
-	if err = body(w, r, &p); err != nil {
-		return nil, err
-	}
-	replyTo, err := optionalID(p.ReplyTo)
+	multipart := httpapi.IsCommentUpload(r)
+	key, err := httpapi.CommentKey(r, multipart)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]bool{"ok": true}, h.service.Comment(r.Context(), v, n, p.Body, replyTo)
+	input := artCommentInput{requestKey: key}
+	if multipart {
+		release, ok := media.TryAcquireUpload()
+		if !ok {
+			w.Header().Set("Retry-After", "5")
+			return nil, &httpapi.Error{Status: http.StatusTooManyRequests, Code: "image_busy", Message: "Попробуйте загрузить ещё раз через несколько секунд"}
+		}
+		defer release()
+		form, err := httpapi.ReadCommentForm(w, r, maxUpload)
+		if err != nil {
+			return nil, err
+		}
+		p.Body, p.ReplyTo, input.image = form.Body, form.ReplyTo, form.Image
+	} else if err = body(w, r, &p); err != nil {
+		return nil, err
+	}
+	input.body = p.Body
+	input.replyTo, err = optionalID(p.ReplyTo)
+	if err != nil {
+		return nil, err
+	}
+	comment, err := h.service.createComment(r.Context(), v, n, input)
+	if err != nil {
+		return nil, err
+	}
+	if key == "" {
+		return map[string]bool{"ok": true}, nil
+	}
+	return map[string]any{"ok": true, "id": strconv.FormatInt(comment, 10)}, nil
 }
 func (h *Handler) deleteComment(w http.ResponseWriter, r *http.Request, v int64) (any, error) {
 	n, err := pathID(r)

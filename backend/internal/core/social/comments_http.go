@@ -6,6 +6,7 @@ import (
 
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/media"
 )
 
 type commentDTO struct {
@@ -94,11 +95,32 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 		Body      string `json:"body"`
 		ReplyToID string `json:"reply_to_id"`
 	}
-	if err := httpapi.DecodeJSON(w, r, &body, 16<<10); err != nil {
+	multipart := httpapi.IsCommentUpload(r)
+	key, err := httpapi.CommentKey(r, multipart)
+	if err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
-	input := NewComment{Body: body.Body}
+	input := NewComment{requestKey: key}
+	if multipart {
+		release, ok := media.TryAcquireUpload()
+		if !ok {
+			w.Header().Set("Retry-After", "5")
+			httpapi.WriteError(w, &httpapi.Error{Status: http.StatusTooManyRequests, Code: "image_busy", Message: "Попробуйте загрузить ещё раз через несколько секунд"})
+			return
+		}
+		defer release()
+		form, err := httpapi.ReadCommentForm(w, r, maxAttachmentBytes)
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		body.Body, body.ReplyToID, input.image = form.Body, form.ReplyTo, form.Image
+	} else if err := httpapi.DecodeJSON(w, r, &body, 16<<10); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	input.Body = body.Body
 	if body.ReplyToID != "" {
 		input.ReplyToID, err = strconv.ParseInt(body.ReplyToID, 10, 64)
 		if err != nil || input.ReplyToID <= 0 {
