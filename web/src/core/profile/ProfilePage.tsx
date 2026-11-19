@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { loadWeatherCity, WeatherPicker } from '@/apps/day/pages/WeatherPicker';
 import { api } from '@/shared/api/client';
-import { AppHeader, BetaBadge, Card, Hairline, Row, Screen, Segmented, SectionLabel, Switch } from '@/shared/ui';
+import { AppHeader, Avatar, BetaBadge, Card, Hairline, Icon, Row, Screen, Segmented, SectionLabel, Switch } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, type Lang } from '@/shared/i18n';
 import { saveThemeMode, applyThemeMode, loadThemeMode, type ThemeMode } from '@/app/theme';
 import { deviceStorage, openTelegramLink } from '@/shared/telegram/sdk';
+import { useAvatar } from '@/core/social/useAvatar';
 
 /** The build the user is running. Shown in the profile, not hidden in a menu. */
 export const APP_VERSION = `v${__APP_VERSION__}`;
@@ -15,6 +16,7 @@ export const APP_VERSION = `v${__APP_VERSION__}`;
 /** Profile and shell settings. */
 export function ProfilePage() {
   const { me, status } = useSession();
+  const avatar = useAvatar(me?.id, status === 'ready');
   const { hash } = useLocation();
   const navigate = useNavigate();
   const { lang, setLang, t } = useI18n();
@@ -63,16 +65,32 @@ export function ProfilePage() {
     void patch({ lang: next });
   };
 
+  const accountName = me?.public_name ?? t('guest');
+  const identityLayout = 'flex min-h-24 w-full items-center gap-4 bg-linear-to-br from-accent-soft to-surface px-4 py-4 text-left';
+  const identity = <>
+    <span className="shrink-0 rounded-full ring-2 ring-surface">
+      <Avatar photoUrl={avatar} name={accountName} size={54} />
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-headline-lg font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{accountName}</span>
+      <span className="mt-0.5 block truncate text-caption text-ink-2">{me?.username ? `@${me.username}` : t('telegramNotLinked')}</span>
+    </span>
+  </>;
+
   return (
     <Screen header={<AppHeader title={t('settings')} leadingIcon="settings" />}>
+      <section className="mx-auto w-full max-w-[680px] pt-1 md:pt-4">
       <SectionLabel>{t('account')}</SectionLabel>
-      <Card>
-        <Row
-          icon="person"
-          title={me?.public_name ?? t('guest')}
-          subtitle={me?.username ? `@${me.username}` : t('telegramNotLinked')}
-          onClick={me?.id ? () => navigate(`/people/${me.id}`) : undefined}
-        />
+      <Card className="rounded-[22px] border border-line/70">
+        {me?.id ? (
+          <Link
+            to={`/people/${me.id}`}
+            className={`${identityLayout} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:opacity-90`}
+          >
+            {identity}
+            <Icon name="chevron_right" size={22} className="shrink-0 text-accent" />
+          </Link>
+        ) : <div className={identityLayout}>{identity}</div>}
         {status === 'ready' ? (
           <>
             <Hairline />
@@ -164,11 +182,12 @@ export function ProfilePage() {
       <button
         type="button"
         onClick={() => openTelegramLink('https://t.me/meownuarka')}
-        className="mt-3 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[14px] bg-surface px-4 text-caption text-ink-2"
+        className="mt-3 flex min-h-12 w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-line/70 bg-surface px-4 py-2 text-caption text-ink-2"
       >
         {t('supportContact')}
         <span className="font-semibold text-accent">@meownuarka</span>
       </button>
+      </section>
     </Screen>
   );
 }

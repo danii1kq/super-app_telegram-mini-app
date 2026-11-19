@@ -39,11 +39,11 @@ export function AppShell() {
       {rail ? (
         <nav
           aria-label={t('apps')}
-          className="fixed inset-y-0 left-0 z-40 flex flex-col gap-1 border-r border-line bg-surface/95 px-2 py-3 backdrop-blur-xl"
+          className="fixed inset-y-0 left-0 z-40 flex flex-col gap-1 border-r border-line bg-surface/90 px-2 py-3 backdrop-blur-xl"
           style={{ width: wide ? '15rem' : '5.5rem' }}
         >
-          <span className={`flex items-center gap-2 px-2 pb-2 text-headline-md text-ink ${wide ? '' : 'justify-center'}`}>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+          <span className={`flex items-center gap-2 px-2 pb-2 text-headline-md font-bold tracking-[-0.03em] text-ink ${wide ? '' : 'justify-center'}`}>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-surface">
               <Icon name="apps" size={22} />
             </span>
             {wide ? <span className="truncate">SruNal</span> : null}
@@ -52,13 +52,16 @@ export function AppShell() {
             <NavLink
               key={tab.to}
               to={tab.to}
+              aria-label={t(tab.label)}
               className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-xl px-3 text-body-secondary-strong transition-colors ${
-                  isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-neutral-soft/60'
+                `group flex min-h-11 items-center gap-2.5 rounded-[13px] px-2.5 text-body-secondary-strong transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                  isActive ? 'bg-accent-soft text-accent ring-1 ring-accent/12 ring-inset' : 'text-ink/65 hover:bg-neutral-soft/70'
                 } ${wide ? '' : 'justify-center'}`
               }
             >
-              <Icon name={tab.icon} size={22} />
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-[9px] group-aria-[current=page]:bg-accent group-aria-[current=page]:text-surface">
+                <Icon name={tab.icon} size={19} />
+              </span>
               {wide ? <span className="truncate">{t(tab.label)}</span> : null}
             </NavLink>
           ))}
@@ -75,7 +78,7 @@ export function AppShell() {
 
       {hideTabs || rail ? null : (
         <nav
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-xl"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/90 shadow-[0_-6px_18px_#1725540d] backdrop-blur-xl"
           style={{ paddingBottom: 'var(--safe-bottom)' }}
         >
           <div className="mx-auto flex w-full max-w-[480px] items-stretch">
@@ -84,15 +87,15 @@ export function AppShell() {
                 key={tab.to}
                 to={tab.to}
                 className={({ isActive }) =>
-                  `group flex min-w-0 flex-1 flex-col items-center gap-0.5 py-1.5 transition-colors ${
-                    isActive ? 'text-accent' : 'text-ink-2'
+                  `group flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
+                    isActive ? 'text-accent' : 'text-ink/65 hover:text-ink'
                   }`
                 }
               >
-                <span className="flex h-6 w-12 items-center justify-center rounded-full transition-colors group-aria-[current=page]:bg-accent-soft">
-                  <Icon name={tab.icon} size={22} />
+                <span className="flex h-6 w-12 items-center justify-center rounded-full transition-colors group-aria-[current=page]:bg-accent group-aria-[current=page]:text-surface group-aria-[current=page]:shadow-[0_2px_8px_#17255426]">
+                  <Icon name={tab.icon} size={19} />
                 </span>
-                <span className="text-[11px] font-medium">{t(tab.label)}</span>
+                <span className="max-w-full truncate px-0.5 text-[11px] leading-4 font-medium group-aria-[current=page]:font-semibold">{t(tab.label)}</span>
               </NavLink>
             ))}
           </div>

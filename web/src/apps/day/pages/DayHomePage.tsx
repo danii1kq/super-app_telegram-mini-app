@@ -27,7 +27,7 @@ function EventRow({ event, onOpen }: { event: DayEvent; onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       aria-label={`${t('dayEventDetails')}: ${event.title}`}
-      className="flex w-full gap-3 rounded-[14px] bg-surface p-3 text-left active:bg-neutral-soft"
+      className="flex w-full gap-3 rounded-2xl border border-line/70 bg-surface p-3 text-left active:bg-neutral-soft"
     >
       <span className="flex w-12 shrink-0 flex-col items-start pt-0.5 text-caption tabular-nums text-ink-2">
         <span className="text-body-secondary-strong text-ink">
@@ -178,7 +178,7 @@ export function DayHomePage() {
       }
       bottomSpace
     >
-      <div className="flex flex-col gap-3 pt-2">
+      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:pt-5">
         {session === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
         {ready && !weatherCity ? (
           <Banner tone="info" icon="partly_cloudy_day" title={t('dayWeatherSetupPrompt')} action={<Link to="/profile#weather" className="inline-flex min-h-11 items-center font-semibold">{t('dayWeatherSetup')}</Link>} />
@@ -203,14 +203,17 @@ export function DayHomePage() {
             type="button"
             onClick={() => setGridOpen((open) => !open)}
             aria-expanded={gridOpen}
-            className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-[14px] bg-surface px-3 text-left"
+            className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-line/70 bg-surface px-3 text-left active:bg-neutral-soft"
           >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <Icon name="event" size={18} />
+            </span>
             <span className="min-w-0 flex-1 truncate text-body-strong capitalize text-ink">
               {new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' }).format(selected)}
             </span>
             <Icon name={gridOpen ? 'expand_less' : 'expand_more'} size={22} className="shrink-0 text-ink-2" />
           </button>
-          <button type="button" onClick={goToday} className="flex min-h-12 shrink-0 items-center rounded-[14px] bg-neutral-soft px-3 text-caption font-semibold text-accent">
+          <button type="button" onClick={goToday} className="flex min-h-14 shrink-0 items-center rounded-2xl bg-accent-soft px-3 text-caption font-semibold text-accent active:opacity-80">
             {t('dayToday')}
           </button>
         </div>
@@ -235,7 +238,7 @@ export function DayHomePage() {
               type="button"
               onClick={() => setImporting(true)}
               aria-label={t('dayImport')}
-              className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface text-accent"
+              className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-surface text-accent active:bg-accent-soft"
             >
               <Icon name="document_scanner" size={22} />
             </button>

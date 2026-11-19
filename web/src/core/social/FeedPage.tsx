@@ -24,14 +24,18 @@ export function FeedPage() {
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
-      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-2">
+      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
         {feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
         {feed.isError && !feed.isFetchNextPageError ? (
           <Banner tone="danger" icon="error" title={t('error')} action={
             <button type="button" onClick={() => void feed.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>
           }>{t('retryConnection')}</Banner>
         ) : null}
-        {ready && feed.data?.length === 0 ? <EmptyState icon="dynamic_feed" title={t('empty')} text={t('feedEmpty')} /> : null}
+        {ready && feed.data?.length === 0 ? (
+          <div className="rounded-[22px] border border-line/70 bg-surface">
+            <EmptyState icon="dynamic_feed" title={t('empty')} text={t('feedEmpty')} />
+          </div>
+        ) : null}
         {feed.data?.map((post) => <PostCard key={post.id} post={post} />)}
         {feed.isFetchNextPageError ? <p role="alert" className="text-body-secondary text-danger">{t('retryConnection')}</p> : null}
         {feed.hasNextPage ? <PrimaryButton full onClick={() => void feed.fetchNextPage()}
@@ -44,10 +48,14 @@ export function FeedPage() {
           onClick={() => navigate('/feed/new')}
           aria-label={t('createPost')}
           title={t('createPost')}
-          className="fixed right-4 z-40 flex size-14 items-center justify-center rounded-full bg-accent text-white shadow-[0_6px_20px_rgba(0,0,0,0.22)] transition active:scale-95"
-          style={{ bottom: 'calc(var(--tabbar-space) + 1rem)' }}
+          className="fixed z-40 flex min-h-12 max-w-[calc(100vw-2rem)] items-center justify-center gap-2 rounded-2xl bg-btn px-4 text-body-secondary-strong text-btn-text shadow-lg outline-offset-4 transition-transform active:scale-95 motion-reduce:transition-none"
+          style={{
+            bottom: 'calc(var(--tabbar-space) + 1rem)',
+            right: 'max(1rem, calc((100% - var(--rail-space) - 680px) / 2))',
+          }}
         >
-          <Icon name="add" size={28} />
+          <Icon name="add" size={22} />
+          {t('createPost')}
         </button>
       ) : null}
     </Screen>

@@ -91,32 +91,32 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
 
   return (
     <div
-      className="rounded-[18px] bg-surface p-3"
+      className="rounded-[22px] border border-line/70 bg-surface p-3 md:p-4"
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      <div className="flex items-center justify-between gap-2 pb-2">
+      <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-2">
         <button
           type="button"
           onClick={() => shift(-1)}
           aria-label={t('dayPrevMonth')}
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-2 active:bg-neutral-soft"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-accent hover:bg-accent-soft/50 active:bg-accent-soft"
         >
           <Icon name="chevron_left" size={22} />
         </button>
-        <span className="min-w-0 flex-1 truncate text-center text-body-strong capitalize text-ink">{monthLabel}</span>
+        <span className="min-w-0 flex-1 truncate text-center text-headline-sm capitalize tracking-tight text-ink">{monthLabel}</span>
         <button
           type="button"
           onClick={() => shift(1)}
           aria-label={t('dayNextMonth')}
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-2 active:bg-neutral-soft"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-accent hover:bg-accent-soft/50 active:bg-accent-soft"
         >
           <Icon name="chevron_right" size={22} />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-0.5">
+      <div className="grid grid-cols-7 gap-0.5 pt-3">
         {weekdayLabels.map((label, index) => (
           <span key={`${label}-${index}`} className="pb-1 text-center text-caption font-semibold uppercase text-ink-2">
             {label}
@@ -139,16 +139,17 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
               type="button"
               onClick={() => onSelectDay(date)}
               aria-pressed={isSelected}
+              aria-current={isToday ? 'date' : undefined}
               aria-label={new Intl.DateTimeFormat(localeOf(lang), { day: 'numeric', month: 'long' }).format(date)}
-              className="flex h-11 flex-col items-center justify-center gap-0.5"
+              className="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             >
               <span
                 className={[
-                  'flex size-9 items-center justify-center rounded-full text-body-secondary tabular-nums',
+                  'flex size-9 max-w-full items-center justify-center rounded-xl text-body-secondary tabular-nums',
                   isSelected
-                    ? 'bg-accent font-semibold text-btn-text'
+                    ? 'bg-btn font-semibold text-btn-text'
                     : outside
-                      ? 'text-ink-2/50'
+                      ? 'text-ink-2/80'
                       : 'text-ink',
                   !isSelected && isToday ? 'ring-1 ring-accent' : '',
                 ].join(' ')}

@@ -85,27 +85,29 @@ export function AppHeader({
     else navigate('/feed', { replace: true });
   });
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-page/90 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl">
+    <header className="fixed inset-x-0 top-0 z-50 bg-surface/88 shadow-[0_1px_0_var(--app-line),0_6px_18px_#1725540d] backdrop-blur-xl">
       <BackButton onClick={back} />
       <div
         className="mx-auto flex h-14 w-full max-w-[480px] items-center justify-between px-4 md:max-w-[900px] xl:max-w-[1100px]"
         style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <button
             type="button"
             aria-label={t('back')}
             onClick={back}
-            className="-ml-1 flex size-11 shrink-0 items-center justify-center text-accent transition-opacity active:opacity-60"
+            className="group -ml-1 flex size-11 shrink-0 items-center justify-center rounded-xl text-accent focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <Icon name="arrow_back_ios_new" size={22} />
+            <span className="flex size-8 items-center justify-center rounded-[11px] bg-neutral-soft/65 transition-colors group-hover:bg-neutral-soft group-active:bg-accent-soft">
+              <Icon name="arrow_back_ios_new" size={17} />
+            </span>
           </button>
           {leadingIcon ? (
-            <span className="flex size-9 shrink-0 items-center justify-center text-accent">
-              <Icon name={leadingIcon ?? 'apps'} size={22} />
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-[11px] bg-accent-soft text-accent ring-1 ring-accent/10 ring-inset">
+              <Icon name={leadingIcon} size={19} />
             </span>
           ) : null}
-          <h1 className="min-w-0 truncate text-headline-md text-ink">{title}</h1>
+          <h1 className="min-w-0 truncate text-headline-md font-bold tracking-[-0.03em] text-ink">{title}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">{trailing}</div>
       </div>

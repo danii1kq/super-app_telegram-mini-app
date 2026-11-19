@@ -40,12 +40,12 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
 
   return (
     <article ref={view} className="relative">
-    <Card className="p-4">
+    <Card className="rounded-[22px] border border-line/70 p-4 md:p-5">
       {!detail ? <Link to={`/posts/${post.id}`} aria-label={`${t('postOpen')}: ${post.author_name}`}
-        className="absolute inset-0 z-0 rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-accent" /> : null}
-      <div className="flex items-center gap-2">
-        <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-w-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          <Avatar photoUrl={avatar} name={post.author_name} size={36} />
+        className="absolute inset-0 z-0 rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-accent" /> : null}
+      <div className="flex items-center gap-3">
+        <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-w-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <Avatar photoUrl={avatar} name={post.author_name} size={40} />
           <div className="flex min-w-0 flex-col">
             <span className="text-body-strong text-ink [overflow-wrap:anywhere]">{post.author_name}</span>
             <time dateTime={post.created_at} className="text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
@@ -61,17 +61,17 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
           ) : null}
         </div>
       </div>
-      <p className="whitespace-pre-wrap break-words pt-3 text-body-lg text-ink [overflow-wrap:anywhere]">{post.body}</p>
+      <p className="whitespace-pre-wrap break-words pt-3 text-body-lg leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
       {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`)} /> : null}
-      <div className="-mb-1 -ml-2 flex items-center gap-2 pt-2">
+      <div className="mt-3 -mb-1 flex items-center gap-1 border-t border-line/70 pt-2">
         <button type="button" disabled={reaction.isPending} aria-pressed={post.liked_by_me}
           aria-label={`${post.liked_by_me ? t('unlike') : t('like')}: ${post.likes}`}
           onClick={() => reaction.mutate(post.id, { onError: () => feedback(t('saveFailed'), 'error') })}
-          className={`relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2 text-body-secondary disabled:opacity-50 ${post.liked_by_me ? 'text-accent' : 'text-ink-2'}`}>
+          className={`relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums hover:bg-neutral-soft/60 disabled:opacity-50 ${post.liked_by_me ? 'bg-accent-soft text-accent' : 'text-ink-2'}`}>
           <Icon name="favorite" size={20} filled={post.liked_by_me} />{post.likes}
         </button>
         <Link to={`${detail ? '' : `/posts/${post.id}`}#comments-${post.id}`} aria-label={`${t('commentsTitle')}: ${post.comments}`}
-          className="relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2 text-body-secondary text-ink-2">
+          className="relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums text-ink-2 hover:bg-neutral-soft/60">
           <Icon name="chat_bubble" size={20} />{post.comments}
         </Link>
         <span className="ml-auto flex items-center gap-1 text-caption tabular-nums text-ink-2" aria-label={`${t('postViews')}: ${post.views}`} title={t('postViews')}>
