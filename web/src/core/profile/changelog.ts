@@ -22,6 +22,26 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.4',
+    date: '2026-11-19',
+    added: [
+      n('В SruArt появились ответы на комментарии, а работы и обсуждения под ними окрашиваются в тон самой иллюстрации.',
+        'SruArt-та пікірлерге жауап беру қосылды, ал жұмыстар мен олардың астындағы талқылаулар суреттің реңіне боялады.',
+        'SruArt adds replies to comments, and artworks and the discussions under them take on the tone of the illustration itself.'),
+      n('Просмотр работы показывает этапы полосой под иллюстрацией, а кадр держит реальные пропорции картинки.',
+        'Жұмысты қарау кезінде кезеңдер суреттің астында жолақ болып көрсетіледі, ал кадр суреттің нақты пропорциясын сақтайды.',
+        'The artwork viewer shows the stages in a strip under the illustration, and the frame keeps the real proportions of the picture.'),
+    ],
+    fixed: [
+      n('Каталог приложений и навигация SruNal выглядят ровнее: плитки одной высоты, сетка без разрывов.',
+        'SruNal қосымшалар каталогы мен навигациясы тегіс көрінеді: плиткалар бірдей биіктікте, тор үзіліссіз.',
+        'The SruNal app catalogue and navigation look even: tiles share one height and the grid has no gaps.'),
+      n('Полоса этапов больше не показывается, пока работа скрыта под спойлером.',
+        'Жұмыс спойлер астында жасырылған кезде кезеңдер жолағы енді көрсетілмейді.',
+        'The stage strip no longer appears while the artwork is hidden behind a spoiler.'),
+    ],
+  },
+  {
     version: '0.3.3',
     date: '2026-11-19',
     fixed: [
