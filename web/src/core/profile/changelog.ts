@@ -22,6 +22,23 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.6',
+    date: '2026-11-20',
+    added: [
+      n('В Ленте и SruArt ответы открываются ветками. Можно ответить под нужным комментарием и отправить фото без текста.',
+        'Лента мен SruArt-та жауаптар тармақтарға бөлінеді. Пікірдің астында жауап беріп, мәтінсіз фото жіберуге болады.',
+        'The feed and SruArt have collapsible reply threads. Reply below any comment and send a photo on its own.'),
+      n('По нажатию на аватар в профиле открывается полное фото. На странице поддержки номер карты Kaspi Gold показан группами по четыре цифры.',
+        'Профильдегі аватарды түрткенде толық сурет ашылады. Қолдау бетінде Kaspi Gold нөмірі төрт цифрдан топталып көрсетіледі.',
+        'Tap a profile avatar to view the full photo. The support page displays the Kaspi Gold card number in groups of four.'),
+    ],
+    fixed: [
+      n('Сжатые скрипты и стили уменьшают трафик, а на медленной сети приложение откладывает фоновые загрузки.',
+        'Сығылған скрипттер мен стильдер трафикті азайтады, ал баяу желіде фондық жүктеулер кейінге қалдырылады.',
+        'Compressed scripts and styles reduce traffic, and background downloads wait on slow connections.'),
+    ],
+  },
+  {
     version: '0.3.5',
     date: '2026-11-20',
     fixed: [
