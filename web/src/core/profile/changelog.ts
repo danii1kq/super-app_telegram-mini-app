@@ -22,6 +22,18 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.5',
+    date: '2026-11-20',
+    fixed: [
+      n('Переходы, нажатия и открытие диалогов стали плавнее. Шапки совпадают с фоном страницы, а в Telegram работает нативная кнопка «Назад».',
+        'Экран ауысуы, батырмаларды басу және диалогтардың ашылуы бірқалыпты болды. Тақырып жолағы бет фонына сай, Telegram-да кіріктірілген «Артқа» батырмасы жұмыс істейді.',
+        'Screen transitions, button presses, and dialogs are smoother. Headers match the page background and use Telegram’s Back button.'),
+      n('В Ленте редактор открывается компактным плюсом. Кнопки поддержки используют фирменные значки DonationAlerts и Kaspi.',
+        'Лентада редактор ықшам плюс арқылы ашылады. Қолдау батырмаларында DonationAlerts және Kaspi белгілері қолданылады.',
+        'A compact plus opens the feed editor. The support buttons use the DonationAlerts and Kaspi marks.'),
+    ],
+  },
+  {
     version: '0.3.4',
     date: '2026-11-19',
     added: [
