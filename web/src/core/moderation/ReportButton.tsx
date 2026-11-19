@@ -83,7 +83,7 @@ function ReportDialog({ kind, targetId, targetName, returnFocus, onClose }: {
       onSettled: () => { sending.current = false; },
     });
   };
-  return createPortal(<dialog ref={dialog} className="report-sheet" data-no-pull-refresh aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`}
+  return createPortal(<dialog ref={dialog} className="report-sheet motion-dialog" data-no-pull-refresh aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`}
     onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <BackButton onClick={close} />
     <div className="flex max-h-[inherit] flex-col">

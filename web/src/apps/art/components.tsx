@@ -85,7 +85,7 @@ export function Empty({ icon = 'palette', title, hint, children }: { icon?: stri
 export function Dialog({ title, onClose, children, fullscreen = false }: { title: string; onClose: () => void; children: ReactNode; fullscreen?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null); const t = useT();
   useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close(); }, []);
-  return <dialog ref={ref} className={`art-dialog${fullscreen ? ' art-dialog-fullscreen' : ''}`} data-no-pull-refresh={fullscreen || undefined} aria-label={title} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+  return <dialog ref={ref} className={`art-dialog motion-dialog${fullscreen ? ' art-dialog-fullscreen' : ''}`} data-no-pull-refresh={fullscreen || undefined} aria-label={title} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <BackButton onClick={onClose} />
     <div className="art-dialog-head"><h2>{title}</h2><button type="button" className="art-icon" onClick={onClose} aria-label={t('artClose')}><Icon name="close" /></button></div>
     <div className="art-dialog-content">{children}</div>

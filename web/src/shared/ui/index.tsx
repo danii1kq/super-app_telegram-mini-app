@@ -134,7 +134,7 @@ export function Screen({
     <>
       {header}
       <main
-        className="mx-auto flex w-full max-w-[480px] flex-1 flex-col bg-page px-4 md:max-w-[900px] xl:max-w-[1100px]"
+        className="motion-screen mx-auto flex w-full max-w-[480px] flex-1 flex-col bg-page px-4 md:max-w-[900px] xl:max-w-[1100px]"
         style={{ paddingTop: 'calc(3.5rem + var(--safe-top))' }}
       >
         <div className="flex w-full flex-col" style={{ paddingBottom: bottom }}>{children}</div>
@@ -443,7 +443,7 @@ export function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled || progress}
-      className={`h-12 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-button text-btn-text shadow-[0_4px_12px_rgba(36,129,204,0.25)] transition active:scale-[0.98] disabled:opacity-50 ${full ? 'flex w-full' : 'inline-flex'}`}
+      className={`motion-tap h-12 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-button text-btn-text shadow-[0_4px_12px_rgba(36,129,204,0.25)] disabled:opacity-50 ${full ? 'flex w-full' : 'inline-flex'}`}
     >
       {progress ? (
         <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -469,7 +469,7 @@ export function SecondaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`h-11 items-center justify-center gap-2 rounded-xl bg-accent-soft px-4 text-body-secondary-strong text-accent transition active:scale-[0.98] disabled:opacity-50 ${full ? 'flex w-full' : 'inline-flex'}`}
+      className={`motion-tap h-11 items-center justify-center gap-2 rounded-xl bg-accent-soft px-4 text-body-secondary-strong text-accent disabled:opacity-50 ${full ? 'flex w-full' : 'inline-flex'}`}
     >
       {children}
     </button>

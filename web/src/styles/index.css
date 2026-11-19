@@ -212,6 +212,36 @@
 }
 
 @layer components {
+  .motion-screen {
+    animation: screen-enter 180ms cubic-bezier(.23, 1, .32, 1);
+  }
+
+  .motion-tap {
+    transition: scale 120ms cubic-bezier(.23, 1, .32, 1), background-color 120ms ease, color 120ms ease;
+  }
+
+  .motion-tap:active:not(:disabled) { scale: .97; }
+  .motion-tab { transition: background-color 150ms ease, color 150ms ease; }
+
+  .motion-dialog[open],
+  .motion-dialog-content {
+    animation: dialog-enter 220ms cubic-bezier(.23, 1, .32, 1);
+  }
+
+  @keyframes screen-enter {
+    from { opacity: .85; }
+    to { opacity: 1; }
+  }
+
+  @keyframes dialog-enter {
+    from { opacity: .65; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .motion-tap:active:not(:disabled) { scale: 1; }
+  }
+
   .icon {
     font-family: 'Material Symbols Outlined', sans-serif;
     font-weight: normal;

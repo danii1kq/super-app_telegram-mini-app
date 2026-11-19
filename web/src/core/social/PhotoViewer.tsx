@@ -70,7 +70,7 @@ export function PhotoViewer({ photos, index, onClose }: {
         ) : <span />}
         <span className="size-11" />
       </div>
-      <div className="flex min-h-0 flex-1 items-center justify-center p-2">
+      <div className="motion-dialog-content flex min-h-0 flex-1 items-center justify-center p-2">
         <ViewerImage photo={photo} />
       </div>
       {photos.length > 1 ? (

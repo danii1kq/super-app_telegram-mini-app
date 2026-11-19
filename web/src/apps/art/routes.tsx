@@ -27,7 +27,7 @@ function Layout() {
       <button type="button" className="art-icon" onClick={() => { if (mayLeave()) navigate(`${artPath}/rules`); }} aria-label={t('artRules')}><Icon name="info" /></button>
       <button type="button" className="art-icon" onClick={() => { if (mayLeave()) navigate(`${artPath}/contests`); }} aria-label={t('artContests')}><Icon name="star" /></button>
     </>} />
-    <main className="art-main"><Outlet /></main><nav className="art-nav" aria-label="SruArt"><NavLink to={artPath} end><Icon name="dynamic_feed" /><span>{t('artFeed')}</span></NavLink><NavLink to={`${artPath}/new`} className="art-nav-new" aria-label={t('artNew')}><Icon name="add" size={28} /></NavLink><NavLink to={`${artPath}/gallery/${me!.id}`}><Icon name="palette" /><span>{t('artGallery')}</span></NavLink></nav>
+    <main className="art-main motion-screen"><Outlet /></main><nav className="art-nav" aria-label="SruArt"><NavLink to={artPath} end><Icon name="dynamic_feed" /><span>{t('artFeed')}</span></NavLink><NavLink to={`${artPath}/new`} className="art-nav-new" aria-label={t('artNew')}><Icon name="add" size={28} /></NavLink><NavLink to={`${artPath}/gallery/${me!.id}`}><Icon name="palette" /><span>{t('artGallery')}</span></NavLink></nav>
   </div></ArtDirtyContext.Provider>;
 }
 export default function ArtRoutes() {
