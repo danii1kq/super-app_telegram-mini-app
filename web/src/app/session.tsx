@@ -77,6 +77,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             method: 'POST',
             body: { name: 'Разработчик' },
           });
+          cache.removeQueries({ queryKey: ['social'] });
           setSessionToken(response.token);
           setMe(response.me);
           setStatus('ready');
@@ -96,6 +97,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         body: { init_data: signed },
       });
+      cache.removeQueries({ queryKey: ['social'] });
       setSessionToken(response.token);
       setMe(response.me);
       setStatus('ready');
@@ -103,7 +105,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(err instanceof ApiError ? err.message : 'loginFailed');
       setStatus('error');
     }
-  }, []);
+  }, [cache]);
 
   useEffect(() => {
     void login();
@@ -113,20 +115,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // No dependency on t: the handler only needs to clear the session, and a
     // changing t would re-register it on every render and drop the state.
     setUnauthorizedHandler(() => {
+      cache.removeQueries({ queryKey: ['social'] });
       setMe(null);
       setStatus('error');
       setError('sessionExpired');
     });
     return () => setUnauthorizedHandler(undefined);
-  }, []);
+  }, [cache]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   const logout = useCallback(() => {
     clearSessionToken();
+    cache.removeQueries({ queryKey: ['social'] });
     setMe(null);
     setStatus('outside');
-  }, []);
+  }, [cache]);
 
   const acceptRules = useCallback(async (scope: RulesScope, version: number) => {
     const userId = me?.id;

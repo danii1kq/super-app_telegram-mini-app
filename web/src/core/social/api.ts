@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
+import type { AttachmentMeta } from './useAttachment';
 
 export interface Post {
   id: string;
@@ -14,14 +15,7 @@ export interface Post {
   liked_by_me: boolean;
   views: number;
   /** Metadata only: the bytes are fetched per card when it nears the viewport. */
-  attachment?: {
-    id: string;
-    kind: 'image' | 'gif';
-    mime: string;
-    width: number;
-    height: number;
-    size: number;
-  };
+  attachment?: AttachmentMeta;
 }
 
 /** Query keys start with the app id so a feed refresh never resets other apps. */
@@ -57,6 +51,7 @@ export interface Comment {
   body: string;
   created_at: string;
   reply_to?: { id: string; author_name: string; body: string };
+  attachment?: AttachmentMeta;
 }
 
 export function useComments(postId: string, enabled = true) {

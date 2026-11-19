@@ -6,6 +6,7 @@ import (
 
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/media"
 )
 
 type attachmentDTO struct {
@@ -25,46 +26,42 @@ func toAttachmentDTO(attachment Attachment) attachmentDTO {
 }
 
 func (h *Handler) uploadPostAttachment(w http.ResponseWriter, r *http.Request) {
-	user, ok := auth.UserFrom(r.Context())
-	if !ok {
-		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
-		return
-	}
-	postID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || postID <= 0 {
-		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
-		return
-	}
-	content, err := readAttachmentBody(r)
-	if err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
-	attachment, err := h.service.AddAttachment(r.Context(), user.ID, postID, 0, content)
-	if err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
-	httpapi.WriteJSON(w, http.StatusCreated, toAttachmentDTO(attachment))
+	h.uploadAttachment(w, r, false)
 }
 
 func (h *Handler) uploadCommentAttachment(w http.ResponseWriter, r *http.Request) {
+	h.uploadAttachment(w, r, true)
+}
+
+func (h *Handler) uploadAttachment(w http.ResponseWriter, r *http.Request, isComment bool) {
 	user, ok := auth.UserFrom(r.Context())
 	if !ok {
 		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
 		return
 	}
-	commentID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || commentID <= 0 {
+	targetID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || targetID <= 0 {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
 		return
 	}
+	release, ok := media.TryAcquireUpload()
+	if !ok {
+		w.Header().Set("Retry-After", "5")
+		httpapi.WriteError(w, &httpapi.Error{Status: http.StatusTooManyRequests, Code: "image_busy", Message: "Попробуйте загрузить ещё раз через несколько секунд"})
+		return
+	}
+	defer release()
+
 	content, err := readAttachmentBody(r)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
-	attachment, err := h.service.AddAttachment(r.Context(), user.ID, 0, commentID, content)
+	postID, commentID := targetID, int64(0)
+	if isComment {
+		postID, commentID = 0, targetID
+	}
+	attachment, err := h.service.AddAttachment(r.Context(), user.ID, postID, commentID, content)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
@@ -91,7 +88,7 @@ func (h *Handler) downloadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	// The type was decided by decoding the bytes, so it is safe to render.
 	w.Header().Set("Content-Type", attachment.Mime)
-	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(content)

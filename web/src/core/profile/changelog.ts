@@ -22,6 +22,23 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.4',
+    date: '2026-11-19',
+    added: [
+      n('На комментарии в Ленте и SruArt можно отвечать с цитатой.',
+        'Лента мен SruArt-та пікірлерге дәйексөзбен жауап беруге болады.',
+        'Reply to comments with a quote in the feed and in SruArt.'),
+      n('Обновлены каталог приложений, навигация, календарь и профиль.',
+        'Қолданбалар каталогы, навигация, күнтізбе және профиль жаңартылды.',
+        'Updated the app directory, navigation, calendar, and profile.'),
+    ],
+    fixed: [
+      n('Лента быстрее загружает аватарки и комментарии. Фото и GIF отображаются в комментариях, а повтор загрузки файла не дублирует сообщение.',
+        'Лента аватарлар мен пікірлерді жылдамырақ жүктейді. Фотолар мен GIF пікірлерде көрсетіледі, файлды қайта жүктегенде пікір қайталанбайды.',
+        'The feed loads avatars and comments faster. Photos and GIFs appear in comments, and retrying a file upload preserves the original comment.'),
+    ],
+  },
+  {
     version: '0.3.3',
     date: '2026-11-19',
     fixed: [

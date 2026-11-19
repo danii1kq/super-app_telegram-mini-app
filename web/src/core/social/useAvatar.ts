@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '@/app/session';
 import { apiBlob } from '@/shared/api/client';
 
 /**
@@ -9,32 +11,26 @@ import { apiBlob } from '@/shared/api/client';
  * shows initials instead, and the object URL is released when it is replaced.
  */
 export function useAvatar(userId?: string, enabled = true): string | undefined {
-  const [url, setUrl] = useState<string | undefined>(undefined);
+  const viewerId = useSession().me?.id;
+  const { data, isError } = useQuery({
+    queryKey: ['social', 'avatar', viewerId, userId],
+    queryFn: ({ signal }) => apiBlob(`/people/${userId}/avatar`, signal),
+    enabled: enabled && Boolean(viewerId && userId),
+    staleTime: 30_000,
+    gcTime: 30_000,
+    retry: false,
+  });
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string }>();
 
   useEffect(() => {
-    if (!userId || !enabled) {
-      setUrl(undefined);
+    if (!data || !enabled || isError) {
+      setPhoto(undefined);
       return;
     }
-    let active = true;
-    let objectURL: string | undefined;
+    const url = URL.createObjectURL(data);
+    setPhoto({ blob: data, url });
+    return () => URL.revokeObjectURL(url);
+  }, [data, enabled, isError]);
 
-    apiBlob(`/people/${userId}/avatar`)
-      .then((blob) => {
-        if (!active) return;
-        objectURL = URL.createObjectURL(blob);
-        setUrl(objectURL);
-      })
-      .catch(() => {
-        // No photo, or the account is not visible: initials are the fallback.
-        if (active) setUrl(undefined);
-      });
-
-    return () => {
-      active = false;
-      if (objectURL) URL.revokeObjectURL(objectURL);
-    };
-  }, [userId, enabled]);
-
-  return url;
+  return enabled && !isError && photo?.blob === data ? photo?.url : undefined;
 }

@@ -16,6 +16,7 @@ type commentDTO struct {
 	Body       string           `json:"body"`
 	CreatedAt  string           `json:"created_at"`
 	ReplyTo    *commentQuoteDTO `json:"reply_to,omitempty"`
+	Attachment *attachmentDTO   `json:"attachment,omitempty"`
 }
 
 type commentQuoteDTO struct {
@@ -29,6 +30,10 @@ func commentToDTO(comment Comment) commentDTO {
 		AuthorName: comment.AuthorName, Body: comment.Body, CreatedAt: comment.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00")}
 	if quote := comment.ReplyTo; quote != nil {
 		out.ReplyTo = &commentQuoteDTO{ID: itoa(quote.ID), AuthorName: quote.AuthorName, Body: quote.Body}
+	}
+	if comment.Attachment != nil {
+		attachment := toAttachmentDTO(*comment.Attachment)
+		out.Attachment = &attachment
 	}
 	return out
 }

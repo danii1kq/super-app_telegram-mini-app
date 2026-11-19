@@ -18,12 +18,13 @@ export interface AttachmentMeta {
  * long scroll does not hold every blob in memory.
  */
 export function useAttachment(attachment?: AttachmentMeta) {
-  const [url, setUrl] = useState<string | undefined>(undefined);
+  const id = attachment?.id;
+  const [image, setImage] = useState<{ id: string; url: string }>();
   const [visible, setVisible] = useState(false);
   const holder = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!attachment) return;
+    if (!id) return;
     const node = holder.current;
     if (!node) return;
     if (typeof IntersectionObserver === 'undefined') {
@@ -41,28 +42,28 @@ export function useAttachment(attachment?: AttachmentMeta) {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [attachment]);
+  }, [id]);
 
   useEffect(() => {
-    if (!attachment || !visible) return;
-    let active = true;
+    if (!id || !visible) return;
+    const request = new AbortController();
     let objectURL: string | undefined;
 
-    apiBlob(`/attachments/${attachment.id}`)
+    apiBlob(`/attachments/${id}`, request.signal)
       .then((blob) => {
-        if (!active) return;
+        if (request.signal.aborted) return;
         objectURL = URL.createObjectURL(blob);
-        setUrl(objectURL);
+        setImage({ id, url: objectURL });
       })
       .catch(() => {
-        if (active) setUrl(undefined);
+        if (!request.signal.aborted) setImage(undefined);
       });
 
     return () => {
-      active = false;
+      request.abort();
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
-  }, [attachment, visible]);
+  }, [id, visible]);
 
-  return { url, holder };
+  return { url: image?.id === id ? image?.url : undefined, holder };
 }

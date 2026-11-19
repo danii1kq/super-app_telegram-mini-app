@@ -78,37 +78,36 @@ func (s *Service) AddAttachment(ctx context.Context, uploaderID, postID, comment
 
 	var id int64
 	err = s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		// The target must exist and belong to the uploader.
+		// Lock the quota before taking any post or comment lock.
+		var account int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE`, uploaderID).Scan(&account); err != nil {
+			return err
+		}
+		var author int64
 		if postID != 0 {
-			var author int64
 			if err := tx.QueryRow(ctx,
-				`SELECT author_id FROM social_posts WHERE id = $1 AND deleted_at IS NULL`, postID,
+				`SELECT p.author_id FROM social_posts p WHERE p.id = $2 AND `+visiblePostSQL+` FOR SHARE OF p`, uploaderID, postID,
 			).Scan(&author); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					return httpapi.NotFound("Публикация не найдена")
 				}
 				return err
 			}
-			if author != uploaderID {
-				return httpapi.Forbidden("Вложение добавляет автор")
-			}
 		} else {
-			var author int64
 			if err := tx.QueryRow(ctx,
-				`SELECT author_id FROM social_comments WHERE id = $1 AND deleted_at IS NULL`, commentID,
+				`SELECT c.author_id FROM social_posts p JOIN social_comments c ON c.post_id = p.id
+				 WHERE c.id = $2 AND `+visiblePostSQL+` AND `+visibleCommentSQL+` FOR SHARE OF p, c`, uploaderID, commentID,
 			).Scan(&author); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					return httpapi.NotFound("Комментарий не найден")
 				}
 				return err
 			}
-			if author != uploaderID {
-				return httpapi.Forbidden("Вложение добавляет автор")
-			}
+		}
+		if author != uploaderID {
+			return httpapi.Forbidden("Вложение добавляет автор")
 		}
 
-		// The per-person quota is checked inside the transaction, so two uploads
-		// cannot both pass the last free byte.
 		var used int64
 		if err := tx.QueryRow(ctx,
 			`SELECT coalesce(sum(size_bytes), 0) FROM social_attachments WHERE uploader_id = $1`, uploaderID,
@@ -150,46 +149,26 @@ func (s *Service) AddAttachment(ctx context.Context, uploaderID, postID, comment
 	return Attachment{ID: id, Kind: kind, Mime: mime, Width: width, Height: height, Size: int64(len(content))}, nil
 }
 
-// OpenAttachment returns the bytes after the same visibility rule as the post.
+// OpenAttachment selects ciphertext only after checking its post or comment.
 func (s *Service) OpenAttachment(ctx context.Context, viewerID, attachmentID int64) (Attachment, []byte, error) {
 	var attachment Attachment
 	var sealed []byte
 	var keyID string
 	var uploaderID int64
-	var postID, commentID *int64
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, post_id, comment_id, uploader_id, kind, mime, width, height, size_bytes, content_sealed, key_id
-		   FROM social_attachments WHERE id = $1`, attachmentID,
-	).Scan(&attachment.ID, &postID, &commentID, &uploaderID, &attachment.Kind, &attachment.Mime,
+		`SELECT a.id, a.uploader_id, a.kind, a.mime, a.width, a.height, a.size_bytes, a.content_sealed, a.key_id
+		   FROM social_attachments a
+		   LEFT JOIN social_comments c ON c.id = a.comment_id
+		   JOIN social_posts p ON p.id = coalesce(a.post_id, c.post_id)
+		  WHERE a.id = $2 AND `+visiblePostSQL+`
+		    AND (a.comment_id IS NULL OR (`+visibleCommentSQL+`))`, viewerID, attachmentID,
+	).Scan(&attachment.ID, &uploaderID, &attachment.Kind, &attachment.Mime,
 		&attachment.Width, &attachment.Height, &attachment.Size, &sealed, &keyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Attachment{}, nil, httpapi.NotFound("Вложение не найдено")
 	}
 	if err != nil {
 		return Attachment{}, nil, err
-	}
-
-	// The post (or the post the comment belongs to) decides who may read it.
-	var visible bool
-	if postID != nil {
-		if err := s.pool.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM social_posts p WHERE `+visiblePostSQL+` AND p.id = $2)`,
-			viewerID, *postID,
-		).Scan(&visible); err != nil {
-			return Attachment{}, nil, err
-		}
-	} else {
-		if err := s.pool.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM social_comments c JOIN social_posts p ON p.id = c.post_id
-			                 WHERE `+visiblePostSQL+` AND c.id = $2 AND c.deleted_at IS NULL AND c.hidden_at IS NULL)`,
-			viewerID, *commentID,
-		).Scan(&visible); err != nil {
-			return Attachment{}, nil, err
-		}
-	}
-	if !visible {
-		// Neutral answer: a stranger learns nothing about the attachment.
-		return Attachment{}, nil, httpapi.NotFound("Вложение не найдено")
 	}
 
 	content, err := s.content.Open(secure.Sealed{KeyID: keyID, Ciphertext: sealed}, attachmentAAD(attachment.ID, uploaderID))
