@@ -20,7 +20,7 @@ export function FeedPage() {
   const ready = status === 'ready';
   const feed = useFeed(ready);
 
-  return (
+  return (<>
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
@@ -41,23 +41,21 @@ export function FeedPage() {
         {feed.hasNextPage ? <PrimaryButton full onClick={() => void feed.fetchNextPage()}
           disabled={feed.isFetching} progress={feed.isFetchingNextPage}>{feed.isFetchNextPageError ? t('retry') : t('loadMore')}</PrimaryButton> : null}
       </div>
+    </Screen>
 
       {ready ? (
         <button
           type="button"
           onClick={() => navigate('/feed/new')}
           aria-label={t('createPost')}
-          title={t('createPost')}
-          className="fixed z-40 flex min-h-12 max-w-[calc(100vw-2rem)] items-center justify-center gap-2 rounded-2xl bg-btn px-4 text-body-secondary-strong text-btn-text shadow-lg outline-offset-4 transition-transform active:scale-95 motion-reduce:transition-none"
+          className="motion-tap fixed z-40 grid size-12 place-items-center rounded-2xl bg-btn text-btn-text shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
           style={{
             bottom: 'calc(var(--tabbar-space) + 1rem)',
             right: 'max(1rem, calc((100% - var(--rail-space) - 680px) / 2))',
           }}
         >
-          <Icon name="add" size={22} />
-          {t('createPost')}
+          <Icon name="add" size={25} />
         </button>
       ) : null}
-    </Screen>
-  );
+  </>);
 }
