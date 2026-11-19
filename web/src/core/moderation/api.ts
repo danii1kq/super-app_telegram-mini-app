@@ -92,6 +92,7 @@ export function useArtVisibility() {
     onSuccess: () => Promise.all([
       cache.invalidateQueries({ queryKey: ['moderation', 'reports'] }),
       cache.invalidateQueries({ queryKey: ['art'] }),
+      cache.resetQueries({ queryKey: ['art-images'] }),
     ]),
   });
 }
@@ -120,7 +121,11 @@ export function useBan(ban: boolean) {
   const cache = useQueryClient();
   return useMutation({
     mutationFn: (input: { id: string; reason: string }) => api<{ ok: boolean }>(`/admin/users/${input.id}/${ban ? 'ban' : 'unban'}`, { method: 'POST', body: { reason: input.reason } }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['moderation', 'users'] }),
+    onSuccess: () => Promise.all([
+      cache.invalidateQueries({ queryKey: ['moderation', 'users'] }),
+      cache.invalidateQueries({ queryKey: ['art'] }),
+      cache.resetQueries({ queryKey: ['art-images'] }),
+    ]),
   });
 }
 

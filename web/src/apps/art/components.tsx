@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '@/app/session';
 import { apiBlob, ApiError } from '@/shared/api/client';
 import { Icon } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
@@ -7,58 +9,55 @@ import { useArtAction } from './api';
 import { artPath, type Person } from './model';
 import { BackButton } from '@/shared/telegram/hooks';
 
-export function ArtImage({ id, alt = '', className = '', source = 'media', spoiler, full = false }: { id?: string; alt?: string; className?: string; source?: 'media' | 'contest-files'; spoiler?: 'tap' | 'badge'; full?: boolean }) {
+export function ArtImage({ id, alt = '', className = '', source = 'media', spoiler, full = false, avatar = false }: { id?: string; alt?: string; className?: string; source?: 'media' | 'contest-files'; spoiler?: 'tap' | 'badge'; full?: boolean; avatar?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
-  const [url, setUrl] = useState('');
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const t = useT();
-  const visible = near || full;
   useEffect(() => {
-    if (!ref.current) return;
+    if (full || !ref.current) return;
     if (typeof IntersectionObserver === 'undefined') { setNear(true); return; }
     const observer = new IntersectionObserver(entries => setNear(!!entries[0]?.isIntersecting), { rootMargin: '180px 0px' });
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
-    setUrl('');
-    setFailed(false);
-    if (!visible || !id) return;
-    const request = new AbortController();
-    let objectUrl = '';
-    const preview = source === 'media' && !full;
-    const path = `/art/${source}/${id}${preview ? '?size=preview' : ''}`;
-    const load = async () => {
-      for (let retry = 0; ; retry++) {
-        if (request.signal.aborted) return;
-        try {
-          return await apiBlob(path, request.signal);
-        } catch (error) {
-          if (!preview || !(error instanceof ApiError) || error.status !== 429 || retry === 4) throw error;
-          await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 300));
-        }
-      }
-    };
-    void load().then(blob => {
-      if (!blob) return;
-      if (request.signal.aborted) return;
-      objectUrl = URL.createObjectURL(blob);
-      setUrl(objectUrl);
-    }).catch(() => {
-      if (!request.signal.aborted) setFailed(true);
-    });
-    return () => {
-      request.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [id, visible, source, full, attempt]);
+  }, [full]);
+  const thumbnail = source === 'media' && !full;
+  const size = avatar ? 'avatar' : 'preview';
+  const path = `/art/${source}/${id}${thumbnail ? `?size=${size}` : ''}`;
   return <span ref={ref} className={`art-image ${className}${spoiler ? ' art-image-spoiler' : ''}`}>
-    {url ? <img src={url} alt={spoiler ? '' : alt} draggable={false} /> : failed ? <span role="img" title={t('artImageError')} aria-label={t('artImageError')}><Icon name="image" /></span> : id ? <span className="art-image-loading" aria-label={t('artLoading')} /> : null}
+    {id && ((near || full) ? <ArtImageContent path={path} alt={spoiler ? '' : alt} thumbnail={thumbnail} full={full} />
+      : <span className="art-image-loading" aria-label={t('artLoading')} />)}
     {spoiler && <span className="art-spoiler-label">NSFW{spoiler === 'tap' && <small>{t('artRevealSensitive')}</small>}</span>}
-    {failed && full && <button type="button" className="art-button art-secondary" onClick={() => setAttempt(value => value + 1)}>{t('artRetry')}</button>}
   </span>;
+}
+
+function ArtImageContent({ path, alt, thumbnail, full }: { path: string; alt: string; thumbnail: boolean; full: boolean }) {
+  const t = useT();
+  const { me } = useSession();
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['art-images', me?.id, path],
+    queryFn: ({ signal }) => apiBlob(path, signal),
+    enabled: Boolean(me),
+    staleTime: thumbnail ? 30_000 : 0,
+    gcTime: thumbnail ? 30_000 : 0,
+    retry: (failures, error) => thumbnail && failures < 4 && error instanceof ApiError && error.status === 429,
+    retryDelay: () => 1000 + Math.random() * 300,
+  });
+  const [image, setImage] = useState<{ blob: Blob; url: string }>();
+  useEffect(() => {
+    if (!data || isError) {
+      setImage(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(data);
+    setImage({ blob: data, url });
+    return () => URL.revokeObjectURL(url);
+  }, [data, isError]);
+  if (isError) return <>
+    <span role="img" title={t('artImageError')} aria-label={t('artImageError')}><Icon name="image" /></span>
+    {full && <button type="button" className="art-button art-secondary" onClick={() => void refetch()}>{t('artRetry')}</button>}
+  </>;
+  return image && image.blob === data ? <img src={image.url} alt={alt} decoding="async" draggable={false} />
+    : <span className="art-image-loading" aria-label={t('artLoading')} />;
 }
 export function SensitiveToggle({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
   const t = useT();
@@ -68,7 +67,7 @@ export function SensitiveToggle({ checked, disabled, onChange }: { checked: bool
   </label>;
 }
 export function ArtistAvatar({ person }: { person: Pick<Person, 'name' | 'avatar'> }) {
-  return <span className="art-avatar">{person.avatar ? <ArtImage id={person.avatar} /> : <span>{person.name.slice(0, 1).toUpperCase()}</span>}</span>;
+  return <span className="art-avatar">{person.avatar ? <ArtImage id={person.avatar} avatar /> : <span>{person.name.slice(0, 1).toUpperCase()}</span>}</span>;
 }
 export function ArtistLink({ person }: { person: Person }) {
   return <Link to={`${artPath}/gallery/${person.id}`} className="art-artist"><ArtistAvatar person={person} /><strong>{person.name}</strong></Link>;

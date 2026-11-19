@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, clearSessionToken, setSessionToken, setUnauthorizedHandler } from '@/shared/api/client';
 import { initData, isMiniApp, telegramUser } from '@/shared/telegram/sdk';
 
@@ -54,10 +55,16 @@ export function useSession(): SessionValue {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const cache = useQueryClient();
   const [me, setMe] = useState<Me | null>(null);
   const [status, setStatus] = useState<SessionValue['status']>('loading');
   const [error, setError] = useState<string | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
+  const userId = me?.id;
+
+  useEffect(() => {
+    if (userId) return () => cache.removeQueries({ queryKey: ['art-images', userId] });
+  }, [cache, userId]);
 
   const login = useCallback(async () => {
     const signed = initData();

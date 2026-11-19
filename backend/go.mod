@@ -3,6 +3,7 @@ module github.com/danii1kq/srunal
 go 1.26.0
 
 require (
+	github.com/HugoSmits86/nativewebp v1.3.0
 	github.com/jackc/pgx/v5 v5.9.2
 	golang.org/x/image v0.48.0
 )

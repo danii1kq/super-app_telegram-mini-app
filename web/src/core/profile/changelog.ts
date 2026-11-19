@@ -22,6 +22,15 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.3',
+    date: '2026-11-19',
+    fixed: [
+      n('В SruArt быстрее загружаются аватарки и превью работ. Уменьшенные копии сжимаются без потерь, а полная версия доступна по нажатию.',
+        'SruArt-та аватарлар мен жұмыстардың нобайлары жылдам жүктеледі. Кішірейтілген көшірмелер сапа жоғалтпай сығылады, толық нұсқасы түрткенде ашылады.',
+        'SruArt loads avatars and artwork previews faster. Smaller copies use lossless compression, and tapping opens the full-size artwork.'),
+    ],
+  },
+  {
     version: '0.3.2',
     date: '2026-11-19',
     added: [

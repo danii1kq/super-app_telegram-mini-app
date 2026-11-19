@@ -79,7 +79,7 @@ func (s *Service) Upload(ctx context.Context, owner int64, raw []byte) (Picture,
 	if err != nil {
 		return Picture{}, err
 	}
-	preview, previewMime, err := makePreview(normalized.Data, normalized.Width, normalized.Height)
+	preview, err := makeThumbnail(normalized.Data, normalized.Width, normalized.Height, artPreview)
 	if err != nil {
 		return Picture{}, err
 	}
@@ -101,7 +101,9 @@ func (s *Service) Upload(ctx context.Context, owner int64, raw []byte) (Picture,
 			return err
 		}
 		var previewSealed secure.Sealed
+		var previewMime string
 		if preview != nil {
+			previewMime = webpMime
 			previewSealed, err = s.content.Seal(preview, mediaAAD(p.ID, owner)+":preview")
 			if err != nil {
 				return err
@@ -154,12 +156,18 @@ func checkUploadQuota(ctx context.Context, tx pgx.Tx, owner int64, incoming int)
 	if _, err := tx.Exec(ctx, `DELETE FROM art_contest_files WHERE owner_id=$1 AND contest_id IS NULL AND created_at<now()-interval '1 day'`, owner); err != nil {
 		return err
 	}
-	var used int64
-	if err := tx.QueryRow(ctx, `SELECT (SELECT coalesce(sum(size_bytes+preview_bytes),0) FROM art_media WHERE owner_id=$1)+(SELECT coalesce(sum(size_bytes),0) FROM art_contest_files WHERE owner_id=$1)`, owner).Scan(&used); err != nil {
+	fits, err := hasMediaSpace(ctx, tx, owner, incoming)
+	if err != nil {
 		return err
 	}
-	if used+int64(incoming) > quota {
+	if !fits {
 		return httpapi.Conflict("quota_exceeded", "Лимит файлов SruArt 200 МБ, удалите ненужные материалы")
 	}
 	return nil
+}
+
+func hasMediaSpace(ctx context.Context, tx pgx.Tx, owner int64, incoming int) (bool, error) {
+	var used int64
+	err := tx.QueryRow(ctx, `SELECT (SELECT coalesce(sum(size_bytes+preview_bytes+avatar_bytes),0) FROM art_media WHERE owner_id=$1)+(SELECT coalesce(sum(size_bytes),0) FROM art_contest_files WHERE owner_id=$1)`, owner).Scan(&used)
+	return used+int64(incoming) <= quota, err
 }

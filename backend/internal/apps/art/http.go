@@ -315,8 +315,11 @@ func (h *Handler) picture(w http.ResponseWriter, r *http.Request) {
 	}
 	user, _ := auth.UserFrom(r.Context())
 	open := h.service.OpenMedia
-	if r.URL.Query().Get("size") == "preview" {
+	switch r.URL.Query().Get("size") {
+	case "preview":
 		open = h.service.OpenPreview
+	case "avatar":
+		open = h.service.OpenAvatar
 	}
 	data, mime, err := open(r.Context(), user.ID, n)
 	if err != nil {

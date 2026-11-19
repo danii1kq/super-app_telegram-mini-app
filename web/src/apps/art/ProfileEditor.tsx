@@ -198,7 +198,7 @@ function Editor({ profile }: { profile: Profile }) {
           <Options label="artAvatarShape" value={p.theme.avatar_shape} options={{ circle: 'artCircle', rounded: 'artRounded', square: 'artSquare' }}
             change={value => changeTheme('avatar_shape', value)} />
           {(['avatar', 'banner', 'background_image'] as const).map(field => <div className="art-profile-upload" key={field}>
-            {p[field] && <ArtImage id={p[field]} />}
+            {p[field] && <ArtImage id={p[field]} avatar={field === 'avatar'} />}
             <label className={`art-button art-secondary${busy ? ' disabled' : ''}`} aria-disabled={busy}>
               <Icon name={field === 'avatar' ? 'person' : field === 'banner' ? 'image' : 'palette'} size={22} />
               <span className="art-upload-label">
