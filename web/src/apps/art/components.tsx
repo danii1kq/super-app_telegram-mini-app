@@ -9,7 +9,10 @@ import { useArtAction } from './api';
 import { artPath, type Person } from './model';
 import { BackButton } from '@/shared/telegram/hooks';
 
-export function ArtImage({ id, alt = '', className = '', source = 'media', spoiler, full = false, avatar = false }: { id?: string; alt?: string; className?: string; source?: 'media' | 'contest-files'; spoiler?: 'tap' | 'badge'; full?: boolean; avatar?: boolean }) {
+export function ArtImage({ id, alt = '', className = '', source = 'media', spoiler, full = false, avatar = false, ambient = false }: {
+  id?: string; alt?: string; className?: string; source?: 'media' | 'contest-files';
+  spoiler?: 'tap' | 'badge'; full?: boolean; avatar?: boolean; ambient?: boolean;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
   const t = useT();
@@ -23,14 +26,14 @@ export function ArtImage({ id, alt = '', className = '', source = 'media', spoil
   const thumbnail = source === 'media' && !full;
   const size = avatar ? 'avatar' : 'preview';
   const path = `/art/${source}/${id}${thumbnail ? `?size=${size}` : ''}`;
-  return <span ref={ref} className={`art-image ${className}${spoiler ? ' art-image-spoiler' : ''}`}>
-    {id && ((near || full) ? <ArtImageContent path={path} alt={spoiler ? '' : alt} thumbnail={thumbnail} full={full} />
+  return <span ref={ref} className={`art-image ${className}${spoiler ? ' art-image-spoiler' : ambient ? ' art-image-ambient' : ''}`}>
+    {id && ((near || full) ? <ArtImageContent path={path} alt={spoiler ? '' : alt} thumbnail={thumbnail} full={full} ambient={ambient && !spoiler} />
       : <span className="art-image-loading" aria-label={t('artLoading')} />)}
     {spoiler && <span className="art-spoiler-label">NSFW{spoiler === 'tap' && <small>{t('artRevealSensitive')}</small>}</span>}
   </span>;
 }
 
-function ArtImageContent({ path, alt, thumbnail, full }: { path: string; alt: string; thumbnail: boolean; full: boolean }) {
+function ArtImageContent({ path, alt, thumbnail, full, ambient }: { path: string; alt: string; thumbnail: boolean; full: boolean; ambient: boolean }) {
   const t = useT();
   const { me } = useSession();
   const { data, isError, refetch } = useQuery({
@@ -56,7 +59,10 @@ function ArtImageContent({ path, alt, thumbnail, full }: { path: string; alt: st
     <span role="img" title={t('artImageError')} aria-label={t('artImageError')}><Icon name="image" /></span>
     {full && <button type="button" className="art-button art-secondary" onClick={() => void refetch()}>{t('artRetry')}</button>}
   </>;
-  return image && image.blob === data ? <img src={image.url} alt={alt} decoding="async" draggable={false} />
+  return image && image.blob === data ? <>
+    {ambient && <img src={image.url} className="art-image-glow" alt="" aria-hidden="true" decoding="async" draggable={false} />}
+    <img src={image.url} alt={alt} decoding="async" draggable={false} />
+  </>
     : <span className="art-image-loading" aria-label={t('artLoading')} />;
 }
 export function SensitiveToggle({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
@@ -82,11 +88,19 @@ export function ErrorMessage({ error }: { error?: Error | null }) {
 export function Empty({ icon = 'palette', title, hint, children }: { icon?: string; title: string; hint?: string; children?: ReactNode }) {
   return <div className="art-empty"><span className="art-empty-icon"><Icon name={icon} size={36} /></span><h2>{title}</h2>{hint && <p>{hint}</p>}{children}</div>;
 }
-export function Dialog({ title, onClose, children, fullscreen = false }: { title: string; onClose: () => void; children: ReactNode; fullscreen?: boolean }) {
+export function Dialog({ title, onClose, children, fullscreen = false, sheet = false, open = true }: {
+  title: string; onClose: () => void; children: ReactNode; fullscreen?: boolean; sheet?: boolean; open?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null); const t = useT();
-  useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close(); }, []);
-  return <dialog ref={ref} className={`art-dialog${fullscreen ? ' art-dialog-fullscreen' : ''}`} data-no-pull-refresh={fullscreen || undefined} aria-label={title} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <BackButton onClick={onClose} />
+  useEffect(() => {
+    if (!open) return;
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [open]);
+  return <dialog ref={ref} className={`art-dialog${fullscreen ? ' art-dialog-fullscreen' : sheet ? ' art-dialog-sheet' : ''}`}
+    data-no-pull-refresh={fullscreen || sheet || undefined} aria-label={title} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+    {open && <BackButton onClick={onClose} />}
     <div className="art-dialog-head"><h2>{title}</h2><button type="button" className="art-icon" onClick={onClose} aria-label={t('artClose')}><Icon name="close" /></button></div>
     <div className="art-dialog-content">{children}</div>
   </dialog>;

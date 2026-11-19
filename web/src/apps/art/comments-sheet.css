@@ -1,0 +1,59 @@
+.art-dialog.art-dialog-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 696px);
+  max-width: none;
+  max-height: min(78dvh, 42rem);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--app-line);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -12px 44px #0003;
+}
+
+.art-dialog-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  animation: art-sheet-rise 180ms ease-out;
+}
+
+.art-dialog.art-dialog-sheet::backdrop {
+  background: #1718295e;
+  backdrop-filter: none;
+}
+
+.art-dialog-sheet .art-dialog-head {
+  flex: none;
+}
+
+.art-dialog-sheet .art-dialog-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px calc(16px + var(--safe-bottom, 0px));
+}
+
+.art-comment-quote-jump {
+  width: calc(100% - 39px);
+  min-height: 44px;
+  text-align: start;
+}
+
+.art-comment-quote-jump strong {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.art-comment[data-highlighted='true'] {
+  border-radius: 10px;
+  background: var(--app-accent-soft);
+}
+
+@keyframes art-sheet-rise {
+  from { transform: translateY(24px); opacity: .6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-dialog-sheet[open] { animation: none; }
+}

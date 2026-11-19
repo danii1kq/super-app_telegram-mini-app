@@ -7,11 +7,11 @@ export function useArtQuery<T>(path: string, enabled = true) {
   const { me } = useSession();
   return useQuery({ queryKey: ['art', me?.id, path], queryFn: ({ signal }) => api<T>(`/art${path}`, { signal }), enabled: !!me && enabled });
 }
-export function useArtPages<T>(path: string) {
+export function useArtPages<T>(path: string, enabled = true) {
   const { me } = useSession();
   return useInfiniteQuery({ queryKey: ['art', me?.id, 'pages', path], initialPageParam: '',
     queryFn: ({ pageParam, signal }) => api<Page<T>>(`/art${path}${path.includes('?') ? '&' : '?'}before=${pageParam}`, { signal }),
-    getNextPageParam: (last: Page<T>) => last.next || undefined, enabled: !!me });
+    getNextPageParam: (last: Page<T>) => last.next || undefined, enabled: !!me && enabled });
 }
 export function useArtAction() {
   const cache = useQueryClient(); const { me } = useSession();

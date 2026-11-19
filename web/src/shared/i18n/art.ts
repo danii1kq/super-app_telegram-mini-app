@@ -1,5 +1,6 @@
 export const artRu = {
  artOptionalTitle: 'Название (необязательно)',
+ artStage: 'Этап',
  artUntitled: 'Арт без названия',
  artEventKind: 'Формат ивента',
  artEventClassic: 'Свободная тема',
@@ -103,6 +104,7 @@ export const artRu = {
 };
 export const artEn: Record<keyof typeof artRu, string> = {
  artOptionalTitle: 'Title (optional)',
+ artStage: 'Stage',
  artUntitled: 'Untitled artwork',
  artEventKind: 'Event format',
  artEventClassic: 'Open theme',
@@ -189,6 +191,7 @@ export const artEn: Record<keyof typeof artRu, string> = {
 };
 export const artKk: Record<keyof typeof artRu, string> = {
  artOptionalTitle: 'Атауы (міндетті емес)',
+ artStage: 'Кезең',
  artUntitled: 'Атаусыз жұмыс',
  artEventKind: 'Іс-шара форматы',
  artEventClassic: 'Еркін тақырып',
