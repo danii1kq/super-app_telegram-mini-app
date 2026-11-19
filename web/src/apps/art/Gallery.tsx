@@ -13,10 +13,10 @@ export function ArtTile({ post, title = true }: { post: Post; title?: boolean })
   const t = useT();
   const cover = post.pictures[0];
   const name = post.title || t('artUntitled');
-  const label = post.pictures.length > 1 ? `${name} · ${t('artHasSketch')}` : name;
+  const label = [name, post.nsfw && 'NSFW', post.pictures.length > 1 && t('artHasSketch')].filter(Boolean).join(' · ');
   return <Link to={`${artPath}/post/${post.id}`} className="art-tile" aria-label={label}>
     <div className="art-tile-image" style={cover ? { '--tile-ratio': Math.max(.5, Math.min(2.2, cover.width / cover.height)) } as CSSProperties : undefined}>
-      <ArtImage id={cover?.id} />
+      <ArtImage id={cover?.id} spoiler={post.nsfw ? 'badge' : undefined} />
       {post.pictures.length > 1 && <span className="art-tile-sketch" aria-hidden="true">✏️</span>}
     </div>
     {title && post.title && <strong>{post.title}</strong>}
@@ -24,7 +24,7 @@ export function ArtTile({ post, title = true }: { post: Post; title?: boolean })
 }
 function Featured({ id, loaded, coverOnly = false }: { id: string; loaded: Post[]; coverOnly?: boolean }) {
   const known = loaded.find(post => post.id === id); const data = useArtQuery<Post>(`/posts/${id}`, !known && !!id);
-  const post = known ?? data.data; return post ? coverOnly ? <ArtImage id={post.pictures[0]?.id} /> : <ArtTile post={post} /> : null;
+  const post = known ?? data.data; return post ? coverOnly ? <ArtImage id={post.pictures[0]?.id} spoiler={post.nsfw ? 'badge' : undefined} /> : <ArtTile post={post} /> : null;
 }
 export function ProfileGallery({ profile, posts, own = false, preview = false, section = '', onSection, footer }: { profile: Profile; posts: Post[]; own?: boolean; preview?: boolean; section?: string; onSection?: (section: string) => void; footer?: ReactNode }) {
   const t = useT();

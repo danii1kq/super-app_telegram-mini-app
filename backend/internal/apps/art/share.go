@@ -125,7 +125,7 @@ func (h *Handler) loadShare(r *http.Request, viewer, target int64, kind string) 
 		if card.title == "" {
 			card.title = "SruArt"
 		}
-		if len(post.Pictures) > 0 {
+		if !post.NSFW && len(post.Pictures) > 0 {
 			card.cover = post.Pictures[0].ID
 		}
 		return post.Author.ID, card, err
@@ -140,8 +140,11 @@ func (h *Handler) loadShare(r *http.Request, viewer, target int64, kind string) 
 			if err != nil {
 				return 0, shareCard{}, err
 			}
-			if len(posts) > 0 && len(posts[0].Pictures) > 0 {
-				cover = posts[0].Pictures[0].ID
+			for _, post := range posts {
+				if !post.NSFW && len(post.Pictures) > 0 {
+					cover = post.Pictures[0].ID
+					break
+				}
 			}
 		}
 		return profile.ID, shareCard{title: "SruArt · " + profile.Settings.Name, author: profile.Settings.Name, cover: cover}, nil

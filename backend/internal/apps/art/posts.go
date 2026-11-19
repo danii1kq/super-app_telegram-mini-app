@@ -18,6 +18,7 @@ type Post struct {
 	Title            string    `json:"title"`
 	Caption          string    `json:"caption"`
 	FeedbackQuestion string    `json:"feedback_question"`
+	NSFW             bool      `json:"nsfw"`
 	Tags             []string  `json:"tags"`
 	Section          string    `json:"section"`
 	CreatedAt        time.Time `json:"created_at"`
@@ -33,6 +34,7 @@ type NewPost struct {
 	Title            string   `json:"title"`
 	Caption          string   `json:"caption"`
 	FeedbackQuestion string   `json:"feedback_question"`
+	NSFW             bool     `json:"nsfw"`
 	Tags             []string `json:"tags"`
 	Section          string   `json:"section"`
 	Pictures         []string `json:"pictures"`
@@ -84,7 +86,7 @@ func (s *Service) Create(ctx context.Context, owner int64, p NewPost) (int64, er
 		if _, err := tx.Exec(ctx, `INSERT INTO art_profiles(user_id)VALUES($1)ON CONFLICT DO NOTHING`, owner); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `INSERT INTO art_posts(author_id,title,caption,tags,section,feedback_question)VALUES($1,$2,$3,$4,$5,$6) RETURNING id`, owner, p.Title, p.Caption, p.Tags, p.Section, p.FeedbackQuestion).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO art_posts(author_id,title,caption,tags,section,feedback_question,nsfw)VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`, owner, p.Title, p.Caption, p.Tags, p.Section, p.FeedbackQuestion, p.NSFW).Scan(&n); err != nil {
 			return err
 		}
 		for position, v := range p.Pictures {
@@ -132,7 +134,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
 		}
 	}
 	rows, err := s.pool.Query(ctx, `SELECT p.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),
- EXISTS(SELECT 1 FROM art_follows WHERE follower_id=$1 AND author_id=u.id),p.title,p.caption,p.tags,p.section,p.created_at,p.feedback_question,
+ EXISTS(SELECT 1 FROM art_follows WHERE follower_id=$1 AND author_id=u.id),p.title,p.caption,p.tags,p.section,p.created_at,p.feedback_question,p.nsfw,
  (SELECT count(*) FROM art_likes WHERE post_id=p.id), (SELECT count(*) FROM art_comments WHERE post_id=p.id),
  EXISTS(SELECT 1 FROM art_likes WHERE post_id=p.id AND user_id=$1),EXISTS(SELECT 1 FROM art_saves WHERE post_id=p.id AND user_id=$1),
  (SELECT count(*) FROM art_votes WHERE post_id=p.id AND contest_id=$9),EXISTS(SELECT 1 FROM art_votes WHERE post_id=p.id AND contest_id=$9 AND user_id=$1)
@@ -153,7 +155,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
 	for rows.Next() {
 		var p Post
 		p.Pictures = []Picture{}
-		if err = rows.Scan(&p.ID, &p.Author.ID, &p.Author.Name, &p.Author.Avatar, &p.Author.Following, &p.Title, &p.Caption, &p.Tags, &p.Section, &p.CreatedAt, &p.FeedbackQuestion, &p.Likes, &p.Comments, &p.Liked, &p.Saved, &p.Votes, &p.Voted); err != nil {
+		if err = rows.Scan(&p.ID, &p.Author.ID, &p.Author.Name, &p.Author.Avatar, &p.Author.Following, &p.Title, &p.Caption, &p.Tags, &p.Section, &p.CreatedAt, &p.FeedbackQuestion, &p.NSFW, &p.Likes, &p.Comments, &p.Liked, &p.Saved, &p.Votes, &p.Voted); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -262,12 +264,12 @@ func (s *Service) DeletePost(ctx context.Context, owner, n int64) error {
 		return err
 	})
 }
-func (s *Service) Move(ctx context.Context, owner, n int64, section string) error {
+func (s *Service) UpdatePost(ctx context.Context, owner, n int64, section *string, nsfw *bool) error {
 	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
 		if err := writable(ctx, tx, owner); err != nil {
 			return err
 		}
-		if section != "" {
+		if section != nil && *section != "" {
 			var valid bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM art_profiles a,jsonb_array_elements(a.settings->'sections') c WHERE a.user_id=$1 AND c->>'id'=$2)`, owner, section).Scan(&valid); err != nil {
 				return err
@@ -276,7 +278,7 @@ func (s *Service) Move(ctx context.Context, owner, n int64, section string) erro
 				return httpapi.BadRequest("invalid_section", "Раздел не найден")
 			}
 		}
-		result, err := tx.Exec(ctx, `UPDATE art_posts SET section=$3 WHERE id=$1 AND author_id=$2`, n, owner, section)
+		result, err := tx.Exec(ctx, `UPDATE art_posts SET section=coalesce($3,section),nsfw=coalesce($4,nsfw) WHERE id=$1 AND author_id=$2`, n, owner, section, nsfw)
 		if err != nil {
 			return err
 		}

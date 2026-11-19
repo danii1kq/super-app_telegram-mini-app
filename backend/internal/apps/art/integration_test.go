@@ -224,6 +224,30 @@ func TestSharePreview(t *testing.T) {
 	if other.Code != 200 || strings.Contains(other.Body.String(), sharePath) || !strings.Contains(other.Body.String(), "startapp=art_post_") {
 		t.Fatal(other.Code, other.Body.String())
 	}
+	postPath := fmt.Sprintf("/posts/%d", n)
+	if update := request(t, mux, 2, "PATCH", postPath, map[string]bool{"nsfw": true}); update.Code != 404 {
+		t.Fatal("non-owner could change NSFW", update.Code, update.Body.String())
+	}
+	if update := request(t, mux, 1, "PATCH", postPath, map[string]bool{"nsfw": true}); update.Code != 200 {
+		t.Fatal(update.Code, update.Body.String())
+	}
+	if item := request(t, mux, 2, "GET", postPath, nil); item.Code != 200 || !strings.Contains(item.Body.String(), `"nsfw":true`) {
+		t.Fatal(item.Code, item.Body.String())
+	}
+	if page := read(previewPath); page.Code != 200 || strings.Contains(page.Body.String(), "og:image") || read(previewPath+"/cover").Code != 404 {
+		t.Fatal("marked artwork exposed through a previous share", page.Code, page.Body.String())
+	}
+	gallery := request(t, mux, 1, "POST", "/share/gallery/1", nil)
+	if gallery.Code != 200 || json.Unmarshal(gallery.Body.Bytes(), &share) != nil {
+		t.Fatal(gallery.Code, gallery.Body.String())
+	}
+	galleryPath := strings.TrimPrefix(share.URL, "https://app.example")
+	if page := read(galleryPath); page.Code != 200 || strings.Contains(page.Body.String(), "og:image") || read(galleryPath+"/cover").Code != 404 {
+		t.Fatal("marked artwork exposed through gallery share", page.Code, page.Body.String())
+	}
+	if update := request(t, mux, 1, "PATCH", postPath, map[string]bool{"nsfw": false}); update.Code != 200 || read(previewPath+"/cover").Code != 200 {
+		t.Fatal("could not remove NSFW marker", update.Code, update.Body.String())
+	}
 	if err := s.DeletePost(context.Background(), 1, n); err != nil {
 		t.Fatal(err)
 	}
@@ -231,6 +255,19 @@ func TestSharePreview(t *testing.T) {
 		t.Fatal("deleted artwork still served")
 	}
 }
+func TestPublishNSFW(t *testing.T) {
+	s, mux := fixture(t)
+	p := picture(t, s, 1)
+	w := request(t, mux, 1, "POST", "/posts", NewPost{NSFW: true, Pictures: []string{fmt.Sprint(p.ID)}})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"nsfw":true`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = request(t, mux, 2, "GET", "/feed?author=1", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"nsfw":true`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
 func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	s, mux := fixture(t)
 	ctx := context.Background()
@@ -282,7 +319,7 @@ func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	if w := request(t, mux, 2, "GET", fmt.Sprintf("/media/%d", banner.ID), nil); w.Code != 200 {
 		t.Fatal("profile media hidden", w.Code, w.Body.String())
 	}
-	if err = s.Move(ctx, 1, n, "ink"); err != nil {
+	if err = s.UpdatePost(ctx, 1, n, new("ink"), nil); err != nil {
 		t.Fatal(err)
 	}
 	bad := settings

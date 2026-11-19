@@ -6,7 +6,7 @@ import { api, apiUpload } from '@/shared/api/client';
 import { useT } from '@/shared/i18n';
 import { Icon } from '@/shared/ui';
 import { useArtQuery } from './api';
-import { ArtImage, ErrorMessage } from './components';
+import { ArtImage, ErrorMessage, SensitiveToggle } from './components';
 import { artPath, completeTag, coverFirst, moveItem, splitTags, type Picture, type Post, type Profile } from './model';
 import { useArtUnsaved } from './unsaved';
 
@@ -16,9 +16,10 @@ export function Composer() {
   const upload = useMutation({ mutationFn: (file: File) => apiUpload<Picture>('/art/media', file, file.type), onSuccess: data => setPictures(items => [...items, data]) });
   const remove = useMutation({ mutationFn: (id: string) => api(`/art/media/${id}`, { method: 'DELETE' }), onSuccess: (_, id) => setPictures(items => items.filter(p => p.id !== id)) });
   const [feedbackQuestion, setFeedbackQuestion] = useState('');
-  const publish = useMutation({ mutationFn: () => api<Post>('/art/posts', { method: 'POST', body: { title, caption, feedback_question: feedbackQuestion.trim(), tags: splitTags(tagText), section, pictures: pictures.map(p => p.id) } }), onSuccess: async post => { await cache.invalidateQueries({ queryKey: ['art'] }); navigate(`${artPath}/post/${post.id}`, { replace: true }); } });
+  const [nsfw, setNsfw] = useState(false);
+  const publish = useMutation({ mutationFn: () => api<Post>('/art/posts', { method: 'POST', body: { title, caption, feedback_question: feedbackQuestion.trim(), nsfw, tags: splitTags(tagText), section, pictures: pictures.map(p => p.id) } }), onSuccess: async post => { await cache.invalidateQueries({ queryKey: ['art'] }); navigate(`${artPath}/post/${post.id}`, { replace: true }); } });
   const busy = upload.isPending || remove.isPending || publish.isPending;
-  useArtUnsaved(!!(title || caption || tagText || feedbackQuestion || pictures.length));
+  useArtUnsaved(!!(title || caption || tagText || feedbackQuestion || nsfw || pictures.length));
   function pick(event: ChangeEvent<HTMLInputElement>) { const file = event.target.files?.[0]; event.target.value = ''; if (file) upload.mutate(file); }
   const suggestions = useArtQuery<string[]>(`/tags?q=${encodeURIComponent(splitTags(tagText).at(-1) ?? '')}`, tagText.length > 0);
   return <div className="art-page"><form className="art-form art-composer" onSubmit={event => { event.preventDefault(); if (!pictures.length) return; publish.mutate(); }}>
@@ -36,6 +37,7 @@ export function Composer() {
     <label>{t('artTags')}<input value={tagText} maxLength={400} placeholder={t('artTagsHint')} onChange={e => setTagText(e.target.value)} /></label>
     {!!suggestions.data?.length && <div className="art-tags">{suggestions.data.filter(tag => !splitTags(tagText).includes(tag)).slice(0, 5).map(tag => <button type="button" key={tag} onClick={() => setTagText(text => completeTag(text, tag))}>#{tag}</button>)}</div>}
     <label>{t('artSection')}<select value={section} onChange={e => setSection(e.target.value)}><option value="">{t('artNoSection')}</option>{profile.data?.settings.sections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <SensitiveToggle checked={nsfw} disabled={busy} onChange={setNsfw} />
     <button type="submit" className="art-button" disabled={busy || !pictures.length}>{t(publish.isPending ? 'artBusy' : 'artPublish')}</button>
   </form></div>;
 }
