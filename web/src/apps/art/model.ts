@@ -9,15 +9,18 @@ export interface Post {
 export interface Section { id: string; name: string; cover: string; description: string }
 export interface Theme {
   background: string;
+  background_style: 'solid' | 'gradient' | 'glow';
   text: string;
   accent: string;
   font: 'sans' | 'serif' | 'mono';
   layout: 'grid' | 'masonry' | 'uniform' | 'large';
   radius: number;
   border: boolean;
+  panel_style: 'classic' | 'framed' | 'open';
   header: 'classic' | 'centered' | 'minimal';
   avatar_shape: 'circle' | 'rounded' | 'square';
   banner_fit: 'cover' | 'contain';
+  banner_height: 'classic' | 'compact' | 'tall' | 'hidden';
   banner_x: number;
   banner_y: number;
   pattern: 'none' | 'dots' | 'grid' | 'paper';
@@ -69,7 +72,7 @@ export function coverFirst(pictures: Picture[], id: string): Picture[] {
 export const defaultTheme: Theme = {
   background: '#f6f3ed', text: '#292822', accent: '#2481cc', font: 'sans', layout: 'grid', radius: 16, border: false,
   header: 'classic', avatar_shape: 'circle', banner_fit: 'cover', banner_x: 50, banner_y: 50, pattern: 'none',
-  background_opacity: 22, gap: 14, hide_titles: false,
+  background_opacity: 22, gap: 14, hide_titles: false, background_style: 'solid', panel_style: 'classic', banner_height: 'classic',
 };
 export const presets = {
   sketchbook: { ...defaultTheme, pattern: 'paper', font: 'serif', layout: 'masonry', accent: '#9c5139' },
@@ -77,6 +80,14 @@ export const presets = {
   blueprint: { ...defaultTheme, background: '#142e4b', text: '#ecf6ff', accent: '#99dbff', font: 'mono', pattern: 'grid', avatar_shape: 'rounded', layout: 'uniform', radius: 6, border: true },
   rose: { ...defaultTheme, background: '#f7e7e4', text: '#422731', accent: '#a44365', font: 'serif', header: 'centered', pattern: 'dots', layout: 'masonry', radius: 24 },
   studio: { ...defaultTheme, background: '#f8f8f5', text: '#20211f', accent: '#303a2c', header: 'minimal', avatar_shape: 'square', layout: 'uniform', radius: 2, hide_titles: true, gap: 12, border: true },
+  midnight: {
+    ...defaultTheme, background: '#1b142d', text: '#f8efff', accent: '#c994ff', background_style: 'glow',
+    panel_style: 'framed', banner_height: 'tall', header: 'centered', avatar_shape: 'rounded', radius: 22,
+  },
+  atelier: {
+    ...defaultTheme, background: '#f7eee4', text: '#342722', accent: '#a45042', background_style: 'gradient',
+    panel_style: 'open', banner_height: 'compact', font: 'serif', layout: 'masonry', radius: 12, pattern: 'paper',
+  },
 } satisfies Record<string, Theme>;
 
 export function editableSettings(settings: Settings): Settings {

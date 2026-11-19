@@ -13,7 +13,10 @@ import { useArtUnsaved } from './unsaved';
 
 const panels = { identity: 'artIdentity', style: 'artStyle', structure: 'artStructure' } as const;
 const blockLabels: Record<string, DictKey> = { bio: 'artAbout', pinned: 'artPinned', categories: 'artCategories', gallery: 'artWorks', links: 'artLinks' };
-const presetLabels: Record<keyof typeof presets, DictKey> = { sketchbook: 'artSketchbook', dark: 'artDark', blueprint: 'artBlueprint', rose: 'artRose', studio: 'artStudio' };
+const presetLabels: Record<keyof typeof presets, DictKey> = {
+  sketchbook: 'artSketchbook', dark: 'artDark', blueprint: 'artBlueprint', rose: 'artRose', studio: 'artStudio',
+  midnight: 'artMidnight', atelier: 'artAtelier',
+};
 const imageLabels = { banner: 'artBanner', avatar: 'artAvatar', background_image: 'artBackgroundImage' } as const;
 const imageSizes = { avatar: '512 × 512 px', banner: '1500 × 500 px', background_image: '1080 × 1920 px' } as const;
 type ImageField = keyof typeof imageLabels;
@@ -181,9 +184,15 @@ function Editor({ profile }: { profile: Profile }) {
           {(Object.keys(presets) as (keyof typeof presets)[]).map(key => {
             const theme = presets[key];
             const selected = Object.entries(theme).every(([field, value]) => p.theme[field as keyof Theme] === value);
+            let background = theme.background;
+            if (theme.background_style === 'gradient') {
+              background = `linear-gradient(145deg, ${theme.background}, color-mix(in srgb, ${theme.background} 70%, ${theme.accent}))`;
+            } else if (theme.background_style === 'glow') {
+              background = `radial-gradient(ellipse at 85% 15%, color-mix(in srgb, ${theme.accent} 42%, transparent), transparent 75%), ${theme.background}`;
+            }
             return <button type="button" key={key} className="art-preset" aria-pressed={selected}
               onClick={() => setP({ ...p, theme: { ...theme } })}>
-              <span className="art-preset-sample" style={{ background: theme.background, color: theme.text }}>
+              <span className="art-preset-sample" style={{ background, color: theme.text }}>
                 <span className="art-preset-ink">Aa</span>
                 <span className="art-preset-accent" style={{ background: theme.accent }} />
               </span>
@@ -197,6 +206,9 @@ function Editor({ profile }: { profile: Profile }) {
             change={value => changeTheme('header', value)} />
           <Options label="artAvatarShape" value={p.theme.avatar_shape} options={{ circle: 'artCircle', rounded: 'artRounded', square: 'artSquare' }}
             change={value => changeTheme('avatar_shape', value)} />
+          <Options label="artBannerHeight" value={p.theme.banner_height}
+            options={{ classic: 'artBannerStandard', compact: 'artBannerCompact', tall: 'artBannerTall', hidden: 'artBannerHidden' }}
+            change={value => changeTheme('banner_height', value)} />
           {(['avatar', 'banner', 'background_image'] as const).map(field => <div className="art-profile-upload" key={field}>
             {p[field] && <ArtImage id={p[field]} avatar={field === 'avatar'} />}
             <label className={`art-button art-secondary${busy ? ' disabled' : ''}`} aria-disabled={busy}>
@@ -216,9 +228,9 @@ function Editor({ profile }: { profile: Profile }) {
           </div>)}
           <p className="art-hint">{t('artBannerHint')}</p>
           <button type="button" className="art-link" onClick={downloadTemplate}><Icon name="download" size={18} />{t('artTemplate')}</button>
-          {p.banner && <Options label="artBannerFit" value={p.theme.banner_fit} options={{ cover: 'artFill', contain: 'artContain' }}
+          {p.banner && p.theme.banner_height !== 'hidden' && <Options label="artBannerFit" value={p.theme.banner_fit} options={{ cover: 'artFill', contain: 'artContain' }}
             change={value => changeTheme('banner_fit', value)} />}
-          {p.banner && p.theme.banner_fit === 'cover' && <>
+          {p.banner && p.theme.banner_height !== 'hidden' && p.theme.banner_fit === 'cover' && <>
             <Slider label="artBannerX" value={p.theme.banner_x} min={0} max={100} unit="%" change={value => changeTheme('banner_x', value)} />
             <Slider label="artBannerY" value={p.theme.banner_y} min={0} max={100} unit="%" change={value => changeTheme('banner_y', value)} />
           </>}
@@ -230,11 +242,17 @@ function Editor({ profile }: { profile: Profile }) {
             <input type="color" value={p.theme[key]} onChange={e => changeTheme(key, e.target.value)} />
           </label>)}</div>
           {contrast(p.theme.background, p.theme.text) < 4.5 && <p className="art-hint" role="status">{t('artContrast')}</p>}
+          <Options label="artBackgroundStyle" value={p.theme.background_style}
+            options={{ solid: 'artBackgroundSolid', gradient: 'artBackgroundGradient', glow: 'artBackgroundGlow' }}
+            change={value => changeTheme('background_style', value)} />
           <Options label="artPattern" value={p.theme.pattern} options={{ none: 'artPatternNone', dots: 'artPatternDots', grid: 'artPatternGrid', paper: 'artPatternPaper' }}
             change={value => changeTheme('pattern', value)} />
           {p.background_image && <Slider label="artBackgroundStrength" value={p.theme.background_opacity} min={0} max={70} unit="%" change={value => changeTheme('background_opacity', value)} />}
           <Options label="artFont" value={p.theme.font} options={{ sans: 'artSans', serif: 'artSerif', mono: 'artMono' }}
             change={value => changeTheme('font', value)} />
+          <Options label="artPanelStyle" value={p.theme.panel_style}
+            options={{ classic: 'artClassic', framed: 'artPanelFramed', open: 'artPanelOpen' }}
+            change={value => changeTheme('panel_style', value)} />
         </fieldset>
         <fieldset>
           <legend>{t('artWorks')}</legend>

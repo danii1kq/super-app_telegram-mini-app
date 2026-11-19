@@ -65,13 +65,16 @@ export function ProfileGallery({ profile, posts, own = false, preview = false, s
     fontFamily: fonts[theme.font],
   } as CSSProperties;
   return <div className={`art-profile ${theme.border ? 'with-borders' : ''}`} style={appearance}
-    data-header={theme.header} data-avatar={theme.avatar_shape} data-pattern={theme.pattern}>
+    data-header={theme.header} data-avatar={theme.avatar_shape} data-pattern={theme.pattern}
+    data-background-style={theme.background_style} data-panel-style={theme.panel_style} data-banner-height={theme.banner_height}>
     {p.background_image && theme.background_opacity > 0 && <ArtImage id={p.background_image} className="art-profile-background" />}
     <div className="art-profile-content">
       {!own && !preview && <div className="absolute right-2 top-2 z-10 rounded-xl bg-surface">
         <ReportButton kind="art_profile" targetId={profile.id} targetName={p.name} compact />
       </div>}
-      <div className={`art-banner ${p.banner ? '' : 'art-banner-empty'}`}>{p.banner && <ArtImage id={p.banner} alt={`${p.name} · ${t('artBanner')}`} />}</div>
+      {theme.banner_height !== 'hidden' && <div className={`art-banner ${p.banner ? '' : 'art-banner-empty'}`}>
+        {p.banner && <ArtImage id={p.banner} alt={`${p.name} · ${t('artBanner')}`} />}
+      </div>}
       <div className="art-profile-intro"><ArtistAvatar person={{ name: p.name, avatar: p.avatar }} />
         <h1>{p.name}</h1>
         {p.tagline && <p className="art-profile-tagline">{p.tagline}</p>}

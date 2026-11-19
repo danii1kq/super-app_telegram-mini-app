@@ -237,16 +237,31 @@ func TestSharePreview(t *testing.T) {
 	if page := read(previewPath); page.Code != 200 || strings.Contains(page.Body.String(), "og:image") || read(previewPath+"/cover").Code != 404 {
 		t.Fatal("marked artwork exposed through a previous share", page.Code, page.Body.String())
 	}
+	settings := defaults()
+	settings.Banner = fmt.Sprint(picture(t, s, 1).ID)
+	if err := s.SaveProfile(context.Background(), 1, settings); err != nil {
+		t.Fatal(err)
+	}
 	gallery := request(t, mux, 1, "POST", "/share/gallery/1", nil)
 	if gallery.Code != 200 || json.Unmarshal(gallery.Body.Bytes(), &share) != nil {
 		t.Fatal(gallery.Code, gallery.Body.String())
 	}
 	galleryPath := strings.TrimPrefix(share.URL, "https://app.example")
+	if read(galleryPath+"/cover").Code != 200 {
+		t.Fatal("gallery banner did not appear in share cover")
+	}
+	settings.Theme.BannerHeight = "hidden"
+	if err := s.SaveProfile(context.Background(), 1, settings); err != nil {
+		t.Fatal(err)
+	}
 	if page := read(galleryPath); page.Code != 200 || strings.Contains(page.Body.String(), "og:image") || read(galleryPath+"/cover").Code != 404 {
-		t.Fatal("marked artwork exposed through gallery share", page.Code, page.Body.String())
+		t.Fatal("hidden banner or marked artwork exposed through gallery share", page.Code, page.Body.String())
 	}
 	if update := request(t, mux, 1, "PATCH", postPath, map[string]bool{"nsfw": false}); update.Code != 200 || read(previewPath+"/cover").Code != 200 {
 		t.Fatal("could not remove NSFW marker", update.Code, update.Body.String())
+	}
+	if read(galleryPath+"/cover").Code != 200 {
+		t.Fatal("gallery cover did not fall back to artwork")
 	}
 	if err := s.DeletePost(context.Background(), 1, n); err != nil {
 		t.Fatal(err)
@@ -369,6 +384,9 @@ func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	settings.HiddenBlocks = []string{"bio"}
 	settings.Theme.Header = "centered"
 	settings.Theme.BannerX = new(0)
+	settings.Theme.BackgroundStyle = "glow"
+	settings.Theme.PanelStyle = "framed"
+	settings.Theme.BannerHeight = "tall"
 	settings.Sections = []Section{{ID: "ink", Name: "Тушь", Cover: fmt.Sprint(n), Description: "Line work"}}
 	if err = s.SaveProfile(ctx, 1, settings); err != nil {
 		t.Fatal(err)
@@ -407,6 +425,7 @@ func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	}
 	if pr.Settings.Tagline != settings.Tagline || len(pr.Settings.Links) != 1 || pr.Settings.Links[0] != settings.Links[0] ||
 		len(pr.Settings.HiddenBlocks) != 1 || pr.Settings.HiddenBlocks[0] != "bio" || pr.Settings.Theme.Header != "centered" ||
+		pr.Settings.Theme.BackgroundStyle != "glow" || pr.Settings.Theme.PanelStyle != "framed" || pr.Settings.Theme.BannerHeight != "tall" ||
 		pr.Settings.Theme.BannerX == nil || *pr.Settings.Theme.BannerX != 0 || pr.Settings.Sections[0].Description != "Line work" {
 		t.Fatal("deleting artwork lost appearance settings", pr.Settings)
 	}
@@ -435,6 +454,7 @@ func TestArtLegacyProfileAppearance(t *testing.T) {
 		if strings.Join(p.Blocks, ",") != "pinned,gallery,categories,bio,links" || p.Theme.Background != "#111111" ||
 			p.Theme.Font != "mono" || p.Theme.Layout != "large" || p.Theme.Radius != 0 || !p.Theme.Border ||
 			p.Theme.Header != "classic" || p.Theme.AvatarShape != "circle" || p.Theme.BannerFit != "cover" || p.Theme.Pattern != "none" ||
+			p.Theme.BackgroundStyle != "solid" || p.Theme.PanelStyle != "classic" || p.Theme.BannerHeight != "classic" ||
 			p.Theme.BannerX == nil || *p.Theme.BannerX != 50 || p.Theme.BannerY == nil || *p.Theme.BannerY != 50 ||
 			p.Theme.BackgroundOpacity == nil || *p.Theme.BackgroundOpacity != 22 || p.Theme.Gap == nil || *p.Theme.Gap != 14 ||
 			p.Links == nil || p.HiddenBlocks == nil || p.Sections == nil || p.Tags == nil {

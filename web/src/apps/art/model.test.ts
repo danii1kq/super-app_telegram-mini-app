@@ -17,6 +17,9 @@ test('old profiles keep their style and can add the links block', () => {
   assert.equal(editable.theme.background, '#001122');
   assert.equal(editable.theme.radius, 0);
   assert.equal(editable.theme.header, defaultTheme.header);
+  assert.equal(editable.theme.background_style, 'solid');
+  assert.equal(editable.theme.panel_style, 'classic');
+  assert.equal(editable.theme.banner_height, 'classic');
   assert.equal(editableSettings({ ...editable, theme: { ...editable.theme, background_opacity: 0 } }).theme.background_opacity, 0);
 });
 test('reactions preserve contest votes and private save filtering', () => {

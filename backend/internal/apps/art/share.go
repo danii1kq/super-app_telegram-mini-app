@@ -135,7 +135,10 @@ func (h *Handler) loadShare(r *http.Request, viewer, target int64, kind string) 
 		if err != nil {
 			return 0, shareCard{}, err
 		}
-		cover, _ := id(profile.Settings.Banner)
+		var cover int64
+		if profile.Settings.Theme.BannerHeight != "hidden" {
+			cover, _ = id(profile.Settings.Banner)
+		}
 		if cover == 0 {
 			posts, err := h.service.Feed(r.Context(), viewer, FeedFilter{Author: target})
 			if err != nil {

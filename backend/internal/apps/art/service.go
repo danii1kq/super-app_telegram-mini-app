@@ -124,6 +124,9 @@ type Theme struct {
 	BackgroundOpacity *int   `json:"background_opacity"`
 	Gap               *int   `json:"gap"`
 	HideTitles        bool   `json:"hide_titles"`
+	BackgroundStyle   string `json:"background_style"`
+	PanelStyle        string `json:"panel_style"`
+	BannerHeight      string `json:"banner_height"`
 }
 type Settings struct {
 	Name            string    `json:"name"`
@@ -165,6 +168,15 @@ func completeAppearance(p *Settings) {
 	}
 	if t.Pattern == "" {
 		t.Pattern = "none"
+	}
+	if t.BackgroundStyle == "" {
+		t.BackgroundStyle = "solid"
+	}
+	if t.PanelStyle == "" {
+		t.PanelStyle = "classic"
+	}
+	if t.BannerHeight == "" {
+		t.BannerHeight = "classic"
 	}
 	if t.BannerX == nil {
 		t.BannerX = new(50)
@@ -222,6 +234,9 @@ func validateSettings(p *Settings) error {
 		(t.AvatarShape != "circle" && t.AvatarShape != "rounded" && t.AvatarShape != "square") ||
 		(t.BannerFit != "cover" && t.BannerFit != "contain") ||
 		(t.Pattern != "none" && t.Pattern != "dots" && t.Pattern != "grid" && t.Pattern != "paper") ||
+		(t.BackgroundStyle != "solid" && t.BackgroundStyle != "gradient" && t.BackgroundStyle != "glow") ||
+		(t.PanelStyle != "classic" && t.PanelStyle != "framed" && t.PanelStyle != "open") ||
+		(t.BannerHeight != "classic" && t.BannerHeight != "compact" && t.BannerHeight != "tall" && t.BannerHeight != "hidden") ||
 		*t.BannerX < 0 || *t.BannerX > 100 || *t.BannerY < 0 || *t.BannerY > 100 ||
 		*t.BackgroundOpacity < 0 || *t.BackgroundOpacity > 70 || *t.Gap < 8 || *t.Gap > 32 {
 		return httpapi.BadRequest("invalid_theme", "Проверьте оформление")

@@ -4,6 +4,18 @@
   --gallery-shade: color-mix(in srgb, var(--gallery-text) 7%, var(--gallery-bg));
   --gallery-panel: color-mix(in srgb, var(--gallery-bg) 91%, transparent);
 }
+.art-profile[data-background-style='gradient'] {
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--gallery-bg) 78%, var(--gallery-accent)),
+    var(--gallery-bg) 55%,
+    color-mix(in srgb, var(--gallery-bg) 90%, var(--gallery-accent)));
+}
+.art-profile[data-background-style='glow'] {
+  background:
+    radial-gradient(ellipse 75% 380px at 92% 14%, color-mix(in srgb, var(--gallery-accent) 34%, transparent), transparent 90%),
+    radial-gradient(ellipse 80% 530px at 4% 62%, color-mix(in srgb, var(--gallery-accent) 25%, transparent), transparent),
+    var(--gallery-bg);
+}
 .art-profile .art-profile-background { opacity: var(--gallery-wallpaper); pointer-events: none; }
 .art-profile::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .art-profile[data-pattern='dots']::before {
@@ -53,11 +65,22 @@
 .art-profile[data-header='minimal'] .art-profile-intro > :is(h1, .art-profile-tagline, .art-profile-status) { grid-column: 2; }
 .art-profile[data-header='minimal'] .art-profile-intro > :is(.art-profile-stats, .art-profile-buttons) { grid-column: 1 / -1; }
 .art-profile[data-header='minimal'] .art-profile-intro h1 { font-size: clamp(24px, 4vw, 38px); }
+.art-profile[data-banner-height='compact'] .art-banner { aspect-ratio: 6 / 1; min-height: 56px; }
+.art-profile[data-banner-height='tall'] .art-banner { aspect-ratio: 2 / 1; max-height: 440px; }
+.art-profile[data-banner-height='compact']:not([data-header='minimal']) .art-profile-intro > .art-avatar { margin-top: -30px; }
+.art-profile[data-banner-height='hidden'] .art-profile-intro { padding-top: 22px; }
+.art-profile[data-banner-height='hidden'] .art-profile-intro > .art-avatar { margin-top: 0; }
 .art-profile-tagline { margin-top: 7px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .art-profile .art-profile-stats { gap: clamp(10px, 4vw, 28px); flex-wrap: wrap; }
 
 .art-profile .art-profile-blocks { padding-top: 12px; }
 .art-profile .art-profile-blocks section { background: var(--gallery-panel); padding: clamp(12px, 2vw, 22px); }
+.art-profile[data-panel-style='framed'] .art-profile-blocks section {
+  border: 1px solid var(--gallery-rule);
+  background: color-mix(in srgb, var(--gallery-bg) 93%, var(--gallery-text));
+  box-shadow: 0 12px 26px -20px color-mix(in srgb, var(--gallery-text) 40%, transparent);
+}
+.art-profile[data-panel-style='open'] .art-profile-blocks section { padding-inline: 0; background: transparent; }
 .art-profile .art-profile-blocks section h2 { font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
 .art-profile .art-link { color: inherit; }
 .art-profile-links { display: flex; flex-wrap: wrap; gap: 8px; }
