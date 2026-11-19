@@ -56,7 +56,7 @@ func reportFixture(t *testing.T) (*Service, context.Context, func(string, string
 		admin.Exec(context.Background(), `DROP SCHEMA `+name+` CASCADE`)
 		admin.Close(context.Background())
 	})
-	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000042_roles_and_moderation.up.sql", "000043_report_hardening.up.sql"} {
+	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000042_roles_and_moderation.up.sql", "000043_report_hardening.up.sql", "000046_art.up.sql", "000052_art_moderation_previews_rules.up.sql"} {
 		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
 			t.Fatal(err)
@@ -132,6 +132,30 @@ func TestReportAccessAndValidation(t *testing.T) {
 	}
 	if _, err := s.CreateReport(ctx, 10, "post", 50, "bad", "spam"); status(err) != 404 {
 		t.Fatal("blocked post accepted", err)
+	}
+}
+
+func TestArtworkReportsAndVisibilityActions(t *testing.T) {
+	s, ctx, request := reportFixture(t)
+	if _, err := s.pool.Exec(ctx, `INSERT INTO art_posts (id,author_id,title) OVERRIDING SYSTEM VALUE VALUES (50,20,'Art report fixture')`); err != nil {
+		t.Fatal(err)
+	}
+	post := request("POST", "/api/v1/reports", `{"target_kind":"art_post","target_id":"50","category":"spam"}`, 10)
+	profile := request("POST", "/api/v1/reports", `{"target_kind":"art_profile","target_id":"20","category":"spam"}`, 10)
+	if post.Code != 200 || profile.Code != 200 {
+		t.Fatal(post.Code, post.Body.String(), profile.Code, profile.Body.String())
+	}
+	if w := request("POST", "/api/v1/mod/art/posts/50/hide", "", 10); w.Code != 403 {
+		t.Fatal("regular user could hide art", w.Code)
+	}
+	if w := request("POST", "/api/v1/mod/art/posts/50/hide", "", 30); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request("GET", "/api/v1/mod/reports", "", 30); w.Code != 200 || !strings.Contains(w.Body.String(), `"target_hidden":true`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request("POST", "/api/v1/mod/art/posts/50/restore", "", 40); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
 	}
 }
 

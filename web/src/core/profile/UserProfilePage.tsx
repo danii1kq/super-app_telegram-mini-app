@@ -42,7 +42,9 @@ export function UserProfilePage() {
   const friendBusy = requestFriend.isPending || cancelRequest.isPending || respondRequest.isPending || removeFriend.isPending;
   const friendFailed = () => feedback(t('saveFailed'), 'error');
 
-  return <Screen header={<AppHeader title={t('profile')} onBack={() => navigate('/feed')} />} bottomSpace>
+  return <Screen header={<AppHeader title={t('profile')} onBack={() => navigate('/feed')}
+    trailing={person && !person.is_me && status === 'ready' && !profile.isError
+      ? <ReportButton kind="user" targetId={person.id} targetName={person.public_name} compact /> : undefined} />} bottomSpace>
     <div className="flex flex-col gap-3 pt-3">
       {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
       {profile.isLoading ? <ProfileSkeleton /> : null}
@@ -85,11 +87,6 @@ export function UserProfilePage() {
             onDecline={() => respondRequest.mutate(false, { onError: friendFailed })}
             onRemove={() => removeFriend.mutate(undefined, { onError: friendFailed })}
           />
-          {!person.is_me ? (
-            <div className="pt-1">
-              <ReportButton kind="user" targetId={person.id} targetName={person.public_name} />
-            </div>
-          ) : null}
         </Card>
 
         {posts.isLoading ? (

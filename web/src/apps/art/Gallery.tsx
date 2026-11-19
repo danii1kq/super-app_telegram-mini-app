@@ -6,6 +6,7 @@ import { Icon } from '@/shared/ui';
 import { openLink } from '@/shared/telegram/sdk';
 import { useArtPages, useArtQuery } from './api';
 import { ShareButton } from './ShareButton';
+import { ReportButton } from '@/core/moderation/ReportButton';
 import { ArtImage, ArtistAvatar, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More } from './components';
 import { artPath, buttonText, editableSettings, type Person, type Post, type Profile } from './model';
 
@@ -67,6 +68,9 @@ export function ProfileGallery({ profile, posts, own = false, preview = false, s
     data-header={theme.header} data-avatar={theme.avatar_shape} data-pattern={theme.pattern}>
     {p.background_image && theme.background_opacity > 0 && <ArtImage id={p.background_image} className="art-profile-background" />}
     <div className="art-profile-content">
+      {!own && !preview && <div className="absolute right-2 top-2 z-10 rounded-xl bg-surface">
+        <ReportButton kind="art_profile" targetId={profile.id} targetName={p.name} compact />
+      </div>}
       <div className={`art-banner ${p.banner ? '' : 'art-banner-empty'}`}>{p.banner && <ArtImage id={p.banner} alt={`${p.name} · ${t('artBanner')}`} />}</div>
       <div className="art-profile-intro"><ArtistAvatar person={{ name: p.name, avatar: p.avatar }} />
         <h1>{p.name}</h1>

@@ -10,6 +10,7 @@ export interface Report {
   category: string;
   target_user_id: string;
   target_name: string;
+  target_hidden?: boolean;
   created_at: string;
   resolution_note?: string;
 }
@@ -80,6 +81,18 @@ export function useHideTarget(kind: 'post' | 'comment') {
   return useMutation({
     mutationFn: (id: string) => api<{ ok: boolean }>(`/mod/${kind}s/${id}/hide`, { method: 'POST' }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['moderation', 'reports'] }),
+  });
+}
+
+export function useArtVisibility() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, hide }: { id: string; hide: boolean }) =>
+      api<{ ok: boolean }>(`/mod/art/posts/${id}/${hide ? 'hide' : 'restore'}`, { method: 'POST' }),
+    onSuccess: () => Promise.all([
+      cache.invalidateQueries({ queryKey: ['moderation', 'reports'] }),
+      cache.invalidateQueries({ queryKey: ['art'] }),
+    ]),
   });
 }
 

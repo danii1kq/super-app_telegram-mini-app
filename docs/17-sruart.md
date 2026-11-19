@@ -5,8 +5,8 @@ SruArt is a separate artist space at `/apps/art`, available from the app catalog
 ## First release
 
 - Explore and Following use a vertical, one-artwork-per-screen feed. Explore shows newest publications first, not a personalized recommendation score.
-- A post starts with the finished artwork. A small pencil badge appears only when there are additional images. Horizontal scrolling opens sketches/process stages; vertical scrolling opens the next publication. Images use `contain` in the feed, with an enlarged viewer on tap.
-- Authors choose the first image and arrange the remaining process images before publishing. Up to six images, title, optional caption, tags and one custom gallery section.
+- A post starts with the finished artwork. Horizontal scrolling opens process stages and vertical scrolling opens the next publication. Tap a frame to open its post. Comments and the feedback question are on the post page, and tapping the frame there opens the full-screen viewer.
+- Authors choose the first image and arrange up to six images. A post can have an optional title, caption, feedback question, tags, gallery section and NSFW spoiler.
 - Tags support Cyrillic and other Unicode letters, numbers and underscores, are lowercase and deduplicated. Clicking a tag filters Explore; searching `#tag` uses an exact tag filter. Text search covers titles, captions and tags, with artist-name results alongside.
 - Likes, comments, author follows and private saves persist on the server. Following is independent of the main SruNal social network. Follower/following lists open from the gallery counters. Only the current viewer's saves can be queried.
 - The bottom navigation is Feed, Add, My gallery. Contests open from the star in the header; saves from the feed bookmark or the own gallery.
@@ -33,18 +33,19 @@ The highest vote total wins. The API returns the winner after the deadline. Ties
 
 ## Storage and access
 
-Migrations `000046_art`, `000047_art_indexes` and `000048_art_contest_files` create the `art_*` tables and indexes. Apply all three before starting the new API.
+Apply the shared PostgreSQL migrations through `000052_art_moderation_previews_rules` before starting the new API.
 
-- Every API and media route requires a SruNal bearer session.
+- SruArt users confirm the platform and SruArt rules once per account and policy version. Authenticated content routes check both confirmations.
+- Authors can create public share previews. The preview omits NSFW covers, and its Telegram button works through the bot when a Mini App short name is absent.
 - Published works/profile images are visible to signed-in users, respecting account state, bans and both directions of existing social blocks. Unpublished images are visible only to their uploader.
 - Uploads use the shared bounded image-processing slots and inspect decoded bytes. Only JPEG, PNG and WebP are accepted, up to 10 MiB, 16 megapixels and 8192 px per side. Images are re-encoded with metadata removed and a maximum 2560 px edge. PNG/WebP art is stored as PNG to preserve transparency and linework; JPEG uses the existing feed normalization.
-- Image bytes are encrypted using the existing content cipher and per-image/owner associated data. JSON carries metadata, never base64 images or bearer tokens. Browser object URLs are released when images leave the nearby viewport or unmount.
+- Image bytes and previews are encrypted. Listings request previews up to 720 px and 256 KiB. The viewer requests the full-size work. Browser object URLs are released when images leave the nearby viewport or unmount.
 - Upload, publish and profile updates serialize on the owner row. An image can be attached only by its owner, once, and cannot simultaneously be a profile image and a post image. Publishing all frames is one transaction.
 - Per-account SruArt image quota is 200 MiB. Abandoned, unreferenced uploads older than one day are removed on that account's next upload. Referenced profile images and published work do not expire.
 - Deleting a work is owner-only, cascades through its media/reactions/comments/entries, and clears its pin/section-cover references. Removing a section leaves its works in the gallery without a section.
 - Profile settings are structured and validated. No uploaded HTML, script, remote image URL or custom CSS is executed.
 
-Current storage uses Postgres, consistent with existing app media. Move gallery bytes to object storage when the gallery's size warrants it. General SruNal bans/mutes/blocks are honored; SruArt-specific moderation queue integration is not part of this first local release. Contest voting is account-based, not a claim of protection against multiple Telegram accounts.
+Storage uses PostgreSQL. Reports on artwork and galleries go to the shared moderation queue. Staff can hide or restore artwork. Hiding blocks post detail, comments, image variants and public share previews. Contest voting is account-based.
 
 ## Local check
 

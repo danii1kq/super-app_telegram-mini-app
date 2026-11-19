@@ -11,6 +11,7 @@ import (
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/danii1kq/srunal/internal/platform/secure"
+	"github.com/danii1kq/srunal/internal/platform/telegram"
 )
 
 const shareAAD = "sruart:share"
@@ -23,7 +24,7 @@ type shareCard struct {
 
 func (h *Handler) RegisterSharing(mux *http.ServeMux, origin, miniApp string) {
 	origin = strings.TrimRight(origin, "/")
-	mux.Handle("POST /api/v1/art/share/{kind}/{id}", h.auth.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /api/v1/art/share/{kind}/{id}", h.auth.ArtMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		viewer, _ := auth.UserFrom(r.Context())
 		target, err := pathID(r)
 		kind := r.PathValue("kind")
@@ -37,8 +38,8 @@ func (h *Handler) RegisterSharing(mux *http.ServeMux, origin, miniApp string) {
 			return
 		}
 		link := origin + "/apps/art/" + kind + "/" + strconv.FormatInt(target, 10)
-		if miniApp != "" {
-			link = miniApp + "?startapp=art_" + kind + "_" + strconv.FormatInt(target, 10)
+		if launch := telegram.DeepLink(miniApp, "art_"+kind+"_"+strconv.FormatInt(target, 10)); launch != "" {
+			link = launch
 		}
 		if owner == viewer.ID && origin != "" && miniApp != "" {
 			sealed, err := h.service.content.SealString(fmt.Sprintf("%d:%s:%d", owner, kind, target), shareAAD)
@@ -102,7 +103,7 @@ func (h *Handler) RegisterSharing(mux *http.ServeMux, origin, miniApp string) {
 		}
 		title := html.EscapeString(card.title)
 		author := html.EscapeString(card.author)
-		link := html.EscapeString(miniApp + "?startapp=art_" + parts[1] + "_" + parts[2])
+		link := html.EscapeString(telegram.DeepLink(miniApp, "art_"+parts[1]+"_"+parts[2]))
 		cover := ""
 		if card.cover != 0 {
 			cover = `<meta property="og:image" content="` + html.EscapeString(origin+sharePath+token+"/cover") + `">`

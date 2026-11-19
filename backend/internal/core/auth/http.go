@@ -24,6 +24,7 @@ func NewHandler(verifier *Verifier, service *Service, trustProxyIP bool) *Handle
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/telegram", h.limiter.guard(h.login))
 	mux.HandleFunc("POST /api/v1/auth/logout", h.logout)
+	mux.Handle("PUT /api/v1/me/rules/{scope}", h.service.SessionOnly(http.HandlerFunc(h.acceptRules)))
 }
 
 type loginRequest struct {
@@ -44,6 +45,7 @@ type meDTO struct {
 	Timezone       string `json:"timezone"`
 	Role           string `json:"role"`
 	FriendsVisible bool   `json:"friends_visible"`
+	Rules          Rules  `json:"rules"`
 }
 
 // roleOrUser keeps the JSON honest: an empty role is the lowest one, never a
@@ -84,6 +86,11 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rules, err := h.service.rulesFor(r.Context(), user.ID)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	httpapi.WriteJSON(w, http.StatusOK, loginResponse{
 		Token: token,
 		Me: meDTO{
@@ -95,6 +102,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 			Timezone:       settings.Timezone,
 			Role:           roleOrUser(user.Role),
 			FriendsVisible: settings.FriendsVisible,
+			Rules:          rules,
 		},
 	})
 }

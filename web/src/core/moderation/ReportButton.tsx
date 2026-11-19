@@ -12,8 +12,11 @@ const reasons = [
   ['violence', 'reportViolence'], ['sexual', 'reportSexual'], ['privacy', 'reportPrivacy'], ['other', 'reportOther'],
 ] as const satisfies readonly (readonly [string, DictKey])[];
 
+type ReportKind = 'post' | 'user' | 'art_post' | 'art_profile';
+const reportTitle = (kind: ReportKind) => kind === 'post' || kind === 'art_post' ? 'reportPost' : 'reportUser';
+
 export function ReportButton({ kind, targetId, targetName, compact = false }: {
-  kind: 'post' | 'user'; targetId: string; targetName?: string; compact?: boolean;
+  kind: ReportKind; targetId: string; targetName?: string; compact?: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -21,7 +24,7 @@ export function ReportButton({ kind, targetId, targetName, compact = false }: {
   return <>
     <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
       className={compact ? 'relative z-10 flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-neutral-soft focus-visible:ring-2 focus-visible:ring-accent' : 'flex min-h-11 items-center gap-2 rounded-xl bg-neutral-soft px-3 text-caption text-ink-2 focus-visible:ring-2 focus-visible:ring-accent'}
-      aria-label={t(kind === 'post' ? 'reportPost' : 'reportUser')}>
+      aria-label={t(reportTitle(kind))}>
       <Icon name="report" size={compact ? 20 : 18} />
       {compact ? null : t('reportAction')}
     </button>
@@ -30,7 +33,7 @@ export function ReportButton({ kind, targetId, targetName, compact = false }: {
 }
 
 function ReportDialog({ kind, targetId, targetName, returnFocus, onClose }: {
-  kind: 'post' | 'user'; targetId: string; targetName?: string; returnFocus: HTMLButtonElement | null; onClose: () => void;
+  kind: ReportKind; targetId: string; targetName?: string; returnFocus: HTMLButtonElement | null; onClose: () => void;
 }) {
   const t = useT();
   const feedback = useFeedback();
@@ -86,7 +89,7 @@ function ReportDialog({ kind, targetId, targetName, returnFocus, onClose }: {
     <div className="flex max-h-[inherit] flex-col">
       <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 pb-4 pt-5">
         <div className="min-w-0 flex-1">
-          <h2 ref={title} tabIndex={-1} id={`${id}-title`} className="text-headline-md text-ink outline-none">{t(kind === 'post' ? 'reportPost' : 'reportUser')}</h2>
+          <h2 ref={title} tabIndex={-1} id={`${id}-title`} className="text-headline-md text-ink outline-none">{t(reportTitle(kind))}</h2>
           {targetName ? <p className="truncate pt-1 text-body-secondary text-ink-2">{targetName}</p> : null}
           <p id={`${id}-hint`} className="pt-2 text-caption text-ink-2">{t('reportPrivacyHint')}</p>
         </div>

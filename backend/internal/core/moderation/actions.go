@@ -54,15 +54,21 @@ func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string,
 		query = `UPDATE social_comments SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
 		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
 		          WHERE id=$1 AND deleted_at IS NULL`
+	case "art_post":
+		query = `UPDATE art_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1`
 	default:
-		return httpapi.Validation(map[string]string{"target_kind": "Допустимо: post, comment"}, "Проверьте поля")
+		return httpapi.Validation(map[string]string{"target_kind": "Допустимо: post, comment, art_post"}, "Проверьте поля")
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	tag, err := tx.Exec(ctx, query, targetID, hide, moderatorID)
+	args := []any{targetID, hide}
+	if kind != "art_post" {
+		args = append(args, moderatorID)
+	}
+	tag, err := tx.Exec(ctx, query, args...)
 	if err != nil {
 		return err
 	}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { useT } from '@/shared/i18n';
 import { Icon } from '@/shared/ui';
@@ -7,53 +7,69 @@ import { useArtAction, useArtPages, useArtQuery } from './api';
 import { ArtImage, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More, SensitiveToggle } from './components';
 import { artPath, type Comment, type Page, type Person, type Post, type Profile } from './model';
 import { ShareButton } from './ShareButton';
+import { ArtworkViewer } from './ArtworkViewer';
+import { ReportButton } from '@/core/moderation/ReportButton';
 
-export function Artwork({ post, contest, ended = false, detailed = false }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean }) {
+export function Artwork({ post, contest, ended = false, detailed = false, initialFrame = 0 }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean; initialFrame?: number }) {
   const t = useT(); const { me } = useSession(); const action = useArtAction(); const track = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState(0); const [comments, setComments] = useState(false); const [zoom, setZoom] = useState(false); const [expanded, setExpanded] = useState(false); const [manage, setManage] = useState(false);
+  const [frame, setFrame] = useState(initialFrame); const [zoom, setZoom] = useState(false); const [manage, setManage] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const concealed = post.nsfw && !revealed;
   const title = post.title || t('artUntitled');
+  const path = `${artPath}/post/${post.id}`;
+  const commentsPath = `${path}#art-comments`;
+  const selectedPicture = post.pictures[frame];
+  useEffect(() => {
+    if (track.current) track.current.scrollLeft = initialFrame * track.current.clientWidth;
+  }, [initialFrame]);
   function show(index: number) { track.current?.scrollTo({ left: index * track.current.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
   return <article className={`art-post ${detailed ? 'detailed' : ''}`} aria-label={title}>
-    <div className="art-post-head"><ArtistLink person={post.author} />{post.author.id !== me?.id ? <FollowButton person={post.author} /> : <button type="button" className="art-icon" aria-label={t('artEdit')} onClick={() => setManage(true)}><Icon name="edit" /></button>}</div>
+    <div className="art-post-head"><ArtistLink person={post.author} />{post.author.id !== me?.id ? <><FollowButton person={post.author} />{detailed && <ReportButton kind="art_post" targetId={post.id} targetName={title} compact />}</> : <button type="button" className="art-icon" aria-label={t('artEdit')} onClick={() => setManage(true)}><Icon name="edit" /></button>}</div>
     <div className="art-viewer">
       <div className="art-frames" ref={track} onScroll={event => setFrame(Math.max(0, Math.min(post.pictures.length - 1, Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))))}>
-        {post.pictures.map((picture, index) => <button type="button" key={picture.id} className={`art-frame${concealed ? ' art-frame-spoiler' : ''}`}
-          aria-label={`${t(concealed ? 'artRevealSensitive' : 'artZoom')}: ${title}, ${index + 1}/${post.pictures.length}`}
-          onClick={() => { if (concealed) { setRevealed(true); return; } setExpanded(false); setZoom(true); }}>
-          <ArtImage id={picture.id} alt={index === 0 ? title : `${title} · ${t('artProcess')} ${index}`} spoiler={concealed ? 'tap' : undefined} />
-        </button>)}
+        {post.pictures.map((picture, index) => {
+          const className = `art-frame${concealed ? ' art-frame-spoiler' : ''}`;
+          const image = <ArtImage id={picture.id} alt={index === 0 ? title : `${title} · ${t('artProcess')} ${index}`} spoiler={concealed ? detailed ? 'tap' : 'badge' : undefined} />;
+          const label = `${title}, ${index + 1}/${post.pictures.length}`;
+          return detailed ? <button type="button" key={picture.id} className={className}
+            aria-label={`${t(concealed ? 'artRevealSensitive' : 'artZoom')}: ${label}`}
+            onClick={() => {
+              setFrame(index);
+              if (concealed) setRevealed(true);
+              else setZoom(true);
+            }}>{image}</button>
+            : <Link key={picture.id} className={className} to={`${path}?frame=${index + 1}`} aria-label={`${t('postOpen')}: ${label}`}>{image}</Link>;
+        })}
       </div>
       {(post.pictures.length > 1 || post.feedback_question || (post.nsfw && revealed)) && <div className="art-viewer-badges">
         {post.nsfw && revealed && <button type="button" className="art-sketch" title={t('artHideSensitive')} aria-label={t('artHideSensitive')} onClick={() => setRevealed(false)}><Icon name="visibility_off" size={18} /></button>}
         {post.pictures.length > 1 && <button type="button" className="art-sketch" title={t('artHasSketch')} aria-label={t('artHasSketch')} onClick={() => show(frame === 0 ? 1 : 0)}>✏️</button>}
-        {post.feedback_question && <button type="button" className="art-sketch" title={t('artWantsFeedback')} aria-label={t('artWantsFeedback')} onClick={() => setComments(true)}>💬</button>}
+        {post.feedback_question && <Link to={commentsPath} className="art-sketch" title={t('artWantsFeedback')} aria-label={t('artWantsFeedback')}>💬</Link>}
       </div>}
       {post.pictures.length > 1 && <>
         <div className="art-dots">{post.pictures.map((p, index) => <button type="button" key={p.id} aria-label={`${index === 0 ? t('artFinished') : t('artProcess')} ${index + 1}`} aria-current={index === frame ? 'step' : undefined} onClick={() => show(index)}><span className={index === frame ? 'active' : ''} /></button>)}</div>
       </>}
     </div>
-    <div className="art-post-info"><div className="art-post-title">{post.title && <h2>{title}</h2>}<span>{frame + 1}/{post.pictures.length}</span></div>
+    <div className="art-post-info"><div className="art-post-title">{post.title && <h2>{detailed ? title : <Link to={path}>{title}</Link>}</h2>}<span>{frame + 1}/{post.pictures.length}</span></div>
       {post.caption && (detailed ? <p className="art-caption">{post.caption}</p> : <Link to={`${artPath}/post/${post.id}`} className="art-caption">{post.caption}</Link>)}
       <div className="art-tags">{post.tags.map(tag => <Link key={tag} to={`${artPath}?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>
       <div className="art-post-actions">
         <button type="button" className={post.liked ? 'selected' : ''} aria-label={t('artLike')} aria-pressed={post.liked} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/like`, body: { enabled: !post.liked } })}><Icon name="favorite" filled={post.liked} />{post.likes}</button>
-        <button type="button" aria-label={t('artComments')} onClick={() => setComments(true)}><Icon name="chat_bubble" />{post.comments}</button>
+        <Link to={commentsPath} aria-label={t('artComments')}><Icon name="chat_bubble" />{post.comments}</Link>
         {contest && <button type="button" disabled={ended || action.isPending || post.author.id === me?.id} className={post.voted ? 'selected' : ''} aria-pressed={post.voted} onClick={() => action.mutate({ path: `/contests/${contest}/vote`, body: { post: post.id } })}><Icon name="star" filled={post.voted} />{post.votes} {t(post.voted ? 'artVoted' : 'artVote')}</button>}
         <button type="button" className={`art-save ${post.saved ? 'selected' : ''}`} aria-label={t(post.saved ? 'artUnsave' : 'artSave')} aria-pressed={post.saved} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/save`, body: { enabled: !post.saved } })}><Icon name="bookmark" filled={post.saved} /></button>
       </div><ErrorMessage error={action.error} />
     </div>
-    {comments && <Comments post={post} close={() => setComments(false)} />}
     {manage && <Manage post={post} close={() => setManage(false)} onSensitiveChange={() => { setRevealed(false); setZoom(false); }} />}
-    {zoom && !concealed && <Dialog title={title} onClose={() => setZoom(false)} wide><div className={`art-zoom ${expanded ? 'expanded' : ''}`}><button type="button" aria-label={t('artZoom')} onClick={() => setExpanded(value => !value)}><ArtImage id={post.pictures[frame]?.id} alt={title} /></button></div></Dialog>}
+    {zoom && !concealed && selectedPicture && <ArtworkViewer key={selectedPicture.id} picture={selectedPicture} title={title} close={() => setZoom(false)} />}
   </article>;
 }
 
-function Comments({ post, close }: { post: Post; close: () => void }) {
+function Comments({ post }: { post: Post }) {
   const t = useT(); const { me } = useSession(); const [body, setBody] = useState(''); const data = useArtPages<Comment>(`/posts/${post.id}/comments`); const action = useArtAction();
   const items = data.data?.pages.flatMap(page => page.items) ?? [];
-  return <Dialog title={t('artComments')} onClose={close}>
+  return <section id="art-comments" className="art-comments-panel" aria-labelledby="art-comments-title">
+    <h2 id="art-comments-title">{t('artComments')}</h2>
     {post.feedback_question && <section className="art-feedback-question">
       <h3>{t('artWantsFeedback')}</h3>
       <p>{post.feedback_question}</p>
@@ -66,7 +82,7 @@ function Comments({ post, close }: { post: Post; close: () => void }) {
       <label className="sr-only" htmlFor="art-comment">{t('artCommentHint')}</label><textarea id="art-comment" value={body} onChange={e => setBody(e.target.value)} maxLength={1000} required placeholder={t('artCommentHint')} />
       <button type="submit" className="art-button" disabled={action.isPending || !body.trim()}>{t('artSend')}</button>
     </form>
-  </Dialog>;
+  </section>;
 }
 function Manage({ post, close, onSensitiveChange }: { post: Post; close: () => void; onSensitiveChange: () => void }) {
   const t = useT(); const navigate = useNavigate(); const { me } = useSession(); const profile = useArtQuery<Profile>(`/profiles/${me!.id}`); const action = useArtAction();
@@ -109,8 +125,17 @@ export function ArtFeed() {
 }
 export function ArtPostPage() {
   const { id } = useParams(); const data = useArtQuery<Post>(`/posts/${id}`); const t = useT();
+  const { hash } = useLocation();
+  const [params] = useSearchParams();
+  const postId = data.data?.id;
+  const frame = Number(params.get('frame'));
+  const start = Number.isInteger(frame) && frame > 0 && frame <= (data.data?.pictures.length ?? 0) ? frame - 1 : 0;
+  useEffect(() => {
+    if (postId && hash === '#art-comments') document.getElementById('art-comments')?.scrollIntoView();
+  }, [postId, hash]);
   return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <>
     <div className="art-single-share"><ShareButton kind="post" id={data.data.id} /></div>
-    <Artwork key={data.data.id} post={data.data} detailed />
+    <Artwork key={data.data.id} post={data.data} detailed initialFrame={start} />
+    <Comments key={data.data.id} post={data.data} />
   </>}</div>;
 }

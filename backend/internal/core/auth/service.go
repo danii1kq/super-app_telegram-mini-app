@@ -20,15 +20,17 @@ type User struct {
 	Username   string
 	Status     string
 	Role       string
+	Rules      Rules
 }
 
 // Service owns accounts and sessions.
 type Service struct {
-	pool     *postgres.Pool
-	index    *secure.LookupIndex
-	content  *secure.Cipher
-	identity *secure.Cipher
-	ttl      time.Duration
+	pool         *postgres.Pool
+	index        *secure.LookupIndex
+	content      *secure.Cipher
+	identity     *secure.Cipher
+	ttl          time.Duration
+	enforceRules bool
 }
 
 func NewService(pool *postgres.Pool, index *secure.LookupIndex, content *secure.Cipher, ttl time.Duration, identity ...*secure.Cipher) *Service {
@@ -155,14 +157,23 @@ func (s *Service) Authenticate(ctx context.Context, token string) (User, error) 
 	}
 
 	var user User
+	columns := "u.id, u.public_name, coalesce(u.username, ''), u.status, u.role"
+	destinations := []any{&user.ID, &user.PublicName, &user.Username, &user.Status, &user.Role}
+	settingsJoin := ""
+	if s.enforceRules {
+		user.Rules = requiredRules()
+		columns += ", coalesce(us.srunal_rules_version,0), coalesce(us.art_rules_version,0)"
+		settingsJoin = " LEFT JOIN user_settings us ON us.user_id=u.id "
+		destinations = append(destinations, &user.Rules.SruNal, &user.Rules.Art)
+	}
 	err := s.pool.QueryRow(ctx,
-		`SELECT u.id, u.public_name, coalesce(u.username, ''), u.status, u.role
+		`SELECT `+columns+`
 		   FROM sessions s
-		   JOIN users u ON u.id = s.user_id
+		   JOIN users u ON u.id = s.user_id`+settingsJoin+`
 		  WHERE s.token_hash = $1
 		    AND s.revoked_at IS NULL
 		    AND s.expires_at > now()`, secure.TokenHash(token),
-	).Scan(&user.ID, &user.PublicName, &user.Username, &user.Status, &user.Role)
+	).Scan(destinations...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, httpapi.Unauthorized("Сессия недействительна")
 	}

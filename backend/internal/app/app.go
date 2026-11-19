@@ -70,6 +70,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		return nil, err
 	}
 	authService := auth.NewService(pool, index, content, cfg.SessionTTL, identity)
+	authService.EnforceRules()
 	if pool != nil {
 		if err = authService.MigrateIdentityKeys(ctx); err != nil {
 			return nil, err

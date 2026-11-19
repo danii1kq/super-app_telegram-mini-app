@@ -25,7 +25,7 @@ export function ChangelogPage() {
             </SectionLabel>
             <Card className="gap-3 p-4">
               <Group title={t('changelogAdded')} icon="add_circle" tone="text-success" notes={release.added} lang={lang} />
-              <Group title={t('changelogFixed')} icon="build" tone="text-accent" notes={release.fixed} lang={lang} />
+              <Group title={t('changelogFixed')} icon="check_circle" tone="text-accent" notes={release.fixed} lang={lang} />
               <Group title={t('changelogRemoved')} icon="remove_circle" tone="text-danger" notes={release.removed} lang={lang} />
             </Card>
           </section>

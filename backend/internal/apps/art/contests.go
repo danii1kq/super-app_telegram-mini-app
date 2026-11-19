@@ -99,10 +99,10 @@ func (s *Service) CreateContest(ctx context.Context, owner int64, c NewContest) 
 }
 func (s *Service) Contests(ctx context.Context, viewer, n, before int64) ([]Contest, error) {
 	rows, err := s.pool.Query(ctx, `SELECT c.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),c.title,c.task,c.ends_at,c.kind,c.palette,c.track_url,
- (SELECT count(*) FROM art_entries WHERE contest_id=c.id),c.ends_at<=statement_timestamp(),
+ (SELECT count(*) FROM art_entries e JOIN art_posts p ON p.id=e.post_id WHERE e.contest_id=c.id AND p.hidden_at IS NULL),c.ends_at<=statement_timestamp(),
  CASE WHEN c.ends_at<=statement_timestamp() THEN coalesce((
  SELECT e.post_id::text FROM art_entries e JOIN art_posts p ON p.id=e.post_id JOIN users eu ON eu.id=e.author_id
- WHERE e.contest_id=c.id AND eu.status='active' AND NOT EXISTS(SELECT 1 FROM user_restrictions r WHERE r.user_id=eu.id AND r.kind='ban' AND r.revoked_at IS NULL AND (r.expires_at IS NULL OR r.expires_at>now()))
+ WHERE e.contest_id=c.id AND p.hidden_at IS NULL AND eu.status='active' AND NOT EXISTS(SELECT 1 FROM user_restrictions r WHERE r.user_id=eu.id AND r.kind='ban' AND r.revoked_at IS NULL AND (r.expires_at IS NULL OR r.expires_at>now()))
  ORDER BY (SELECT count(*) FROM art_votes v WHERE v.contest_id=c.id AND v.post_id=e.post_id) DESC,p.created_at,p.id LIMIT 1),'') ELSE '' END
  FROM art_contests c JOIN users u ON u.id=c.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
  WHERE `+visibleUser+` AND ($2::bigint=0 OR c.id=$2) AND ($3::bigint=0 OR c.id<$3) ORDER BY c.id DESC LIMIT 21`, viewer, n, before)
@@ -158,7 +158,7 @@ func (s *Service) ContestAction(ctx context.Context, viewer, n, post int64, vote
 		}
 		var owner int64
 		if err := tx.QueryRow(ctx, `SELECT p.author_id FROM art_posts p JOIN users u ON u.id=p.author_id
- WHERE p.id=$2 AND `+visibleUser+` FOR KEY SHARE OF p`, viewer, post).Scan(&owner); err != nil {
+ WHERE p.id=$2 AND `+VisiblePostSQL+` FOR SHARE OF p`, viewer, post).Scan(&owner); err != nil {
 			return notFound(err, "Работа не найдена")
 		}
 		var ended bool

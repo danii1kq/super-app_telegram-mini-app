@@ -111,6 +111,15 @@ export function SupportPage() {
           </Card>
         </div>
       ) : null}
+      <div className="pt-3">
+        <Card className="p-4">
+          <button type="button" onClick={() => openLink('https://www.donationalerts.com/r/newsikosh')}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-soft px-3 text-body-strong text-accent">
+            <Icon name="favorite" size={18} />
+            {t('supportDonationAlerts')}
+          </button>
+        </Card>
+      </div>
     </Screen>
   );
 }

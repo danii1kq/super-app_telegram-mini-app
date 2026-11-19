@@ -32,6 +32,12 @@ const visibleUser = `u.status='active' AND NOT EXISTS (
  AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE
  (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))`
 
+// VisibleUserSQL checks art visibility for viewer $1 and owner alias u.
+const VisibleUserSQL = visibleUser
+
+// VisiblePostSQL also requires a publication alias p.
+const VisiblePostSQL = `p.hidden_at IS NULL AND ` + VisibleUserSQL
+
 func writable(ctx context.Context, tx pgx.Tx, user int64) error {
 	var allowed bool
 	err := tx.QueryRow(ctx, `SELECT status='active' AND NOT EXISTS (SELECT 1 FROM user_restrictions r
@@ -325,7 +331,7 @@ func (s *Service) Profile(ctx context.Context, viewer, owner int64) (Profile, er
 	err := s.pool.QueryRow(ctx, `SELECT u.public_name,coalesce(u.username,''),a.settings,
  (SELECT count(*) FROM art_follows WHERE author_id=u.id),
  (SELECT count(*) FROM art_follows WHERE follower_id=u.id),
- (SELECT count(*) FROM art_posts WHERE author_id=u.id),
+ (SELECT count(*) FROM art_posts WHERE author_id=u.id AND hidden_at IS NULL),
  EXISTS(SELECT 1 FROM art_follows WHERE author_id=u.id AND follower_id=$1)
  FROM users u LEFT JOIN art_profiles a ON a.user_id=u.id WHERE u.id=$2 AND `+visibleUser, viewer, owner).
 		Scan(&fallback, &p.Username, &raw, &p.Followers, &p.Following, &p.Posts, &p.Followed)

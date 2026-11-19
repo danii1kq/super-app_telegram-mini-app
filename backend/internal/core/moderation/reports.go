@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/danii1kq/srunal/internal/apps/art"
 	"github.com/danii1kq/srunal/internal/core/social"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/danii1kq/srunal/internal/platform/secure"
@@ -23,6 +24,7 @@ type Report struct {
 	ResolutionNote                      string
 	TargetUserID                        int64
 	TargetName                          string
+	TargetHidden                        bool
 }
 
 var validStates = map[string]bool{"open": true, "resolved": true, "rejected": true}
@@ -43,7 +45,8 @@ func (s *Service) ReportAuthor(ctx context.Context, reportID string, userID int6
 	err = s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM social_reports r
  LEFT JOIN social_posts p ON r.target_kind='post' AND p.id=r.target_id
  LEFT JOIN social_comments c ON r.target_kind='comment' AND c.id=r.target_id
- WHERE r.id=$1 AND r.state='open' AND CASE r.target_kind WHEN 'post' THEN p.author_id WHEN 'comment' THEN c.author_id WHEN 'user' THEN r.target_id END=$2)`, id, userID).Scan(&allowed)
+ LEFT JOIN art_posts ap ON r.target_kind='art_post' AND ap.id=r.target_id
+ WHERE r.id=$1 AND r.state='open' AND CASE r.target_kind WHEN 'post' THEN p.author_id WHEN 'comment' THEN c.author_id WHEN 'art_post' THEN ap.author_id WHEN 'user' THEN r.target_id WHEN 'art_profile' THEN r.target_id END=$2)`, id, userID).Scan(&allowed)
 	if err != nil {
 		return err
 	}
@@ -78,6 +81,10 @@ func (s *Service) CreateReport(ctx context.Context, reporterID int64, kind strin
 		query = `SELECT c.author_id FROM social_comments c JOIN social_posts p ON p.id=c.post_id WHERE c.id=$2 AND c.deleted_at IS NULL AND c.hidden_at IS NULL AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=c.author_id) OR (b.blocker_id=c.author_id AND b.blocked_id=$1)) AND ` + social.VisiblePostSQL
 	case "user":
 		query = `SELECT u.id FROM users u WHERE u.id=$2 AND u.status='active' AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))`
+	case "art_profile":
+		query = `SELECT u.id FROM users u WHERE u.id=$2 AND ` + art.VisibleUserSQL
+	case "art_post":
+		query = `SELECT p.author_id FROM art_posts p JOIN users u ON u.id=p.author_id WHERE p.id=$2 AND ` + art.VisiblePostSQL
 	default:
 		return Report{}, httpapi.BadRequest("invalid_target", "Этот объект нельзя отправить на проверку")
 	}
@@ -136,11 +143,13 @@ func (s *Service) Reports(ctx context.Context, state string, limit int, cursor i
 	if limit <= 0 || limit > 100 {
 		limit = 21
 	}
-	rows, err := s.pool.Query(ctx, `SELECT r.id,r.reporter_id,r.target_kind,r.target_id,r.reason,r.state,r.created_at,r.resolved_by,r.resolved_at,coalesce(r.resolution_note,''),r.category,r.reason_sealed,r.reason_key_id,coalesce(u.id,0),coalesce(u.public_name,'')
+	rows, err := s.pool.Query(ctx, `SELECT r.id,r.reporter_id,r.target_kind,r.target_id,r.reason,r.state,r.created_at,r.resolved_by,r.resolved_at,coalesce(r.resolution_note,''),r.category,r.reason_sealed,r.reason_key_id,coalesce(u.id,0),coalesce(nullif(a.settings->>'name',''),u.public_name,''),ap.hidden_at IS NOT NULL
  FROM social_reports r
  LEFT JOIN social_posts p ON r.target_kind='post' AND p.id=r.target_id
  LEFT JOIN social_comments c ON r.target_kind='comment' AND c.id=r.target_id
- LEFT JOIN users u ON u.id=CASE r.target_kind WHEN 'post' THEN p.author_id WHEN 'comment' THEN c.author_id WHEN 'user' THEN r.target_id END
+ LEFT JOIN art_posts ap ON r.target_kind='art_post' AND ap.id=r.target_id
+ LEFT JOIN users u ON u.id=CASE r.target_kind WHEN 'post' THEN p.author_id WHEN 'comment' THEN c.author_id WHEN 'art_post' THEN ap.author_id WHEN 'user' THEN r.target_id WHEN 'art_profile' THEN r.target_id END
+ LEFT JOIN art_profiles a ON r.target_kind IN ('art_post','art_profile') AND a.user_id=u.id
  WHERE r.state=$1 AND ($3::bigint=0 OR r.id<$3) ORDER BY r.id DESC LIMIT $2`, state, limit, cursor)
 	if err != nil {
 		return nil, err
@@ -151,7 +160,7 @@ func (s *Service) Reports(ctx context.Context, state string, limit int, cursor i
 		var r Report
 		var sealed []byte
 		var key *string
-		if err = rows.Scan(&r.ID, &r.ReporterID, &r.TargetKind, &r.TargetID, &r.Reason, &r.State, &r.CreatedAt, &r.ResolvedBy, &r.ResolvedAt, &r.ResolutionNote, &r.Category, &sealed, &key, &r.TargetUserID, &r.TargetName); err != nil {
+		if err = rows.Scan(&r.ID, &r.ReporterID, &r.TargetKind, &r.TargetID, &r.Reason, &r.State, &r.CreatedAt, &r.ResolvedBy, &r.ResolvedAt, &r.ResolutionNote, &r.Category, &sealed, &key, &r.TargetUserID, &r.TargetName, &r.TargetHidden); err != nil {
 			return nil, err
 		}
 		if key != nil {

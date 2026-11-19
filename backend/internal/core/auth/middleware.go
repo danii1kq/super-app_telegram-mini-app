@@ -31,6 +31,28 @@ func BearerToken(r *http.Request) string {
 // Middleware rejects any request without a valid session and puts the user in
 // the context.
 func (s *Service) Middleware(next http.Handler) http.Handler {
+	return s.SessionOnly(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _ := UserFrom(r.Context())
+		if user.Rules.SruNal < user.Rules.RequiredSruNal {
+			httpapi.WriteError(w, rulesError("srunal"))
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+func (s *Service) ArtMiddleware(next http.Handler) http.Handler {
+	return s.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _ := UserFrom(r.Context())
+		if err := CheckArtRules(user); err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+func (s *Service) SessionOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
 		user, err := s.Authenticate(r.Context(), BearerToken(r))

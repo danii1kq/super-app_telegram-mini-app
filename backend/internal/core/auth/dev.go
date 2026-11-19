@@ -61,6 +61,11 @@ func (h *DevHandler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rules, err := h.service.rulesFor(r.Context(), user.ID)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	httpapi.WriteJSON(w, http.StatusOK, loginResponse{
 		Token: token,
 		Me: meDTO{
@@ -72,6 +77,7 @@ func (h *DevHandler) login(w http.ResponseWriter, r *http.Request) {
 			Timezone:       settings.Timezone,
 			Role:           roleOrUser(user.Role),
 			FriendsVisible: settings.FriendsVisible,
+			Rules:          rules,
 		},
 	})
 }

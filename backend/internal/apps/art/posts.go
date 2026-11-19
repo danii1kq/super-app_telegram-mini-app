@@ -139,7 +139,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
  EXISTS(SELECT 1 FROM art_likes WHERE post_id=p.id AND user_id=$1),EXISTS(SELECT 1 FROM art_saves WHERE post_id=p.id AND user_id=$1),
  (SELECT count(*) FROM art_votes WHERE post_id=p.id AND contest_id=$9),EXISTS(SELECT 1 FROM art_votes WHERE post_id=p.id AND contest_id=$9 AND user_id=$1)
  FROM art_posts p JOIN users u ON u.id=p.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
- WHERE `+visibleUser+` AND ($2::bigint=0 OR p.id<$2) AND ($3::bigint=0 OR u.id=$3) AND ($4::bigint=0 OR p.id=$4)
+ WHERE `+VisiblePostSQL+` AND ($2::bigint=0 OR p.id<$2) AND ($3::bigint=0 OR u.id=$3) AND ($4::bigint=0 OR p.id=$4)
  AND ($5='' OR $5=ANY(p.tags)) AND ($6='' OR position(lower($6) in lower(p.title||' '||p.caption||' '||array_to_string(p.tags,' ')))>0)
  AND ($7='' OR p.section=$7) AND ($9::bigint=0 OR EXISTS(
  SELECT 1 FROM art_entries e JOIN art_contests c ON c.id=e.contest_id JOIN users u ON u.id=c.author_id
@@ -199,7 +199,7 @@ func (s *Service) Post(ctx context.Context, viewer, n int64) (Post, error) {
 }
 func (s *Service) visiblePost(ctx context.Context, viewer, n int64) error {
 	var ok bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM art_posts p JOIN users u ON u.id=p.author_id WHERE p.id=$2 AND `+visibleUser+`)`, viewer, n).Scan(&ok)
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM art_posts p JOIN users u ON u.id=p.author_id WHERE p.id=$2 AND `+VisiblePostSQL+`)`, viewer, n).Scan(&ok)
 	if err != nil {
 		return err
 	}
@@ -348,7 +348,7 @@ func (s *Service) Tags(ctx context.Context, viewer int64, q string) ([]string, e
 		return nil, httpapi.BadRequest("invalid_query", "Тег до 32 символов")
 	}
 	rows, err := s.pool.Query(ctx, `SELECT t.tag FROM art_posts p JOIN users u ON u.id=p.author_id CROSS JOIN LATERAL unnest(p.tags)t(tag)
- WHERE `+visibleUser+` AND starts_with(t.tag,lower($2)) GROUP BY t.tag ORDER BY count(*) DESC,t.tag LIMIT 15`, viewer, strings.TrimPrefix(strings.TrimSpace(q), "#"))
+ WHERE `+VisiblePostSQL+` AND starts_with(t.tag,lower($2)) GROUP BY t.tag ORDER BY count(*) DESC,t.tag LIMIT 15`, viewer, strings.TrimPrefix(strings.TrimSpace(q), "#"))
 	if err != nil {
 		return nil, err
 	}

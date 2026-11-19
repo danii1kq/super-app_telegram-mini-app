@@ -3,7 +3,8 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { installPullToRefresh } from '../../../shared/miniapp';
 import { useT } from '@/shared/i18n';
-import { useSession } from './session';
+import { needsRules, useSession } from './session';
+import { RulesPage } from '@/core/profile/RulesPage';
 import { SessionGate } from './SessionGate';
 import { startParam } from '@/shared/telegram/sdk';
 import { BackButton } from '@/shared/telegram/hooks';
@@ -37,7 +38,7 @@ const SkidApp = lazy(() => import('@/apps/skid/routes'));
 const ArtApp = lazy(() => import('@/apps/art/routes'));
 
 export function App() {
-  const {status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
+  const {me, status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
   const [launchParam] = useState(startParam);
   const artLaunch = /^art_(gallery|post)_([1-9][0-9]{0,18})$/.exec(launchParam);
   const artDestination = artLaunch ? `/apps/art/${artLaunch[1]}/${artLaunch[2]}` : null;
@@ -73,6 +74,7 @@ export function App() {
   }, [status, navigate, launchParam, artDestination]);
   const home = () => navigate('/feed', { replace: true });
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
+  if (needsRules(me, 'srunal')) return <RulesPage scope="srunal" required />;
   return (
     <>
     <BackButton onClick={home} />
@@ -107,6 +109,7 @@ export function App() {
           <Route path="/apps/farm/*" element={<Navigate to="/apps/game/farm" replace />} />
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/rules" element={<RulesPage scope="srunal" />} />
           <Route path="/changelog" element={<ChangelogPage />} />
           <Route path="/mod" element={<ModPage />} />
           <Route path="/admin" element={<AdminPage />} />

@@ -17,6 +17,19 @@ export interface Me {
   lang: 'ru' | 'kk' | 'en';
   theme: 'auto' | 'light' | 'dark';
   timezone: string;
+  rules?: RulesState;
+}
+
+export type RulesScope = 'srunal' | 'art';
+interface RulesState {
+  srunal: number;
+  art: number;
+  required_srunal: number;
+  required_art: number;
+}
+
+export function needsRules(me: Me | null, scope: RulesScope): boolean {
+  return !!me?.rules && me.rules[scope] < me.rules[`required_${scope}`];
 }
 
 interface SessionValue {
@@ -25,6 +38,7 @@ interface SessionValue {
   error?: string;
   retry: () => void;
   logout: () => void;
+  acceptRules: (scope: RulesScope, version: number) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue>({
@@ -32,6 +46,7 @@ const SessionContext = createContext<SessionValue>({
   status: 'loading',
   retry: () => {},
   logout: () => {},
+  acceptRules: async () => {},
 });
 
 export function useSession(): SessionValue {
@@ -106,9 +121,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus('outside');
   }, []);
 
+  const acceptRules = useCallback(async (scope: RulesScope, version: number) => {
+    const userId = me?.id;
+    const rules = await api<RulesState>(`/me/rules/${scope}`, { method: 'PUT', body: { version } });
+    setMe(current => current?.id === userId && current ? { ...current, rules } : current);
+  }, [me?.id]);
   const value = useMemo(
-    () => ({ me, status, error, retry, logout }),
-    [me, status, error, retry, logout],
+    () => ({ me, status, error, retry, logout, acceptRules }),
+    [me, status, error, retry, logout, acceptRules],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

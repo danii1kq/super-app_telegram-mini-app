@@ -111,7 +111,7 @@ func NewHandler(service *Service, authService *auth.Service) *Handler {
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.Handle("GET /api/v1/me", h.auth.Middleware(http.HandlerFunc(h.getMe)))
+	mux.Handle("GET /api/v1/me", h.auth.SessionOnly(http.HandlerFunc(h.getMe)))
 	mux.Handle("PATCH /api/v1/me/settings", h.auth.Middleware(http.HandlerFunc(h.patchSettings)))
 	mux.Handle("GET /api/v1/people/{id}/avatar", h.auth.Middleware(http.HandlerFunc(h.avatar)))
 }
@@ -155,15 +155,16 @@ func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{
-		"id":          formatID(profile.ID),
-		"public_name": profile.PublicName,
-		"username":    profile.Username,
-		"lang":        profile.Lang,
-		"theme":       profile.Theme,
-		"timezone":    profile.Timezone,
-		"pinned_apps": profile.Pinned,
+		"id":              formatID(profile.ID),
+		"public_name":     profile.PublicName,
+		"username":        profile.Username,
+		"lang":            profile.Lang,
+		"theme":           profile.Theme,
+		"timezone":        profile.Timezone,
+		"pinned_apps":     profile.Pinned,
 		"friends_visible": profile.FriendsVisible,
-		"role": profile.Role,
+		"role":            profile.Role,
+		"rules":           user.Rules,
 	})
 }
 

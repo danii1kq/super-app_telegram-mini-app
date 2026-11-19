@@ -30,7 +30,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	}
 	for route, fn := range routes {
 		method, path, _ := strings.Cut(route, " ")
-		mux.Handle(method+" /api/v1"+path, h.auth.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux.Handle(method+" /api/v1"+path, h.auth.ArtMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			user, _ := auth.UserFrom(r.Context())
 			result, err := fn(w, r, user.ID)
 			if err != nil {
@@ -40,11 +40,11 @@ func (h *Handler) Register(mux *http.ServeMux) {
 			httpapi.WriteJSON(w, 200, result)
 		})))
 	}
-	mux.Handle("POST /api/v1/art/media", h.auth.Middleware(http.HandlerFunc(h.upload)))
-	mux.Handle("GET /api/v1/art/media/{id}", h.auth.Middleware(http.HandlerFunc(h.picture)))
-	mux.Handle("POST /api/v1/art/contest-files", h.auth.Middleware(http.HandlerFunc(h.uploadContestFile)))
-	mux.Handle("POST /api/v1/art/contests/{id}/files", h.auth.Middleware(http.HandlerFunc(h.uploadContestFile)))
-	mux.Handle("GET /api/v1/art/contest-files/{id}", h.auth.Middleware(http.HandlerFunc(h.contestFile)))
+	mux.Handle("POST /api/v1/art/media", h.auth.ArtMiddleware(http.HandlerFunc(h.upload)))
+	mux.Handle("GET /api/v1/art/media/{id}", h.auth.ArtMiddleware(http.HandlerFunc(h.picture)))
+	mux.Handle("POST /api/v1/art/contest-files", h.auth.ArtMiddleware(http.HandlerFunc(h.uploadContestFile)))
+	mux.Handle("POST /api/v1/art/contests/{id}/files", h.auth.ArtMiddleware(http.HandlerFunc(h.uploadContestFile)))
+	mux.Handle("GET /api/v1/art/contest-files/{id}", h.auth.ArtMiddleware(http.HandlerFunc(h.contestFile)))
 }
 func body(w http.ResponseWriter, r *http.Request, dst any) error {
 	return httpapi.DecodeJSON(w, r, dst, 32<<10)
@@ -314,8 +314,15 @@ func (h *Handler) picture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := auth.UserFrom(r.Context())
-	data, mime, err := h.service.OpenMedia(r.Context(), user.ID, n)
+	open := h.service.OpenMedia
+	if r.URL.Query().Get("size") == "preview" {
+		open = h.service.OpenPreview
+	}
+	data, mime, err := open(r.Context(), user.ID, n)
 	if err != nil {
+		if failure, ok := err.(*httpapi.Error); ok && failure.Code == "preview_busy" {
+			w.Header().Set("Retry-After", "1")
+		}
 		httpapi.WriteError(w, err)
 		return
 	}

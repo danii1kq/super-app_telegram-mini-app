@@ -67,8 +67,19 @@ func normalize(raw []byte) (media.Result, error) {
 	return media.Result{Data: out.Bytes(), Mime: "image/png", Width: w, Height: h}, nil
 }
 func mediaAAD(n, owner int64) string { return fmt.Sprintf("art_media:%d:owner:%d", n, owner) }
+
+const mediaAccessSQL = ` FROM art_media m JOIN users u ON u.id=m.owner_id
+ WHERE m.id=$2 AND ` + visibleUser + ` AND (m.post_id IS NULL OR EXISTS(
+ SELECT 1 FROM art_posts p WHERE p.id=m.post_id AND p.hidden_at IS NULL))
+ AND (m.owner_id=$1 OR m.post_id IS NOT NULL OR EXISTS(
+ SELECT 1 FROM art_profiles a WHERE a.user_id=m.owner_id AND m.id::text IN (a.settings->>'avatar',a.settings->>'banner',a.settings->>'background_image')))`
+
 func (s *Service) Upload(ctx context.Context, owner int64, raw []byte) (Picture, error) {
 	normalized, err := normalize(raw)
+	if err != nil {
+		return Picture{}, err
+	}
+	preview, previewMime, err := makePreview(normalized.Data, normalized.Width, normalized.Height)
 	if err != nil {
 		return Picture{}, err
 	}
@@ -79,7 +90,7 @@ func (s *Service) Upload(ctx context.Context, owner int64, raw []byte) (Picture,
 		if err := writable(ctx, tx, owner); err != nil {
 			return err
 		}
-		if err := checkUploadQuota(ctx, tx, owner, len(normalized.Data)); err != nil {
+		if err := checkUploadQuota(ctx, tx, owner, len(normalized.Data)+len(preview)); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(ctx, `INSERT INTO art_media(owner_id,mime,width,height,size_bytes,content_sealed,key_id)VALUES($1,$2,$3,$4,$5,''::bytea,'pending') RETURNING id`, owner, normalized.Mime, p.Width, p.Height, len(normalized.Data)).Scan(&p.ID); err != nil {
@@ -89,7 +100,16 @@ func (s *Service) Upload(ctx context.Context, owner int64, raw []byte) (Picture,
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE art_media SET content_sealed=$2,key_id=$3 WHERE id=$1`, p.ID, sealed.Ciphertext, sealed.KeyID)
+		var previewSealed secure.Sealed
+		if preview != nil {
+			previewSealed, err = s.content.Seal(preview, mediaAAD(p.ID, owner)+":preview")
+			if err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `UPDATE art_media SET content_sealed=$2,key_id=$3,preview_sealed=$4,
+			preview_key_id=nullif($5,''),preview_mime=nullif($6,''),preview_bytes=$7 WHERE id=$1`,
+			p.ID, sealed.Ciphertext, sealed.KeyID, previewSealed.Ciphertext, previewSealed.KeyID, previewMime, len(preview))
 		return err
 	})
 	return p, err
@@ -98,9 +118,7 @@ func (s *Service) OpenMedia(ctx context.Context, viewer, n int64) ([]byte, strin
 	var raw []byte
 	var mime, key string
 	var owner int64
-	err := s.pool.QueryRow(ctx, `SELECT m.content_sealed,m.mime,m.key_id,m.owner_id FROM art_media m JOIN users u ON u.id=m.owner_id
- WHERE m.id=$2 AND `+visibleUser+` AND (m.owner_id=$1 OR m.post_id IS NOT NULL OR EXISTS(
- SELECT 1 FROM art_profiles a WHERE a.user_id=m.owner_id AND m.id::text IN (a.settings->>'avatar',a.settings->>'banner',a.settings->>'background_image')))`, viewer, n).Scan(&raw, &mime, &key, &owner)
+	err := s.pool.QueryRow(ctx, `SELECT m.content_sealed,m.mime,m.key_id,m.owner_id`+mediaAccessSQL, viewer, n).Scan(&raw, &mime, &key, &owner)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "", httpapi.NotFound("Изображение не найдено")
 	}
@@ -137,7 +155,7 @@ func checkUploadQuota(ctx context.Context, tx pgx.Tx, owner int64, incoming int)
 		return err
 	}
 	var used int64
-	if err := tx.QueryRow(ctx, `SELECT (SELECT coalesce(sum(size_bytes),0) FROM art_media WHERE owner_id=$1)+(SELECT coalesce(sum(size_bytes),0) FROM art_contest_files WHERE owner_id=$1)`, owner).Scan(&used); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT (SELECT coalesce(sum(size_bytes+preview_bytes),0) FROM art_media WHERE owner_id=$1)+(SELECT coalesce(sum(size_bytes),0) FROM art_contest_files WHERE owner_id=$1)`, owner).Scan(&used); err != nil {
 		return err
 	}
 	if used+int64(incoming) > quota {

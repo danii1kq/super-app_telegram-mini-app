@@ -33,6 +33,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/mod/posts/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.restorePost))
 	mux.Handle("POST /api/v1/mod/comments/{id}/hide", h.service.RequireRole(h.auth, RoleModerator, h.hideComment))
 	mux.Handle("POST /api/v1/mod/comments/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.restoreComment))
+	mux.Handle("POST /api/v1/mod/art/posts/{id}/hide", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_post", true)))
+	mux.Handle("POST /api/v1/mod/art/posts/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_post", false)))
 	mux.Handle("POST /api/v1/mod/users/{id}/warn", h.service.RequireRole(h.auth, RoleModerator, h.warn))
 	mux.Handle("POST /api/v1/mod/users/{id}/mute", h.service.RequireRole(h.auth, RoleModerator, h.mute))
 
@@ -64,6 +66,12 @@ func (h *Handler) createReport(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_target", "Некорректный объект"))
 		return
+	}
+	if body.TargetKind == "art_post" || body.TargetKind == "art_profile" {
+		if err := auth.CheckArtRules(user); err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
 	}
 	report, err := h.service.CreateReport(r.Context(), user.ID, body.TargetKind, targetID, body.Reason, body.Category)
 	if err != nil {
@@ -148,6 +156,7 @@ func (h *Handler) listReports(w http.ResponseWriter, r *http.Request) {
 		entry := map[string]any{
 			"id":             strconv.FormatInt(item.ID, 10),
 			"target_kind":    item.TargetKind,
+			"target_hidden":  item.TargetHidden,
 			"target_id":      strconv.FormatInt(item.TargetID, 10),
 			"reason":         item.Reason,
 			"category":       item.Category,

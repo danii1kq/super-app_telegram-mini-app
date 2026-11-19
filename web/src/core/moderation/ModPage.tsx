@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useHideTarget, useMute, useReports, useResolveReport, useWarn } from './api';
+import { useArtVisibility, useHideTarget, useMute, useReports, useResolveReport, useWarn } from './api';
 import { AppHeader, Banner, Card, Chip, EmptyState, Icon, PrimaryButton, Screen, Segmented, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, useT, type DictKey } from '@/shared/i18n';
@@ -22,6 +22,7 @@ export function ModPage() {
   const reports = useReports(state);
   const resolve = useResolveReport();
   const hide = useHideTarget('post');
+  const artVisibility = useArtVisibility();
   const warn = useWarn();
   const mute = useMute();
   const act = async (label: string, target: string, action: () => Promise<unknown>) => {
@@ -38,10 +39,15 @@ export function ModPage() {
       {reports.isError && !reports.isFetchNextPageError ? <Banner tone="danger" icon="error" title={t('error')} action={<button type="button" onClick={() => void reports.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
       {reports.data?.length === 0 ? <EmptyState icon="inbox" title={t('modEmpty')} /> : null}
       {reports.data?.map(report => {
-        const kind = t(report.target_kind === 'post' ? 'modPost' : report.target_kind === 'comment' ? 'modComment' : 'modUser');
+        const artPost = report.target_kind === 'art_post';
+        const artProfile = report.target_kind === 'art_profile';
+        const kind = t(artPost ? 'modArtPost' : artProfile ? 'modArtProfile' : report.target_kind === 'post' ? 'modPost' : report.target_kind === 'comment' ? 'modComment' : 'modUser');
         const target = report.target_name || `${kind} #${report.target_id}`;
         const hasAuthor = Boolean(report.target_user_id && report.target_user_id !== '0');
-        const href = report.target_kind === 'post' ? `/posts/${report.target_id}` : hasAuthor ? `/people/${report.target_user_id}` : '';
+        const href = artPost || artProfile
+          ? hasAuthor && !report.target_hidden ? `/apps/art/${artPost ? 'post' : 'gallery'}/${report.target_id}` : ''
+          : report.target_kind === 'post' ? `/posts/${report.target_id}` : hasAuthor ? `/people/${report.target_user_id}` : '';
+        const artAction = t(report.target_hidden ? 'modRestoreArt' : 'modHide');
         return <Card key={report.id} className="gap-3 p-4">
           <div className="flex items-center justify-between gap-2">
             <Chip tone={state === 'open' ? 'warning' : state === 'resolved' ? 'success' : 'neutral'}>{kind}</Chip>
@@ -56,6 +62,9 @@ export function ModPage() {
             {report.reason !== report.category ? <p className="whitespace-pre-wrap break-words pt-1 text-body-secondary text-ink [overflow-wrap:anywhere]">{report.reason}</p> : null}
           </div>
           {report.resolution_note ? <p className="whitespace-pre-wrap break-words text-caption text-ink-2">{report.resolution_note}</p> : null}
+          {artPost && hasAuthor && (report.state === 'open' || report.target_hidden) && <button disabled={busy}
+            onClick={() => void act(artAction, target, () => artVisibility.mutateAsync({ id: report.target_id, hide: !report.target_hidden }))}
+            className="min-h-11 self-start rounded-xl bg-neutral-soft px-3 text-caption font-semibold text-ink disabled:opacity-40">{artAction}</button>}
           {report.state === 'open' ? <>
             <div className="flex flex-wrap gap-2">
               {report.target_kind === 'post' ? <button disabled={busy} onClick={() => void act(t('modHide'), target, () => hide.mutateAsync(report.target_id))} className="min-h-11 rounded-xl bg-danger-soft px-3 text-caption font-semibold text-danger disabled:opacity-40">{t('modHide')}</button> : null}

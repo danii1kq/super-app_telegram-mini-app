@@ -22,6 +22,23 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.2',
+    date: '2026-11-19',
+    added: [
+      n('В SruArt появился полноэкранный просмотр с увеличением, комментарии внутри работы и жалобы на работы и галереи.',
+        'SruArt-та толық экранда үлкейтіп қарау, жұмыс ішіндегі пікірлер және жұмыстар мен галереяларға шағым беру қосылды.',
+        'SruArt adds a full-screen viewer with zoom, comments on the artwork page, and artwork and gallery reports.'),
+      n('Добавлены правила SruNal и SruArt и поддержка проекта через DonationAlerts.',
+        'SruNal мен SruArt ережелері және DonationAlerts арқылы жобаны қолдау қосылды.',
+        'SruNal and SruArt rules and support through DonationAlerts are now available.'),
+    ],
+    fixed: [
+      n('Ссылки на работы и галереи открываются через Telegram. Картинки в ленте и галереях загружаются как лёгкие превью.',
+        'Жұмыстар мен галереялар сілтемелері Telegram арқылы ашылады. Лента мен галереялардағы суреттер шағын алдын ала көрініс ретінде жүктеледі.',
+        'Artwork and gallery links open through Telegram. Feeds and galleries load lightweight image previews.'),
+    ],
+  },
+  {
     version: '0.3.1',
     date: '2026-11-19',
     added: [
