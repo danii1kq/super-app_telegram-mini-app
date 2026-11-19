@@ -58,6 +58,10 @@ export function App() {
     const value = launchParam;
     if (value === 'tinder') navigate('/apps/tinder', { replace: true });
     else if (value === 'art') navigate('/apps/art', { replace: true });
+    else if (/^art_(gallery|post)_[1-9][0-9]{0,18}$/.test(value)) {
+      const [, kind, id] = value.split('_');
+      navigate(`/apps/art/${kind}/${id}`, { replace: true });
+    }
     else if (value === 'skid') navigate('/apps/skid', { replace: true });
     else if (/^skid_offer_[A-Za-z0-9_-]{1,150}$/.test(value)) navigate('/apps/skid?source=all&offer=' + value.slice(11), { replace: true });
     else if (/^skid_[a-z]{2,20}$/.test(value)) navigate('/apps/skid?section=' + value.slice(5), { replace: true });

@@ -66,3 +66,5 @@
 .art-task-file > .icon { flex-shrink: 0; color: var(--app-accent); }
 .art-task-upload.art-button { flex-direction: row; background: var(--app-accent-soft); color: var(--app-ink); border: 1px solid var(--app-accent); }
 .art-task-upload:focus-within { outline: 2px solid var(--app-accent); outline-offset: 3px; }
+.art-profile-share, .art-single-share { display: flex; justify-content: flex-end; margin: 0 auto 12px; max-width: 696px; }
+.art-profile-share { padding-inline: 24px; max-width: none; }

@@ -123,6 +123,45 @@ func post(t *testing.T, s *Service, owner int64, pictures ...Picture) int64 {
 	}
 	return n
 }
+
+func TestSharePreview(t *testing.T) {
+	s, mux := fixture(t)
+	NewHandler(s, auth.NewService(s.pool, nil, s.content, time.Hour)).RegisterSharing(mux, "https://app.example", "https://t.me/test_bot/art")
+	n := post(t, s, 1, picture(t, s, 1))
+	path := fmt.Sprintf("/share/post/%d", n)
+	owner := request(t, mux, 1, "POST", path, nil)
+	var share struct{ URL string }
+	if owner.Code != 200 || json.Unmarshal(owner.Body.Bytes(), &share) != nil || !strings.HasPrefix(share.URL, "https://app.example"+sharePath) {
+		t.Fatal(owner.Code, owner.Body.String())
+	}
+	previewPath := strings.TrimPrefix(share.URL, "https://app.example")
+	read := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		return w
+	}
+	html := read(previewPath)
+	if html.Code != 200 || !strings.Contains(html.Body.String(), "og:image") || !strings.Contains(html.Body.String(), fmt.Sprintf("startapp=art_post_%d", n)) {
+		t.Fatal(html.Code, html.Body.String())
+	}
+	cover := read(previewPath + "/cover")
+	if cover.Code != 200 || cover.Header().Get("Content-Type") != "image/png" {
+		t.Fatal(cover.Code, cover.Header())
+	}
+	if read(previewPath+"x/cover").Code != 404 {
+		t.Fatal("tampered preview served")
+	}
+	other := request(t, mux, 2, "POST", path, nil)
+	if other.Code != 200 || strings.Contains(other.Body.String(), sharePath) || !strings.Contains(other.Body.String(), "startapp=art_post_") {
+		t.Fatal(other.Code, other.Body.String())
+	}
+	if err := s.DeletePost(context.Background(), 1, n); err != nil {
+		t.Fatal(err)
+	}
+	if read(previewPath+"/cover").Code != 404 {
+		t.Fatal("deleted artwork still served")
+	}
+}
 func TestArtPublishingPrivacyAndProfile(t *testing.T) {
 	s, mux := fixture(t)
 	ctx := context.Background()

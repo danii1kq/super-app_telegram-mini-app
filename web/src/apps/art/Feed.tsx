@@ -6,6 +6,7 @@ import { Icon } from '@/shared/ui';
 import { useArtAction, useArtPages, useArtQuery } from './api';
 import { ArtImage, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More } from './components';
 import { artPath, type Comment, type Page, type Person, type Post, type Profile } from './model';
+import { ShareButton } from './ShareButton';
 
 export function Artwork({ post, contest, ended = false, detailed = false }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean }) {
   const t = useT(); const { me } = useSession(); const action = useArtAction(); const track = useRef<HTMLDivElement>(null);
@@ -92,5 +93,8 @@ export function ArtFeed() {
 }
 export function ArtPostPage() {
   const { id } = useParams(); const data = useArtQuery<Post>(`/posts/${id}`); const t = useT();
-  return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <Artwork key={data.data.id} post={data.data} detailed />}</div>;
+  return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <>
+    <div className="art-single-share"><ShareButton kind="post" id={data.data.id} /></div>
+    <Artwork key={data.data.id} post={data.data} detailed />
+  </>}</div>;
 }

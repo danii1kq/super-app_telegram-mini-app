@@ -5,6 +5,7 @@ import { useT } from '@/shared/i18n';
 import { Icon } from '@/shared/ui';
 import { openLink } from '@/shared/telegram/sdk';
 import { useArtPages, useArtQuery } from './api';
+import { ShareButton } from './ShareButton';
 import { ArtImage, ArtistAvatar, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More } from './components';
 import { artPath, buttonText, editableSettings, type Person, type Post, type Profile } from './model';
 
@@ -73,6 +74,7 @@ export function ProfileGallery({ profile, posts, own = false, preview = false, s
         <div className="art-profile-stats"><span><strong>{profile.posts}</strong>{t('artWorks')}</span><button type="button" onClick={() => !preview && setPeople('followers')}><strong>{profile.followers}</strong>{t('artFollowers')}</button><button type="button" onClick={() => !preview && setPeople('following')}><strong>{profile.following}</strong>{t('artFollowing')}</button></div>
         {!preview && <div className="art-profile-buttons">{own ? <><Link to={`${artPath}/edit`} className="art-button">{t('artEdit')}</Link><Link to={`${artPath}?mode=saved`} className="art-button art-secondary">{t('artSaved')}</Link></> : <><FollowButton person={{ id: profile.id, name: p.name, avatar: p.avatar, following: profile.followed }} />{p.status === 'commissions' && /^[a-zA-Z0-9_]{5,32}$/.test(profile.username) && <button type="button" className="art-button art-secondary" onClick={() => openLink(`https://t.me/${profile.username}`)}>{t('artContact')}</button>}</>}</div>}
       </div>
+      {!preview && <div className="art-profile-share"><ShareButton kind="gallery" id={profile.id} /></div>}
       <div className="art-profile-blocks">{p.blocks.filter(block => !p.hidden_blocks.includes(block) && !!blocks[block]).map(block => <div key={block}>{blocks[block]}</div>)}</div>
     </div>
     {people && <People owner={profile.id} kind={people} close={() => setPeople(null)} />}
