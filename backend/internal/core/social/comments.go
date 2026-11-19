@@ -19,6 +19,7 @@ type Comment struct {
 	Body       string
 	CreatedAt  time.Time
 	ReplyTo    *CommentQuote
+	Attachment *Attachment
 }
 
 type CommentQuote struct {
@@ -34,41 +35,64 @@ type NewComment struct {
 
 // The quote uses the same visibility as the comment it references.
 const visibleCommentSQL = `c.deleted_at IS NULL AND c.hidden_at IS NULL
+ AND EXISTS (SELECT 1 FROM users author WHERE author.id = c.author_id AND author.status = 'active')
+ AND NOT EXISTS (SELECT 1 FROM user_restrictions r
+   WHERE r.user_id = c.author_id AND r.kind = 'ban' AND r.revoked_at IS NULL
+     AND (r.expires_at IS NULL OR r.expires_at > now()))
  AND NOT EXISTS (SELECT 1 FROM social_blocks b
    WHERE (b.blocker_id = c.author_id AND b.blocked_id = $1)
       OR (b.blocker_id = $1 AND b.blocked_id = c.author_id))`
 
 // Comments returns the next page, newest first after checking post access.
 func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64) ([]Comment, error) {
-	if _, err := s.byID(ctx, postID, viewerID); err != nil {
-		return nil, err
-	}
 	rows, err := s.pool.Query(ctx, `WITH readable_comments AS NOT MATERIALIZED (
 	  SELECT c.* FROM social_comments c WHERE c.post_id = $2 AND `+visibleCommentSQL+`
 	 )
-	 SELECT c.id, c.author_id, u.public_name, coalesce(c.body_public, ''), c.body_sealed, c.key_id, c.created_at,
+	 SELECT coalesce(c.id, 0), coalesce(c.author_id, 0), coalesce(u.public_name, ''),
+	  coalesce(c.body_public, ''), c.body_sealed, c.key_id, coalesce(c.created_at, 'epoch'::timestamptz),
 	  parent.id, coalesce(parent.author_id, 0), coalesce(parent_user.public_name, ''),
-	  coalesce(parent.body_public, ''), parent.body_sealed, parent.key_id
-	 FROM readable_comments c JOIN social_posts p ON p.id = c.post_id
-	 JOIN users u ON u.id = c.author_id
-	 LEFT JOIN readable_comments parent ON parent.id = c.reply_to_id
+	  coalesce(parent.body_public, ''), parent.body_sealed, parent.key_id,
+	  coalesce(a.id, 0), coalesce(a.kind, ''), coalesce(a.mime, ''),
+	  coalesce(a.width, 0), coalesce(a.height, 0), coalesce(a.size_bytes, 0)
+	 FROM social_posts p
+	 LEFT JOIN LATERAL (
+	   SELECT c.* FROM readable_comments c
+	   WHERE c.post_id = p.id AND ($3::bigint = 0 OR c.id < $3)
+	   ORDER BY c.id DESC LIMIT 21
+	 ) c ON true
+	 LEFT JOIN users u ON u.id = c.author_id
+	 LEFT JOIN LATERAL (
+	   SELECT r.id, r.author_id, r.body_public, r.body_sealed, r.key_id
+	   FROM readable_comments r WHERE r.id = c.reply_to_id LIMIT 1
+	 ) parent ON true
 	 LEFT JOIN users parent_user ON parent_user.id = parent.author_id
-	 WHERE `+visiblePostSQL+` AND ($3 = 0 OR c.id < $3)
-	 ORDER BY c.id DESC LIMIT 21`, viewerID, postID, beforeID)
+	 LEFT JOIN social_attachments a ON a.comment_id = c.id
+	 WHERE p.id = $2 AND `+visiblePostSQL+`
+	 ORDER BY c.id DESC`, viewerID, postID, beforeID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := make([]Comment, 0, 21)
+	found := false
 	for rows.Next() {
+		found = true
 		comment := Comment{PostID: postID}
+		var attachment Attachment
 		var text, parent commentText
 		var parentID *int64
 		var parentAuthorID int64
 		var parentName string
 		if err := rows.Scan(&comment.ID, &comment.AuthorID, &comment.AuthorName, &text.public, &text.sealed, &text.keyID, &comment.CreatedAt,
-			&parentID, &parentAuthorID, &parentName, &parent.public, &parent.sealed, &parent.keyID); err != nil {
+			&parentID, &parentAuthorID, &parentName, &parent.public, &parent.sealed, &parent.keyID,
+			&attachment.ID, &attachment.Kind, &attachment.Mime, &attachment.Width, &attachment.Height, &attachment.Size); err != nil {
 			return nil, err
+		}
+		if comment.ID == 0 {
+			continue
+		}
+		if attachment.ID != 0 {
+			comment.Attachment = &attachment
 		}
 		comment.Body, err = s.openComment(comment.ID, comment.AuthorID, text)
 		if err != nil {
@@ -82,7 +106,13 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 		}
 		out = append(out, comment)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, httpapi.NotFound("Публикация не найдена")
+	}
+	return out, nil
 }
 
 func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, input NewComment) (Comment, error) {

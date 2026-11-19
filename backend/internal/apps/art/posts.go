@@ -316,7 +316,9 @@ func (s *Service) Comments(ctx context.Context, viewer, n, before int64) ([]Comm
    FROM art_comments parent JOIN users u ON u.id=parent.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
    WHERE parent.id=c.reply_to AND parent.post_id=c.post_id AND `+visibleUser+`
  ) q ON true
- WHERE c.post_id=$2 AND ($3::bigint=0 OR c.id<$3) AND `+visibleUser+` ORDER BY c.id DESC LIMIT 31`, viewer, n, before)
+ WHERE c.post_id=$2 AND ($3::bigint=0 OR c.id<$3) AND `+visibleUser+`
+ AND EXISTS (SELECT 1 FROM art_posts p JOIN users u ON u.id=p.author_id WHERE p.id=$2 AND `+VisiblePostSQL+`)
+ ORDER BY c.id DESC LIMIT 31`, viewer, n, before)
 	if err != nil {
 		return nil, err
 	}

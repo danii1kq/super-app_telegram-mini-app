@@ -80,7 +80,12 @@ export function useHideTarget(kind: 'post' | 'comment') {
   const cache = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api<{ ok: boolean }>(`/mod/${kind}s/${id}/hide`, { method: 'POST' }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['moderation', 'reports'] }),
+    onSuccess: () => Promise.all([
+      cache.invalidateQueries({ queryKey: ['moderation', 'reports'] }),
+      cache.resetQueries({ queryKey: ['social', 'comments'] }),
+      cache.invalidateQueries({ queryKey: ['social', 'post'] }),
+      cache.invalidateQueries({ queryKey: ['social', 'feed'] }),
+    ]),
   });
 }
 
@@ -123,6 +128,7 @@ export function useBan(ban: boolean) {
     mutationFn: (input: { id: string; reason: string }) => api<{ ok: boolean }>(`/admin/users/${input.id}/${ban ? 'ban' : 'unban'}`, { method: 'POST', body: { reason: input.reason } }),
     onSuccess: () => Promise.all([
       cache.invalidateQueries({ queryKey: ['moderation', 'users'] }),
+      cache.resetQueries({ queryKey: ['social'] }),
       cache.invalidateQueries({ queryKey: ['art'] }),
       cache.resetQueries({ queryKey: ['art-images'] }),
     ]),

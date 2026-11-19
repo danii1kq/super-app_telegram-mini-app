@@ -22,7 +22,7 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
-    version: '0.3.4',
+    version: '0.3.5',
     date: '2026-11-19',
     added: [
       n('В SruArt появились ответы на комментарии, а работы и обсуждения под ними окрашиваются в тон самой иллюстрации.',
@@ -39,6 +39,26 @@ export const RELEASES: Release[] = [
       n('Полоса этапов больше не показывается, пока работа скрыта под спойлером.',
         'Жұмыс спойлер астында жасырылған кезде кезеңдер жолағы енді көрсетілмейді.',
         'The stage strip no longer appears while the artwork is hidden behind a spoiler.'),
+      n('Подписи и подсказки стали контрастнее в светлой и тёмной теме, а экраны получили короткие анимации.',
+        'Ашық және қараңғы тақырыпта жазулар мен кеңестер айқынырақ болды, экрандарға қысқа анимациялар қосылды.',
+        'Captions and hints are more legible in both themes, and screens gained short animations.'),
+    ],
+  },
+  {
+    version: '0.3.4',
+    date: '2026-11-19',
+    added: [
+      n('На комментарии в Ленте и SruArt можно отвечать с цитатой.',
+        'Лента мен SruArt-та пікірлерге дәйексөзбен жауап беруге болады.',
+        'Reply to comments with a quote in the feed and in SruArt.'),
+      n('Обновлены каталог приложений, навигация, календарь и профиль.',
+        'Қолданбалар каталогы, навигация, күнтізбе және профиль жаңартылды.',
+        'Updated the app directory, navigation, calendar, and profile.'),
+    ],
+    fixed: [
+      n('Лента быстрее загружает аватарки и комментарии. Фото и GIF отображаются в комментариях, а повтор загрузки файла не дублирует сообщение.',
+        'Лента аватарлар мен пікірлерді жылдамырақ жүктейді. Фотолар мен GIF пікірлерде көрсетіледі, файлды қайта жүктегенде пікір қайталанбайды.',
+        'The feed loads avatars and comments faster. Photos and GIFs appear in comments, and retrying a file upload preserves the original comment.'),
     ],
   },
   {

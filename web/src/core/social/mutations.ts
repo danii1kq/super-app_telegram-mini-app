@@ -36,12 +36,11 @@ export function useCreateComment(postId: string) {
   return useMutation({
     mutationFn: (input: { body: string; reply_to_id?: string }) =>
       api<Comment>(`/posts/${postId}/comments`, { method: 'POST', body: input }),
-    onSuccess: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: feedKeys.comments(postId) }),
-      queryClient.invalidateQueries({ queryKey: feedKeys.all }),
-      queryClient.invalidateQueries({ queryKey: feedKeys.post(postId) }),
-      queryClient.invalidateQueries({ queryKey: feedKeys.authorPostsAll }),
-    ]),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: feedKeys.post(postId) });
+      void queryClient.invalidateQueries({ queryKey: feedKeys.all, refetchType: 'none' });
+      void queryClient.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' });
+    },
   });
 }
 

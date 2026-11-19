@@ -75,7 +75,7 @@ export async function apiUpload<T>(path: string, file: Blob, mime: string, conse
 export async function apiBlob(path: string, signal?: AbortSignal): Promise<Blob> {
   const headers: Record<string, string> = {};
   if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
-  const response = await fetch(`/api/v1${path}`, { headers, signal });
+  const response = await fetch(`/api/v1${path}`, { headers, signal, cache: 'no-store' });
   if (response.status === 401) {
     clearSessionToken();
     onUnauthorized?.();

@@ -1,6 +1,7 @@
 package social
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 )
@@ -22,10 +23,33 @@ func TestCommentRepliesRespectVisibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if items, err := s.Comments(ctx, reader, other.ID, 0); err != nil || len(items) != 0 {
+		t.Fatalf("visible empty discussion: %#v %v", items, err)
+	}
+	_, err = s.Comments(ctx, stranger, post.ID, 0)
+	requireHidden(t, err)
 	parent, err := s.CreateComment(ctx, parentAuthor, post.ID, NewComment{Body: strings.Repeat("я", 170)})
 	if err != nil {
 		t.Fatal(err)
 	}
+	image := gifBytes(t)
+	attachment, err := s.AddAttachment(ctx, parentAuthor, 0, parent.ID, image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := s.Comments(ctx, reader, post.ID, 0)
+	if err != nil || len(items) != 1 || items[0].Attachment == nil || *items[0].Attachment != attachment {
+		t.Fatalf("missing comment attachment metadata: %#v %v", items, err)
+	}
+	if dto := commentToDTO(items[0]); dto.Attachment == nil || dto.Attachment.ID != itoa(attachment.ID) {
+		t.Fatalf("missing attachment DTO: %#v", dto)
+	}
+	_, data, err := s.OpenAttachment(ctx, reader, attachment.ID)
+	if err != nil || !bytes.Equal(data, image) {
+		t.Fatalf("visible GIF was unavailable or changed: %v", err)
+	}
+	_, _, err = s.OpenAttachment(ctx, stranger, attachment.ID)
+	requireHidden(t, err)
 	for range 20 {
 		if _, err := s.CreateComment(ctx, reader, post.ID, NewComment{Body: "Another comment"}); err != nil {
 			t.Fatal(err)
@@ -59,10 +83,16 @@ func TestCommentRepliesRespectVisibility(t *testing.T) {
 		comments[0].ReplyTo == nil || *comments[0].ReplyTo != wantQuote || comments[20].ID == parent.ID {
 		t.Fatalf("reply quote for a parent on the next page: %#v %v", comments, err)
 	}
+	next, err := s.Comments(ctx, reader, post.ID, comments[19].ID)
+	if err != nil || len(next) != 2 || next[1].ID != parent.ID {
+		t.Fatalf("cursor skipped comments: %#v %v", next, err)
+	}
 
 	if _, err := s.pool.Exec(ctx, `INSERT INTO social_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, reader, parentAuthor); err != nil {
 		t.Fatal(err)
 	}
+	_, _, err = s.OpenAttachment(ctx, reader, attachment.ID)
+	requireHidden(t, err)
 	_, err = s.CreateComment(ctx, reader, post.ID, input)
 	requireHidden(t, err)
 	comments, err = s.Comments(ctx, reader, post.ID, 0)
@@ -73,6 +103,8 @@ func TestCommentRepliesRespectVisibility(t *testing.T) {
 	if _, err := s.pool.Exec(ctx, `UPDATE social_comments SET hidden_at = now() WHERE id = $1`, parent.ID); err != nil {
 		t.Fatal(err)
 	}
+	_, _, err = s.OpenAttachment(ctx, author, attachment.ID)
+	requireHidden(t, err)
 	_, err = s.CreateComment(ctx, author, post.ID, input)
 	requireHidden(t, err)
 	comments, err = s.Comments(ctx, author, post.ID, 0)

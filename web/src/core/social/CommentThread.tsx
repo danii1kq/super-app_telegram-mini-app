@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { useComments, type Comment } from './api';
+import { feedKeys, useComments, type Comment } from './api';
 import { useCreateComment } from './mutations';
-import { apiUpload } from '@/shared/api/client';
+import { ApiError, apiUpload } from '@/shared/api/client';
 import { useAvatar } from './useAvatar';
+import { PostAttachment } from './PostAttachment';
 import { Avatar, Banner, Icon, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, useT } from '@/shared/i18n';
@@ -21,6 +23,7 @@ export function CommentThread({ postId, enabled }: { postId: string; enabled: bo
   const t = useT();
   const { lang } = useI18n();
   const feedback = useFeedback();
+  const cache = useQueryClient();
   const comments = useComments(postId, enabled);
   const create = useCreateComment(postId);
   const [open, setOpen] = useState(false);
@@ -28,6 +31,7 @@ export function CommentThread({ postId, enabled }: { postId: string; enabled: bo
   const [draft, setDraft] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
+  const [pendingFileCommentId, setPendingFileCommentId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -38,43 +42,49 @@ export function CommentThread({ postId, enabled }: { postId: string; enabled: bo
     input.current?.focus();
   };
 
-  const pick = (picked: File | null) => {
-    setFile(picked);
-    setPreview((old) => {
-      if (old) URL.revokeObjectURL(old);
-      return picked ? URL.createObjectURL(picked) : '';
-    });
-  };
+  useEffect(() => {
+    if (!file) {
+      setPreview('');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   const close = () => {
     setOpen(false);
     setReplyTo(null);
-    pick(null);
+    setFile(null);
+    setPendingFileCommentId(undefined);
     setDraft('');
   };
 
   const submit = async () => {
     const body = draft.trim();
-    if ((!body && !file) || submitting.current) return;
+    if (!body || submitting.current) return;
     submitting.current = true;
     setBusy(true);
+    let commentId = pendingFileCommentId;
     try {
-      const comment = await create.mutateAsync({ body, reply_to_id: replyTo?.id });
+      if (!commentId) {
+        const comment = await create.mutateAsync({ body, reply_to_id: replyTo?.id });
+        commentId = comment.id;
+      }
       if (file) {
-        // The attachment goes to the comment that now exists, so a failed send
-        // never leaves an orphan file.
-        await apiUpload(
-          `/comments/${comment.id}/attachment`,
-          file,
-          file.type || 'application/octet-stream',
-        );
+        setPendingFileCommentId(commentId);
+        try {
+          await apiUpload(`/comments/${commentId}/attachment`, file, file.type || 'application/octet-stream');
+        } catch (error) {
+          if (!(error instanceof ApiError && error.code === 'attachment_exists')) throw error;
+        }
       }
       close();
       feedback(t('commentSent'));
     } catch {
-      // The draft and the file stay, so a retry is one tap.
-      feedback(t('commentFailed'), 'error');
+      feedback(t(commentId ? 'commentAttachmentFailed' : 'commentFailed'), 'error');
     } finally {
+      if (commentId) void cache.invalidateQueries({ queryKey: feedKeys.comments(postId) });
       submitting.current = false;
       setBusy(false);
     }
@@ -89,7 +99,7 @@ export function CommentThread({ postId, enabled }: { postId: string; enabled: bo
           {replyTo ? (
             <div className="flex items-center gap-2 rounded-xl border-l-2 border-accent bg-accent-soft px-3 py-1.5">
               <ReplyQuote name={t('commentReplyingTo').replace('{name}', () => replyTo.author_name)} body={replyTo.body} />
-              <button type="button" onClick={() => setReplyTo(null)} disabled={busy} aria-label={t('commentCancelReply')}
+              <button type="button" onClick={() => setReplyTo(null)} disabled={busy || Boolean(pendingFileCommentId)} aria-label={t('commentCancelReply')}
                 className="flex size-11 shrink-0 items-center justify-center rounded-lg text-accent disabled:opacity-60">
                 <Icon name="close" size={19} />
               </button>
@@ -99,7 +109,7 @@ export function CommentThread({ postId, enabled }: { postId: string; enabled: bo
             ref={input}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            disabled={busy}
+            disabled={busy || Boolean(pendingFileCommentId)}
             autoFocus
             placeholder={t('commentPlaceholder')}
             aria-label={t('commentPlaceholder')}
@@ -112,7 +122,8 @@ export function CommentThread({ postId, enabled }: { postId: string; enabled: bo
               <img src={preview} alt="" className="max-h-48 w-full object-cover" />
               <button
                 type="button"
-                onClick={() => pick(null)}
+                onClick={() => setFile(null)}
+                disabled={busy || Boolean(pendingFileCommentId)}
                 aria-label={t('delete')}
                 className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full bg-black/60 text-white"
               >
@@ -127,14 +138,18 @@ export function CommentThread({ postId, enabled }: { postId: string; enabled: bo
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={(event) => pick(event.target.files?.[0] ?? null)}
+                disabled={busy || Boolean(pendingFileCommentId)}
+                onChange={(event) => {
+                  setFile(event.target.files?.[0] ?? null);
+                  event.target.value = '';
+                }}
                 className="hidden"
               />
             </label>
             <div className="ml-auto flex gap-2">
-              <SecondaryButton onClick={close} disabled={busy}>{t('cancel')}</SecondaryButton>
-              <PrimaryButton onClick={() => void submit()} disabled={(!draft.trim() && !file) || busy} progress={busy}>
-                {t('send')}
+              <SecondaryButton onClick={close} disabled={busy}>{t(pendingFileCommentId ? 'close' : 'cancel')}</SecondaryButton>
+              <PrimaryButton onClick={() => void submit()} disabled={!draft.trim() || busy} progress={busy}>
+                {t(pendingFileCommentId ? 'retry' : 'send')}
               </PrimaryButton>
             </div>
           </div>
@@ -155,7 +170,7 @@ export function CommentThread({ postId, enabled }: { postId: string; enabled: bo
         action={<button type="button" onClick={() => void comments.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /></div> : null}
       {comments.data?.length === 0 ? <p className="py-3 text-caption text-ink-2">{t('commentEmpty')}</p> : null}
       <div className="flex flex-col gap-3 pt-3">
-        {comments.data?.map((comment) => <CommentRow key={comment.id} comment={comment} lang={lang} reply={() => startReply(comment)} busy={busy} />)}
+        {comments.data?.map((comment) => <CommentRow key={comment.id} comment={comment} lang={lang} reply={() => startReply(comment)} busy={busy || Boolean(pendingFileCommentId)} />)}
       </div>
       {comments.isFetchNextPageError ? <p role="alert" className="pt-2 text-caption text-danger">{t('commentLoadFailed')}</p> : null}
       {comments.hasNextPage ? <div className="pt-3"><PrimaryButton full onClick={() => void comments.fetchNextPage()}
@@ -189,6 +204,7 @@ function CommentRow({ comment, lang, reply, busy }: { comment: Comment; lang: 'r
         </blockquote>
       ) : null}
       <p className="whitespace-pre-wrap break-words pt-1 text-body-lg text-ink [overflow-wrap:anywhere]">{comment.body}</p>
+      {comment.attachment ? <PostAttachment attachment={comment.attachment} /> : null}
       <button type="button" onClick={reply} disabled={busy}
         className="mt-1 min-h-11 rounded-lg pr-3 text-body-secondary-strong text-accent disabled:opacity-60">
         {t('commentReply')}

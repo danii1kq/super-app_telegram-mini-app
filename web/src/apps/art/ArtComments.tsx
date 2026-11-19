@@ -16,7 +16,7 @@ export function ArtComments({ post, open, onClose }: { post: Post; open: boolean
   const input = useRef<HTMLTextAreaElement>(null);
   const path = `/posts/${post.id}/comments`;
   const data = useArtPages<Comment>(path, open);
-  const action = useArtAction();
+  const action = useArtAction(post.id);
   const items = data.data?.pages.flatMap(page => page.items) ?? [];
   const visibleIDs = new Set(items.map(comment => comment.id));
 
