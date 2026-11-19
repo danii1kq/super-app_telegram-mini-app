@@ -4,27 +4,13 @@ import { openLink } from '@/shared/telegram/sdk';
 import { AppHeader, Card, Icon, Screen } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useT } from '@/shared/i18n';
+import kaspiLogo from '@/assets/kaspi.svg';
+import donationAlertsLogo from '@/assets/donationalerts.svg';
 
 /** The card number people copy. Digits only, so a paste lands in a payment app. */
 const CARD_NUMBER = '4400430373574299';
 /** Shown next to the card: the person who receives the transfer. */
 const CARD_RECIPIENT = 'Ануар А.';
-
-/**
- * A simple Kaspi-style mark drawn inline in white so it sits on the red button.
- * This is a hand-drawn approximation, not the official trademark: no network
- * request and no asset file. Drop a real logo at web/public/kaspi.svg to swap it.
- */
-function KaspiPayMark() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
-      <path
-        d="M3 6.5h11.2c3.1 0 5.3 1.9 5.3 4.7 0 2.9-2.3 4.8-5.5 4.8H8.6l-2.4 2.5H3l3.1-3.2H3V6.5Zm4 2.4v4.7h6.6c1.7 0 2.7-.9 2.7-2.4 0-1.4-1-2.3-2.7-2.3H7Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
 
 /** The subset of Docgen settings this screen needs. */
 interface DocgenSettings {
@@ -101,10 +87,9 @@ export function SupportPage() {
             <button
               type="button"
               onClick={() => openLink(link)}
-              className="mt-1 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 text-body-strong text-white shadow-[0_4px_12px_rgba(241,70,53,0.28)] transition active:scale-[0.98]"
-              style={{ backgroundColor: '#F14635' }}
+              className="motion-tap mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#c63129] px-3 text-body-strong text-white"
             >
-              <KaspiPayMark />
+              <img src={kaspiLogo} alt="" className="size-6 shrink-0 rounded-full bg-white" />
               {t('supportPayKaspi')}
             </button>
             <p className="text-caption text-ink-2">{t('supportPayHint')}</p>
@@ -114,8 +99,8 @@ export function SupportPage() {
       <div className="pt-3">
         <Card className="p-4">
           <button type="button" onClick={() => openLink('https://www.donationalerts.com/r/newsikosh')}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-soft px-3 text-body-strong text-accent">
-            <Icon name="favorite" size={18} />
+            className="motion-tap flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f57d07] px-3 text-body-strong text-[#1f1f1f]">
+            <img src={donationAlertsLogo} alt="" className="size-6 shrink-0" />
             {t('supportDonationAlerts')}
           </button>
         </Card>
