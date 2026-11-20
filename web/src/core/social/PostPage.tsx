@@ -23,7 +23,7 @@ export function PostPage() {
     return () => cancelAnimationFrame(frame);
   }, [id, hash, post.data?.id]);
 
-  return <Screen header={<AppHeader title={t('postTitle')} onBack={() => navigate('/feed')} />} bottomSpace>
+  return <Screen header={<AppHeader title={t('postTitle')} onBack={() => navigate('/feed')} />} bottomSpace reading>
     <div className="pt-3">
       {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
       {post.isLoading ? <Skeleton className="h-48 w-full" /> : null}

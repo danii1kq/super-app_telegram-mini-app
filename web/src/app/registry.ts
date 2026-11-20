@@ -8,7 +8,7 @@
  * dictionary keys: an English interface must not show a Russian sentence.
  *
  * Card order is the order of this list, two per row:
- * SruGame | SruTinder, Docgen | SruWork, SruSplit | SruPulse, SruSkid | SruArt.
+ * SruGame | SruTinder, SruSkid | SruArt, Docgen | SruWork, SruSplit | SruPulse.
  */
 
 import type { DictKey } from '@/shared/i18n';
@@ -30,12 +30,12 @@ export interface AppMeta {
 export const APPS: readonly AppMeta[] = [
   { id: 'game', path: '/apps/game', title: 'SruGame', tagline: 'appGameTagline', icon: 'sports_esports', ready: true },
   { id: 'tinder', path: '/apps/tinder', title: 'SruTinder', tagline: 'appTinderTagline', icon: 'favorite', ready: true },
+  { id: 'skid', path: '/apps/skid', title: 'SruSkid', tagline: 'appSkidTagline', icon: 'shopping_bag', ready: true },
+  { id: 'art', path: '/apps/art', title: 'SruArt', tagline: 'appArtTagline', icon: 'palette', ready: true },
   { id: 'doc', path: '/apps/doc', title: 'Docgen', tagline: 'appDocTagline', icon: 'description', ready: true },
   { id: 'work', path: '/apps/work', title: 'SruWork', tagline: 'appWorkTagline', icon: 'work', ready: true },
   { id: 'split', path: '/apps/split', title: 'SruSplit', tagline: 'appSplitTagline', icon: 'receipt_long', ready: true },
   { id: 'pulse', path: '/apps/pulse', title: 'SruPulse', tagline: 'appPulseTagline', icon: 'bolt', ready: true },
-  { id: 'skid', path: '/apps/skid', title: 'SruSkid', tagline: 'appSkidTagline', icon: 'shopping_bag', ready: true },
-  { id: 'art', path: '/apps/art', title: 'SruArt', tagline: 'appArtTagline', icon: 'palette', ready: true },
 ] as const;
 
 export function appById(id: AppId): AppMeta {

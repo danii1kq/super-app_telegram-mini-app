@@ -34,6 +34,8 @@ export const release037Ru = {
   appealCheckAccess: 'Проверить доступ',
   appealAuthError: 'Откройте Mini App заново или проверьте доступ',
   moreReplies: 'Ещё ответы',
+  rulesFeedSexual: 'В публикациях и комментариях основной Ленты запрещён сексуальный контент.',
+  rulesNsfwArt: 'В SruArt есть спойлер NSFW для чувствительных работ. Такие работы публикуются по правилам SruArt.',
 };
 
 export const release037Kk: Record<keyof typeof release037Ru, string> = {
@@ -72,6 +74,8 @@ export const release037Kk: Record<keyof typeof release037Ru, string> = {
   appealCheckAccess: 'Қолжетімділікті тексеру',
   appealAuthError: 'Mini App-ты қайта ашыңыз немесе қолжетімділікті тексеріңіз',
   moreReplies: 'Тағы жауаптар',
+  rulesFeedSexual: 'Негізгі лентадағы жарияланымдар мен пікірлерде сексуалдық мазмұнға тыйым салынады.',
+  rulesNsfwArt: 'SruArt-та сезімтал жұмыстарды жасыратын NSFW спойлері бар. Мұндай жұмыстар SruArt ережелеріне сай жарияланады.',
 };
 
 export const release037En: Record<keyof typeof release037Ru, string> = {
@@ -110,4 +114,6 @@ export const release037En: Record<keyof typeof release037Ru, string> = {
   appealCheckAccess: 'Check access',
   appealAuthError: 'Reopen the Mini App or check access',
   moreReplies: 'More replies',
+  rulesFeedSexual: 'Sexual content is prohibited in posts and comments in the main feed.',
+  rulesNsfwArt: 'SruArt offers an NSFW spoiler for sensitive artworks. These works are subject to the SruArt rules.',
 };

@@ -1,5 +1,7 @@
 .catalogue {
   padding-block: clamp(20px, 4vw, 36px) 8px;
+  max-width: 880px;
+  margin-inline: auto;
 }
 
 .catalogue h2 {
@@ -139,7 +141,8 @@
 .catalogue-card:active { transform: scale(.965); }
 
 @media (min-width: 768px) {
-  .catalogue-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .catalogue-grid { gap: 18px; }
+  .catalogue-card { grid-template-rows: 84px 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

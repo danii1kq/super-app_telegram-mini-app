@@ -134,14 +134,14 @@ export function DayHomePage() {
 
   if (importing) {
     return (
-      <Screen header={<AppHeader title={t('dayImport')} onBack={() => setImporting(false)} leadingIcon="document_scanner" />} bottomSpace>
+      <Screen header={<AppHeader title={t('dayImport')} onBack={() => setImporting(false)} leadingIcon="document_scanner" />} bottomSpace reading>
         <TimetableImporter week={selected} available={status.data?.import_available === true} onClose={() => setImporting(false)} />
       </Screen>
     );
   }
   if (editing) {
     return (
-      <Screen header={<AppHeader title={t('dayEventDetails')} onBack={() => setEditing(null)} leadingIcon="event" />} bottomSpace>
+      <Screen header={<AppHeader title={t('dayEventDetails')} onBack={() => setEditing(null)} leadingIcon="event" />} bottomSpace reading>
         <EventEditor
           id={editing}
           onClose={() => setEditing(null)}
@@ -152,7 +152,7 @@ export function DayHomePage() {
   }
   if (composing) {
     return (
-      <Screen header={<AppHeader title={t('dayCreate')} onBack={() => setComposing(false)} leadingIcon="event" />} bottomSpace>
+      <Screen header={<AppHeader title={t('dayCreate')} onBack={() => setComposing(false)} leadingIcon="event" />} bottomSpace reading>
         <div className="pt-3">
           <EventComposer
             onCancel={() => setComposing(false)}
@@ -178,7 +178,7 @@ export function DayHomePage() {
       }
       bottomSpace
     >
-      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:pt-5">
+      <div className="day-home mx-auto flex w-full max-w-[1160px] flex-col gap-3 pt-3 md:pt-5">
         {session === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
         {ready && !weatherCity ? (
           <Banner tone="info" icon="partly_cloudy_day" title={t('dayWeatherSetupPrompt')} action={<Link to="/profile#weather" className="inline-flex min-h-11 items-center font-semibold">{t('dayWeatherSetup')}</Link>} />
@@ -218,50 +218,48 @@ export function DayHomePage() {
           </button>
         </div>
 
-        {gridOpen ? (
-          <MonthGrid
-            month={month}
-            selected={selected}
-            counts={counts}
-            onSelectDay={selectDay}
-            onMonthChange={setMonth}
-          />
-        ) : null}
+        <div className="day-home-panes flex min-w-0 flex-col gap-3 md:gap-5" data-grid-open={gridOpen}>
+          {gridOpen && <div className="min-w-0">
+            <MonthGrid month={month} selected={selected} counts={counts} onSelectDay={selectDay} onMonthChange={setMonth} />
+          </div>}
+          <div className="flex min-w-0 flex-col gap-3">
 
-        {linked ? (
-          <div className="flex gap-2">
-            <PrimaryButton full onClick={() => setComposing(true)}>
-              <Icon name="add" size={18} />
-              {t('dayCreate')}
-            </PrimaryButton>
-            <button
-              type="button"
-              onClick={() => setImporting(true)}
-              aria-label={t('dayImport')}
-              className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-surface text-accent active:bg-accent-soft"
-            >
-              <Icon name="document_scanner" size={22} />
-            </button>
+            {linked ? (
+              <div className="flex gap-2">
+                <PrimaryButton full onClick={() => setComposing(true)}>
+                  <Icon name="add" size={18} />
+                  {t('dayCreate')}
+                </PrimaryButton>
+                <button
+                  type="button"
+                  onClick={() => setImporting(true)}
+                  aria-label={t('dayImport')}
+                  className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-surface text-accent active:bg-accent-soft"
+                >
+                  <Icon name="document_scanner" size={22} />
+                </button>
+              </div>
+            ) : null}
+
+            {events.isLoading ? <><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></> : null}
+            {events.isError ? <Banner tone="danger" icon="error" title={t('dayUnavailable')} action={<button type="button" onClick={() => void events.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
+
+            {!events.isLoading && !events.isError ? (
+              dayEvents.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  {dayEvents.map((event) => <EventRow key={`${event.id}:${event.starts_at}`} event={event} onOpen={() => setEditing(event.id)} />)}
+                </div>
+              ) : (
+                <EmptyState
+                  icon="event_available"
+                  title={t(!linked ? 'dayConnectToSee' : 'dayNoEvents')}
+                  text={linked ? t('dayNoEventsText') : undefined}
+                  action={undefined}
+                />
+              )
+            ) : null}
           </div>
-        ) : null}
-
-        {events.isLoading ? <><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></> : null}
-        {events.isError ? <Banner tone="danger" icon="error" title={t('dayUnavailable')} action={<button type="button" onClick={() => void events.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
-
-        {!events.isLoading && !events.isError ? (
-          dayEvents.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              {dayEvents.map((event) => <EventRow key={`${event.id}:${event.starts_at}`} event={event} onOpen={() => setEditing(event.id)} />)}
-            </div>
-          ) : (
-            <EmptyState
-              icon="event_available"
-              title={t(!linked ? 'dayConnectToSee' : 'dayNoEvents')}
-              text={linked ? t('dayNoEventsText') : undefined}
-              action={undefined}
-            />
-          )
-        ) : null}
+        </div>
 
         {linked && !status.data?.builtin ? (
           <button type="button" disabled={confirmingDisconnect || disconnect.isPending} onClick={() => void unlink()} className="min-h-11 px-4 text-body-secondary text-ink-2 disabled:opacity-50">

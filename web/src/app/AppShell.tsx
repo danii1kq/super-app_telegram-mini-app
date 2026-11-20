@@ -39,8 +39,8 @@ export function AppShell() {
       {rail ? (
         <nav
           aria-label={t('apps')}
-          className="fixed inset-y-0 left-0 z-40 flex flex-col gap-1 border-r border-line bg-surface/90 px-2 py-3 backdrop-blur-xl"
-          style={{ width: wide ? '15rem' : '5.5rem' }}
+          className="fixed inset-y-0 start-0 z-40 flex flex-col gap-1 overflow-y-auto border-e border-line bg-surface px-2 pb-3"
+          style={{ width: 'var(--rail-space)', paddingTop: 'calc(var(--safe-top) + .75rem)' }}
         >
           <span className={`flex items-center gap-2 px-2 pb-2 text-headline-md font-bold tracking-[-0.03em] text-ink ${wide ? '' : 'justify-center'}`}>
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-surface">
@@ -68,7 +68,7 @@ export function AppShell() {
         </nav>
       ) : null}
 
-      <div className="flex min-h-screen flex-1 flex-col" style={{ paddingLeft: 'var(--rail-space)' }}>
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col" style={{ paddingInlineStart: 'var(--rail-space)' }}>
         {/* The chrome stays mounted while a screen loads: only the content area
             swaps, so the navigation never blinks out from under the finger. */}
         <Suspense fallback={<ScreenSkeleton />}>

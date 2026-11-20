@@ -84,7 +84,7 @@ export function PostComposerPage() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('writePost')} onBack={() => navigate('/feed')} leadingIcon="edit" />} bottomSpace>
+    <Screen header={<AppHeader title={t('writePost')} onBack={() => navigate('/feed')} leadingIcon="edit" />} bottomSpace reading>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')} /></div> : null}
 
       <div className="flex flex-col gap-3 pt-2">
