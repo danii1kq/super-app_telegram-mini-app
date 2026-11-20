@@ -20,7 +20,7 @@ function StoryPicker() {
         <p className="story-picker-intro">{t('storyIntro')}</p>
         {STORY_SIMULATION ? (
           <p className="story-picker-simulation">
-            <span className="story-simulation-badge">{t('storySimulationTitle')}</span>
+            <span className="story-mode-badge">{t('storySimulationTitle')}</span>
             <span>{t('storySimulationHint')}</span>
           </p>
         ) : null}

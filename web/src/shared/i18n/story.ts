@@ -30,6 +30,8 @@ export const storyRu = {
   storyPrivacyHint: 'Оставляй в чате только вымышленные детали.',
   storySimulationTitle: 'Локальная симуляция',
   storySimulationBadge: 'Симуляция',
+  storyLocalModel: 'Локальный ИИ',
+  storyModeChanged: 'Режим генерации поменялся. Проверь его перед отправкой хода.',
   storySimulationHint: 'Ответы идут по заранее написанному сценарию.',
 };
 
@@ -65,6 +67,8 @@ export const storyEn: Record<keyof typeof storyRu, string> = {
   storyPrivacyHint: 'Keep the chat to fictional details.',
   storySimulationTitle: 'Local simulation',
   storySimulationBadge: 'Simulation',
+  storyLocalModel: 'Local AI',
+  storyModeChanged: 'The generation mode changed. Check it before sending your move.',
   storySimulationHint: 'Replies follow a prewritten script.',
 };
 
@@ -100,5 +104,7 @@ export const storyKk: Record<keyof typeof storyRu, string> = {
   storyPrivacyHint: 'Чатта тек ойдан шығарылған деректерді жаз.',
   storySimulationTitle: 'Жергілікті симуляция',
   storySimulationBadge: 'Симуляция',
+  storyLocalModel: 'Жергілікті ЖИ',
+  storyModeChanged: 'Оқиғаны жалғастыру режимі өзгерді. Әрекетті жібермес бұрын оны тексер.',
   storySimulationHint: 'Жауаптар алдын ала жазылған сценарий бойынша беріледі.',
 };

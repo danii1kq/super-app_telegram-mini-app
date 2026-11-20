@@ -34,10 +34,12 @@ type snapshot struct {
 	Messages  []Message `json:"messages"`
 	Version   int       `json:"version"`
 	AIEnabled bool      `json:"ai_enabled"`
+	AILocal   bool      `json:"ai_local,omitempty"`
 }
 
 type generator interface {
 	Configured() bool
+	Local() bool
 	CompleteStory(context.Context, string, string) (json.RawMessage, error)
 }
 
@@ -53,7 +55,7 @@ func NewService(pool *postgres.Pool, content *secure.Cipher, generator generator
 }
 
 func (s *Service) snapshot(save run) snapshot {
-	return snapshot{Messages: save.Messages, Version: save.Version, AIEnabled: s.generator.Configured()}
+	return snapshot{Messages: save.Messages, Version: save.Version, AIEnabled: s.generator.Configured(), AILocal: s.generator.Local()}
 }
 
 type rowReader interface {

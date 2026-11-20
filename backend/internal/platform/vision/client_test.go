@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -132,5 +133,54 @@ func TestCompleteStorySendsOnlyText(t *testing.T) {
 	result, err := client.CompleteStory(context.Background(), "Answer with a JSON object.", action)
 	if err != nil || string(result) != `{"text":"Заражённые идут на звук.","memory":"Камешек во дворе."}` {
 		t.Fatalf("complete story: %s %v", result, err)
+	}
+}
+
+func TestLocalStoryRequiresLoopbackAndModel(t *testing.T) {
+	for _, endpoint := range []string{"", "http://localhost:8088/v1", "http://192.0.2.1/v1", "https://example.com/v1", "http://user:pass@127.0.0.1/v1", "http://127.0.0.1/v1?forward=1"} {
+		if NewLocalStoryClient(endpoint, "", "qwen").Configured() {
+			t.Errorf("accepted invalid local endpoint %q", endpoint)
+		}
+	}
+	for _, endpoint := range []string{"http://127.0.0.1:8088/v1", "http://[::1]:8088/v1"} {
+		if !NewLocalStoryClient(endpoint, "", "qwen").Local() || NewLocalStoryClient(endpoint, "", " ").Configured() {
+			t.Errorf("wrong local capability for %q", endpoint)
+		}
+	}
+}
+
+func TestCompleteLocalStoryUsesOpenAIFormat(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer test-local-key" {
+			t.Error("wrong local provider request")
+		}
+		var body struct {
+			Model          string          `json:"model"`
+			Thinking       json.RawMessage `json:"thinking"`
+			ResponseFormat struct {
+				Type       string `json:"type"`
+				JSONSchema struct {
+					Name   string `json:"name"`
+					Strict bool   `json:"strict"`
+					Schema struct {
+						Required []string `json:"required"`
+					} `json:"schema"`
+				} `json:"json_schema"`
+			} `json:"response_format"`
+		}
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body.Model != "qwen" || body.Thinking != nil || body.ResponseFormat.Type != "json_schema" {
+			t.Error("expected local model and a JSON schema without the DeepSeek thinking field")
+		}
+		schema := body.ResponseFormat.JSONSchema
+		if schema.Name != "story_turn" || !schema.Strict || !slices.Equal(schema.Schema.Required, []string{"text", "memory"}) {
+			t.Error("expected a strict story schema with required text and memory")
+		}
+		w.Write([]byte(`{"choices":[{"message":{"content":"{\"text\":\"You listen to the rocks.\",\"memory\":\"recap\"}"},"finish_reason":"stop"}]}`))
+	}))
+	defer server.Close()
+	client := NewLocalStoryClient(server.URL+"/v1/", "test-local-key", "qwen")
+	result, err := client.CompleteStory(context.Background(), "Return JSON", "Look around")
+	if err != nil || string(result) != `{"text":"You listen to the rocks.","memory":"recap"}` {
+		t.Fatalf("complete local story: %s %v", result, err)
 	}
 }

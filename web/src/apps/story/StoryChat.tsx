@@ -27,6 +27,7 @@ function StoryLine({ message, fresh = false }: { message: StoryMessage; fresh?: 
 function turnError(error: unknown): DictKey {
   if (!(error instanceof ApiError)) return 'storyTurnFailed';
   if (error.code === 'story_changed') return 'storyChanged';
+  if (error.code === 'story_mode_changed') return 'storyModeChanged';
   if (error.code === 'story_busy') return 'storyBusy';
   if (error.code === 'story_unavailable') return 'storyOffline';
   if (error.status === 429) return 'storyRateLimit';
@@ -41,6 +42,8 @@ export function StoryChat({ story }: { story: Story }) {
   const settings = storyQuery(story, lang, me?.id ?? '');
   const query = useQuery(settings);
   const save = query.data;
+  const localModel = !STORY_SIMULATION && save?.ai_enabled === true && save.ai_local === true;
+  const modeLabel = STORY_SIMULATION ? 'storySimulationBadge' : localModel ? 'storyLocalModel' : undefined;
   const consentKey = `srunal.story.deepseek.v1.${me?.id ?? ''}`;
   const [consent, setConsent] = useState(() => deviceStorage.get(consentKey) === 'yes');
   const [draft, setDraft] = useState('');
@@ -62,8 +65,8 @@ export function StoryChat({ story }: { story: Story }) {
     onError: async (error) => {
       const key = turnError(error);
       setNotice(key);
-      if (key === 'storyChanged' || key === 'storyOffline') {
-        if (key === 'storyChanged') sameTurn.current = null;
+      if (key === 'storyChanged' || key === 'storyModeChanged' || key === 'storyOffline') {
+        if (key !== 'storyOffline') sameTurn.current = null;
         await query.refetch();
       }
     },
@@ -91,12 +94,14 @@ export function StoryChat({ story }: { story: Story }) {
   }, [save?.version, mutation.isPending]);
 
   const action = draft.trim();
-  const canSend = Boolean(save?.ai_enabled && (STORY_SIMULATION || consent) && action && !mutation.isPending);
+  const canSend = Boolean(save?.ai_enabled && (STORY_SIMULATION || localModel || consent) && action && !mutation.isPending);
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     if (!save || !canSend || sending.current) return;
     const previous = sameTurn.current;
-    const turn = previous?.action === action ? previous : { action, version: save.version, clientId: crypto.randomUUID() };
+    const localOnly = localModel ? true : undefined;
+    const turn: StoryTurn = previous?.action === action && previous.localOnly === localOnly
+      ? previous : { action, version: save.version, clientId: crypto.randomUUID(), localOnly };
     sameTurn.current = turn;
     sending.current = true;
     setNotice(undefined);
@@ -115,7 +120,7 @@ export function StoryChat({ story }: { story: Story }) {
   return (
     <>
       <AppHeader title={t(story.title)} leadingIcon={story.icon} onBack={() => navigate(STORY_ROOT)}
-        trailing={STORY_SIMULATION ? <span className="story-simulation-badge">{t('storySimulationBadge')}</span> : null} />
+        trailing={modeLabel ? <span className="story-mode-badge">{t(modeLabel)}</span> : null} />
       <main ref={frame} className="story-chat" data-world={story.id} data-no-pull-refresh>
         <div className="story-scroll" ref={transcript}>
           {save ? (
@@ -144,7 +149,7 @@ export function StoryChat({ story }: { story: Story }) {
             <div className="story-composer-inner">
               {notice ? <p className="story-notice" role="alert">{t(notice)}</p> : null}
               {!save.ai_enabled ? <p className="story-notice">{t('storyOffline')}</p> : null}
-              {save.ai_enabled && !STORY_SIMULATION && !consent ? (
+              {save.ai_enabled && !STORY_SIMULATION && !localModel && !consent ? (
                 <label className="story-consent">
                   <input type="checkbox" checked={consent} onChange={event => {
                     const granted = event.currentTarget.checked;

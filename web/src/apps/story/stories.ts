@@ -22,12 +22,14 @@ export interface StorySave {
   messages: StoryMessage[];
   version: number;
   ai_enabled: boolean;
+  ai_local?: boolean;
 }
 
 export interface StoryTurn {
   action: string;
   version: number;
   clientId: string;
+  localOnly?: true;
 }
 
 export function storyQuery(story: Story, lang: Lang, account: string) {
@@ -38,8 +40,8 @@ export function storyQuery(story: Story, lang: Lang, account: string) {
   });
 }
 
-export function sendStoryTurn(story: Story, lang: Lang, { action, version, clientId }: StoryTurn) {
+export function sendStoryTurn(story: Story, lang: Lang, { action, version, clientId, localOnly }: StoryTurn) {
   return api<StorySave>(`/story/${story.id}/turn`, {
-    method: 'POST', clientId, body: { action, version, lang, consent: true },
+    method: 'POST', clientId, body: { action, version, lang, consent: !localOnly, local_only: localOnly },
   });
 }

@@ -49,6 +49,12 @@ go run ./cmd/api
 
 Из корня репозитория выполните `npm run build --prefix web` и `go -C backend test ./...`. Для интеграционных тестов укажите отдельную тестовую БД в `SRUNAL_TEST_DATABASE_URL`.
 
+### Локальная нейросеть SruStory
+
+Запустите OpenAI-совместимый сервер модели на loopback. Например, `llama-server --model model.gguf --alias srunal-qwen --host 127.0.0.1 --port 8088 --reasoning off`.
+
+В окружении API задайте `SRUNAL_STORY_LOCAL_URL=http://127.0.0.1:8088/v1` и `SRUNAL_STORY_LOCAL_MODEL=srunal-qwen`. Если сервер требует токен, укажите его в `SRUNAL_STORY_LOCAL_KEY`. Откройте SruStory через обычный `npm run dev --prefix web`. Ходы в этом режиме обрабатывает локальная модель.
+
 ### Локальная симуляция SruStory
 
 1. Из корня проекта запустите `python scripts/srustory-simulation.py`. Сценарный ведущий отвечает по-русски через `127.0.0.1:8098`.

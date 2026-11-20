@@ -49,6 +49,9 @@ type Config struct {
 	DeepSeekAPIKey      string
 	DayDeepSeekAPIKey   string
 	StoryDeepSeekAPIKey string
+	StoryLocalURL       string
+	StoryLocalModel     string
+	StoryLocalKey       string
 	DeepSeekModel       string
 	WeatherAPIKey       string
 
@@ -98,6 +101,9 @@ func load(worker bool) (Config, error) {
 		DeepSeekAPIKey:      env("SRUNAL_DEEPSEEK_API_KEY", ""),
 		DayDeepSeekAPIKey:   env("SRUNAL_DAY_DEEPSEEK_API_KEY", env("SRUNAL_DEEPSEEK_API_KEY", "")),
 		StoryDeepSeekAPIKey: env("SRUNAL_STORY_DEEPSEEK_API_KEY", ""),
+		StoryLocalURL:       env("SRUNAL_STORY_LOCAL_URL", ""),
+		StoryLocalModel:     env("SRUNAL_STORY_LOCAL_MODEL", ""),
+		StoryLocalKey:       env("SRUNAL_STORY_LOCAL_KEY", ""),
 		DeepSeekModel:       env("SRUNAL_DEEPSEEK_MODEL", "deepseek-flash"),
 		WeatherAPIKey:       env("SRUNAL_WEATHER_API_KEY", ""),
 		ContentKey:          env("SRUNAL_CONTENT_KEY", ""),

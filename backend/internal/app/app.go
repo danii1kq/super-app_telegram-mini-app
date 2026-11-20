@@ -156,6 +156,9 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	tinder.NewHandler(tinderService, authService).Register(mux)
 	aura.NewHandler(aura.NewService(pool), authService).Register(mux)
 	storyGenerator := vision.NewClient(cfg.DeepSeekBaseURL, cfg.StoryDeepSeekAPIKey, cfg.DeepSeekModel)
+	if cfg.StoryLocalURL != "" || cfg.StoryLocalModel != "" || cfg.StoryLocalKey != "" {
+		storyGenerator = vision.NewLocalStoryClient(cfg.StoryLocalURL, cfg.StoryLocalKey, cfg.StoryLocalModel)
+	}
 	story.NewHandler(story.NewService(pool, content, storyGenerator), authService).Register(mux)
 	farmHandler := farm.NewHandler(pool, authService)
 	if cfg.DevInsecureKeys && pool != nil {

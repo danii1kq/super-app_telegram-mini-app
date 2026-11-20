@@ -43,10 +43,11 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 }
 
 type turnRequest struct {
-	Action  string `json:"action"`
-	Version int    `json:"version"`
-	Lang    string `json:"lang"`
-	Consent bool   `json:"consent"`
+	Action    string `json:"action"`
+	Version   int    `json:"version"`
+	Lang      string `json:"lang"`
+	Consent   bool   `json:"consent"`
+	LocalOnly bool   `json:"local_only"`
 }
 
 func (h *Handler) turn(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +62,11 @@ func (h *Handler) turn(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	if !input.Consent {
+	if input.LocalOnly != h.service.generator.Local() {
+		httpapi.WriteError(w, httpapi.Conflict("story_mode_changed", "Режим ведущего изменился. Обнови чат перед ходом"))
+		return
+	}
+	if !input.LocalOnly && !input.Consent {
 		httpapi.WriteError(w, httpapi.Forbidden("Подтверди отправку ходов ИИ-ведущему"))
 		return
 	}
