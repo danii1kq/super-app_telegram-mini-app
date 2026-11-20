@@ -22,6 +22,23 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.8',
+    date: '2026-11-21',
+    added: [
+      n('Постами, комментариями и профилями в Ленте и SruArt можно делиться в Telegram или копировать ссылку. Ссылка открывает нужный ответ в ветке.',
+        'Лента мен SruArt-та жазбаларды, пікірлерді және профильдерді Telegram арқылы бөлісуге немесе сілтемесін көшіруге болады. Сілтеме тармақтағы тиісті жауапты ашады.',
+        'Share posts, comments and profiles from the feed and SruArt via Telegram or copy the link. Comment links open the exact reply.'),
+      n('В настройках появилась «Активность» с ответами, заявками в друзья и решениями по апелляциям. О новых ответах и апелляциях может сообщать бот.',
+        'Баптауларда жауаптар, достық өтініштері және апелляция шешімдері бар «Белсенділік» бөлімі пайда болды. Бот жауаптар мен апелляциялар туралы хабарлай алады.',
+        'Activity in Settings shows replies, friend requests and appeal decisions. You can opt in to bot messages for replies and appeals.'),
+    ],
+    fixed: [
+      n('Повторная отправка публикации после сбоя сохраняет один пост с фото или GIF. При ошибке в форме остаются текст и выбранный файл.',
+        'Қате болғаннан кейін қайта жіберілген жазба фото немесе GIF-пен бірге бір рет сақталады. Қате болса, мәтін мен таңдалған файл пішінде қалады.',
+        'Retrying a failed publish keeps one post with its photo or GIF. The composer retains your text and selected file after an error.'),
+    ],
+  },
+  {
     version: '0.3.7',
     date: '2026-11-21',
     added: [
