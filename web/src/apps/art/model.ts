@@ -38,6 +38,7 @@ export interface Comment {
   body: string;
   created_at: string;
   reply_to?: Pick<Comment, 'id' | 'author' | 'body'> | null;
+  reply_to_id?: string;
   attachment?: Picture;
   reply_count?: number;
 }

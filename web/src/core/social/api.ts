@@ -51,6 +51,7 @@ export interface Comment {
   body: string;
   created_at: string;
   reply_to?: { id: string; author_name: string; body: string };
+  reply_to_id?: string;
   attachment?: AttachmentMeta;
   reply_count?: number;
 }

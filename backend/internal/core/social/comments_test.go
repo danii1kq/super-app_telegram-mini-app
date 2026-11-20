@@ -208,3 +208,43 @@ func TestDeleteOwnCommentPreservesReplies(t *testing.T) {
 		t.Fatalf("post should have no comments: %#v %v", updatedPost, err)
 	}
 }
+
+func TestFullReplyBranchOrderAndCursor(t *testing.T) {
+	s, ctx := socialTestService(t)
+	author := attachmentIDs(t, s, ctx, "author")[0]
+	post, err := s.CreatePost(ctx, author, NewPost{Body: "Thread", Audience: "public"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := s.CreateComment(ctx, author, post.ID, NewComment{Body: "Root"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := root.ID
+	for range 33 {
+		child, err := s.CreateComment(ctx, author, post.ID, NewComment{Body: "Reply", ReplyToID: parent})
+		if err != nil {
+			t.Fatal(err)
+		}
+		parent = child.ID
+	}
+	items, err := s.commentPage(ctx, author, post.ID, 0, &root.ID, true)
+	if err != nil || len(items) != 31 {
+		t.Fatal(len(items), err)
+	}
+	for i, item := range items {
+		if i == 0 {
+			parent = root.ID
+		}
+		if item.ParentID == nil || *item.ParentID != parent || item.ReplyTo != nil {
+			t.Fatal(i, item)
+		}
+		parent = item.ID
+	}
+	next, err := s.commentPage(ctx, author, post.ID, items[29].ID, &root.ID, true)
+	if err != nil || len(next) != 3 || next[0].ID != items[30].ID {
+		t.Fatal(next, err)
+	}
+	_, err = s.commentPage(ctx, author, post.ID, 0, &next[0].ID, true)
+	requireHidden(t, err)
+}

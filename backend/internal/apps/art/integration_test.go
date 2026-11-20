@@ -318,6 +318,13 @@ func TestArtCommentReplies(t *testing.T) {
 		!strings.Contains(w.Body.String(), "Nested reply") {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	w := request(t, mux, 3, "GET", fmt.Sprintf("%s?view=branch&parent_id=%d", path, parent.ID), nil)
+	var tree struct{ Items []Comment }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &tree) != nil || len(tree.Items) != 2 ||
+		tree.Items[0].ID != replyID || tree.Items[0].ParentID != parent.ID ||
+		tree.Items[1].ParentID != replyID || tree.Items[1].ReplyTo != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
 	entries := list(3)
 	if w := request(t, mux, 3, "DELETE", fmt.Sprintf("/comments/%d", entries[0].ID), nil); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())

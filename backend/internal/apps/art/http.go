@@ -191,6 +191,18 @@ func (h *Handler) comments(w http.ResponseWriter, r *http.Request, v int64) (any
 	if err != nil {
 		return nil, err
 	}
+	if r.URL.Query().Get("view") == "branch" {
+		parent, after, err := httpapi.BranchCursor(r.URL.Query())
+		if err != nil {
+			return nil, err
+		}
+		items, err := h.service.commentPage(r.Context(), v, n, after, &parent, true)
+		if err != nil {
+			return nil, err
+		}
+		items, next := cursor(items, httpapi.BranchPageSize, func(c Comment) int64 { return c.ID })
+		return map[string]any{"items": items, "next_after": next}, nil
+	}
 	before, err := optionalID(r.URL.Query().Get("before"))
 	if err != nil {
 		return nil, err

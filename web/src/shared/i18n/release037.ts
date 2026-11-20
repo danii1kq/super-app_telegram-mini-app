@@ -33,6 +33,7 @@ export const release037Ru = {
   appealEmpty: 'Апелляций пока нет',
   appealCheckAccess: 'Проверить доступ',
   appealAuthError: 'Откройте Mini App заново или проверьте доступ',
+  moreReplies: 'Ещё ответы',
 };
 
 export const release037Kk: Record<keyof typeof release037Ru, string> = {
@@ -70,6 +71,7 @@ export const release037Kk: Record<keyof typeof release037Ru, string> = {
   appealEmpty: 'Апелляциялар әзірге жоқ',
   appealCheckAccess: 'Қолжетімділікті тексеру',
   appealAuthError: 'Mini App-ты қайта ашыңыз немесе қолжетімділікті тексеріңіз',
+  moreReplies: 'Тағы жауаптар',
 };
 
 export const release037En: Record<keyof typeof release037Ru, string> = {
@@ -107,4 +109,5 @@ export const release037En: Record<keyof typeof release037Ru, string> = {
   appealEmpty: 'No appeals yet',
   appealCheckAccess: 'Check access',
   appealAuthError: 'Reopen the Mini App or check access',
+  moreReplies: 'More replies',
 };

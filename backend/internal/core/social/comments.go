@@ -19,6 +19,7 @@ type Comment struct {
 	Body       string
 	CreatedAt  time.Time
 	ReplyTo    *CommentQuote
+	ParentID   *int64
 	Attachment *Attachment
 	ReplyCount *int64
 }
@@ -55,9 +56,28 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 }
 
 func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64, thread *int64) ([]Comment, error) {
-	rows, err := s.pool.Query(ctx, `WITH readable_comments AS NOT MATERIALIZED (
+	return s.commentPage(ctx, viewerID, postID, beforeID, thread, false)
+}
+
+func (s *Service) commentPage(ctx context.Context, viewerID, postID, cursor int64, thread *int64, branch bool) ([]Comment, error) {
+	cte, order, root := "", "c.id DESC", ""
+	page := `WHERE c.post_id=p.id AND ($3::bigint=0 OR c.id<$3)
+	    AND ($4::bigint IS NULL OR c.reply_to_id=$4 OR ($4=0 AND NOT EXISTS (
+	      SELECT 1 FROM readable_comments r WHERE r.id=c.reply_to_id
+	    ))) ORDER BY c.id DESC LIMIT 21`
+	if branch {
+		cte = `, descendants(id) AS (
+		    SELECT id FROM readable_comments WHERE reply_to_id=$4 AND id>$4
+		    UNION ALL
+		    SELECT c.id FROM descendants d JOIN readable_comments c ON c.reply_to_id=d.id AND c.id>d.id
+		  )`
+		page = `JOIN descendants d ON d.id=c.id WHERE c.post_id=p.id AND c.id>$3 ORDER BY c.id LIMIT 31`
+		order = "c.id"
+		root = `AND NOT EXISTS (SELECT 1 FROM readable_comments r JOIN readable_comments up ON up.id=r.reply_to_id WHERE r.id=$4)`
+	}
+	rows, err := s.pool.Query(ctx, `WITH RECURSIVE readable_comments AS NOT MATERIALIZED (
 	  SELECT c.* FROM social_comments c WHERE c.post_id = $2 AND `+visibleCommentSQL+`
-	 )
+	 )`+cte+`
 	 SELECT coalesce(c.id, 0), coalesce(c.author_id, 0), coalesce(u.public_name, ''),
 	  coalesce(c.body_public, ''), c.body_sealed, c.key_id, coalesce(c.created_at, 'epoch'::timestamptz),
 	  parent.id, coalesce(parent.author_id, 0), coalesce(parent_user.public_name, ''),
@@ -68,11 +88,7 @@ func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64
 	 FROM social_posts p
 	 LEFT JOIN LATERAL (
 	   SELECT c.* FROM readable_comments c
-	   WHERE c.post_id = p.id AND ($3::bigint = 0 OR c.id < $3)
-	     AND ($4::bigint IS NULL OR c.reply_to_id = $4 OR ($4 = 0 AND NOT EXISTS (
-	       SELECT 1 FROM readable_comments r WHERE r.id = c.reply_to_id
-	     )))
-	   ORDER BY c.id DESC LIMIT 21
+	   `+page+`
 	 ) c ON true
 	 LEFT JOIN users u ON u.id = c.author_id
 	 LEFT JOIN LATERAL (
@@ -82,8 +98,8 @@ func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64
 	 LEFT JOIN users parent_user ON parent_user.id = parent.author_id
 	 LEFT JOIN social_attachments a ON a.comment_id = c.id
 	 WHERE p.id = $2 AND `+visiblePostSQL+`
-	   AND (coalesce($4::bigint, 0) = 0 OR EXISTS (SELECT 1 FROM readable_comments r WHERE r.id = $4))
-	 ORDER BY c.id DESC`, viewerID, postID, beforeID, thread)
+	   AND (coalesce($4::bigint, 0) = 0 OR EXISTS (SELECT 1 FROM readable_comments r WHERE r.id = $4)) `+root+`
+	 ORDER BY `+order, viewerID, postID, cursor, thread)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +130,9 @@ func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64
 		if err != nil {
 			return nil, err
 		}
-		if parentID != nil {
+		if branch {
+			comment.ParentID = parentID
+		} else if parentID != nil {
 			comment.ReplyTo, err = s.quoteComment(*parentID, parentAuthorID, parentName, parent)
 			if err != nil {
 				return nil, err
