@@ -63,6 +63,11 @@ func TestAtomicPostUploadAndRetry(t *testing.T) {
 	}
 	var postID, attachmentID string
 	for _, res := range []*httptest.ResponseRecorder{<-responses, <-responses, send(body, contentType, key)} {
+		// The shared image slot can reject the overlapping upload. The replay
+		// after the slot is released must still return the same publication.
+		if res.Code == http.StatusTooManyRequests && res.Header().Get("Retry-After") == "5" {
+			continue
+		}
 		var post postDTO
 		if res.Code != http.StatusCreated || json.Unmarshal(res.Body.Bytes(), &post) != nil || post.Attachment == nil || post.Attachment.Kind != "gif" {
 			t.Fatal(res.Code, res.Body.String())
@@ -71,6 +76,9 @@ func TestAtomicPostUploadAndRetry(t *testing.T) {
 			t.Fatal("repeated request returned another post or file")
 		}
 		postID, attachmentID = post.ID, post.Attachment.ID
+	}
+	if postID == "" {
+		t.Fatal("no upload succeeded")
 	}
 	var posts, attachments int
 	if err := s.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM social_posts), (SELECT count(*) FROM social_attachments)`).

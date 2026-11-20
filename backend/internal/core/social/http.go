@@ -6,6 +6,7 @@ import (
 
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/media"
 )
 
 type Handler struct {
@@ -155,6 +156,13 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 	var body createPostRequest
 	var image []byte
 	if multipart {
+		release, ok := media.TryAcquireUpload()
+		if !ok {
+			w.Header().Set("Retry-After", "5")
+			httpapi.WriteError(w, &httpapi.Error{Status: http.StatusTooManyRequests, Code: "image_busy", Message: "Попробуйте загрузить ещё раз через несколько секунд"})
+			return
+		}
+		defer release()
 		invalid := httpapi.BadRequest("invalid_post_form", "Проверьте текст и файл публикации")
 		fields, file, err := httpapi.ReadImageForm(w, r, maxAttachmentBytes, invalid, "body", "audience", "community_id")
 		if err != nil {
