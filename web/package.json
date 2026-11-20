@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:story": "vite --config vite.story.config.ts",
     "build": "tsc --noEmit && vite build && node scripts/precompress.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"

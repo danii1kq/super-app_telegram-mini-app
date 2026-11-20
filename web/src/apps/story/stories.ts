@@ -3,6 +3,7 @@ import { api } from '@/shared/api/client';
 import type { DictKey, Lang } from '@/shared/i18n';
 
 export const STORY_ROOT = '/apps/game/story';
+export const STORY_SIMULATION = import.meta.env.DEV && import.meta.env.VITE_STORY_SIMULATION === '1';
 
 export const STORIES = [
   { id: 'zero-rank', title: 'storyZeroTitle', genre: 'storyZeroGenre', description: 'storyZeroDescription', example: 'storyZeroAction', icon: 'auto_awesome' },

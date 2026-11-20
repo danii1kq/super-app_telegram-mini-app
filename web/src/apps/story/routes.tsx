@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useSession } from '@/app/session';
 import { useI18n } from '@/shared/i18n';
 import { AppHeader, Icon, Screen } from '@/shared/ui';
-import { STORIES, STORY_ROOT, storyQuery } from './stories';
+import { STORIES, STORY_ROOT, STORY_SIMULATION, storyQuery } from './stories';
 import { StoryChat } from './StoryChat';
 import './story.css';
 
@@ -18,6 +18,12 @@ function StoryPicker() {
       <section className="story-picker" aria-labelledby="story-picker-title">
         <h2 id="story-picker-title">{t('storyChoose')}</h2>
         <p className="story-picker-intro">{t('storyIntro')}</p>
+        {STORY_SIMULATION ? (
+          <p className="story-picker-simulation">
+            <span className="story-simulation-badge">{t('storySimulationTitle')}</span>
+            <span>{t('storySimulationHint')}</span>
+          </p>
+        ) : null}
         <div className="story-library">
           {STORIES.map((story, index) => (
             <Link key={story.id} to={`${STORY_ROOT}/${story.id}`} className="story-cover" data-world={story.id}>

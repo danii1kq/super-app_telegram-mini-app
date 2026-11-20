@@ -28,6 +28,9 @@ export const storyRu = {
   storyRateLimit: 'Слишком много ходов подряд. Попробуй позже.',
   storyConsent: 'Я разрешаю отправлять мои игровые реплики и контекст истории в DeepSeek.',
   storyPrivacyHint: 'Оставляй в чате только вымышленные детали.',
+  storySimulationTitle: 'Локальная симуляция',
+  storySimulationBadge: 'Симуляция',
+  storySimulationHint: 'Ответы идут по заранее написанному сценарию.',
 };
 
 export const storyEn: Record<keyof typeof storyRu, string> = {
@@ -60,6 +63,9 @@ export const storyEn: Record<keyof typeof storyRu, string> = {
   storyRateLimit: 'Too many moves in a row. Try again later.',
   storyConsent: 'I allow my in-game messages and story context to be sent to DeepSeek.',
   storyPrivacyHint: 'Keep the chat to fictional details.',
+  storySimulationTitle: 'Local simulation',
+  storySimulationBadge: 'Simulation',
+  storySimulationHint: 'Replies follow a prewritten script.',
 };
 
 export const storyKk: Record<keyof typeof storyRu, string> = {
@@ -92,4 +98,7 @@ export const storyKk: Record<keyof typeof storyRu, string> = {
   storyRateLimit: 'Қатарынан тым көп әрекет жіберілді. Кейінірек қайталап көр.',
   storyConsent: 'Ойындағы хабарламаларым мен оқиға мәнмәтінін DeepSeek қызметіне жіберуге рұқсат беремін.',
   storyPrivacyHint: 'Чатта тек ойдан шығарылған деректерді жаз.',
+  storySimulationTitle: 'Жергілікті симуляция',
+  storySimulationBadge: 'Симуляция',
+  storySimulationHint: 'Жауаптар алдын ала жазылған сценарий бойынша беріледі.',
 };

@@ -49,6 +49,12 @@ go run ./cmd/api
 
 Из корня репозитория выполните `npm run build --prefix web` и `go -C backend test ./...`. Для интеграционных тестов укажите отдельную тестовую БД в `SRUNAL_TEST_DATABASE_URL`.
 
+### Локальная симуляция SruStory
+
+1. Из корня проекта запустите `python scripts/srustory-simulation.py`. Сценарный ведущий отвечает по-русски через `127.0.0.1:8098`.
+2. Укажите отдельную локальную базу в `SRUNAL_DATABASE_URL` и примените миграции. Запустите API с `SRUNAL_ADDR=127.0.0.1:8099`, `SRUNAL_DEV_INSECURE_KEYS=1`, `SRUNAL_DEEPSEEK_BASE_URL=http://127.0.0.1:8098` и тестовым значением `SRUNAL_STORY_DEEPSEEK_API_KEY=story-local-fixture`.
+3. Запустите `npm run dev:story --prefix web` и откройте [выбор историй](http://127.0.0.1:5185/apps/game/story).
+
 ## Документация
 
 - [Продукт и архитектура](docs/README.md)

@@ -6,7 +6,7 @@ import { ApiError } from '@/shared/api/client';
 import { useI18n, type DictKey } from '@/shared/i18n';
 import { deviceStorage } from '@/shared/telegram/sdk';
 import { AppHeader, Icon } from '@/shared/ui';
-import { sendStoryTurn, STORY_ROOT, storyQuery, type Story, type StoryMessage, type StoryTurn } from './stories';
+import { sendStoryTurn, STORY_ROOT, STORY_SIMULATION, storyQuery, type Story, type StoryMessage, type StoryTurn } from './stories';
 
 function StoryLine({ message, fresh = false }: { message: StoryMessage; fresh?: boolean }) {
   const { t } = useI18n();
@@ -91,7 +91,7 @@ export function StoryChat({ story }: { story: Story }) {
   }, [save?.version, mutation.isPending]);
 
   const action = draft.trim();
-  const canSend = Boolean(save?.ai_enabled && consent && action && !mutation.isPending);
+  const canSend = Boolean(save?.ai_enabled && (STORY_SIMULATION || consent) && action && !mutation.isPending);
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     if (!save || !canSend || sending.current) return;
@@ -114,7 +114,8 @@ export function StoryChat({ story }: { story: Story }) {
 
   return (
     <>
-      <AppHeader title={t(story.title)} leadingIcon={story.icon} onBack={() => navigate(STORY_ROOT)} />
+      <AppHeader title={t(story.title)} leadingIcon={story.icon} onBack={() => navigate(STORY_ROOT)}
+        trailing={STORY_SIMULATION ? <span className="story-simulation-badge">{t('storySimulationBadge')}</span> : null} />
       <main ref={frame} className="story-chat" data-world={story.id} data-no-pull-refresh>
         <div className="story-scroll" ref={transcript}>
           {save ? (
@@ -143,7 +144,7 @@ export function StoryChat({ story }: { story: Story }) {
             <div className="story-composer-inner">
               {notice ? <p className="story-notice" role="alert">{t(notice)}</p> : null}
               {!save.ai_enabled ? <p className="story-notice">{t('storyOffline')}</p> : null}
-              {save.ai_enabled && !consent ? (
+              {save.ai_enabled && !STORY_SIMULATION && !consent ? (
                 <label className="story-consent">
                   <input type="checkbox" checked={consent} onChange={event => {
                     const granted = event.currentTarget.checked;
