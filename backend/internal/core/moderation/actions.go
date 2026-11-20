@@ -34,38 +34,51 @@ func (s *Service) ResolveReport(ctx context.Context, moderatorID, reportID int64
 }
 
 // HideTarget hides a post or a comment and writes the audit row.
-func (s *Service) HideTarget(ctx context.Context, moderatorID int64, kind string, targetID int64) error {
-	return s.setHidden(ctx, moderatorID, kind, targetID, true)
+func (s *Service) HideTarget(ctx context.Context, moderatorID int64, kind string, targetID int64, reason string) error {
+	reason = strings.TrimSpace(reason)
+	if len([]rune(reason)) > 1000 {
+		return httpapi.BadRequest("invalid_reason", "Укажите причину до 1000 символов")
+	}
+	return s.setHidden(ctx, moderatorID, kind, targetID, true, reason)
 }
 
 // RestoreTarget brings hidden content back.
 func (s *Service) RestoreTarget(ctx context.Context, moderatorID int64, kind string, targetID int64) error {
-	return s.setHidden(ctx, moderatorID, kind, targetID, false)
+	return s.setHidden(ctx, moderatorID, kind, targetID, false, "")
 }
 
-func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string, targetID int64, hide bool) error {
-	var query string
-	switch kind {
-	case "post":
-		query = `UPDATE social_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
-		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
-		          WHERE id=$1 AND deleted_at IS NULL`
-	case "comment":
-		query = `UPDATE social_comments SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
-		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
-		          WHERE id=$1 AND deleted_at IS NULL`
-	case "art_post":
-		query = `UPDATE art_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1`
-	default:
-		return httpapi.Validation(map[string]string{"target_kind": "Допустимо: post, comment, art_post"}, "Проверьте поля")
-	}
+func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string, targetID int64, hide bool, reason string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if err := changeHidden(ctx, tx, moderatorID, kind, targetID, hide, reason); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func changeHidden(ctx context.Context, tx pgx.Tx, moderatorID int64, kind string, targetID int64, hide bool, reason string) error {
+	var query string
+	switch kind {
+	case "post":
+		query = `UPDATE social_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
+		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
+		          WHERE id=$1 AND deleted_at IS NULL AND (hidden_at IS NULL)=$2`
+	case "comment":
+		query = `UPDATE social_comments SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
+		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
+		          WHERE id=$1 AND deleted_at IS NULL AND (hidden_at IS NULL)=$2`
+	case "art_post":
+		query = `UPDATE art_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1 AND (hidden_at IS NULL)=$2`
+	case "art_comment":
+		query = `UPDATE art_comments SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1 AND (hidden_at IS NULL)=$2`
+	default:
+		return httpapi.BadRequest("invalid_target", "Выберите публикацию или комментарий")
+	}
 	args := []any{targetID, hide}
-	if kind != "art_post" {
+	if kind == "post" || kind == "comment" {
 		args = append(args, moderatorID)
 	}
 	tag, err := tx.Exec(ctx, query, args...)
@@ -81,11 +94,8 @@ func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string,
 	}
 	_, err = tx.Exec(ctx,
 		`INSERT INTO social_moderation_actions (moderator_id, target_kind, target_id, action, note)
-		 VALUES ($1,$2,$3,$4,$5)`, moderatorID, kind, targetID, action, "")
-	if err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+		 VALUES ($1,$2,$3,$4,$5)`, moderatorID, kind, targetID, action, reason)
+	return err
 }
 
 // Warn records a warning in the audit log and returns the author to notify.

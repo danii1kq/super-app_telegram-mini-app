@@ -46,6 +46,9 @@ const visibleCommentSQL = `c.deleted_at IS NULL AND c.hidden_at IS NULL
    WHERE (b.blocker_id = c.author_id AND b.blocked_id = $1)
       OR (b.blocker_id = $1 AND b.blocked_id = c.author_id))`
 
+// VisibleCommentSQL also checks moderation report targets.
+const VisibleCommentSQL = visibleCommentSQL
+
 // Comments returns the next page, newest first after checking post access.
 func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64) ([]Comment, error) {
 	return s.comments(ctx, viewerID, postID, beforeID, nil)
@@ -205,7 +208,7 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 		if audience == "public" {
 			public = &body
 		} else {
-			value, err := s.content.SealString(body, commentAAD(comment.ID, authorID))
+			value, err := s.content.SealString(body, CommentTextAAD(comment.ID, authorID))
 			if err != nil {
 				return err
 			}
@@ -279,7 +282,7 @@ func (s *Service) openComment(id, authorID int64, text commentText) (string, err
 	if len(text.sealed) == 0 || text.keyID == nil {
 		return text.public, nil
 	}
-	return s.content.OpenString(secure.Sealed{KeyID: *text.keyID, Ciphertext: text.sealed}, commentAAD(id, authorID))
+	return s.content.OpenString(secure.Sealed{KeyID: *text.keyID, Ciphertext: text.sealed}, CommentTextAAD(id, authorID))
 }
 
 func (s *Service) quoteComment(id, authorID int64, authorName string, text commentText) (*CommentQuote, error) {
@@ -293,6 +296,7 @@ func (s *Service) quoteComment(id, authorID int64, authorName string, text comme
 	return &CommentQuote{ID: id, AuthorName: authorName, Body: body}, nil
 }
 
-func commentAAD(commentID, authorID int64) string {
+// CommentTextAAD binds private comment text to its comment and author.
+func CommentTextAAD(commentID, authorID int64) string {
 	return "social_comment:" + itoa(commentID) + ":author:" + itoa(authorID)
 }

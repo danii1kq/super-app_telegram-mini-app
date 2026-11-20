@@ -85,7 +85,7 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 			return nil, err
 		}
 		if len(sealed) > 0 && keyID != nil {
-			body, err := s.content.OpenString(secure.Sealed{KeyID: *keyID, Ciphertext: sealed}, postAAD(post.ID, post.AuthorID))
+			body, err := s.content.OpenString(secure.Sealed{KeyID: *keyID, Ciphertext: sealed}, PostTextAAD(post.ID, post.AuthorID))
 			if err != nil {
 				// A broken ciphertext is an error, never an empty post.
 				return nil, err
@@ -162,7 +162,7 @@ func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost)
 		).Scan(&id); err != nil {
 			return err
 		}
-		sealed, err := s.content.SealString(input.Body, postAAD(id, authorID))
+		sealed, err := s.content.SealString(input.Body, PostTextAAD(id, authorID))
 		if err != nil {
 			return err
 		}
@@ -201,7 +201,7 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		return Post{}, err
 	}
 	if len(sealed) > 0 && keyID != nil {
-		body, err := s.content.OpenString(secure.Sealed{KeyID: *keyID, Ciphertext: sealed}, postAAD(post.ID, post.AuthorID))
+		body, err := s.content.OpenString(secure.Sealed{KeyID: *keyID, Ciphertext: sealed}, PostTextAAD(post.ID, post.AuthorID))
 		if err != nil {
 			return Post{}, err
 		}
@@ -281,8 +281,8 @@ func (s *Service) Unfollow(ctx context.Context, followerID, authorID int64) erro
 	return err
 }
 
-// postAAD binds a ciphertext to its post and author.
-func postAAD(postID, authorID int64) string {
+// PostTextAAD binds a ciphertext to its post and author.
+func PostTextAAD(postID, authorID int64) string {
 	return "social_post:" + itoa(postID) + ":author:" + itoa(authorID)
 }
 

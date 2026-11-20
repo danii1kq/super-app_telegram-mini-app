@@ -10,6 +10,7 @@ import { BackButton } from '@/shared/telegram/hooks';
 import { showConfirm } from '@/shared/telegram/sdk';
 import { Avatar, Banner, Icon, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
+import { ReportButton } from '@/core/moderation/ReportButton';
 import { feedKeys, type Comment } from './api';
 import { PostAttachment, type DisplayAttachment } from './PostAttachment';
 import { useAvatar } from './useAvatar';
@@ -73,6 +74,7 @@ interface Thread {
   form: ReactNode;
   renderAuthor?: DiscussionProps['renderAuthor'];
   canDelete: (authorId: string) => boolean;
+  viewer?: string;
   remove: (id: string) => void;
   removing: boolean;
   sending: boolean;
@@ -147,7 +149,7 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
     }} /> : null;
   const thread: Thread = {
     source, url, key, enabled: enabled && Boolean(me), open, editor, form, select, renderAuthor,
-    canDelete: authorId => authorId === me?.id || canDeleteOthers,
+    canDelete: authorId => authorId === me?.id || canDeleteOthers, viewer: me?.id,
     removing: remove.isPending, sending, remove: id => remove.mutate(id),
     toggle: id => setOpen(current => {
       const next = new Set(current);
@@ -230,6 +232,8 @@ function CommentRow({ entry, thread, listing }: { entry: Entry; thread: Thread; 
       </button> : null}
       {thread.canDelete(entry.author.id) ? <button type="button" disabled={thread.removing || thread.sending} className="min-h-11 text-danger"
         onClick={() => thread.remove(entry.id)}>{t('delete')}</button> : null}
+      {thread.viewer && thread.viewer !== entry.author.id &&
+        <ReportButton compact kind={thread.source === 'art' ? 'art_comment' : 'comment'} targetId={entry.id} targetName={entry.author.name} />}
     </div>
   </article>;
 }

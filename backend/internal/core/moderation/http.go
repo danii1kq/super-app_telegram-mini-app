@@ -35,6 +35,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/mod/comments/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.restoreComment))
 	mux.Handle("POST /api/v1/mod/art/posts/{id}/hide", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_post", true)))
 	mux.Handle("POST /api/v1/mod/art/posts/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_post", false)))
+	mux.Handle("POST /api/v1/mod/art/comments/{id}/hide", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_comment", true)))
+	mux.Handle("POST /api/v1/mod/art/comments/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_comment", false)))
 	mux.Handle("POST /api/v1/mod/users/{id}/warn", h.service.RequireRole(h.auth, RoleModerator, h.warn))
 	mux.Handle("POST /api/v1/mod/users/{id}/mute", h.service.RequireRole(h.auth, RoleModerator, h.mute))
 
@@ -216,7 +218,16 @@ func (h *Handler) targetAction(kind string, hide bool) http.HandlerFunc {
 			return
 		}
 		if hide {
-			err = h.service.HideTarget(r.Context(), user.ID, kind, targetID)
+			var body struct {
+				Reason string `json:"reason"`
+			}
+			if r.ContentLength != 0 {
+				if err := httpapi.DecodeJSON(w, r, &body, 6<<10); err != nil {
+					httpapi.WriteError(w, err)
+					return
+				}
+			}
+			err = h.service.HideTarget(r.Context(), user.ID, kind, targetID, body.Reason)
 		} else {
 			err = h.service.RestoreTarget(r.Context(), user.ID, kind, targetID)
 		}

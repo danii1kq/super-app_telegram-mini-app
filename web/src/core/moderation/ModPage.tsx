@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useArtVisibility, useHideTarget, useMute, useReports, useResolveReport, useWarn } from './api';
+import { isContentKind, useTargetVisibility, useMute, useReports, useResolveReport, useWarn } from './api';
 import { AppHeader, Banner, Card, Chip, EmptyState, Icon, PrimaryButton, Screen, Segmented, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, useT, type DictKey } from '@/shared/i18n';
@@ -18,17 +18,18 @@ export function ModPage() {
   const feedback = useFeedback();
   const [state, setState] = useState<State>('open');
   const [busy, setBusy] = useState(false);
+  const [hideReport, setHideReport] = useState('');
+  const [hideReason, setHideReason] = useState('');
   const working = useRef(false);
   const reports = useReports(state);
   const resolve = useResolveReport();
-  const hide = useHideTarget('post');
-  const artVisibility = useArtVisibility();
+  const visibility = useTargetVisibility();
   const warn = useWarn();
   const mute = useMute();
-  const act = async (label: string, target: string, action: () => Promise<unknown>) => {
+  const act = async (label: string, target: string, action: () => Promise<unknown>, confirm = true) => {
     if (working.current) return;
     working.current = true; setBusy(true);
-    try { if (await showConfirm(`${t('modActionConfirm')}: ${label}?\n${target}`)) { await action(); feedback(t('saved')); } }
+    try { if (!confirm || await showConfirm(`${t('modActionConfirm')}: ${label}?\n${target}`)) { await action(); feedback(t('saved')); } }
     catch (cause) { feedback(t(cause instanceof ApiError && cause.status === 403 ? 'modNoAccess' : 'error'), 'error'); }
     finally { working.current = false; setBusy(false); }
   };
@@ -41,16 +42,20 @@ export function ModPage() {
       {reports.data?.map(report => {
         const artPost = report.target_kind === 'art_post';
         const artProfile = report.target_kind === 'art_profile';
-        const kind = t(artPost ? 'modArtPost' : artProfile ? 'modArtProfile' : report.target_kind === 'post' ? 'modPost' : report.target_kind === 'comment' ? 'modComment' : 'modUser');
+        const targetKind = report.target_kind;
+        const kind = t(artPost ? 'modArtPost' : artProfile ? 'modArtProfile' : targetKind === 'art_comment' ? 'modArtComment' : targetKind === 'post' ? 'modPost' : targetKind === 'comment' ? 'modComment' : 'modUser');
         const target = report.target_name || `${kind} #${report.target_id}`;
         const hasAuthor = Boolean(report.target_user_id && report.target_user_id !== '0');
-        const href = artPost || artProfile
-          ? hasAuthor && !report.target_hidden ? `/apps/art/${artPost ? 'post' : 'gallery'}/${report.target_id}` : ''
-          : report.target_kind === 'post' ? `/posts/${report.target_id}` : hasAuthor ? `/people/${report.target_user_id}` : '';
-        const artAction = t(report.target_hidden ? 'modRestoreArt' : 'modHide');
+        const href = hasAuthor && !report.target_hidden
+          ? artPost || artProfile ? `/apps/art/${artPost ? 'post' : 'gallery'}/${report.target_id}`
+            : targetKind === 'post' ? `/posts/${report.target_id}` : `/people/${report.target_user_id}`
+          : '';
         return <Card key={report.id} className="gap-3 p-4">
           <div className="flex items-center justify-between gap-2">
-            <Chip tone={state === 'open' ? 'warning' : state === 'resolved' ? 'success' : 'neutral'}>{kind}</Chip>
+            <div className="flex flex-wrap gap-2">
+              <Chip tone={state === 'open' ? 'warning' : state === 'resolved' ? 'success' : 'neutral'}>{kind}</Chip>
+              {report.target_hidden && <Chip tone="warning">{t('modHidden')}</Chip>}
+            </div>
             <time dateTime={report.created_at} className="text-caption text-ink-2">{formatDateTime(report.created_at, lang)}</time>
           </div>
           <div className="flex min-w-0 items-center justify-between gap-3">
@@ -62,12 +67,33 @@ export function ModPage() {
             {report.reason !== report.category ? <p className="whitespace-pre-wrap break-words pt-1 text-body-secondary text-ink [overflow-wrap:anywhere]">{report.reason}</p> : null}
           </div>
           {report.resolution_note ? <p className="whitespace-pre-wrap break-words text-caption text-ink-2">{report.resolution_note}</p> : null}
-          {artPost && hasAuthor && (report.state === 'open' || report.target_hidden) && <button disabled={busy}
-            onClick={() => void act(artAction, target, () => artVisibility.mutateAsync({ id: report.target_id, hide: !report.target_hidden }))}
-            className="min-h-11 self-start rounded-xl bg-neutral-soft px-3 text-caption font-semibold text-ink disabled:opacity-40">{artAction}</button>}
+          {hasAuthor && isContentKind(targetKind) && (report.target_hidden || report.state === 'open') && (
+            report.target_hidden ? <button type="button" disabled={busy}
+              onClick={() => void act(t('modRestore'), target, () => visibility.mutateAsync({ kind: targetKind, id: report.target_id }))}
+              className="min-h-11 self-start rounded-xl bg-accent-soft px-3 text-caption font-semibold text-accent disabled:opacity-40">{t('modRestore')}</button>
+            : hideReport === report.id ? <form className="flex flex-col gap-2" onSubmit={event => {
+              event.preventDefault();
+              if (!hideReason.trim()) return;
+              void act(t('modHide'), target, async () => {
+                await visibility.mutateAsync({ kind: targetKind, id: report.target_id, reason: hideReason.trim() });
+                setHideReport('');
+              }, false);
+            }}>
+              <label className="flex flex-col gap-1 text-body-secondary-strong">
+                {t('modHideReason')}
+                <textarea required maxLength={1000} rows={2} disabled={busy} value={hideReason}
+                  onChange={event => setHideReason(event.target.value)} className="rounded-xl border border-line bg-page p-3" />
+              </label>
+              <div className="flex gap-2">
+                <PrimaryButton type="submit" disabled={busy || !hideReason.trim()}>{t('modHide')}</PrimaryButton>
+                <button type="button" disabled={busy} onClick={() => setHideReport('')} className="min-h-11 px-3">{t('cancel')}</button>
+              </div>
+            </form>
+            : <button type="button" disabled={busy} onClick={() => { setHideReport(report.id); setHideReason(''); }}
+              className="min-h-11 self-start rounded-xl bg-danger-soft px-3 text-caption font-semibold text-danger">{t('modHide')}</button>
+          )}
           {report.state === 'open' ? <>
             <div className="flex flex-wrap gap-2">
-              {report.target_kind === 'post' ? <button disabled={busy} onClick={() => void act(t('modHide'), target, () => hide.mutateAsync(report.target_id))} className="min-h-11 rounded-xl bg-danger-soft px-3 text-caption font-semibold text-danger disabled:opacity-40">{t('modHide')}</button> : null}
               {hasAuthor ? <>
                 <button disabled={busy} onClick={() => void act(t('modWarn'), target, () => warn.mutateAsync({id:report.target_user_id,report_id:report.id,note:t('modWarningNote')}))} className="min-h-11 rounded-xl bg-warning-soft px-3 text-caption font-semibold text-warning disabled:opacity-40">{t('modWarn')}</button>
                 <button disabled={busy} onClick={() => void act(t('modMute'), target, () => mute.mutateAsync({id:report.target_user_id,report_id:report.id,reason:t('modMuteNote'),duration_hours:24}))} className="min-h-11 rounded-xl bg-neutral-soft px-3 text-caption font-semibold text-ink-2 disabled:opacity-40">{t('modMute')} · {t('modOneDay')}</button>

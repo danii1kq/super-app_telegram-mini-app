@@ -3,6 +3,7 @@ import { deviceStorage } from '@/shared/telegram/sdk';
 import { skidRu, skidKk, skidEn } from './skid';
 import { artRu, artKk, artEn } from './art';
 import { release032Ru, release032Kk, release032En } from './release032';
+import { release037Ru, release037Kk, release037En } from './release037';
 
 /**
  * Shell localisation: ru (default), kk, en.
@@ -18,6 +19,7 @@ const LANG_KEY = 'srunal.lang';
 const ru = {
   ...artRu,
   ...release032Ru,
+  ...release037Ru,
   ...skidRu,
   tinderEnableNotifications: "Уведомлять о лайках и совпадениях",
   tinderNotificationsEnabled: "Уведомления SruTinder включены",
@@ -745,6 +747,7 @@ export type DictKey = keyof typeof ru;
 const kk: Record<DictKey, string> = {
   ...artKk,
   ...release032Kk,
+  ...release037Kk,
   ...skidKk,
   tinderEnableNotifications: "Лайк пен сәйкестік туралы хабарлау",
   tinderNotificationsEnabled: "SruTinder хабарландырулары қосылды",
@@ -1470,6 +1473,7 @@ const kk: Record<DictKey, string> = {
 const en: Record<DictKey, string> = {
   ...artEn,
   ...release032En,
+  ...release037En,
   ...skidEn,
   tinderEnableNotifications: "Notify me about likes and matches",
   tinderNotificationsEnabled: "SruTinder notifications enabled",
