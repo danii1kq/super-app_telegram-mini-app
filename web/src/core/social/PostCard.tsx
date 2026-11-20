@@ -4,6 +4,7 @@ import type { Post } from './api';
 import { useDeletePost, useToggleReaction } from './mutations';
 import { usePostView } from './usePostView';
 import { PostAttachment } from './PostAttachment';
+import { ShareButton } from './ShareButton';
 import { useAvatar } from './useAvatar';
 
 import { Avatar, Card, Icon } from '@/shared/ui';
@@ -74,6 +75,7 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
           className="relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums text-ink-2 hover:bg-neutral-soft/60">
           <Icon name="chat_bubble" size={20} />{post.comments}
         </Link>
+        {me ? <ShareButton payload={`feed_post_${post.id}`} /> : null}
         <span className="ml-auto flex items-center gap-1 text-caption tabular-nums text-ink-2" aria-label={`${t('postViews')}: ${post.views}`} title={t('postViews')}>
           <Icon name="visibility" size={17} />{post.views}
         </span>

@@ -191,12 +191,23 @@ func (h *Handler) comments(w http.ResponseWriter, r *http.Request, v int64) (any
 	if err != nil {
 		return nil, err
 	}
+	if r.URL.Query().Get("view") == "focus" {
+		target, err := httpapi.CommentFocus(r.URL.Query())
+		if err != nil {
+			return nil, err
+		}
+		items, err := h.service.commentPage(r.Context(), v, n, 0, &target, "focus")
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"items": items}, nil
+	}
 	if r.URL.Query().Get("view") == "branch" {
 		parent, after, err := httpapi.BranchCursor(r.URL.Query())
 		if err != nil {
 			return nil, err
 		}
-		items, err := h.service.commentPage(r.Context(), v, n, after, &parent, true)
+		items, err := h.service.commentPage(r.Context(), v, n, after, &parent, "branch")
 		if err != nil {
 			return nil, err
 		}

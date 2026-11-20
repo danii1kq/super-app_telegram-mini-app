@@ -228,7 +228,7 @@ func TestFullReplyBranchOrderAndCursor(t *testing.T) {
 		}
 		parent = child.ID
 	}
-	items, err := s.commentPage(ctx, author, post.ID, 0, &root.ID, true)
+	items, err := s.commentPage(ctx, author, post.ID, 0, &root.ID, "branch")
 	if err != nil || len(items) != 31 {
 		t.Fatal(len(items), err)
 	}
@@ -241,10 +241,26 @@ func TestFullReplyBranchOrderAndCursor(t *testing.T) {
 		}
 		parent = item.ID
 	}
-	next, err := s.commentPage(ctx, author, post.ID, items[29].ID, &root.ID, true)
+	next, err := s.commentPage(ctx, author, post.ID, items[29].ID, &root.ID, "branch")
 	if err != nil || len(next) != 3 || next[0].ID != items[30].ID {
 		t.Fatal(next, err)
 	}
-	_, err = s.commentPage(ctx, author, post.ID, 0, &next[0].ID, true)
+	_, err = s.commentPage(ctx, author, post.ID, 0, &next[0].ID, "branch")
+	requireHidden(t, err)
+	target := next[2].ID
+	focus, err := s.commentPage(ctx, author, post.ID, 0, &target, "focus")
+	if err != nil || len(focus) != 34 || focus[0].ID != root.ID || focus[33].ID != target {
+		t.Fatalf("focus: %d rows, %v", len(focus), err)
+	}
+	_, err = s.commentPage(ctx, author, post.ID+1, 0, &target, "focus")
+	requireHidden(t, err)
+	if err := s.DeleteComment(ctx, author, next[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	focus, err = s.commentPage(ctx, author, post.ID, 0, &target, "focus")
+	if err != nil || len(focus) != 2 || focus[0].ID != next[1].ID || focus[0].ParentID != nil {
+		t.Fatalf("focus after hidden ancestor: %+v, %v", focus, err)
+	}
+	_, err = s.commentPage(ctx, author, post.ID, 0, &next[0].ID, "focus")
 	requireHidden(t, err)
 }

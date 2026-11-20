@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { Comment as ArtComment, Page as ArtPage } from '@/apps/art/model';
 import { useSession } from '@/app/session';
-import { api } from '@/shared/api/client';
+import { api, ApiError } from '@/shared/api/client';
 import { useI18n, useT } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/i18n/date';
 import { BackButton } from '@/shared/telegram/hooks';
@@ -14,6 +14,8 @@ import { ReportButton } from '@/core/moderation/ReportButton';
 import { feedKeys, type Comment } from './api';
 import { PostAttachment, type DisplayAttachment } from './PostAttachment';
 import { useAvatar } from './useAvatar';
+import { ShareButton } from './ShareButton';
+import { validShareId } from './shareLinks';
 
 type Source = 'feed' | 'art';
 type Author = { id: string; name: string; avatar?: string };
@@ -29,10 +31,14 @@ type Entry = {
 type Draft = { body: string; file: File | null; key?: string };
 type Editor = { parent: Entry | null; listing: string };
 
-async function readPage(source: Source, url: string, parent: string, cursor: string, signal?: AbortSignal, direct = false) {
+async function readPage(source: Source, url: string, parent: string, cursor: string, signal?: AbortSignal, direct = false, focus = '') {
   const branch = Boolean(parent) && !direct;
   const query = new URLSearchParams(branch ? { view: 'branch', after: cursor } : { view: 'thread', before: cursor });
   if (parent) query.set('parent_id', parent);
+  if (focus) {
+    query.set('view', 'focus');
+    query.set('comment_id', focus);
+  }
   if (source === 'art') {
     const page = await api<ArtPage<ArtComment> & { next_after?: string }>(`${url}?${query}`, { signal });
     return {
@@ -66,6 +72,8 @@ interface DiscussionProps {
 interface Thread {
   source: Source;
   url: string;
+  postId: string;
+  path: Entry[];
   key: readonly unknown[];
   enabled: boolean;
   open: ReadonlySet<string>;
@@ -89,6 +97,34 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
   const feedback = useFeedback();
   const url = `${source === 'art' ? '/art' : ''}/posts/${postId}/comments`;
   const key = source === 'art' ? ['art', me?.id, 'discussion', postId] : [...feedKeys.comments(postId), me?.id];
+  const [params] = useSearchParams();
+  const requested = params.get('comment') ?? '';
+  const target = validShareId(requested) ? requested : '';
+  const [dismissedFocus, setDismissedFocus] = useState('');
+  const focus = useQuery({
+    queryKey: [...key, 'focus', target],
+    queryFn: ({ signal }) => readPage(source, url, '', '', signal, false, target),
+    enabled: enabled && Boolean(me && target),
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 1,
+  });
+  const path = focus.isError ? [] : focus.data?.items ?? [];
+  const focusRoot = path.length > 1 ? path[0]?.id ?? '' : '';
+  const focused = path.at(-1)?.id ?? '';
+  useEffect(() => {
+    if (!focused) return;
+    let row: HTMLElement | null = null;
+    const frame = requestAnimationFrame(() => {
+      row = document.getElementById('discussion-comment-' + focused);
+      row?.scrollIntoView({ block: 'center' });
+      row?.setAttribute('data-highlight', 'true');
+    });
+    const timer = window.setTimeout(() => row?.removeAttribute('data-highlight'), 3200);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      row?.removeAttribute('data-highlight');
+    };
+  }, [focused]);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [recent, setRecent] = useState<ReadonlyMap<string, { root: string; entry: Entry }>>(() => new Map());
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -164,21 +200,30 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
       close();
     }} /> : null;
   const thread: Thread = {
-    source, url, key, enabled: enabled && Boolean(me), open, recent, editor, form, select, renderAuthor,
+    source, postId, url, key, enabled: enabled && Boolean(me), path, recent, editor, form, select, renderAuthor,
+    open: focusRoot && dismissedFocus !== target ? new Set([...open, focusRoot]) : open,
     canDelete: authorId => authorId === me?.id || canDeleteOthers, viewer: me?.id,
     removing: remove.isPending, sending, remove: id => remove.mutate(id),
-    toggle: id => setOpen(current => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    }),
+    toggle: id => {
+      const closingFocus = id === focusRoot && dismissedFocus !== target;
+      if (closingFocus) setDismissedFocus(target);
+      setOpen(current => {
+        const next = new Set(current);
+        if (closingFocus || next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    },
   };
   return <>
     {editor && !editor.parent ? form : <button type="button" disabled={sending} onClick={event => select(null, '', event.currentTarget)}
       className="motion-tap flex min-h-11 w-full items-center gap-2 rounded-xl bg-neutral-soft/60 px-3 text-left text-body text-ink-2">
       <Icon name="edit" size={18} className="text-accent" />{t('commentWrite')}
     </button>}
+    {requested && (!target || focus.error instanceof ApiError && focus.error.status === 404) ?
+      <Banner tone="warning" icon="info" title={t('materialUnavailable')} /> : null}
+    {focus.isError && !(focus.error instanceof ApiError && focus.error.status === 404) ? <Banner tone="danger" icon="error"
+      title={t('commentLoadFailed')} action={<button type="button" onClick={() => void focus.refetch()}>{t('retry')}</button>} /> : null}
     <Branch thread={thread} parent="" />
   </>;
 }
@@ -192,15 +237,22 @@ function Branch({ thread, parent }: { thread: Thread; parent: string }) {
     getNextPageParam: last => last.next || undefined,
     enabled: thread.enabled,
   });
-  if (page.isPending) return <Skeleton className="mt-2 h-12 rounded-xl" />;
-  if (page.isError && !page.isFetchNextPageError) {
+  const shared = parent ? thread.path[0]?.id === parent ? thread.path.slice(1) : [] : thread.path.slice(0, 1);
+  if (page.isPending && !shared.length) return <Skeleton className="mt-2 h-12 rounded-xl" />;
+  if (page.isError && !page.isFetchNextPageError && !shared.length) {
     return <Banner tone="danger" icon="error" title={t('commentLoadFailed')}
       action={<button type="button" onClick={() => void page.refetch()}>{t('retry')}</button>} />;
   }
   const entries = page.data?.pages.flatMap(part => part.items) ?? [];
+  const known = new Set(entries.map(item => item.id));
+  for (const entry of shared) {
+    if (!known.has(entry.id)) {
+      entries.push(entry);
+      known.add(entry.id);
+    }
+  }
   const children = new Map<string, Entry[]>();
   if (parent) {
-    const known = new Set(entries.map(item => item.id));
     for (const [id, row] of thread.recent) {
       if (row.root === parent && !known.has(id)) entries.push(row.entry);
     }
@@ -252,7 +304,7 @@ function CommentRow({ entry, thread, root }: { entry: Entry; thread: Thread; roo
   const t = useT();
   const { lang } = useI18n();
   const expanded = thread.open.has(entry.id);
-  return <article className="min-w-0 rounded-xl bg-neutral-soft/40 px-3 pb-1">
+  return <article id={'discussion-comment-' + entry.id} className="min-w-0 scroll-mt-16 rounded-xl bg-neutral-soft/40 px-3 pb-1 ring-accent data-[highlight=true]:ring-2">
     <div className="flex min-w-0 items-center justify-between gap-2">
       {thread.renderAuthor?.(entry.author) ?? <FeedAuthor author={entry.author} />}
       <time dateTime={entry.created} className="shrink-0 text-caption text-ink-2">{formatDateTime(entry.created, lang)}</time>
@@ -270,6 +322,7 @@ function CommentRow({ entry, thread, root }: { entry: Entry; thread: Thread; roo
       </button> : null}
       {thread.canDelete(entry.author.id) ? <button type="button" disabled={thread.removing || thread.sending} className="min-h-11 text-danger"
         onClick={() => thread.remove(entry.id)}>{t('delete')}</button> : null}
+      <ShareButton payload={`${thread.source}_comment_${thread.postId}_${entry.id}`} />
       {thread.viewer && thread.viewer !== entry.author.id &&
         <ReportButton compact kind={thread.source === 'art' ? 'art_comment' : 'comment'} targetId={entry.id} targetName={entry.author.name} />}
     </div>

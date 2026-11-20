@@ -5,7 +5,7 @@ import { useT } from '@/shared/i18n';
 import { Icon } from '@/shared/ui';
 import { openLink } from '@/shared/telegram/sdk';
 import { useArtPages, useArtQuery } from './api';
-import { ShareButton } from './ShareButton';
+import { ShareButton } from '@/core/social/ShareButton';
 import { ReportButton } from '@/core/moderation/ReportButton';
 import { ArtImage, ArtistAvatar, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More } from './components';
 import { artPath, buttonText, editableSettings, type Person, type Post, type Profile } from './model';
@@ -92,7 +92,7 @@ export function ProfileGallery({ profile, posts, own = false, preview = false, s
             <FollowButton person={{ id: profile.id, name: p.name, avatar: p.avatar, following: profile.followed }} />
             {p.status === 'commissions' && /^[a-zA-Z0-9_]{5,32}$/.test(profile.username) && <button type="button" className="art-button art-secondary" onClick={() => openLink(`https://t.me/${profile.username}`)}>{t('artContact')}</button>}
           </>}
-          <ShareButton kind="gallery" id={profile.id} />
+          <ShareButton payload={`art_gallery_${profile.id}`} withLabel className="art-button art-secondary" />
         </div>}
       </div>
       <div className="art-profile-blocks">{p.blocks.filter(block => !p.hidden_blocks.includes(block) && !!blocks[block]).map(block => <div key={block}>{blocks[block]}</div>)}</div>

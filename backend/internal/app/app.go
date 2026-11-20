@@ -90,7 +90,10 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	telegramAuth := auth.NewHandler(verifier, authService, cfg.TrustProxyIP)
 	telegramAuth.Register(mux)
 	mux.HandleFunc("GET /api/v1/config", func(w http.ResponseWriter, r *http.Request) {
-		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"bot_url": telegram.MiniAppURL(cfg.BotUsername, "")})
+		httpapi.WriteJSON(w, http.StatusOK, map[string]string{
+			"bot_url":      telegram.MiniAppURL(cfg.BotUsername, ""),
+			"mini_app_url": telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName),
+		})
 	})
 	if cfg.DevInsecureKeys {
 		// Local development only: lets the Mini App be opened in a browser.

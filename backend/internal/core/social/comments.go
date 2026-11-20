@@ -56,16 +56,25 @@ func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64
 }
 
 func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64, thread *int64) ([]Comment, error) {
-	return s.commentPage(ctx, viewerID, postID, beforeID, thread, false)
+	return s.commentPage(ctx, viewerID, postID, beforeID, thread, "")
 }
 
-func (s *Service) commentPage(ctx context.Context, viewerID, postID, cursor int64, thread *int64, branch bool) ([]Comment, error) {
+func (s *Service) commentPage(ctx context.Context, viewerID, postID, cursor int64, thread *int64, view string) ([]Comment, error) {
 	cte, order, root := "", "c.id DESC", ""
 	page := `WHERE c.post_id=p.id AND ($3::bigint=0 OR c.id<$3)
 	    AND ($4::bigint IS NULL OR c.reply_to_id=$4 OR ($4=0 AND NOT EXISTS (
 	      SELECT 1 FROM readable_comments r WHERE r.id=c.reply_to_id
 	    ))) ORDER BY c.id DESC LIMIT 21`
-	if branch {
+	if view == "focus" {
+		cte = `, ancestors(id, parent) AS (
+		  SELECT id, reply_to_id FROM readable_comments WHERE id=$4
+		  UNION ALL
+		  SELECT c.id, c.reply_to_id FROM ancestors a
+		  JOIN readable_comments c ON c.id=a.parent AND c.id<a.id
+		)`
+		page = `JOIN ancestors a ON a.id=c.id WHERE c.post_id=p.id AND $3::bigint=0`
+		order = "c.id"
+	} else if view == "branch" {
 		cte = `, descendants(id) AS (
 		    SELECT id FROM readable_comments WHERE reply_to_id=$4 AND id>$4
 		    UNION ALL
@@ -130,7 +139,7 @@ func (s *Service) commentPage(ctx context.Context, viewerID, postID, cursor int6
 		if err != nil {
 			return nil, err
 		}
-		if branch {
+		if view != "" {
 			comment.ParentID = parentID
 		} else if parentID != nil {
 			comment.ReplyTo, err = s.quoteComment(*parentID, parentAuthorID, parentName, parent)

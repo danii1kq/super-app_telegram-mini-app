@@ -7,7 +7,7 @@ import { useArtAction, useArtPages, useArtQuery } from './api';
 import { ArtImage, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More, SensitiveToggle } from './components';
 import { artPath, type Page, type Person, type Post, type Profile } from './model';
 import { ArtComments } from './ArtComments';
-import { ShareButton } from './ShareButton';
+import { ShareButton } from '@/core/social/ShareButton';
 import { ArtworkViewer } from './ArtworkViewer';
 import { ReportButton } from '@/core/moderation/ReportButton';
 
@@ -23,6 +23,7 @@ function ArtworkActions({ post, contest, ended = false }: { post: Post; contest?
       <button type="button" className={post.liked ? 'selected' : ''} aria-label={t('artLike')} aria-pressed={post.liked}
         disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/like`, body: { enabled: !post.liked } })}><Icon name="favorite" filled={post.liked} />{post.likes}</button>
       <Link to={commentsPath} aria-label={t('artComments')}><Icon name="chat_bubble" />{post.comments}</Link>
+      <ShareButton payload={`art_post_${post.id}`} />
       {contest && <button type="button" disabled={ended || action.isPending || post.author.id === me?.id}
         className={post.voted ? 'selected' : ''} aria-pressed={post.voted} onClick={() => action.mutate({ path: `/contests/${contest}/vote`, body: { post: post.id } })}>
         <Icon name="star" filled={post.voted} />{post.votes} {t(post.voted ? 'artVoted' : 'artVote')}</button>}
@@ -177,7 +178,6 @@ export function ArtPostPage() {
   }, [postId, hash]);
   return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <div className="art-detail-layout">
     <div className="art-detail-work">
-      <div className="art-single-share"><ShareButton kind="post" id={data.data.id} /></div>
       <Artwork key={data.data.id} post={data.data} detailed initialFrame={start} />
     </div>
     <ArtComments key={data.data.id} post={data.data} />

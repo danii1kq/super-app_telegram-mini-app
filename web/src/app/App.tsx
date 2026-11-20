@@ -12,6 +12,7 @@ import { AppShell } from './AppShell';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { startWarmUp } from './warmup';
 import { FeedPage } from '@/core/social/FeedPage';
+import { sharedDestination } from '@/core/social/shareLinks';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
 const PostComposerPage = lazy(() => import('@/core/social/PostComposerPage').then(module => ({ default: module.PostComposerPage })));
@@ -42,8 +43,7 @@ const ArtApp = lazy(() => import('@/apps/art/routes'));
 export function App() {
   const {me, status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
   const [launchParam] = useState(startParam);
-  const artLaunch = /^art_(gallery|post)_([1-9][0-9]{0,18})$/.exec(launchParam);
-  const artDestination = artLaunch ? `/apps/art/${artLaunch[1]}/${artLaunch[2]}` : null;
+  const destination = sharedDestination(launchParam);
   const queryClient = useQueryClient();
   const t = useT();
   useEffect(() => installPullToRefresh(async () => {
@@ -57,13 +57,13 @@ export function App() {
     return startWarmUp();
   }, [status]);
   useEffect(() => {
-    if (status !== 'ready' || launched.current) return;
+    if (status !== 'ready' || launched.current || needsRules(me, 'srunal')) return;
     launched.current = true;
     if (window.location.pathname !== '/' && window.location.pathname !== '/feed') return;
     const value = launchParam;
     if (value === 'tinder') navigate('/apps/tinder', { replace: true });
     else if (value === 'art') navigate('/apps/art', { replace: true });
-    else if (artDestination) navigate(artDestination, { replace: true });
+    else if (destination) navigate(destination, { replace: true });
     else if (value === 'skid') navigate('/apps/skid', { replace: true });
     else if (/^skid_offer_[A-Za-z0-9_-]{1,150}$/.test(value)) navigate('/apps/skid?source=all&offer=' + value.slice(11), { replace: true });
     else if (/^skid_[a-z]{2,20}$/.test(value)) navigate('/apps/skid?section=' + value.slice(5), { replace: true });
@@ -73,7 +73,7 @@ export function App() {
     else if (/^split_join_[A-Za-z0-9_-]{32,64}$/.test(value)) navigate('/apps/split/join/' + value.slice(11), { replace: true });
     else if (/^split_receipt_[0-9]+$/.test(value)) navigate('/apps/split/open/' + value.slice(14), { replace: true });
     else if (/^split_debts_[0-9]+$/.test(value)) navigate('/apps/split/' + value.slice(12) + '/debts', { replace: true });
-  }, [status, navigate, launchParam, artDestination]);
+  }, [status, me, navigate, launchParam, destination]);
   const home = () => navigate('/feed', { replace: true });
   if (status === 'blocked') return <Suspense fallback={null}><BlockedAppealsPage /></Suspense>;
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
@@ -85,7 +85,7 @@ export function App() {
     <Suspense fallback={null}>
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<Navigate to={artDestination ?? '/feed'} replace />} />
+          <Route index element={<Navigate to={destination ?? '/feed'} replace />} />
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/feed/new" element={<PostComposerPage />} />
           <Route path="/posts/:id" element={<PostPage />} />

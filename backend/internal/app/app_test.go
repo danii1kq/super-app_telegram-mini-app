@@ -55,7 +55,7 @@ func TestPublicConfigContainsOnlyBotLink(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/config", nil))
-	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"bot_url":"https://t.me/srunal_bot"}` {
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"bot_url":"https://t.me/srunal_bot","mini_app_url":"https://t.me/srunal_bot"}` {
 		t.Fatalf("unexpected public config: %d %s", w.Code, w.Body.String())
 	}
 }

@@ -153,6 +153,11 @@ func (h *Handler) greet(ctx context.Context, chatID int64, from *struct {
 		button := telegram.InlineButton{Text: "Открыть SruNal"}
 		if strings.HasPrefix(url, "https://t.me/") {
 			button.URL = url
+			if len(launch) > 0 && strings.Contains(strings.TrimPrefix(url, "https://t.me/"), "/") {
+				if link := telegram.DeepLink(url, launch[0]); link != "" {
+					button.URL = link
+				}
+			}
 		} else {
 			if len(launch) > 0 && launch[0] != "" {
 				address, err := neturl.Parse(url)

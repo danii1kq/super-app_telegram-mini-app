@@ -41,3 +41,11 @@ func ThreadParent(query url.Values) (*int64, error) {
 	}
 	return &id, nil
 }
+
+func CommentFocus(query url.Values) (int64, error) {
+	target, err := strconv.ParseInt(query.Get("comment_id"), 10, 64)
+	if err != nil || target <= 0 {
+		return 0, BadRequest("invalid_id", "Некорректный ID комментария")
+	}
+	return target, nil
+}

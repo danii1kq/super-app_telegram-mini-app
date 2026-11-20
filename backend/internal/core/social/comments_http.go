@@ -57,13 +57,31 @@ func (h *Handler) comments(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
 		return
 	}
+	if r.URL.Query().Get("view") == "focus" {
+		target, err := httpapi.CommentFocus(r.URL.Query())
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		comments, err := h.service.commentPage(r.Context(), user.ID, postID, 0, &target, "focus")
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		items := make([]commentDTO, 0, len(comments))
+		for _, comment := range comments {
+			items = append(items, commentToDTO(comment))
+		}
+		httpapi.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+		return
+	}
 	if r.URL.Query().Get("view") == "branch" {
 		parent, after, err := httpapi.BranchCursor(r.URL.Query())
 		if err != nil {
 			httpapi.WriteError(w, err)
 			return
 		}
-		comments, err := h.service.commentPage(r.Context(), user.ID, postID, after, &parent, true)
+		comments, err := h.service.commentPage(r.Context(), user.ID, postID, after, &parent, "branch")
 		if err != nil {
 			httpapi.WriteError(w, err)
 			return
