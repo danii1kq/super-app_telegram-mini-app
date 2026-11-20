@@ -12,19 +12,20 @@ import { useT } from '@/shared/i18n';
  * SruTinder is not here on purpose: it has its own card on the catalogue,
  * because dating is a separate habit rather than a mode of the farm.
  */
-type GameId = 'farm' | 'aura';
+type GameId = 'farm' | 'aura' | 'story';
 
 interface GameEntry {
   id: GameId;
   path: string;
   title: string;
-  tagline: 'appFarmTagline' | 'appAuraTagline';
+  tagline: 'appFarmTagline' | 'appAuraTagline' | 'storyTagline';
   icon: string;
 }
 
 const GAMES: readonly GameEntry[] = [
   { id: 'farm', path: '/apps/game/farm', title: 'SruFarm', tagline: 'appFarmTagline', icon: 'potted_plant' },
   { id: 'aura', path: '/apps/game/aura', title: 'SruAura', tagline: 'appAuraTagline', icon: 'auto_awesome' },
+  { id: 'story', path: '/apps/game/story', title: 'SruStory', tagline: 'storyTagline', icon: 'book' },
 ] as const;
 
 export function GameHomePage() {
@@ -39,13 +40,16 @@ export function GameHomePage() {
             key={game.id}
             type="button"
             onClick={() => navigate(game.path)}
-            className="flex flex-col items-start gap-2 rounded-[18px] bg-surface p-4 text-left transition active:scale-[0.98]"
+            className={`flex rounded-[18px] bg-surface p-4 text-left transition active:scale-[0.98] ${game.id === 'story' ? 'col-span-2 items-center gap-3 border border-line bg-linear-to-br from-accent-soft to-surface' : 'flex-col items-start gap-2'}`}
           >
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
               <Icon name={game.icon} size={26} />
             </span>
-            <span className="text-body-strong text-ink">{game.title}</span>
-            <span className="text-caption text-ink-2">{t(game.tagline)}</span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-body-strong text-ink">{game.title}</span>
+              <span className="text-caption text-ink-2">{t(game.tagline)}</span>
+            </span>
+            {game.id === 'story' ? <Icon name="chevron_right" size={20} className="ml-auto text-accent" /> : null}
           </button>
         ))}
       </div>

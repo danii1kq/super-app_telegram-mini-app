@@ -109,3 +109,28 @@ func TestVisionRejectsBrokenAndTruncatedJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestCompleteStorySendsOnlyText(t *testing.T) {
+	const action = "Бросаю камешек во двор."
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			MaxTokens int                 `json:"max_tokens"`
+			Messages  []map[string]string `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if body.MaxTokens != 1200 || len(body.Messages) != 2 || body.Messages[0]["role"] != "system" || body.Messages[0]["content"] != "Answer with a JSON object." || body.Messages[1]["role"] != "user" || body.Messages[1]["content"] != action {
+			t.Error("expected a bounded request with two text-only messages")
+		}
+		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": `{"text":"Заражённые идут на звук.","memory":"Камешек во дворе."}`}, "finish_reason": "stop"}}})
+	}))
+	defer server.Close()
+	client := NewClient(server.URL, "test-only-secret", "")
+	result, err := client.CompleteStory(context.Background(), "Answer with a JSON object.", action)
+	if err != nil || string(result) != `{"text":"Заражённые идут на звук.","memory":"Камешек во дворе."}` {
+		t.Fatalf("complete story: %s %v", result, err)
+	}
+}

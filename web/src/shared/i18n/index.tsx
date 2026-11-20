@@ -3,6 +3,7 @@ import { deviceStorage } from '@/shared/telegram/sdk';
 import { skidRu, skidKk, skidEn } from './skid';
 import { artRu, artKk, artEn } from './art';
 import { release032Ru, release032Kk, release032En } from './release032';
+import { storyRu, storyKk, storyEn } from './story';
 
 /**
  * Shell localisation: ru (default), kk, en.
@@ -16,6 +17,7 @@ export type Lang = 'ru' | 'kk' | 'en';
 const LANG_KEY = 'srunal.lang';
 
 const ru = {
+  ...storyRu,
   ...artRu,
   ...release032Ru,
   ...skidRu,
@@ -89,7 +91,7 @@ const ru = {
   auraWrong: 'Неверно',
   auraNotReady: 'Ещё не готово',
   auraNote: 'Аура копится за верные ответы. Ошибка не отнимает прогресс, только сбрасывает комбо.',
-  appGameTagline: 'Ферма и подземелья',
+  appGameTagline: 'Ферма, подземелья и истории',
   gameHint: 'Игры живут отдельно от рабочих приложений.',
   appFarmTagline: 'Выращивай, находи редкости и соревнуйся',
   splitPhotoNotStored: "Фото обработано без сохранения на сервере.",
@@ -743,6 +745,7 @@ const ru = {
 export type DictKey = keyof typeof ru;
 
 const kk: Record<DictKey, string> = {
+  ...storyKk,
   ...artKk,
   ...release032Kk,
   ...skidKk,
@@ -816,7 +819,7 @@ const kk: Record<DictKey, string> = {
   auraWrong: 'Қате',
   auraNotReady: 'Әзірге дайын емес',
   auraNote: 'Аура дұрыс жауаптар үшін жиналады. Қате прогресті жоймайды, тек комбосын нөлдейді.',
-  appGameTagline: 'Ферма және зындандар',
+  appGameTagline: 'Ферма, зындандар және оқиғалар',
   gameHint: 'Ойындар жұмыс қосымшаларынан бөлек тұрады.',
   appFarmTagline: 'Өсір, сирек өсімдіктерді тап және жарыс',
   splitPhotoNotStored: "Фото серверде сақталмай өңделді.",
@@ -1468,6 +1471,7 @@ const kk: Record<DictKey, string> = {
 };
 
 const en: Record<DictKey, string> = {
+  ...storyEn,
   ...artEn,
   ...release032En,
   ...skidEn,
@@ -1541,7 +1545,7 @@ const en: Record<DictKey, string> = {
   auraWrong: 'Wrong',
   auraNotReady: 'Not ready yet',
   auraNote: 'Aura comes from correct answers. A mistake does not take progress, it only resets the combo.',
-  appGameTagline: 'Farming and dungeons',
+  appGameTagline: 'Farming, dungeons and stories',
   gameHint: 'Games live apart from the work apps.',
   appFarmTagline: 'Grow plants, discover rarities and compete',
   splitPhotoNotStored: "The photo was processed without storing it on the server.",

@@ -34,6 +34,7 @@ const SplitApp = lazy(() => import('@/apps/split/routes'));
 const GameApp = lazy(() => import('@/apps/game/routes'));
 const FarmApp = lazy(() => import('@/apps/farm/routes'));
 const AuraApp = lazy(() => import('@/apps/aura/routes'));
+const StoryApp = lazy(() => import('@/apps/story/routes'));
 const TinderApp = lazy(() => import('@/apps/tinder/routes'));
 const SkidApp = lazy(() => import('@/apps/skid/routes'));
 const ArtApp = lazy(() => import('@/apps/art/routes'));
@@ -104,6 +105,7 @@ export function App() {
           <Route path="/apps/game/*" element={<GameApp />} />
           <Route path="/apps/game/farm/*" element={<FarmApp />} />
           <Route path="/apps/game/aura/*" element={<AuraApp />} />
+          <Route path="/apps/game/story/*" element={<StoryApp />} />
           <Route path="/apps/game/tinder/*" element={<TinderApp />} />
           <Route path="/apps/tinder/*" element={<TinderApp />} />
           <Route path="/apps/skid/*" element={<SkidApp />} />
