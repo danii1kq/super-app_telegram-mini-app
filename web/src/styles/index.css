@@ -9,24 +9,25 @@
 
 :root {
   color-scheme: light;
-  --app-bg: var(--palette-bg, #f5f6fa);
-  --app-surface: var(--palette-surface, #ffffff);
-  --app-surface-2: var(--palette-surface-2, #f8f9fc);
+  --app-bg: var(--palette-bg, #e8ecf3);
+  --app-surface: var(--palette-surface, #f3f5f8);
+  --app-surface-2: var(--palette-surface-2, #edf0f5);
   --app-ink: var(--palette-ink, #192237);
   --app-ink-2: var(--palette-ink-2, #4f5b70);
   --app-hint: var(--palette-hint, #5d6980);
   --app-link: var(--palette-link, #4c48bd);
   --app-btn: var(--palette-btn, #4c48bd);
   --app-btn-text: var(--palette-btn-text, #ffffff);
-  --app-line: var(--palette-line, #e0e4ec);
+  --app-line: var(--palette-line, #b8c2d2);
+  --app-control-line: #78869d;
 
   --app-accent: #4c48bd;
   --app-accent-soft: #eeedff;
   --app-accent-ink: #ffffff;
   --app-outline: #667187;
-  --app-outline-variant: #c8cfdd;
+  --app-outline-variant: #aebacf;
   --app-neutral: #59657a;
-  --app-neutral-soft: #edf0f5;
+  --app-neutral-soft: #e2e7f0;
   --app-success: #15803d;
   --app-success-soft: #e8f5ee;
   --app-warning: #b45309;
@@ -56,6 +57,7 @@
   --app-link: var(--palette-link, #acb8ff);
   --app-btn: var(--palette-btn, #5261c5);
   --app-line: var(--palette-line, #323e5a);
+  --app-control-line: var(--app-outline-variant);
 
   --app-accent: #acb8ff;
   --app-accent-soft: #29355d;
@@ -87,6 +89,12 @@
   --palette-line: var(--tg-theme-section-separator-color);
 }
 
+:root[data-telegram-theme][data-scheme='light'] {
+  --palette-surface: color-mix(in srgb, var(--tg-theme-section-bg-color, #f3f5f8) 60%, #e5eaf2);
+  --palette-surface-2: color-mix(in srgb, var(--tg-theme-bg-color, #edf0f5) 55%, #e2e7f0);
+  --palette-line: color-mix(in srgb, var(--tg-theme-section-separator-color, #b8c2d2) 35%, #a5b1c5);
+}
+
 @theme inline {
   --color-page: var(--app-bg);
   --color-surface: var(--app-surface);
@@ -98,6 +106,7 @@
   --color-btn: var(--app-btn);
   --color-btn-text: var(--app-btn-text);
   --color-line: var(--app-line);
+  --color-control-line: var(--app-control-line);
   --color-accent: var(--app-accent);
   --color-accent-soft: var(--app-accent-soft);
   --color-accent-ink: var(--app-accent-ink);
@@ -288,6 +297,10 @@
     border-radius: 14px;
     box-shadow: var(--app-shadow-card);
     overflow: hidden;
+  }
+
+  :root[data-scheme='light'] .card {
+    border: 1px solid var(--app-line);
   }
 
   .hairline {

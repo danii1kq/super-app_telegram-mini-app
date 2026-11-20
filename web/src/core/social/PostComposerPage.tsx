@@ -97,7 +97,7 @@ export function PostComposerPage() {
           rows={6}
           maxLength={4000}
           disabled={busy}
-          className="w-full resize-y rounded-xl bg-surface p-3 text-body-lg text-ink outline-none placeholder:text-hint focus:ring-2 focus:ring-accent disabled:opacity-60"
+          className="w-full resize-y rounded-xl border border-control-line bg-surface p-3 text-body-lg text-ink outline-none placeholder:text-hint focus:ring-2 focus:ring-accent disabled:opacity-60"
         />
 
         {preview ? (

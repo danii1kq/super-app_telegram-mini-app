@@ -456,6 +456,8 @@
   background: var(--story-panel);
 }
 
+:root[data-scheme='light'] .story-input-row textarea { border-color: var(--app-control-line); }
+
 .story-input-row textarea::placeholder { color: var(--story-muted); }
 .story-input-row textarea:disabled { opacity: .62; }
 

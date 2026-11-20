@@ -227,7 +227,7 @@ export function DayHomePage() {
               </span>
               <Icon name={gridOpen ? 'expand_less' : 'expand_more'} size={20} className="shrink-0 text-ink-2" />
             </button>
-            <button type="button" onClick={goToday} className="motion-tap flex min-h-11 shrink-0 items-center rounded-xl border border-line bg-surface px-3 text-body-secondary-strong text-accent hover:border-accent/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:bg-accent-soft">
+            <button type="button" onClick={goToday} className="motion-tap flex min-h-11 shrink-0 items-center rounded-xl border border-control-line bg-surface px-3 text-body-secondary-strong text-accent hover:border-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:bg-accent-soft">
               {t('dayToday')}
             </button>
           </div>
@@ -253,7 +253,7 @@ export function DayHomePage() {
               type="button"
               onClick={() => setImporting(true)}
               aria-label={t('dayImport')}
-              className="motion-tap flex size-12 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-accent hover:border-accent/40 focus-visible:outline-2 focus-visible:outline-accent active:bg-accent-soft"
+              className="motion-tap flex size-12 shrink-0 items-center justify-center rounded-xl border border-control-line bg-surface text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent active:bg-accent-soft"
             >
               <Icon name="document_scanner" size={22} />
             </button>

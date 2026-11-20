@@ -55,7 +55,7 @@ export function FriendsPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('friendsSearch')}
-              className="min-h-11 w-full rounded-xl bg-surface px-3 text-body text-ink outline-none placeholder:text-ink-2"
+              className="min-h-11 w-full rounded-xl border border-control-line bg-surface px-3 text-body text-ink outline-none placeholder:text-ink-2 focus:ring-2 focus:ring-accent"
             />
           </div>
           {friends.isLoading ? <Skeleton className="mt-3 h-16 w-full" /> : null}

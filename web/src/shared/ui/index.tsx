@@ -278,7 +278,7 @@ export function Segmented<T extends string>({
 }) {
   return (
     <div
-      className="grid gap-0.5 rounded-[14px] bg-neutral-soft p-[3px] ring-1 ring-inset ring-line"
+      className="grid gap-0.5 rounded-[14px] bg-neutral-soft p-[3px] ring-1 ring-inset ring-control-line"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((option) => {
@@ -315,10 +315,10 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-outline-variant'}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${checked ? 'bg-accent' : 'bg-outline-variant ring-1 ring-inset ring-control-line'}`}
     >
       <span
-        className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`}
+        className={`absolute top-0.5 size-6 rounded-full shadow transition-all ${checked ? 'left-[22px] bg-accent-ink' : 'left-0.5 bg-surface dark:bg-ink'}`}
       />
     </button>
   );

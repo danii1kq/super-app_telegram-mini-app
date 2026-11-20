@@ -158,7 +158,7 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
   };
   return <>
     {editor && !editor.parent ? form : <button type="button" disabled={sending} onClick={event => select(null, '', event.currentTarget)}
-      className="motion-tap flex min-h-11 w-full items-center gap-2 rounded-xl bg-neutral-soft/60 px-3 text-left text-body text-ink-2">
+      className="motion-tap flex min-h-11 w-full items-center gap-2 rounded-xl border border-control-line bg-neutral-soft/60 px-3 text-left text-body text-ink-2">
       <Icon name="edit" size={18} className="text-accent" />{t('commentWrite')}
     </button>}
     <Branch thread={thread} parent="" depth={0} />
@@ -290,7 +290,7 @@ function Composer({ source, url, target, initial, onDraft, onBusy, onClose, onSa
     </p> : null}
     <textarea rows={2} autoFocus disabled={busy} maxLength={source === 'art' ? 1000 : 2000}
       aria-label={t('commentPlaceholder')} placeholder={t('commentPlaceholder')} value={draft.body}
-      className="w-full resize-y rounded-xl bg-neutral-soft/60 p-3 text-body-lg text-ink focus-visible:outline-2 focus-visible:outline-accent"
+      className="w-full resize-y rounded-xl border border-control-line bg-neutral-soft/60 p-3 text-body-lg text-ink focus-visible:outline-2 focus-visible:outline-accent"
       onChange={event => update({ body: event.target.value, file: draft.file })} />
     {preview ? <div className="relative overflow-hidden rounded-xl">
       <img src={preview} alt={t('postPhoto')} className="max-h-40 w-full object-contain" />

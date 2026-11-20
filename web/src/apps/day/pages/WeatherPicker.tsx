@@ -36,7 +36,7 @@ export function WeatherPicker({ city, onChange }: { city: WeatherCity | null; on
     </div>
     {picking ? <>
       <form onSubmit={(event) => { event.preventDefault(); setSearch(draft.trim()); }} className="flex min-w-0 gap-2">
-        <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={80} aria-label={t('dayWeatherCity')} placeholder={t('dayWeatherCity')} className="h-12 min-w-0 flex-1 rounded-xl bg-neutral-soft/60 px-3 text-body-lg text-ink outline-none focus:ring-2 focus:ring-accent" />
+        <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={80} aria-label={t('dayWeatherCity')} placeholder={t('dayWeatherCity')} className="h-12 min-w-0 flex-1 rounded-xl border border-control-line bg-neutral-soft/60 px-3 text-body-lg text-ink outline-none focus:ring-2 focus:ring-accent" />
         <button type="submit" disabled={draft.trim().length < 2} aria-label={t('search')} className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-btn text-btn-text disabled:opacity-50"><Icon name="search" size={22} /></button>
       </form>
       <p className="text-caption text-ink-2">{t('dayWeatherPrivacy')}</p>
