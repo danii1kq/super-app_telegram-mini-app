@@ -7,8 +7,7 @@
  * Titles are brand names and stay as they are. Taglines are copy, so they are
  * dictionary keys: an English interface must not show a Russian sentence.
  *
- * Card order is the order of this list, two per row:
- * SruGame | SruTinder, SruSkid | SruArt, Docgen | SruWork, SruSplit | SruPulse.
+ * The catalogue uses the order of this list at every width.
  */
 
 import type { DictKey } from '@/shared/i18n';
