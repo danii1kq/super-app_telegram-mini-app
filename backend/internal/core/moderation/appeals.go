@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/danii1kq/srunal/internal/platform/secure"
@@ -102,7 +103,7 @@ func (s *Service) submitAppeal(ctx context.Context, owner int64, body appealInpu
 	return strconv.FormatInt(id, 10), tx.Commit(ctx)
 }
 
-func (s *Service) appeals(ctx context.Context, owner int64, role Role, banOnly, closed bool, before int64) ([]Appeal, string, error) {
+func (s *Service) appeals(ctx context.Context, owner int64, role Role, banOnly, closed bool, before, target int64) ([]Appeal, string, error) {
 	rows, err := s.pool.Query(ctx, `WITH items AS (
 	 SELECT a.id,a.appellant_id,coalesce(a.action_id,a.restriction_id) AS decision_id,
 	        CASE WHEN a.action_id IS NULL THEN 'restriction' ELSE 'action' END AS source,
@@ -112,11 +113,11 @@ func (s *Service) appeals(ctx context.Context, owner int64, role Role, banOnly, 
 	        a.created_at,a.resolved_at,a.body_sealed,a.body_key_id,a.reply_sealed,a.reply_key_id
 	 FROM moderation_appeals a`+appealDecisionJoin+`
 	 WHERE ($1::bigint=0 OR a.appellant_id=$1) AND ($2 OR d.kind<>'ban')
-	   AND (NOT $3 OR d.kind='ban') AND ($4::bigint=0 OR a.id<$4))
+	   AND (NOT $3 OR d.kind='ban') AND ($4::bigint=0 OR a.id<$4) AND ($6::bigint=0 OR a.id=$6))
 	 SELECT id,appellant_id,decision_id,source,kind,target_kind,target_id,reason,state,created_at,resolved_at,
 	        body_sealed,body_key_id,reply_sealed,reply_key_id
 	 FROM items WHERE $1<>0 OR (state<>'pending')=$5 ORDER BY id DESC LIMIT 21`,
-		owner, owner != 0 || role.AtLeast(RoleAdmin), banOnly, before, closed)
+		owner, owner != 0 || role.AtLeast(RoleAdmin), banOnly, before, closed, target)
 	if err != nil {
 		return nil, "", err
 	}
@@ -214,6 +215,9 @@ func (s *Service) resolveAppeal(ctx context.Context, reviewer, id int64, role Ro
 	if err != nil {
 		return err
 	}
+	if err := activity.Record(ctx, tx, s.delivery, owner, activity.AppealDecision, id, 0); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
 }
 
@@ -264,7 +268,16 @@ func (h *Handler) writeAppeals(w http.ResponseWriter, r *http.Request, owner int
 			return
 		}
 	}
-	items, next, err := h.service.appeals(r.Context(), owner, role, banOnly, r.URL.Query().Get("closed") == "1", before)
+	var target int64
+	if raw := r.URL.Query().Get("appeal_id"); owner != 0 && raw != "" {
+		var err error
+		target, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || target <= 0 {
+			httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректная апелляция"))
+			return
+		}
+	}
+	items, next, err := h.service.appeals(r.Context(), owner, role, banOnly, r.URL.Query().Get("closed") == "1", before, target)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

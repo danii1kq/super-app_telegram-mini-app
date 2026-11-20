@@ -66,7 +66,15 @@ func TestAppealRestoresExactDecision(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].Reason != "A new reason" {
 		t.Fatal("new decision was changed", items, err)
 	}
-	w := request("GET", "/api/v1/me/moderation/appeals", "", 20)
+	event := "/api/v1/me/moderation/appeals?appeal_id=" + first.id
+	if other := request("GET", event, "", 10); other.Code != 200 || strings.Contains(other.Body.String(), "Please check again") {
+		t.Fatal(other.Code, other.Body.String())
+	}
+	var notifications int
+	if err = s.pool.QueryRow(ctx, `SELECT count(*) FROM user_activity WHERE user_id=20 AND kind='appeal_decision'`).Scan(&notifications); err != nil || notifications != 1 {
+		t.Fatal(notifications, err)
+	}
+	w := request("GET", event, "", 20)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"superseded"`) {
 		t.Fatal(w.Code, w.Body.String())
 	}

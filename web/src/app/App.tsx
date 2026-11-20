@@ -21,6 +21,7 @@ const FriendsPage = lazy(() => import('@/core/social/FriendsPage').then(module =
 const CataloguePage = lazy(() => import('@/apps/CataloguePage').then(module => ({ default: module.CataloguePage })));
 const SupportPage = lazy(() => import('@/apps/SupportPage').then(module => ({ default: module.SupportPage })));
 const ProfilePage = lazy(() => import('@/core/profile/ProfilePage').then(module => ({ default: module.ProfilePage })));
+const ActivityPage = lazy(() => import('@/core/profile/ActivityPage').then(module => ({ default: module.ActivityPage })));
 const ChangelogPage = lazy(() => import('@/core/profile/ChangelogPage').then(module => ({ default: module.ChangelogPage })));
 const PersonFriendsPage = lazy(() => import('@/core/profile/PersonFriendsPage').then(module => ({ default: module.PersonFriendsPage })));
 const ModPage = lazy(() => import('@/core/moderation/ModPage').then(module => ({ default: module.ModPage })));
@@ -64,6 +65,8 @@ export function App() {
     if (value === 'tinder') navigate('/apps/tinder', { replace: true });
     else if (value === 'art') navigate('/apps/art', { replace: true });
     else if (destination) navigate(destination, { replace: true });
+    else if (value === 'friends_requests') navigate('/friends/requests', { replace: true });
+    else if (value === 'friends') navigate('/friends', { replace: true });
     else if (value === 'skid') navigate('/apps/skid', { replace: true });
     else if (/^skid_offer_[A-Za-z0-9_-]{1,150}$/.test(value)) navigate('/apps/skid?source=all&offer=' + value.slice(11), { replace: true });
     else if (/^skid_[a-z]{2,20}$/.test(value)) navigate('/apps/skid?section=' + value.slice(5), { replace: true });
@@ -75,7 +78,10 @@ export function App() {
     else if (/^split_debts_[0-9]+$/.test(value)) navigate('/apps/split/' + value.slice(12) + '/debts', { replace: true });
   }, [status, me, navigate, launchParam, destination]);
   const home = () => navigate('/feed', { replace: true });
-  if (status === 'blocked') return <Suspense fallback={null}><BlockedAppealsPage /></Suspense>;
+  if (status === 'blocked') {
+    const query = destination?.split('?')[1] ?? window.location.search;
+    return <Suspense fallback={null}><BlockedAppealsPage appealId={new URLSearchParams(query).get('appeal') ?? ''} /></Suspense>;
+  }
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
   if (needsRules(me, 'srunal')) return <RulesPage scope="srunal" required />;
   return (
@@ -112,6 +118,7 @@ export function App() {
           <Route path="/apps/farm/*" element={<Navigate to="/apps/game/farm" replace />} />
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/activity" element={<ActivityPage />} />
           <Route path="/profile/rules" element={<RulesPage scope="srunal" />} />
           <Route path="/profile/moderation" element={<PersonalModerationPage />} />
           <Route path="/changelog" element={<ChangelogPage />} />

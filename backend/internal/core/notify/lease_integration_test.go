@@ -11,10 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/danii1kq/srunal/internal/platform/telegram"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -57,7 +59,7 @@ func leaseFixture(t *testing.T) (*Worker, *leasedBot, func(string) int64) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	for _, name := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000004_session_initdata.up.sql", "000006_split.up.sql", "000009_split_receipts_debts.up.sql", "000010_split_report_media_notify.up.sql", "000018_split_payment_confirmation.up.sql", "000020_split_reminders.up.sql", "000030_tinder_notifications.up.sql", "000042_roles_and_moderation.up.sql", "000044_skid_subscriptions.up.sql"} {
+	for _, name := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000004_session_initdata.up.sql", "000006_split.up.sql", "000009_split_receipts_debts.up.sql", "000010_split_report_media_notify.up.sql", "000018_split_payment_confirmation.up.sql", "000020_split_reminders.up.sql", "000030_tinder_notifications.up.sql", "000042_roles_and_moderation.up.sql", "000044_skid_subscriptions.up.sql", "000034_friends.up.sql", "000060_user_activity.up.sql"} {
 		raw, err := os.ReadFile("../../../../db/migrations/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -146,6 +148,55 @@ func TestWorkersLeaseAndFenceExpiredClaims(t *testing.T) {
 	var state string
 	if err = w.pool.QueryRow(ctx, `SELECT state FROM notification_delivery WHERE id=$1`, id).Scan(&state); err != nil || state != "sent" {
 		t.Fatal(state, err)
+	}
+}
+
+func TestActivityDeliveryUsesOwnSwitchAndRechecksTarget(t *testing.T) {
+	w, bot, _ := leaseFixture(t)
+	ctx := t.Context()
+	if _, err := w.pool.Exec(ctx, `INSERT INTO users(telegram_id_lookup,telegram_id_sealed,key_id,public_name)
+	 VALUES('other',''::bytea,'test','Other');
+	 INSERT INTO social_posts(author_id,audience,body_public) VALUES(1,'public','A post');
+	 INSERT INTO social_comments(post_id,author_id,body_public) VALUES(1,2,'First'),(1,2,'Private excerpt'),(1,2,'Third');
+	 UPDATE user_settings SET split_debt_notifications=false, split_debt_show_amounts=false WHERE user_id=1`); err != nil {
+		t.Fatal(err)
+	}
+	record := func(target int64) {
+		t.Helper()
+		for range 2 {
+			if err := w.pool.InTx(ctx, func(tx pgx.Tx) error {
+				return activity.Record(ctx, tx, w.delivery, 1, activity.FeedReply, target, 1)
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	record(1)
+	if err := w.tick(ctx); err != nil || len(bot.messages) != 0 {
+		t.Fatal(bot.messages, err)
+	}
+	if _, err := w.pool.Exec(ctx, `UPDATE user_settings SET activity_bot_notifications=true WHERE user_id=1`); err != nil {
+		t.Fatal(err)
+	}
+	record(2)
+	if err := w.tick(ctx); err != nil || len(bot.messages) != 1 {
+		t.Fatal(bot.messages, err)
+	}
+	sent := bot.messages[0]
+	if strings.Contains(sent.Text, "Private excerpt") || sent.ReplyMarkup == nil ||
+		sent.ReplyMarkup.InlineKeyboard[0][0].URL != "https://t.me/srunal_test_bot?start=feed_comment_1_2" {
+		t.Fatal(sent)
+	}
+	record(3)
+	if _, err := w.pool.Exec(ctx, `UPDATE social_comments SET hidden_at=now() WHERE id=3`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.tick(ctx); err != nil || len(bot.messages) != 1 {
+		t.Fatal(bot.messages, err)
+	}
+	var count int
+	if err := w.pool.QueryRow(ctx, `SELECT count(*) FROM user_activity WHERE user_id=1`).Scan(&count); err != nil || count != 3 {
+		t.Fatal(count, err)
 	}
 }
 

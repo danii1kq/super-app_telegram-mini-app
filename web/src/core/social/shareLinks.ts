@@ -5,6 +5,7 @@ export function validShareId(id: string): boolean {
 export function sharedDestination(payload: string): string | undefined {
   const [source, kind, id, comment, extra] = payload.split('_');
   if (extra !== undefined || !id || !validShareId(id)) return;
+  if (source === 'moderation' && kind === 'appeal' && comment === undefined) return '/profile/moderation?appeal=' + id;
   if (source !== 'feed' && source !== 'art') return;
   const post = source === 'art' ? `/apps/art/post/${id}` : `/posts/${id}`;
   if (kind === 'comment' && comment && validShareId(comment)) return `${post}?comment=${comment}`;

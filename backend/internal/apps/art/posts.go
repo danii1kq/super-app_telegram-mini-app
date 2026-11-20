@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/jackc/pgx/v5"
 )
@@ -442,9 +443,10 @@ func (s *Service) createComment(ctx context.Context, viewer, n int64, input artC
 				return err
 			}
 		}
+		var recipient int64
 		if input.replyTo != 0 {
-			if err := tx.QueryRow(ctx, `SELECT c.id FROM art_comments c JOIN users u ON u.id=c.author_id
- WHERE c.id=$2 AND c.post_id=$3 AND `+VisibleCommentSQL+` FOR SHARE OF c`, viewer, input.replyTo, n).Scan(&target); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT c.author_id FROM art_comments c JOIN users u ON u.id=c.author_id
+ WHERE c.id=$2 AND c.post_id=$3 AND `+VisibleCommentSQL+` FOR SHARE OF c`, viewer, input.replyTo, n).Scan(&recipient); err != nil {
 				return notFound(err, "Комментарий не найден")
 			}
 		}
@@ -453,9 +455,14 @@ func (s *Service) createComment(ctx context.Context, viewer, n int64, input artC
 			return err
 		}
 		if len(file.Data) > 0 {
-			return s.storeCommentMedia(ctx, tx, viewer, comment, file)
+			if err := s.storeCommentMedia(ctx, tx, viewer, comment, file); err != nil {
+				return err
+			}
 		}
-		return nil
+		if recipient == viewer {
+			return nil
+		}
+		return activity.Record(ctx, tx, s.delivery, recipient, activity.ArtReply, comment, n)
 	})
 	return comment, err
 }

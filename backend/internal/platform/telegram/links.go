@@ -28,6 +28,12 @@ func NotificationLink(base, route string) string {
 	if base == "" {
 		return ""
 	}
+	if route == "/friends/requests" {
+		return DeepLink(base, "friends_requests")
+	}
+	if route == "/friends" {
+		return DeepLink(base, "friends")
+	}
 	if route == "/apps/tinder" {
 		return DeepLink(base, "tinder")
 	}

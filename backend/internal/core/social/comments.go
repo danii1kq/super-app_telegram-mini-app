@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/jackc/pgx/v5"
@@ -207,9 +208,9 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 				return err
 			}
 		}
+		var parentAuthorID int64
 		if input.ReplyToID != 0 {
 			var parent commentText
-			var parentAuthorID int64
 			var parentName string
 			err := tx.QueryRow(ctx, `SELECT c.author_id, u.public_name, coalesce(c.body_public, ''), c.body_sealed, c.key_id
 			 FROM social_comments c JOIN users u ON u.id = c.author_id
@@ -252,6 +253,11 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 				return err
 			}
 			comment.Attachment = &attachment
+		}
+		if parentAuthorID != authorID {
+			if err := activity.Record(ctx, tx, s.delivery, parentAuthorID, activity.FeedReply, comment.ID, postID); err != nil {
+				return err
+			}
 		}
 		return tx.QueryRow(ctx, `SELECT public_name FROM users WHERE id = $1`, authorID).Scan(&comment.AuthorName)
 	})

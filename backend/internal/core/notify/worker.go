@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/danii1kq/srunal/internal/platform/telegram"
@@ -140,7 +141,9 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		w.fail(ctx, item, "settings lookup failed", time.Minute)
 		return
 	}
-	if !allowed || (!enabled && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")) {
+	isActivity := item.kind == activity.DeliveryKind
+	isSplit := !isActivity && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")
+	if !allowed || (!enabled && isSplit) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
 		return
 	}
@@ -256,7 +259,9 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 
 	aad := noticeAAD(item.userID, item.dedupeKey)
-	if strings.HasPrefix(item.kind, "tinder.") {
+	if isActivity {
+		aad = activity.DeliveryAAD(item.userID, item.dedupeKey)
+	} else if strings.HasPrefix(item.kind, "tinder.") {
 		aad = "tinder_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
 	} else if strings.HasPrefix(item.kind, "friend.") {
 		aad = "friend_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
@@ -269,7 +274,17 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		return
 	}
 	var body payload
-	if err := json.Unmarshal(raw, &body); err != nil {
+	if isActivity {
+		body, err = w.activityNotice(ctx, item, string(raw), lang)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && body.Text == "") {
+			w.mark(ctx, item, "skipped", "activity unavailable")
+			return
+		}
+		if err != nil {
+			w.fail(ctx, item, "activity lookup failed", time.Minute)
+			return
+		}
+	} else if err := json.Unmarshal(raw, &body); err != nil {
 		w.mark(ctx, item, "failed", "payload is malformed")
 		return
 	}
@@ -309,7 +324,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		}
 	}
 
-	if !showAmounts && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.") {
+	if !showAmounts && isSplit {
 		body.Text = "SruSplit: есть обновление. Откройте приложение для подробностей."
 		if lang == "kk" {
 			body.Text = "SruSplit: жаңарту бар. Мәліметтерді қолданбадан қараңыз."
@@ -317,7 +332,9 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			body.Text = "SruSplit: an update is available. Open the app for details."
 		}
 	}
-	body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
+	if !isActivity {
+		body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
+	}
 	request := telegram.SendMessageRequest{
 		ChatID: chatID,
 		Text:   body.Text,

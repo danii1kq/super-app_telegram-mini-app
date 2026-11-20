@@ -19,11 +19,16 @@ import (
 )
 
 type Service struct {
-	pool    *postgres.Pool
-	content *secure.Cipher
+	pool     *postgres.Pool
+	content  *secure.Cipher
+	delivery *secure.Cipher
 }
 
-func NewService(pool *postgres.Pool, content *secure.Cipher) *Service { return &Service{pool, content} }
+func NewService(pool *postgres.Pool, content *secure.Cipher) *Service {
+	return &Service{pool: pool, content: content}
+}
+
+func (s *Service) SetDelivery(delivery *secure.Cipher) { s.delivery = delivery }
 
 // $1 is always the viewer; u is the owner of the selected public content.
 const visibleUser = `u.status='active' AND NOT EXISTS (
@@ -45,7 +50,7 @@ func writable(ctx context.Context, tx pgx.Tx, user int64) error {
 	var allowed bool
 	err := tx.QueryRow(ctx, `SELECT status='active' AND NOT EXISTS (SELECT 1 FROM user_restrictions r
  WHERE r.user_id=users.id AND r.revoked_at IS NULL AND (r.expires_at IS NULL OR r.expires_at>now()))
- FROM users WHERE id=$1 FOR UPDATE`, user).Scan(&allowed)
+ FROM users WHERE id=$1 FOR NO KEY UPDATE`, user).Scan(&allowed)
 	if err != nil {
 		return err
 	}

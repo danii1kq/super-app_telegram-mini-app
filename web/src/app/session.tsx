@@ -79,6 +79,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           });
           cache.removeQueries({ queryKey: ['social'] });
           cache.removeQueries({ queryKey: ['moderation'] });
+          cache.removeQueries({ queryKey: ['activity'] });
           setSessionToken(response.token);
           setMe(response.me);
           setStatus('ready');
@@ -100,6 +101,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       });
       cache.removeQueries({ queryKey: ['social'] });
       cache.removeQueries({ queryKey: ['moderation'] });
+      cache.removeQueries({ queryKey: ['activity'] });
       setSessionToken(response.token);
       setMe(response.me);
       setStatus('ready');
@@ -107,6 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (err instanceof ApiError && err.code === 'account_blocked') {
         clearSessionToken();
         cache.removeQueries({ queryKey: ['moderation'] });
+        cache.removeQueries({ queryKey: ['activity'] });
         setMe(null);
         setStatus('blocked');
         return;
@@ -126,6 +129,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(() => {
       cache.removeQueries({ queryKey: ['social'] });
       cache.removeQueries({ queryKey: ['moderation'] });
+      cache.removeQueries({ queryKey: ['activity'] });
       setMe(null);
       setStatus('error');
       setError('sessionExpired');
@@ -139,6 +143,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     clearSessionToken();
     cache.removeQueries({ queryKey: ['social'] });
     cache.removeQueries({ queryKey: ['moderation'] });
+    cache.removeQueries({ queryKey: ['activity'] });
     setMe(null);
     setStatus('outside');
   }, [cache]);

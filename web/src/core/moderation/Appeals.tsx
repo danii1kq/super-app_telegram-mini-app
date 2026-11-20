@@ -30,8 +30,8 @@ const appealStatus = {
 const decisionKind = { warn: 'myWarning', mute: 'myMute', ban: 'myBan', hide: 'modHidden' } as const;
 const hiddenKind = { post: 'modPost', comment: 'modComment', art_post: 'modArtPost', art_comment: 'modArtComment', user: 'modUser' } as const;
 
-export function blockedRequest<T>(section: string, before = '', appeal?: unknown) {
-  return api<T>(`/auth/telegram/moderation/${section}?before=${encodeURIComponent(before)}`,
+export function blockedRequest<T>(section: string, before = '', appeal?: unknown, appealId = '') {
+  return api<T>(`/auth/telegram/moderation/${section}?before=${encodeURIComponent(before)}&appeal_id=${encodeURIComponent(appealId)}`,
     { method: 'POST', body: { init_data: initData(), appeal } });
 }
 
@@ -116,14 +116,14 @@ function AppealCard({ item, staff }: { item: Appeal; staff: boolean }) {
   </Card>;
 }
 
-export function Appeals({ mode }: { mode: Mode }) {
+export function Appeals({ mode, appealId = '' }: { mode: Mode; appealId?: string }) {
   const { t } = useI18n();
   const { me } = useSession();
   const [tab, setTab] = useState<'open' | 'closed'>('open');
   const listing = useInfiniteQuery({
-    queryKey: ['moderation', 'appeals', mode, me?.id, tab],
-    queryFn: ({ signal, pageParam }) => mode === 'blocked' ? blockedRequest<AppealPage>('appeals', pageParam)
-      : api<AppealPage>(`${mode === 'staff' ? '/mod/appeals' : '/me/moderation/appeals'}?before=${pageParam}&closed=${tab === 'closed' ? '1' : '0'}`, { signal }),
+    queryKey: ['moderation', 'appeals', mode, me?.id, tab, appealId],
+    queryFn: ({ signal, pageParam }) => mode === 'blocked' ? blockedRequest<AppealPage>('appeals', pageParam, undefined, appealId)
+      : api<AppealPage>(`${mode === 'staff' ? '/mod/appeals' : '/me/moderation/appeals'}?before=${pageParam}&appeal_id=${encodeURIComponent(appealId)}&closed=${tab === 'closed' ? '1' : '0'}`, { signal }),
     initialPageParam: '',
     getNextPageParam: page => page.next || undefined,
   });

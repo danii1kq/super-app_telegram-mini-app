@@ -5,7 +5,7 @@ import { Banner, PrimaryButton, Screen, SecondaryButton, Skeleton } from '@/shar
 import { AppealAction, Appeals, blockedRequest } from './Appeals';
 import { DecisionCard, type DecisionPage } from './PersonalModerationPage';
 
-export function BlockedAppealsPage() {
+export function BlockedAppealsPage({ appealId = '' }: { appealId?: string }) {
   const t = useT();
   const { retry } = useSession();
   const history = useInfiniteQuery({
@@ -26,7 +26,7 @@ export function BlockedAppealsPage() {
       {history.hasNextPage && <SecondaryButton disabled={history.isFetching} onClick={() => void history.fetchNextPage()}>{t('loadMore')}</SecondaryButton>}
       {history.isSuccess && <>
         <h2 className="text-headline-md">{t('appeals')}</h2>
-        <Appeals mode="blocked" />
+        <Appeals mode="blocked" appealId={appealId} />
       </>}
     </section>
   </Screen>;

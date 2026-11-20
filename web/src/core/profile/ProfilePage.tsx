@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { loadWeatherCity, WeatherPicker } from '@/apps/day/pages/WeatherPicker';
@@ -7,8 +8,9 @@ import { AppHeader, Avatar, BetaBadge, Card, Hairline, Icon, Row, Screen, Segmen
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, type Lang } from '@/shared/i18n';
 import { saveThemeMode, applyThemeMode, loadThemeMode, type ThemeMode } from '@/app/theme';
-import { deviceStorage, openTelegramLink } from '@/shared/telegram/sdk';
+import { deviceStorage, openTelegramLink, requestBotWriteAccess, tg } from '@/shared/telegram/sdk';
 import { useAvatar } from '@/core/social/useAvatar';
+import { useActivitySummary } from './ActivityPage';
 
 /** The build the user is running. Shown in the profile, not hidden in a menu. */
 export const APP_VERSION = `v${__APP_VERSION__}`;
@@ -24,6 +26,21 @@ export function ProfilePage() {
   const [theme, setTheme] = useState<ThemeMode>(loadThemeMode);
   const [weatherCity, setWeatherCity] = useState(loadWeatherCity);
   const [friendsVisible, setFriendsVisible] = useState(true);
+  const summary = useActivitySummary();
+  const cache = useQueryClient();
+  const notificationSettings = useMutation({
+    mutationFn: async (body: { bot_notifications_opt_in?: boolean; activity_bot_notifications?: boolean }) => {
+      if (body.bot_notifications_opt_in && tg?.requestWriteAccess && !await requestBotWriteAccess()) return false;
+      await api('/me/settings', { method: 'PATCH', body });
+      return true;
+    },
+    onSuccess: async saved => {
+      if (!saved) { feedback(t('splitBotAccessDeclined'), 'error'); return; }
+      await cache.invalidateQueries({ queryKey: ['activity', me?.id, 'summary'] });
+      feedback(t('saved'));
+    },
+    onError: () => feedback(t('saveFailed'), 'error'),
+  });
   const weatherSettings = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -100,6 +117,11 @@ export function ProfilePage() {
               onClick={() => navigate('/friends')}
             />
             <Hairline />
+            <Row icon="notifications" title={t('activityTitle')}
+              value={summary.data?.unread ? <span className="rounded-full bg-accent-soft px-2 py-1 font-semibold text-accent"
+                aria-label={t('activityUnread')}>{summary.data.unread === 100 ? '99+' : summary.data.unread}</span> : undefined}
+              onClick={() => navigate('/profile/activity')} />
+            <Hairline />
             <Row icon="shield" title={t('myModeration')} onClick={() => navigate('/profile/moderation')} />
             <Hairline />
             <Row
@@ -164,8 +186,17 @@ export function ProfilePage() {
           icon="notifications"
           title={t('notificationsTitle')}
           subtitle={t('notificationsSubtitle')}
-          trailing={<Switch checked label={t('notifications')} onChange={() => feedback(t('soon'))} />}
+          trailing={summary.data ? <Switch checked={summary.data.bot_enabled} label={t('notificationsTitle')}
+            onChange={next => { if (!notificationSettings.isPending) notificationSettings.mutate({ bot_notifications_opt_in: next }); }} />
+            : summary.isError ? <button type="button" className="min-h-11 text-accent" onClick={() => void summary.refetch()}>{t('retry')}</button> : undefined}
         />
+        {summary.data?.bot_enabled && <>
+          <Hairline />
+          <Row icon="chat_bubble" title={t('activityBotTitle')} trailing={
+            <Switch checked={summary.data.activity_bot_enabled} label={t('activityBotTitle')}
+              onChange={next => { if (!notificationSettings.isPending) notificationSettings.mutate({ activity_bot_notifications: next }); }} />
+          } />
+        </>}
       </Card>
 
       <SectionLabel>{t('timezone')}</SectionLabel>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { api } from '@/shared/api/client';
 import { useI18n, type DictKey } from '@/shared/i18n';
@@ -60,24 +60,30 @@ export function PersonalModerationPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { me } = useSession();
+  const [params, setParams] = useSearchParams();
+  const appealId = params.get('appeal') ?? '';
   const [section, setSection] = useState<Section>('hidden');
+  const selected = appealId ? 'appeals' : section;
   const history = useInfiniteQuery({
-    queryKey: ['moderation', 'personal', me?.id, section],
-    queryFn: ({ pageParam, signal }) => api<DecisionPage>(`/me/moderation?section=${section}&before=${encodeURIComponent(pageParam)}`, { signal }),
+    queryKey: ['moderation', 'personal', me?.id, selected],
+    queryFn: ({ pageParam, signal }) => api<DecisionPage>(`/me/moderation?section=${selected}&before=${encodeURIComponent(pageParam)}`, { signal }),
     initialPageParam: '',
     getNextPageParam: page => page.next || undefined,
-    enabled: section !== 'appeals',
+    enabled: selected !== 'appeals',
   });
   const items = history.data?.pages.flatMap(page => page.items) ?? [];
   return <Screen header={<AppHeader title={t('myModeration')} leadingIcon="shield" onBack={() => navigate('/profile')} />}>
     <section className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-4">
       <Segmented options={[{ value: 'hidden', label: t('myHidden') }, { value: 'penalties', label: t('myPenalties') }, { value: 'appeals', label: t('appeals') }]}
-        value={section} onChange={setSection} />
-      {section === 'appeals' ? <Appeals mode="personal" /> : <>
+        value={selected} onChange={next => { setSection(next); if (appealId) setParams({}, { replace: true }); }} />
+      {selected === 'appeals' ? <>
+        {appealId && <SecondaryButton onClick={() => { setSection('appeals'); setParams({}, { replace: true }); }}>{t('appeals')}</SecondaryButton>}
+        <Appeals mode="personal" appealId={appealId} />
+      </> : <>
       {history.isPending && <Skeleton className="h-28 rounded-xl" />}
       {history.isError && !history.isFetchNextPageError && <Banner tone="danger" icon="error" title={t('error')}
         action={<button type="button" onClick={() => void history.refetch()}>{t('retry')}</button>} />}
-      {history.isSuccess && items.length === 0 && <EmptyState icon="shield" title={t(section === 'hidden' ? 'myNoHidden' : 'myNoPenalties')} />}
+      {history.isSuccess && items.length === 0 && <EmptyState icon="shield" title={t(selected === 'hidden' ? 'myNoHidden' : 'myNoPenalties')} />}
       {items.map(item => <DecisionCard key={`${item.source}:${item.id}`} item={item}><AppealAction item={item} /></DecisionCard>)}
       {history.hasNextPage && <SecondaryButton onClick={() => void history.fetchNextPage()} disabled={history.isFetching}>
         {t(history.isFetchNextPageError ? 'retry' : 'loadMore')}
