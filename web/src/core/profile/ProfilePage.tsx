@@ -100,6 +100,8 @@ export function ProfilePage() {
               onClick={() => navigate('/friends')}
             />
             <Hairline />
+            <Row icon="shield" title={t('myModeration')} onClick={() => navigate('/profile/moderation')} />
+            <Hairline />
             <Row
               icon="visibility"
               title={t('friendsVisibleTitle')}

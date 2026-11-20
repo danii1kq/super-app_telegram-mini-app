@@ -56,7 +56,7 @@ func reportFixture(t *testing.T) (*Service, context.Context, func(string, string
 		admin.Exec(context.Background(), `DROP SCHEMA `+name+` CASCADE`)
 		admin.Close(context.Background())
 	})
-	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000042_roles_and_moderation.up.sql", "000043_report_hardening.up.sql", "000046_art.up.sql", "000052_art_moderation_previews_rules.up.sql", "000058_art_comment_moderation.up.sql"} {
+	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000037_feed_attachments.up.sql", "000042_roles_and_moderation.up.sql", "000043_report_hardening.up.sql", "000046_art.up.sql", "000052_art_moderation_previews_rules.up.sql", "000057_art_comment_images.up.sql", "000058_art_comment_moderation.up.sql"} {
 		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
 			t.Fatal(err)
@@ -186,6 +186,29 @@ func TestResolvedCommentReportCanRestore(t *testing.T) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	if w := request("GET", path, "", 30); !strings.Contains(w.Body.String(), `"target_hidden":false`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestPersonalModerationHistory(t *testing.T) {
+	s, ctx, request := reportFixture(t)
+	if err := s.HideTarget(ctx, 30, "post", 50, "Public reason"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Warn(ctx, 30, 20, "Warning reason"); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/me/moderation?section=hidden"
+	w := request("GET", path, "", 20)
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "private, no-store" || !strings.Contains(w.Body.String(), "Public reason") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = request("GET", path+"&user_id=20", "", 10)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"items":[]`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = request("GET", "/api/v1/me/moderation?section=penalties", "", 20)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Warning reason") {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }

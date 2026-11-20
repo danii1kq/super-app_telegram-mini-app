@@ -23,6 +23,7 @@ func NewHandler(service *Service, authService *auth.Service) *Handler {
 func (h *Handler) Register(mux *http.ServeMux) {
 	// Any signed-in user.
 	mux.Handle("POST /api/v1/reports", h.auth.Middleware(http.HandlerFunc(h.createReport)))
+	mux.Handle("GET /api/v1/me/moderation", h.auth.SessionOnly(http.HandlerFunc(h.myHistory)))
 	mux.Handle("POST /api/v1/blocks", h.auth.Middleware(http.HandlerFunc(h.block)))
 	mux.Handle("DELETE /api/v1/blocks/{id}", h.auth.Middleware(http.HandlerFunc(h.unblock)))
 
