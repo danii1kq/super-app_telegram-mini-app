@@ -2,11 +2,45 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent }
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
+import { SupportMethods } from '@/apps/SupportPage';
 import { ApiError } from '@/shared/api/client';
 import { useI18n, type DictKey } from '@/shared/i18n';
+import { BackButton } from '@/shared/telegram/hooks';
 import { deviceStorage } from '@/shared/telegram/sdk';
 import { AppHeader, Icon } from '@/shared/ui';
+import { ToastProvider } from '@/shared/ui/toast';
 import { sendStoryTurn, STORY_ROOT, STORY_SIMULATION, storyQuery, type Story, type StoryMessage, type StoryTurn } from './stories';
+
+function StorySupport() {
+  const { t } = useI18n();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = () => dialog.current?.close();
+
+  useLayoutEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+
+  return (
+    <div className="story-support-bar">
+      <button type="button" className="story-support-banner" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Icon name="handshake" size={22} />
+        <span><strong>{t('storySupportTitle')}</strong><small>{t('storySupportHint')}</small></span>
+        <Icon name="chevron_right" size={19} />
+      </button>
+      {open && (
+        <dialog ref={dialog} className="story-support-dialog" aria-labelledby="story-support-title" onClose={() => setOpen(false)}>
+          <BackButton onClick={close} />
+          <header>
+            <h2 id="story-support-title">{t('supportTitle')}</h2>
+            <button type="button" onClick={close} aria-label={t('close')}><Icon name="close" size={21} /></button>
+          </header>
+          <ToastProvider><SupportMethods /></ToastProvider>
+        </dialog>
+      )}
+    </div>
+  );
+}
 
 function StoryLine({ message, fresh = false }: { message: StoryMessage; fresh?: boolean }) {
   const { t } = useI18n();
@@ -122,6 +156,7 @@ export function StoryChat({ story }: { story: Story }) {
       <AppHeader title={t(story.title)} leadingIcon={story.icon} onBack={() => navigate(STORY_ROOT)}
         trailing={modeLabel ? <span className="story-mode-badge">{t(modeLabel)}</span> : null} />
       <main ref={frame} className="story-chat" data-world={story.id} data-no-pull-refresh>
+        <StorySupport />
         <div className="story-scroll" ref={transcript}>
           {save ? (
             <div className="story-thread">

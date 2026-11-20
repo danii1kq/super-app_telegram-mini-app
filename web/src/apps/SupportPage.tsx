@@ -15,6 +15,16 @@ const CARD_RECIPIENT = 'Ануар А.';
 export function SupportPage() {
   const t = useT();
   const navigate = useNavigate();
+
+  return (
+    <Screen header={<AppHeader title={t('supportTitle')} onBack={() => navigate('/apps')} />} bottomSpace>
+      <SupportMethods />
+    </Screen>
+  );
+}
+
+export function SupportMethods() {
+  const t = useT();
   const feedback = useFeedback();
 
   const copyCard = async () => {
@@ -28,7 +38,7 @@ export function SupportPage() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('supportTitle')} onBack={() => navigate('/apps')} />} bottomSpace>
+    <>
       <div className="px-1 pt-3">
         <p className="text-body-secondary text-ink-2">{t('supportHint')}</p>
       </div>
@@ -66,6 +76,6 @@ export function SupportPage() {
           </button>
         </Card>
       </div>
-    </Screen>
+    </>
   );
 }

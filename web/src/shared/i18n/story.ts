@@ -31,6 +31,8 @@ export const storyRu = {
   storySimulationTitle: 'Локальная симуляция',
   storySimulationBadge: 'Симуляция',
   storyLocalModel: 'Локальный ИИ',
+  storySupportTitle: 'Поддержи запуск SruStory',
+  storySupportHint: 'Поддержка поможет оплатить сервер и генерацию ответов.',
   storyModeChanged: 'Режим генерации поменялся. Проверь его перед отправкой хода.',
   storySimulationHint: 'Ответы идут по заранее написанному сценарию.',
 };
@@ -68,6 +70,8 @@ export const storyEn: Record<keyof typeof storyRu, string> = {
   storySimulationTitle: 'Local simulation',
   storySimulationBadge: 'Simulation',
   storyLocalModel: 'Local AI',
+  storySupportTitle: 'Help launch SruStory',
+  storySupportHint: 'Your support helps cover hosting and AI replies.',
   storyModeChanged: 'The generation mode changed. Check it before sending your move.',
   storySimulationHint: 'Replies follow a prewritten script.',
 };
@@ -105,6 +109,8 @@ export const storyKk: Record<keyof typeof storyRu, string> = {
   storySimulationTitle: 'Жергілікті симуляция',
   storySimulationBadge: 'Симуляция',
   storyLocalModel: 'Жергілікті ЖИ',
+  storySupportTitle: 'SruStory іске қосылуына қолдау көрсет',
+  storySupportHint: 'Қолдауың сервер мен ЖИ жауаптарының шығындарын өтеуге көмектеседі.',
   storyModeChanged: 'Оқиғаны жалғастыру режимі өзгерді. Әрекетті жібермес бұрын оны тексер.',
   storySimulationHint: 'Жауаптар алдын ала жазылған сценарий бойынша беріледі.',
 };
