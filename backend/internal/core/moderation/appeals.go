@@ -180,6 +180,9 @@ func (s *Service) resolveAppeal(ctx context.Context, reviewer, id int64, role Ro
 	if err != nil {
 		return err
 	}
+	if owner == reviewer {
+		return httpapi.Forbidden("Свою апелляцию должен рассмотреть другой модератор")
+	}
 	if state != "pending" {
 		return nil
 	}

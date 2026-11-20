@@ -3,7 +3,26 @@ package moderation
 import (
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestModeratorCannotResolveOwnAppeal(t *testing.T) {
+	s, ctx, request := reportFixture(t)
+	if err := s.Restrict(ctx, 40, 30, "mute", "Mute reason", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	items, _, err := s.history(ctx, 30, "penalties", decisionCursor{})
+	if err != nil || len(items) != 1 {
+		t.Fatal(items, err)
+	}
+	id, err := s.submitAppeal(ctx, 30, appealInput{Source: "restriction", DecisionID: items[0].ID, Body: "My appeal"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := request("POST", "/api/v1/mod/appeals/"+id+"/resolve", `{"state":"accepted","reply":"Lift"}`, 30); w.Code != 403 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
 
 func TestAppealRestoresExactDecision(t *testing.T) {
 	s, ctx, request := reportFixture(t)

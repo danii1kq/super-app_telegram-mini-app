@@ -73,6 +73,7 @@ export function AppealAction({ item, blocked = false }: { item: Decision; blocke
 
 function AppealCard({ item, staff }: { item: Appeal; staff: boolean }) {
   const { t, lang } = useI18n();
+  const { me } = useSession();
   const cache = useQueryClient();
   const [reply, setReply] = useState('');
   const review = useMutation({
@@ -100,7 +101,7 @@ function AppealCard({ item, staff }: { item: Appeal; staff: boolean }) {
       <p className="text-caption font-semibold text-ink-2">{t('appealReply')}</p>
       <p className="whitespace-pre-wrap break-words text-body-secondary [overflow-wrap:anywhere]">{item.reply}</p>
     </div>}
-    {staff && item.state === 'pending' && <div className="flex flex-col gap-2 border-t border-line pt-2">
+    {staff && item.owner_id !== me?.id && item.state === 'pending' && <div className="flex flex-col gap-2 border-t border-line pt-2">
       <label className="flex flex-col gap-1 text-body-secondary">
         {t('appealReply')}
         <textarea rows={2} maxLength={1000} value={reply} onChange={event => setReply(event.target.value)}
