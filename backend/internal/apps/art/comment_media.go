@@ -65,7 +65,7 @@ func (s *Service) openCommentMedia(ctx context.Context, viewer, comment int64, f
 		CASE WHEN `+commentPreviewSQL+` THEN 'image/webp' ELSE m.mime END, `+commentPreviewSQL+`
 		FROM art_comment_media m JOIN art_comments c ON c.id=m.comment_id
 		JOIN users u ON u.id=c.author_id
-		WHERE c.id=$2 AND `+visibleUser+` AND EXISTS (
+		WHERE c.id=$2 AND `+VisibleCommentSQL+` AND EXISTS (
 		  SELECT 1 FROM art_posts p JOIN users u ON u.id=p.author_id WHERE p.id=c.post_id AND `+VisiblePostSQL+`
 		)`, viewer, comment, full).Scan(&owner, &sealed.Ciphertext, &sealed.KeyID, &mime, &preview)
 	if err != nil {

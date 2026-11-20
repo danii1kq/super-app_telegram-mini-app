@@ -38,6 +38,9 @@ const VisibleUserSQL = visibleUser
 // VisiblePostSQL also requires a publication alias p.
 const VisiblePostSQL = `p.hidden_at IS NULL AND ` + VisibleUserSQL
 
+// VisibleCommentSQL uses the comment alias c and its author alias u.
+const VisibleCommentSQL = `c.hidden_at IS NULL AND ` + VisibleUserSQL
+
 func writable(ctx context.Context, tx pgx.Tx, user int64) error {
 	var allowed bool
 	err := tx.QueryRow(ctx, `SELECT status='active' AND NOT EXISTS (SELECT 1 FROM user_restrictions r

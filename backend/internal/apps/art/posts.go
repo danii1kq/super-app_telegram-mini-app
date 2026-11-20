@@ -135,7 +135,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
 	}
 	rows, err := s.pool.Query(ctx, `SELECT p.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),
  EXISTS(SELECT 1 FROM art_follows WHERE follower_id=$1 AND author_id=u.id),p.title,p.caption,p.tags,p.section,p.created_at,p.feedback_question,p.nsfw,
- (SELECT count(*) FROM art_likes WHERE post_id=p.id), (SELECT count(*) FROM art_comments WHERE post_id=p.id),
+ (SELECT count(*) FROM art_likes WHERE post_id=p.id), (SELECT count(*) FROM art_comments WHERE post_id=p.id AND hidden_at IS NULL),
  EXISTS(SELECT 1 FROM art_likes WHERE post_id=p.id AND user_id=$1),EXISTS(SELECT 1 FROM art_saves WHERE post_id=p.id AND user_id=$1),
  (SELECT count(*) FROM art_votes WHERE post_id=p.id AND contest_id=$9),EXISTS(SELECT 1 FROM art_votes WHERE post_id=p.id AND contest_id=$9 AND user_id=$1)
  FROM art_posts p JOIN users u ON u.id=p.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
@@ -313,7 +313,7 @@ func (s *Service) comments(ctx context.Context, viewer, n, before int64, thread 
 	rows, err := s.pool.Query(ctx, `WITH readable_comments AS NOT MATERIALIZED (
    SELECT c.*, coalesce(nullif(a.settings->>'name',''),u.public_name) AS name, coalesce(a.settings->>'avatar','') AS avatar
    FROM art_comments c JOIN users u ON u.id=c.author_id LEFT JOIN art_profiles a ON a.user_id=u.id
-   WHERE c.post_id=$2 AND `+visibleUser+`
+   WHERE c.post_id=$2 AND `+VisibleCommentSQL+`
  )
  SELECT coalesce(c.id,0),coalesce(c.author_id,0),coalesce(c.name,''),coalesce(c.avatar,''),coalesce(c.body,''),coalesce(c.created_at,'epoch'::timestamptz),
         coalesce(q.id,0),coalesce(q.author_id,0),coalesce(q.name,''),coalesce(q.avatar,''),coalesce(q.body,''),
@@ -405,15 +405,19 @@ func (s *Service) createComment(ctx context.Context, viewer, n int64, input artC
 			return notFound(err, "Работа не найдена")
 		}
 		if input.requestKey != "" {
-			err := tx.QueryRow(ctx, `SELECT id FROM art_comments WHERE post_id=$1 AND author_id=$2 AND request_key=$3`,
-				n, viewer, input.requestKey).Scan(&comment)
+			var hidden bool
+			err := tx.QueryRow(ctx, `SELECT id, hidden_at IS NOT NULL FROM art_comments WHERE post_id=$1 AND author_id=$2 AND request_key=$3`,
+				n, viewer, input.requestKey).Scan(&comment, &hidden)
+			if hidden {
+				return httpapi.NotFound("Комментарий не найден")
+			}
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
 		}
 		if input.replyTo != 0 {
 			if err := tx.QueryRow(ctx, `SELECT c.id FROM art_comments c JOIN users u ON u.id=c.author_id
- WHERE c.id=$2 AND c.post_id=$3 AND `+visibleUser+` FOR KEY SHARE OF c`, viewer, input.replyTo, n).Scan(&target); err != nil {
+ WHERE c.id=$2 AND c.post_id=$3 AND `+VisibleCommentSQL+` FOR SHARE OF c`, viewer, input.replyTo, n).Scan(&target); err != nil {
 				return notFound(err, "Комментарий не найден")
 			}
 		}

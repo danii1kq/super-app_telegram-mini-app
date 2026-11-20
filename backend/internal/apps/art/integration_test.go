@@ -386,6 +386,18 @@ func TestArtCommentImage(t *testing.T) {
 		full.Header().Get("Content-Type") != "image/png" || preview.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatal(preview.Code, full.Code, preview.Header(), full.Header())
 	}
+	if _, err := s.pool.Exec(t.Context(), `UPDATE art_comments SET hidden_at=now() WHERE id=$1::text::bigint`, uploaded); err != nil {
+		t.Fatal(err)
+	}
+	if w := request(t, mux, 2, "GET", "/comments/"+uploaded+"/image?size=full", nil); w.Code != 404 {
+		t.Fatalf("hidden image status %d", w.Code)
+	}
+	if w := request(t, mux, 2, "GET", path+"?view=thread", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"items":[]`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if _, err := s.pool.Exec(t.Context(), `UPDATE art_comments SET hidden_at=NULL WHERE id=$1::text::bigint`, uploaded); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.pool.Exec(t.Context(), `INSERT INTO social_blocks(blocker_id,blocked_id) VALUES(3,2)`); err != nil {
 		t.Fatal(err)
 	}
