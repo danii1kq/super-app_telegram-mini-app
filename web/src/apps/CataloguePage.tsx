@@ -30,10 +30,12 @@ export function CataloguePage() {
                 <span className="catalogue-card-top">
                   <Icon name={CARD_MOTIFS[app.id]} size={76} className="catalogue-card-motif" />
                   <span className="catalogue-card-icon"><Icon name={app.icon} size={24} /></span>
-                  <span className="catalogue-card-arrow"><Icon name="north_east" size={15} /></span>
                 </span>
                 <span className="catalogue-copy">
-                  <strong>{app.title}</strong>
+                  <span className="catalogue-card-name">
+                    <strong>{app.title}</strong>
+                    <Icon name="arrow_forward" size={16} className="catalogue-card-arrow" />
+                  </span>
                   <small>{t(app.tagline)}</small>
                 </span>
               </Link>

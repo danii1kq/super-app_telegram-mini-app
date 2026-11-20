@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useFeed } from './api';
 import { PostCard } from './PostCard';
-import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen } from '@/shared/ui';
+import { AppHeader, Banner, Card, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
 
@@ -16,7 +16,8 @@ export function FeedPage() {
 
   return (<>
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
-      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-4 pt-4 md:gap-5 md:pt-6">
+      <section aria-labelledby="feed-title" className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-5 md:gap-4 md:pt-7">
+        <h2 id="feed-title" className="text-[clamp(1.75rem,6vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.055em] text-ink">{t('feed')}</h2>
         {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner> : null}
         {feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
         {feed.isError && !feed.isFetchNextPageError ? (
@@ -25,17 +26,17 @@ export function FeedPage() {
           }>{t('retryConnection')}</Banner>
         ) : null}
         {empty ? (
-          <div className="rounded-[24px] border border-line/80 bg-linear-to-b from-accent-soft to-surface shadow-sm shadow-ink/5">
-            <EmptyState icon="dynamic_feed" title={t('empty')} text={t('feedEmpty')} action={
+          <Card className="rounded-[20px] border border-line shadow-sm shadow-ink/5">
+            <EmptyState icon="dynamic_feed" title={t('profileNoPosts')} text={t('feedEmpty')} action={
               <PrimaryButton onClick={compose}><Icon name="add" size={20} />{t('createPost')}</PrimaryButton>
             } />
-          </div>
+          </Card>
         ) : null}
         {feed.data?.map((post) => <PostCard key={post.id} post={post} />)}
         {feed.isFetchNextPageError ? <p role="alert" className="text-body-secondary text-danger">{t('retryConnection')}</p> : null}
         {feed.hasNextPage ? <PrimaryButton full onClick={() => void feed.fetchNextPage()}
           disabled={feed.isFetching} progress={feed.isFetchingNextPage}>{feed.isFetchNextPageError ? t('retry') : t('loadMore')}</PrimaryButton> : null}
-      </div>
+      </section>
     </Screen>
 
       {ready && !empty ? (

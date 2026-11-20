@@ -97,7 +97,7 @@ export function AppHeader({
   });
   return (
     <header
-      className="fixed right-0 top-0 z-50 bg-surface/92 shadow-[inset_0_-1px_0_var(--app-line),0_6px_22px_#0d154608] backdrop-blur-xl"
+      className="fixed right-0 top-0 z-50 bg-surface/96 shadow-[inset_0_-1px_0_var(--app-line),0_4px_16px_#19223708] backdrop-blur-xl"
       style={{ left: 'var(--rail-space, 0px)' }}
     >
       <BackButton visible={showBack} onClick={back} />
@@ -117,11 +117,11 @@ export function AppHeader({
             </span>
           </button> : null}
           {leadingIcon ? (
-            <span className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] ${brandMark ? 'bg-accent text-page shadow-[0_3px_10px_-3px_var(--app-accent)]' : 'bg-accent-soft text-accent'}`}>
+            <span className={`flex size-[34px] shrink-0 items-center justify-center rounded-[11px] ${brandMark ? 'bg-accent text-accent-ink shadow-sm shadow-accent/30' : 'bg-accent-soft text-accent'}`}>
               <Icon name={brandMark ? 'apps' : leadingIcon} size={19} />
             </span>
           ) : null}
-          <h1 className="min-w-0 truncate text-headline-md font-bold tracking-[-0.045em] text-ink">{title}</h1>
+          <h1 className="min-w-0 truncate text-[18px] leading-6 font-bold tracking-[-0.035em] text-ink">{title}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">{trailing}</div>
       </div>
@@ -278,7 +278,7 @@ export function Segmented<T extends string>({
 }) {
   return (
     <div
-      className="grid gap-0.5 rounded-xl bg-outline-variant/40 p-0.5"
+      className="grid gap-0.5 rounded-[14px] bg-neutral-soft p-[3px] ring-1 ring-inset ring-line"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((option) => {
@@ -287,14 +287,11 @@ export function Segmented<T extends string>({
           <button
             key={option.value}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={
-              active
-                ? 'flex h-9 min-w-0 items-center justify-center truncate rounded-[10px] bg-surface px-2 text-body-secondary-strong text-ink shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
-                : 'flex h-9 min-w-0 items-center justify-center truncate rounded-[10px] px-2 text-body-secondary text-ink-2'
-            }
+            className="motion-tap flex h-10 min-w-0 items-center justify-center rounded-[11px] px-2 text-body-secondary text-ink-2 aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-accent aria-pressed:shadow-(--app-shadow-card) focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
           >
-            {option.label}
+            <span className="truncate">{option.label}</span>
           </button>
         );
       })}

@@ -9,23 +9,24 @@
 
 :root {
   color-scheme: light;
-  --app-bg: var(--palette-bg, #f1f3fb);
+  --app-bg: var(--palette-bg, #f5f6fa);
   --app-surface: var(--palette-surface, #ffffff);
-  --app-surface-2: var(--palette-surface-2, #f7f8fe);
-  --app-ink: var(--palette-ink, #171d34);
-  --app-ink-2: var(--palette-ink-2, #505a78);
-  --app-hint: var(--palette-hint, #626c87);
-  --app-link: var(--palette-link, #4653bd);
-  --app-btn: var(--palette-btn, #4653bd);
+  --app-surface-2: var(--palette-surface-2, #f8f9fc);
+  --app-ink: var(--palette-ink, #192237);
+  --app-ink-2: var(--palette-ink-2, #4f5b70);
+  --app-hint: var(--palette-hint, #5d6980);
+  --app-link: var(--palette-link, #4c48bd);
+  --app-btn: var(--palette-btn, #4c48bd);
   --app-btn-text: var(--palette-btn-text, #ffffff);
-  --app-line: var(--palette-line, #dce1f0);
+  --app-line: var(--palette-line, #e0e4ec);
 
-  --app-accent: #4653bd;
-  --app-accent-soft: #e8ebff;
-  --app-outline: #67718b;
-  --app-outline-variant: #c6cee3;
-  --app-neutral: #626c87;
-  --app-neutral-soft: #eef0f8;
+  --app-accent: #4c48bd;
+  --app-accent-soft: #eeedff;
+  --app-accent-ink: #ffffff;
+  --app-outline: #667187;
+  --app-outline-variant: #c8cfdd;
+  --app-neutral: #59657a;
+  --app-neutral-soft: #edf0f5;
   --app-success: #15803d;
   --app-success-soft: #e8f5ee;
   --app-warning: #b45309;
@@ -34,6 +35,8 @@
   --app-danger-soft: #ffdad6;
   --app-brand: #1d4ed8;
   --app-brand-navy: #0f2942;
+  --app-shadow-card: 0 1px 2px #1922370d, 0 7px 18px -13px #19223736;
+  --app-shadow-dock: 0 9px 26px #1922371a, 0 2px 7px #1922370c;
 
   --safe-top: 0px;
   --safe-bottom: 16px;
@@ -56,6 +59,7 @@
 
   --app-accent: #acb8ff;
   --app-accent-soft: #29355d;
+  --app-accent-ink: #101524;
   --app-outline: #9ca8c6;
   --app-outline-variant: #475676;
   --app-neutral: #9ca8c6;
@@ -66,6 +70,8 @@
   --app-warning-soft: #2f2818;
   --app-danger: #fca5a5;
   --app-danger-soft: #3a161a;
+  --app-shadow-card: 0 2px 10px -4px #0007;
+  --app-shadow-dock: 0 9px 26px #0006, 0 2px 7px #0003;
 }
 
 :root[data-telegram-theme] {
@@ -94,6 +100,7 @@
   --color-line: var(--app-line);
   --color-accent: var(--app-accent);
   --color-accent-soft: var(--app-accent-soft);
+  --color-accent-ink: var(--app-accent-ink);
   --color-outline: var(--app-outline);
   --color-outline-variant: var(--app-outline-variant);
   --color-neutral: var(--app-neutral);
@@ -190,6 +197,30 @@
 }
 
 @layer components {
+  .app-shell {
+    --app-dock-height: 4rem;
+    --app-dock-bottom: max(0.65rem, var(--safe-bottom), env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-dock {
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--app-dock-bottom);
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    width: min(calc(100% - 24px), 456px);
+    height: var(--app-dock-height);
+    margin-inline: auto;
+    padding: 5px;
+    border: 1px solid var(--app-line);
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--app-surface) 96%, transparent);
+    box-shadow: var(--app-shadow-dock);
+    backdrop-filter: blur(16px);
+  }
+
   .motion-screen {
     animation: screen-enter 180ms cubic-bezier(.23, 1, .32, 1);
   }
@@ -255,6 +286,7 @@
   .card {
     background: var(--app-surface);
     border-radius: 14px;
+    box-shadow: var(--app-shadow-card);
     overflow: hidden;
   }
 

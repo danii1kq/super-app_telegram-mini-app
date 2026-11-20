@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { addDays, localDayKey, startOfWeek } from './calendar';
 import { Icon } from '@/shared/ui';
 import { useI18n, useT } from '@/shared/i18n';
-import { localeOf } from '@/shared/i18n/date';
+import { formatMonthDay, formatMonthYear, localeOf } from '@/shared/i18n/date';
 
 /** How many dots a day can show before they collapse into one. */
 const MAX_DOTS = 3;
@@ -53,7 +53,7 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
   }, [lang, gridStart.getTime()]);
 
   const monthLabel = useMemo(
-    () => new Intl.DateTimeFormat(localeOf(lang), { month: 'long', year: 'numeric' }).format(month).replace(/\s*г\.?$/i, ''),
+    () => formatMonthYear(localDayKey(month).slice(0, 7), lang).replace(/\s*г\.?$/i, ''),
     [lang, month.getTime()],
   );
 
@@ -91,40 +91,40 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
 
   return (
     <div
-      className="border-t border-line/80 p-3 md:p-4"
+      className="border-t border-line px-2.5 pb-3 pt-1.5 sm:px-3.5 md:px-4"
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="mb-0.5 flex items-center justify-between gap-2 px-0.5">
         <button
           type="button"
           onClick={() => shift(-1)}
           aria-label={t('dayPrevMonth')}
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-neutral-soft/65 text-ink-2 hover:bg-accent-soft hover:text-accent active:bg-accent-soft"
+          className="motion-tap grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent active:bg-accent-soft"
         >
           <Icon name="chevron_left" size={22} />
         </button>
-        <span className="min-w-0 flex-1 truncate text-center text-headline-sm capitalize tracking-tight text-ink">{monthLabel}</span>
+        <span className="min-w-0 flex-1 text-center text-base font-bold leading-tight tracking-tight text-ink first-letter:uppercase">{monthLabel}</span>
         <button
           type="button"
           onClick={() => shift(1)}
           aria-label={t('dayNextMonth')}
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-neutral-soft/65 text-ink-2 hover:bg-accent-soft hover:text-accent active:bg-accent-soft"
+          className="motion-tap grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent active:bg-accent-soft"
         >
           <Icon name="chevron_right" size={22} />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-0.5 pt-3">
+      <div className="mb-1 grid grid-cols-7 border-b border-line/70">
         {weekdayLabels.map((label, index) => (
-          <span key={`${label}-${index}`} className="pb-1 text-center text-caption font-semibold capitalize text-ink-2">
+          <span key={`${label}-${index}`} className="px-0.5 pb-1.5 text-center text-xs font-semibold text-ink-2 first-letter:uppercase">
             {label}
           </span>
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-0.5">
+      <div className="grid grid-cols-7">
         {cells.map((date) => {
           const key = localDayKey(date);
           const outside = date.getMonth() !== month.getMonth();
@@ -140,29 +140,31 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
               onClick={() => onSelectDay(date)}
               aria-pressed={isSelected}
               aria-current={isToday ? 'date' : undefined}
-              aria-label={new Intl.DateTimeFormat(localeOf(lang), { day: 'numeric', month: 'long' }).format(date)}
-              className="group flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              aria-label={formatMonthDay(date, lang)}
+              className="motion-tap group grid h-11 min-w-0 place-items-center rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             >
               <span
                 className={[
-                  'flex size-9 max-w-full items-center justify-center rounded-xl text-body-secondary tabular-nums',
+                  'relative grid size-9 max-w-full place-items-center rounded-[11px] text-body-secondary tabular-nums',
                   isSelected
                     ? 'bg-btn font-semibold text-btn-text'
-                    : outside
-                      ? 'text-ink-2 group-hover:bg-neutral-soft'
-                      : 'text-ink group-hover:bg-accent-soft',
-                  !isSelected && isToday ? 'font-semibold ring-1 ring-accent' : '',
+                    : isToday
+                      ? 'bg-accent-soft font-semibold text-accent'
+                      : outside
+                        ? 'text-hint group-hover:bg-neutral-soft'
+                        : 'text-ink group-hover:bg-accent-soft',
+                  isToday ? 'ring-1 ring-accent ring-offset-2 ring-offset-surface' : '',
+                  dots > 0 ? 'pb-1.5' : '',
                 ].join(' ')}
               >
                 {date.getDate()}
-              </span>
-              <span className="flex h-1 items-center gap-0.5" aria-hidden="true">
-                {Array.from({ length: dots }, (_, index) => (
-                  <span
-                    key={index}
-                    className={`size-1 rounded-full ${isSelected ? 'bg-accent' : 'bg-ink-2/60'}`}
-                  />
-                ))}
+                {dots > 0 ? (
+                  <span className="absolute inset-x-0 bottom-1 flex h-1 justify-center gap-[3px]" aria-hidden="true">
+                    {Array.from({ length: dots }, (_, index) => (
+                      <span key={index} className={`size-1 rounded-full ${isSelected ? 'bg-btn-text' : 'bg-accent'}`} />
+                    ))}
+                  </span>
+                ) : null}
               </span>
             </button>
           );

@@ -16,7 +16,7 @@ function TabLinks({ layout }: { layout: 'dock' | 'compact' | 'wide' }) {
   const dock = layout === 'dock';
   const wide = layout === 'wide';
   const arrangement = dock
-    ? 'flex-col justify-center gap-0.5 px-0.5 text-[11px] leading-3'
+    ? 'flex-col justify-center gap-0.5 px-0.5 text-[11px] leading-[14px]'
     : wide ? 'justify-start gap-3 px-2.5 text-body-secondary' : 'justify-center';
 
   return TABS.map((tab) => (
@@ -24,10 +24,10 @@ function TabLinks({ layout }: { layout: 'dock' | 'compact' | 'wide' }) {
       key={tab.to}
       to={tab.to}
       aria-label={t(tab.label)}
-      className={`group flex min-h-11 min-w-0 items-center rounded-xl font-medium text-ink/75 hover:bg-neutral-soft/70 hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent motion-safe:transition-colors ${arrangement}`}
+      className={`motion-tap group flex min-h-11 min-w-0 items-center rounded-[15px] font-medium text-ink-2 hover:bg-neutral-soft hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${arrangement}`}
     >
-      <span className={`flex shrink-0 items-center justify-center group-aria-[current=page]:bg-accent group-aria-[current=page]:text-page motion-safe:transition-colors ${dock ? 'size-6 rounded-lg' : 'size-8 rounded-[10px]'}`}>
-        <Icon name={tab.icon} size={dock ? 17 : 19} />
+      <span className={`flex shrink-0 items-center justify-center group-aria-[current=page]:bg-accent group-aria-[current=page]:text-accent-ink motion-safe:transition-colors ${dock ? 'h-7 w-8 rounded-[9px]' : 'size-8 rounded-[10px]'}`}>
+        <Icon name={tab.icon} size={19} />
       </span>
       {layout === 'compact' ? null : <span className="max-w-full truncate">{t(tab.label)}</span>}
     </NavLink>
@@ -51,20 +51,20 @@ export function AppShell() {
 
   return (
     <div
-      className="flex min-h-screen flex-col bg-page"
+      className="app-shell flex min-h-screen flex-col bg-page"
       style={{
-        '--tabbar-space': hideTabs || rail ? '0px' : 'calc(3.5rem + var(--safe-bottom))',
+        '--tabbar-space': hideTabs || rail ? '0px' : 'calc(var(--app-dock-height) + var(--app-dock-bottom))',
         '--rail-space': rail ? (wide ? '15rem' : '5.5rem') : '0px',
       } as CSSProperties}
     >
       {rail ? (
         <nav
           aria-label="SruNal"
-          className="fixed inset-y-0 left-0 z-40 flex w-[var(--rail-space)] flex-col gap-1.5 border-r border-line bg-surface/92 px-3 pb-3 backdrop-blur-xl"
+          className="fixed inset-y-0 left-0 z-40 flex w-[var(--rail-space)] flex-col gap-1.5 border-r border-line bg-surface px-3 pb-3"
           style={{ paddingTop: 'calc(var(--safe-top) + 0.625rem)' }}
         >
           <span className={`mb-3 flex min-h-11 items-center gap-3 border-b border-line px-2.5 pb-3 text-headline-md font-bold tracking-[-0.045em] text-ink ${wide ? '' : 'justify-center'}`}>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-page shadow-[0_3px_10px_-3px_var(--app-accent)]">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-ink shadow-sm shadow-accent/30">
               <Icon name="apps" size={21} />
             </span>
             {wide ? <span className="truncate">SruNal</span> : null}
@@ -82,14 +82,8 @@ export function AppShell() {
       </div>
 
       {hideTabs || rail ? null : (
-        <nav
-          aria-label="SruNal"
-          className="fixed inset-x-0 bottom-0 z-40 bg-surface/96 shadow-[inset_0_1px_0_var(--app-line),0_-8px_28px_#0d15460c] backdrop-blur-xl"
-          style={{ paddingBottom: 'var(--safe-bottom)' }}
-        >
-          <div className="mx-auto grid h-14 w-full max-w-[480px] grid-cols-4 gap-1 px-3 py-1">
-            <TabLinks layout="dock" />
-          </div>
+        <nav aria-label="SruNal" className="app-dock">
+          <TabLinks layout="dock" />
         </nav>
       )}
     </div>

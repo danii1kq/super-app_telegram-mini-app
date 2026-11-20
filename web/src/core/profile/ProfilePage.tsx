@@ -13,7 +13,9 @@ import { useAvatar } from '@/core/social/useAvatar';
 /** The build the user is running. Shown in the profile, not hidden in a menu. */
 export const APP_VERSION = `v${__APP_VERSION__}`;
 
-const settingsPanel = 'rounded-[24px] border border-line/80';
+const settingsPanel = 'rounded-[20px] border border-line shadow-sm shadow-ink/5 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-offset-[-2px] [&_button]:focus-visible:outline-accent';
+const preferenceHeading = 'flex items-center gap-2 text-body-secondary-strong text-ink';
+const preferenceIcon = 'grid size-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent';
 
 /** Profile and shell settings. */
 export function ProfilePage() {
@@ -68,10 +70,10 @@ export function ProfilePage() {
   };
 
   const accountName = me?.public_name ?? t('guest');
-  const identityLayout = 'flex min-h-28 w-full items-center gap-3 bg-linear-to-br from-accent-soft via-accent-soft/45 to-surface px-4 py-5 text-left sm:gap-4 sm:px-5';
+  const identityLayout = 'flex min-h-24 w-full items-center gap-3 px-4 py-3.5 text-left sm:gap-4 sm:px-5';
   const identity = <>
-    <span className="shrink-0 rounded-full bg-surface p-1 ring-1 ring-accent/20">
-      <Avatar photoUrl={avatar} name={accountName} size={56} />
+    <span className="shrink-0 rounded-full bg-surface p-0.5 ring-1 ring-line">
+      <Avatar photoUrl={avatar} name={accountName} size={50} />
     </span>
     <span className="min-w-0 flex-1">
       <span className="block text-headline-lg font-bold tracking-tight text-ink [overflow-wrap:anywhere]">{accountName}</span>
@@ -84,14 +86,14 @@ export function ProfilePage() {
       <section className="mx-auto w-full max-w-[680px] space-y-3 pt-3 md:space-y-4 md:pt-5">
         <div>
           <SectionLabel>{t('account')}</SectionLabel>
-          <Card className={`${settingsPanel} shadow-sm shadow-ink/5`}>
+          <Card className={settingsPanel}>
             {me?.id ? (
               <Link
                 to={`/people/${me.id}`}
-                className={`${identityLayout} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:opacity-90`}
+                className={`${identityLayout} motion-safe:transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:bg-accent-soft`}
               >
                 {identity}
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-accent">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
                   <Icon name="chevron_right" size={22} />
                 </span>
               </Link>
@@ -131,10 +133,13 @@ export function ProfilePage() {
           </div>
         ) : null}
 
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-          <div className="min-w-0">
-            <SectionLabel>{t('appearance')}</SectionLabel>
-            <Card className={`${settingsPanel} p-3 [&_button]:min-h-11`}>
+        <Card className={`${settingsPanel} [&_button]:min-h-11`}>
+          <div className="grid md:grid-cols-2">
+            <section aria-labelledby="settings-appearance" className="min-w-0 space-y-2 p-3.5 md:p-4">
+              <h2 id="settings-appearance" className={preferenceHeading}>
+                <span className={preferenceIcon}><Icon name="palette" size={18} /></span>
+                {t('appearance')}
+              </h2>
               <Segmented
                 options={[
                   { value: 'auto', label: t('themeAuto') },
@@ -144,12 +149,13 @@ export function ProfilePage() {
                 value={theme}
                 onChange={changeTheme}
               />
-            </Card>
-          </div>
+            </section>
 
-          <div className="min-w-0">
-            <SectionLabel>{t('language')}</SectionLabel>
-            <Card className={`${settingsPanel} p-3 [&_button]:min-h-11`}>
+            <section aria-labelledby="settings-language" className="min-w-0 space-y-2 border-t border-line p-3.5 md:border-t-0 md:border-l md:p-4">
+              <h2 id="settings-language" className={preferenceHeading}>
+                <span className={preferenceIcon}><Icon name="language" size={18} /></span>
+                {t('language')}
+              </h2>
               <Segmented
                 options={[
                   { value: 'ru', label: 'Русский' },
@@ -159,36 +165,38 @@ export function ProfilePage() {
                 value={lang}
                 onChange={changeLang}
               />
-            </Card>
+            </section>
           </div>
-        </div>
+        </Card>
 
         {status === 'ready' ? (
           <section id="weather" ref={weatherSettings} aria-label={t('dayWeatherChoose')} className="scroll-mt-20">
-            <SectionLabel>{t('dayWeatherChoose')}</SectionLabel>
+            {weatherCity ? <SectionLabel>{t('dayWeatherChoose')}</SectionLabel> : null}
             <div className={`overflow-hidden ${settingsPanel}`}>
               <WeatherPicker city={weatherCity} onChange={setWeatherCity} />
             </div>
           </section>
         ) : null}
 
-        <div>
-          <SectionLabel>{t('notifications')}</SectionLabel>
-          <Card className={settingsPanel}>
-            <Row
-              icon="notifications"
-              title={t('notificationsTitle')}
-              subtitle={t('notificationsSubtitle')}
-              trailing={<Switch checked label={t('notifications')} onChange={() => feedback(t('soon'))} />}
-            />
-          </Card>
-        </div>
+        <div className="grid gap-3 md:grid-cols-2 md:gap-4">
+          <div className="flex min-w-0 flex-col">
+            <SectionLabel>{t('notifications')}</SectionLabel>
+            <Card className={`${settingsPanel} flex-1 justify-center`}>
+              <Row
+                icon="notifications"
+                title={t('notificationsTitle')}
+                subtitle={t('notificationsSubtitle')}
+                trailing={<Switch checked label={t('notifications')} onChange={() => feedback(t('soon'))} />}
+              />
+            </Card>
+          </div>
 
-        <div>
-          <SectionLabel>{t('timezone')}</SectionLabel>
-          <Card className={settingsPanel}>
-            <Row icon="schedule" title={me?.timezone ?? 'Asia/Almaty'} subtitle="GMT+5" />
-          </Card>
+          <div className="flex min-w-0 flex-col">
+            <SectionLabel>{t('timezone')}</SectionLabel>
+            <Card className={`${settingsPanel} flex-1 justify-center`}>
+              <Row icon="schedule" title={me?.timezone ?? 'Asia/Almaty'} subtitle="GMT+5" />
+            </Card>
+          </div>
         </div>
 
         <div>
