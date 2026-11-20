@@ -39,6 +39,12 @@ export const RELEASES: Release[] = [
       n('Одна кнопка раскрывает всю ветку ответов. Модератор может вернуть скрытый пост или комментарий из решённой жалобы.',
         'Бір батырма жауаптардың бүкіл тармағын ашады. Модератор шешілген шағымнан жасырылған жазбаны немесе пікірді қайтара алады.',
         'One button opens the whole reply branch. Moderators can restore hidden posts and comments from resolved reports.'),
+      n('Каталог подбирает число колонок по ширине окна. На планшетах и ПК карточки занимают больше доступного места.',
+        'Каталог баған санын терезе еніне қарай таңдайды. Планшет пен компьютерде карточкалар қолжетімді орынды көбірек пайдаланады.',
+        'The app catalogue adjusts its column count to the window width, making better use of tablet and desktop space.'),
+      n('В профиле SruArt значок жалобы расположен справа от ника. Обновлены шапки «Классика» и «Минимализм», в настройках появились миниатюры вариантов.',
+        'SruArt профилінде шағым белгісі аттың оң жағында орналасқан. «Классика» және «Минимализм» тақырыптары жаңартылып, баптауларда нұсқалардың алдын ала көріністері қосылды.',
+        'In SruArt profiles, the report icon sits beside the name. The Classic and Minimal headers have a new layout, with previews in the profile editor.'),
     ],
   },
   {

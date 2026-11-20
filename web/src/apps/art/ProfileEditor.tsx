@@ -16,6 +16,7 @@ const blockLabels: Record<string, DictKey> = { bio: 'artAbout', pinned: 'artPinn
 const presetLabels: Record<keyof typeof presets, DictKey> = { sketchbook: 'artSketchbook', dark: 'artDark', blueprint: 'artBlueprint', rose: 'artRose', studio: 'artStudio' };
 const imageLabels = { banner: 'artBanner', avatar: 'artAvatar', background_image: 'artBackgroundImage' } as const;
 const imageSizes = { avatar: '512 × 512 px', banner: '1500 × 500 px', background_image: '1080 × 1920 px' } as const;
+const headerLabels = { classic: 'artClassic', centered: 'artCentered', minimal: 'artMinimal' } as const;
 type ImageField = keyof typeof imageLabels;
 
 export function ProfileEditor() {
@@ -193,8 +194,15 @@ function Editor({ profile }: { profile: Profile }) {
         </div>
         <fieldset>
           <legend>{t('artHeaderLayout')}</legend>
-          <Options label="artHeaderLayout" value={p.theme.header} options={{ classic: 'artClassic', centered: 'artCentered', minimal: 'artMinimal' }}
-            change={value => changeTheme('header', value)} />
+          <div className="art-header-choices" role="group" aria-label={t('artHeaderLayout')}>
+            {(Object.keys(headerLabels) as Theme['header'][]).map(header => (
+              <button type="button" className="art-header-choice" data-variant={header} key={header}
+                aria-pressed={p.theme.header === header} onClick={() => changeTheme('header', header)}>
+                <span className="art-header-sample" aria-hidden="true"><span /><span /></span>
+                {t(headerLabels[header])}
+              </button>
+            ))}
+          </div>
           <Options label="artAvatarShape" value={p.theme.avatar_shape} options={{ circle: 'artCircle', rounded: 'artRounded', square: 'artSquare' }}
             change={value => changeTheme('avatar_shape', value)} />
           {(['avatar', 'banner', 'background_image'] as const).map(field => <div className="art-profile-upload" key={field}>

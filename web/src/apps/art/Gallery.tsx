@@ -68,14 +68,21 @@ export function ProfileGallery({ profile, posts, own = false, preview = false, s
     data-header={theme.header} data-avatar={theme.avatar_shape} data-pattern={theme.pattern}>
     {p.background_image && theme.background_opacity > 0 && <ArtImage id={p.background_image} className="art-profile-background" />}
     <div className="art-profile-content">
-      {!own && !preview && <div className="absolute right-2 top-2 z-10 rounded-xl bg-surface">
-        <ReportButton kind="art_profile" targetId={profile.id} targetName={p.name} compact />
-      </div>}
       <div className={`art-banner ${p.banner ? '' : 'art-banner-empty'}`}>{p.banner && <ArtImage id={p.banner} alt={`${p.name} · ${t('artBanner')}`} />}</div>
-      <div className="art-profile-intro"><ArtistAvatar person={{ name: p.name, avatar: p.avatar }} />
-        <h1>{p.name}</h1>
-        {p.tagline && <p className="art-profile-tagline">{p.tagline}</p>}
-        {p.status && <span className="art-profile-status">{t(p.status === 'commissions' ? 'artCommissions' : p.status === 'collab' ? 'artCollab' : 'artPersonal')}</span>}
+      <div className="art-profile-intro">
+        <div className="art-profile-identity">
+          <ArtistAvatar person={{ name: p.name, avatar: p.avatar }} />
+          <div className="art-profile-details">
+            <div className="art-profile-name">
+              <h1>{p.name}</h1>
+              {!own && !preview && <div className="art-profile-report">
+                <ReportButton kind="art_profile" targetId={profile.id} targetName={p.name} compact />
+              </div>}
+            </div>
+            {p.tagline && <p className="art-profile-tagline">{p.tagline}</p>}
+            {p.status && <span className="art-profile-status">{t(p.status === 'commissions' ? 'artCommissions' : p.status === 'collab' ? 'artCollab' : 'artPersonal')}</span>}
+          </div>
+        </div>
         <div className="art-profile-stats"><span><strong>{profile.posts}</strong>{t('artWorks')}</span><button type="button" onClick={() => !preview && setPeople('followers')}><strong>{profile.followers}</strong>{t('artFollowers')}</button><button type="button" onClick={() => !preview && setPeople('following')}><strong>{profile.following}</strong>{t('artFollowing')}</button></div>
         {!preview && <div className="art-profile-buttons">
           {own ? <>
