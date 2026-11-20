@@ -7,8 +7,9 @@ import { useI18n, useT, type DictKey } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/i18n/date';
 import { ApiError } from '@/shared/api/client';
 import { showConfirm } from '@/shared/telegram/sdk';
+import { Appeals } from './Appeals';
 
-type State = 'open' | 'resolved' | 'rejected';
+type State = 'open' | 'resolved' | 'rejected' | 'appeals';
 const categories: Record<string, DictKey> = { spam:'reportSpam', harassment:'reportHarassment', scam:'reportScam', violence:'reportViolence', sexual:'reportSexual', privacy:'reportPrivacy', other:'reportOther' };
 
 export function ModPage() {
@@ -21,7 +22,7 @@ export function ModPage() {
   const [hideReport, setHideReport] = useState('');
   const [hideReason, setHideReason] = useState('');
   const working = useRef(false);
-  const reports = useReports(state);
+  const reports = useReports(state, state !== 'appeals');
   const resolve = useResolveReport();
   const visibility = useTargetVisibility();
   const warn = useWarn();
@@ -35,7 +36,8 @@ export function ModPage() {
   };
   return <Screen header={<AppHeader title={t('modTitle')} onBack={() => navigate('/profile')} leadingIcon="shield" />} bottomSpace>
     <div className="flex flex-col gap-3 pt-3">
-      <Segmented options={[{value:'open',label:t('modOpen')},{value:'resolved',label:t('modResolved')},{value:'rejected',label:t('modRejected')}]} value={state} onChange={setState} />
+      <Segmented options={[{value:'open',label:t('modOpen')},{value:'resolved',label:t('modResolved')},{value:'rejected',label:t('modRejected')},{value:'appeals',label:t('appeals')}]} value={state} onChange={setState} />
+      {state === 'appeals' ? <Appeals mode="staff" /> : <>
       {reports.isLoading ? <Skeleton className="h-40 w-full rounded-xl" /> : null}
       {reports.isError && !reports.isFetchNextPageError ? <Banner tone="danger" icon="error" title={t('error')} action={<button type="button" onClick={() => void reports.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
       {reports.data?.length === 0 ? <EmptyState icon="inbox" title={t('modEmpty')} /> : null}
@@ -107,6 +109,7 @@ export function ModPage() {
         </Card>;
       })}
       {reports.hasNextPage ? <PrimaryButton full disabled={reports.isFetching} progress={reports.isFetchingNextPage} onClick={() => void reports.fetchNextPage()}>{t(reports.isFetchNextPageError ? 'retry' : 'loadMore')}</PrimaryButton> : null}
+      </>}
     </div>
   </Screen>;
 }

@@ -1,10 +1,14 @@
 package auth
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/jackc/pgx/v5"
 )
 
 // Handler exposes the auth endpoints.
@@ -25,6 +29,26 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/telegram", h.limiter.guard(h.login))
 	mux.HandleFunc("POST /api/v1/auth/logout", h.logout)
 	mux.Handle("PUT /api/v1/me/rules/{scope}", h.service.SessionOnly(http.HandlerFunc(h.acceptRules)))
+}
+
+// TelegramLimited shares the login rate limit for endpoints that verify initData.
+func (h *Handler) TelegramLimited(next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(h.limiter.guard(next))
+}
+
+// BlockedTelegramUser proves ownership without creating a regular session.
+func (h *Handler) BlockedTelegramUser(ctx context.Context, signed string) (int64, error) {
+	data, err := h.verifier.Verify(signed)
+	if err != nil {
+		return 0, httpapi.Forbidden("Откройте Mini App заново, чтобы подтвердить вход")
+	}
+	var id int64
+	err = h.service.pool.QueryRow(ctx, `SELECT id FROM users WHERE telegram_id_lookup=$1 AND status='blocked'`,
+		h.service.index.Of(fmt.Sprintf("%d", data.TelegramID))).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, httpapi.NotFound("Блокировка не найдена")
+	}
+	return id, err
 }
 
 type loginRequest struct {

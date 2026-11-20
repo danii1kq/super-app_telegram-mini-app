@@ -6,6 +6,7 @@ import { api } from '@/shared/api/client';
 import { useI18n, type DictKey } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/i18n/date';
 import { AppHeader, Banner, Card, Chip, EmptyState, Screen, SecondaryButton, Segmented, Skeleton } from '@/shared/ui';
+import { AppealAction, Appeals } from './Appeals';
 
 export interface Decision {
   id: string;
@@ -19,10 +20,11 @@ export interface Decision {
   reason: string;
   excerpt?: string;
   has_attachment?: boolean;
+  appeal_id?: string;
 }
 
 export interface DecisionPage { items: Decision[]; next: string }
-type Section = 'hidden' | 'penalties';
+type Section = 'hidden' | 'penalties' | 'appeals';
 const targetLabels: Record<Decision['target_kind'], DictKey> = {
   post: 'modPost', comment: 'modComment', art_post: 'modArtPost', art_comment: 'modArtComment', user: 'modUser',
 };
@@ -64,20 +66,23 @@ export function PersonalModerationPage() {
     queryFn: ({ pageParam, signal }) => api<DecisionPage>(`/me/moderation?section=${section}&before=${encodeURIComponent(pageParam)}`, { signal }),
     initialPageParam: '',
     getNextPageParam: page => page.next || undefined,
+    enabled: section !== 'appeals',
   });
   const items = history.data?.pages.flatMap(page => page.items) ?? [];
   return <Screen header={<AppHeader title={t('myModeration')} leadingIcon="shield" onBack={() => navigate('/profile')} />}>
     <section className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-4">
-      <Segmented options={[{ value: 'hidden', label: t('myHidden') }, { value: 'penalties', label: t('myPenalties') }]}
+      <Segmented options={[{ value: 'hidden', label: t('myHidden') }, { value: 'penalties', label: t('myPenalties') }, { value: 'appeals', label: t('appeals') }]}
         value={section} onChange={setSection} />
+      {section === 'appeals' ? <Appeals mode="personal" /> : <>
       {history.isPending && <Skeleton className="h-28 rounded-xl" />}
       {history.isError && !history.isFetchNextPageError && <Banner tone="danger" icon="error" title={t('error')}
         action={<button type="button" onClick={() => void history.refetch()}>{t('retry')}</button>} />}
       {history.isSuccess && items.length === 0 && <EmptyState icon="shield" title={t(section === 'hidden' ? 'myNoHidden' : 'myNoPenalties')} />}
-      {items.map(item => <DecisionCard key={`${item.source}:${item.id}`} item={item} />)}
+      {items.map(item => <DecisionCard key={`${item.source}:${item.id}`} item={item}><AppealAction item={item} /></DecisionCard>)}
       {history.hasNextPage && <SecondaryButton onClick={() => void history.fetchNextPage()} disabled={history.isFetching}>
         {t(history.isFetchNextPageError ? 'retry' : 'loadMore')}
       </SecondaryButton>}
+      </>}
     </section>
   </Screen>;
 }

@@ -89,6 +89,9 @@ func (s *Service) Login(ctx context.Context, data InitData) (User, string, error
 		return User{}, "", err
 	}
 
+	if user.Status == "blocked" {
+		return User{}, "", &httpapi.Error{Status: 403, Code: "account_blocked", Message: "Аккаунт заблокирован"}
+	}
 	if user.Status != "active" {
 		return User{}, "", httpapi.Forbidden("Аккаунт заблокирован")
 	}
@@ -105,13 +108,16 @@ func (s *Service) Login(ctx context.Context, data InitData) (User, string, error
 		return User{}, "", err
 	}
 
-	_, err = s.pool.Exec(ctx,
+	tag, err := s.pool.Exec(ctx,
 		`INSERT INTO sessions (token_hash, user_id, expires_at, init_data_sealed, init_data_key_id)
-		 VALUES ($1, $2, $3, $4, $5)`,
+		 SELECT $1, id, $3, $4, $5 FROM users WHERE id=$2 AND status='active' FOR SHARE`,
 		secure.TokenHash(token), user.ID, time.Now().Add(s.ttl), sealed.Ciphertext, sealed.KeyID,
 	)
 	if err != nil {
 		return User{}, "", err
+	}
+	if tag.RowsAffected() == 0 {
+		return User{}, "", &httpapi.Error{Status: 403, Code: "account_blocked", Message: "Аккаунт заблокирован"}
 	}
 	return user, token, nil
 }

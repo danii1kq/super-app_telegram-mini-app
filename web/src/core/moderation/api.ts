@@ -39,7 +39,7 @@ export const moderationKeys = {
   audit: ['moderation', 'audit'] as const,
 };
 
-export function useReports(state: string) {
+export function useReports(state: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: moderationKeys.reports(state),
     initialPageParam: '',
@@ -47,6 +47,7 @@ export function useReports(state: string) {
     getNextPageParam: page => page.next_before ?? undefined,
     select: data => data.pages.flatMap(page => page.reports),
     staleTime: 15_000,
+    enabled,
   });
 }
 

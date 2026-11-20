@@ -136,10 +136,34 @@ func (s *Service) Restrict(ctx context.Context, issuerID, userID int64, kind, re
 		value := time.Now().Add(duration)
 		expires = &value
 	}
-	_, err := s.pool.Exec(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var held int64
+	err = tx.QueryRow(ctx, `SELECT id FROM users WHERE id=$1 AND status='active' FOR UPDATE`, userID).Scan(&held)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpapi.NotFound("Пользователь не найден")
+	}
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx,
 		`INSERT INTO user_restrictions (user_id, kind, reason, issued_by, expires_at)
 		 VALUES ($1,$2,$3,$4,$5)`, userID, kind, reason, issuerID, expires)
-	return err
+	if err != nil {
+		return err
+	}
+	if kind == "ban" {
+		if _, err := tx.Exec(ctx, `UPDATE users SET status='blocked',updated_at=now() WHERE id=$1`, userID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, userID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 // A moderator cannot sanction a peer, an admin, or their own account.
@@ -162,10 +186,34 @@ func (s *Service) guardTarget(ctx context.Context, issuerID, targetID int64, min
 }
 
 // Lift removes an active restriction of one kind.
-func (s *Service) Lift(ctx context.Context, issuerID, userID int64, kind string) error {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE user_restrictions SET revoked_at=now()
-		  WHERE user_id=$1 AND kind=$2 AND revoked_at IS NULL`, userID, kind)
+func (s *Service) Lift(ctx context.Context, userID int64, kind string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var held int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id=$1 AND status<>'deleted' FOR UPDATE`, userID).Scan(&held); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httpapi.NotFound("Пользователь не найден")
+		}
+		return err
+	}
+	if err := liftRestriction(ctx, tx, userID, kind, 0); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func liftRestriction(ctx context.Context, tx pgx.Tx, userID int64, kind string, id int64) error {
+	_, err := tx.Exec(ctx, `UPDATE user_restrictions SET revoked_at=now()
+	 WHERE user_id=$1 AND kind=$2 AND revoked_at IS NULL AND ($3::bigint=0 OR id=$3)`, userID, kind, id)
+	if err != nil || kind != "ban" {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE users SET status='active',updated_at=now() WHERE id=$1 AND status='blocked'
+	 AND NOT EXISTS (SELECT 1 FROM user_restrictions WHERE user_id=$1 AND kind='ban' AND revoked_at IS NULL
+	  AND (expires_at IS NULL OR expires_at>now()))`, userID)
 	return err
 }
 

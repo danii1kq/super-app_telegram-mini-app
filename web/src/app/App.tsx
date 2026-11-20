@@ -24,6 +24,7 @@ const ChangelogPage = lazy(() => import('@/core/profile/ChangelogPage').then(mod
 const PersonFriendsPage = lazy(() => import('@/core/profile/PersonFriendsPage').then(module => ({ default: module.PersonFriendsPage })));
 const ModPage = lazy(() => import('@/core/moderation/ModPage').then(module => ({ default: module.ModPage })));
 const PersonalModerationPage = lazy(() => import('@/core/moderation/PersonalModerationPage').then(module => ({ default: module.PersonalModerationPage })));
+const BlockedAppealsPage = lazy(() => import('@/core/moderation/BlockedAppealsPage').then(module => ({ default: module.BlockedAppealsPage })));
 const AdminPage = lazy(() => import('@/core/moderation/AdminPage').then(module => ({ default: module.AdminPage })));
 const DocApp = lazy(() => import('@/apps/doc/routes'));
 const DayApp = lazy(() => import('@/apps/day/routes'));
@@ -74,6 +75,7 @@ export function App() {
     else if (/^split_debts_[0-9]+$/.test(value)) navigate('/apps/split/' + value.slice(12) + '/debts', { replace: true });
   }, [status, navigate, launchParam, artDestination]);
   const home = () => navigate('/feed', { replace: true });
+  if (status === 'blocked') return <Suspense fallback={null}><BlockedAppealsPage /></Suspense>;
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
   if (needsRules(me, 'srunal')) return <RulesPage scope="srunal" required />;
   return (

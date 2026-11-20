@@ -18,7 +18,9 @@ const decisionsSQL = `
  SELECT 'action'::text AS source, r.id AS id, r.action AS kind, r.target_kind,
         r.target_id, CASE WHEN r.action='warn' THEN r.target_id ELSE ` + reportTargetAuthor + ` END AS owner_id,
         r.created_at, NULL::timestamptz AS expires_at,
-        CASE WHEN r.action='warn' OR r.created_at=coalesce(p.hidden_at,c.hidden_at,ap.hidden_at,ac.hidden_at)
+        CASE WHEN EXISTS (SELECT 1 FROM moderation_appeals a WHERE a.action_id=r.id AND a.state='accepted' AND r.action='warn')
+             THEN 'lifted'
+             WHEN r.action='warn' OR r.created_at=coalesce(p.hidden_at,c.hidden_at,ap.hidden_at,ac.hidden_at)
              THEN 'active' ELSE 'ended' END AS status,
         coalesce(r.note,'') AS reason,
         coalesce(p.body_public,c.body_public,nullif(ap.title,''),ap.caption,ac.body,'') AS excerpt,
@@ -50,6 +52,7 @@ type Decision struct {
 	Reason     string     `json:"reason"`
 	Excerpt    string     `json:"excerpt,omitempty"`
 	Attachment bool       `json:"has_attachment,omitempty"`
+	AppealID   *string    `json:"appeal_id,omitempty"`
 }
 
 type decisionCursor struct {
@@ -76,7 +79,9 @@ func parseDecisionCursor(raw string) (decisionCursor, error) {
 
 func (s *Service) history(ctx context.Context, owner int64, section string, before decisionCursor) ([]Decision, string, error) {
 	rows, err := s.pool.Query(ctx, `SELECT d.id,d.source,d.kind,d.target_kind,d.target_id,d.created_at,d.expires_at,
-         d.status,d.reason,d.excerpt,d.sealed,d.key_id,d.attachment FROM (`+decisionsSQL+`) d
+         d.status,d.reason,d.excerpt,d.sealed,d.key_id,d.attachment,a.id::text FROM (`+decisionsSQL+`) d
+         LEFT JOIN moderation_appeals a ON a.appellant_id=d.owner_id AND
+          ((d.source='action' AND a.action_id=d.id) OR (d.source='restriction' AND a.restriction_id=d.id))
          WHERE d.owner_id=$1
            AND CASE $2::text WHEN 'hidden' THEN d.kind='hide' AND d.status='active'
                WHEN 'ban' THEN d.kind='ban' AND d.status='active' ELSE d.kind<>'hide' END
@@ -93,7 +98,7 @@ func (s *Service) history(ctx context.Context, owner int64, section string, befo
 		var data []byte
 		var key *string
 		if err := rows.Scan(&id, &d.Source, &d.Kind, &d.TargetKind, &target, &d.CreatedAt, &d.ExpiresAt, &d.Status,
-			&d.Reason, &d.Excerpt, &data, &key, &d.Attachment); err != nil {
+			&d.Reason, &d.Excerpt, &data, &key, &d.Attachment, &d.AppealID); err != nil {
 			return nil, "", err
 		}
 		d.ID, d.TargetID = strconv.FormatInt(id, 10), strconv.FormatInt(target, 10)

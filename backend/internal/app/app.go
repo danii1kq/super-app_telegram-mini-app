@@ -87,7 +87,8 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
-	auth.NewHandler(verifier, authService, cfg.TrustProxyIP).Register(mux)
+	telegramAuth := auth.NewHandler(verifier, authService, cfg.TrustProxyIP)
+	telegramAuth.Register(mux)
 	mux.HandleFunc("GET /api/v1/config", func(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"bot_url": telegram.MiniAppURL(cfg.BotUsername, "")})
 	})
@@ -109,7 +110,9 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		if err := moderationService.EncryptLegacyReports(ctx); err != nil {
 			return nil, err
 		}
-		moderation.NewHandler(moderationService, authService).Register(mux)
+		moderationHandler := moderation.NewHandler(moderationService, authService)
+		moderationHandler.Register(mux)
+		moderationHandler.RegisterBlocked(mux, telegramAuth)
 	}
 
 	docClient := doc.NewClient(cfg.DocAPIURL, cfg.DocAPIToken)
