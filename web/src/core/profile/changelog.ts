@@ -22,6 +22,26 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.7',
+    date: '2026-11-21',
+    added: [
+      n('В настройках появились «Мои ограничения». Там можно посмотреть скрытое, узнать причину наказания и подать апелляцию.',
+        'Баптауларға «Менің шектеулерім» қосылды. Онда жасырылған жазбалар мен жаза себептері көрсетіледі және апелляция жіберуге болады.',
+        'My restrictions in Settings shows hidden content and penalties and lets you submit an appeal.'),
+      n('В правилах уточнены запрет сексуального контента в основной Ленте и назначение спойлера NSFW в SruArt.',
+        'Ережелерде негізгі лентадағы сексуалдық мазмұнға тыйым және SruArt-тағы NSFW спойлерінің мақсаты түсіндірілді.',
+        'The rules clarify the main feed’s sexual content ban and the NSFW spoiler in SruArt.'),
+    ],
+    fixed: [
+      n('Лента SruArt теперь показывает крупные карточки на телефоне и сетку на широком экране. Календарь и каталог лучше используют ширину планшета и ПК.',
+        'SruArt лентасы телефонда ірі карточкалармен, кең экранда тормен көрсетіледі. Күнтізбе мен каталог планшет пен компьютер енін тиімді пайдаланады.',
+        'SruArt shows large cards on phones and a grid on wider screens. The calendar and catalogue use tablet and desktop space better.'),
+      n('Одна кнопка раскрывает всю ветку ответов. Модератор может вернуть скрытый пост или комментарий из решённой жалобы.',
+        'Бір батырма жауаптардың бүкіл тармағын ашады. Модератор шешілген шағымнан жасырылған жазбаны немесе пікірді қайтара алады.',
+        'One button opens the whole reply branch. Moderators can restore hidden posts and comments from resolved reports.'),
+    ],
+  },
+  {
     version: '0.3.6',
     date: '2026-11-20',
     added: [
