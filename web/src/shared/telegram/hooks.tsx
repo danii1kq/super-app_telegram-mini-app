@@ -84,7 +84,7 @@ export function MainButton({
             haptic.impact();
             onClick();
           }}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent text-button text-btn-text shadow-[0_4px_12px_rgba(36,129,204,0.25)] transition active:scale-[0.98] disabled:opacity-50"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-btn text-button text-btn-text shadow-sm shadow-btn/25 transition active:scale-[0.98] disabled:opacity-50"
         >
           {progress ? (
             <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />

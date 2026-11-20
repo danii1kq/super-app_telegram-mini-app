@@ -22,8 +22,8 @@ export interface MonthGridProps {
  * The month grid.
  *
  * Seven columns starting on Monday, up to six rows, fixed cell height so the
- * layout never jumps when the month changes. Today is a thin ring, the selected
- * day is a filled circle, and a day with events carries up to three dots.
+ * layout never jumps when the month changes. Today is outlined, the selected
+ * day is filled, and a day with events carries up to three dots.
  *
  * A horizontal swipe changes the month. The gesture only starts once the finger
  * has moved further sideways than down, so a vertical scroll of the page is
@@ -91,17 +91,17 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
 
   return (
     <div
-      className="rounded-[22px] border border-line/70 bg-surface p-3 md:p-4"
+      className="border-t border-line/80 p-3 md:p-4"
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-2">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => shift(-1)}
           aria-label={t('dayPrevMonth')}
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-accent hover:bg-accent-soft/50 active:bg-accent-soft"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-neutral-soft/65 text-ink-2 hover:bg-accent-soft hover:text-accent active:bg-accent-soft"
         >
           <Icon name="chevron_left" size={22} />
         </button>
@@ -110,7 +110,7 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
           type="button"
           onClick={() => shift(1)}
           aria-label={t('dayNextMonth')}
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-accent hover:bg-accent-soft/50 active:bg-accent-soft"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-neutral-soft/65 text-ink-2 hover:bg-accent-soft hover:text-accent active:bg-accent-soft"
         >
           <Icon name="chevron_right" size={22} />
         </button>
@@ -118,7 +118,7 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
 
       <div className="grid grid-cols-7 gap-0.5 pt-3">
         {weekdayLabels.map((label, index) => (
-          <span key={`${label}-${index}`} className="pb-1 text-center text-caption font-semibold uppercase text-ink-2">
+          <span key={`${label}-${index}`} className="pb-1 text-center text-caption font-semibold capitalize text-ink-2">
             {label}
           </span>
         ))}
@@ -141,7 +141,7 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
               aria-pressed={isSelected}
               aria-current={isToday ? 'date' : undefined}
               aria-label={new Intl.DateTimeFormat(localeOf(lang), { day: 'numeric', month: 'long' }).format(date)}
-              className="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              className="group flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             >
               <span
                 className={[
@@ -149,9 +149,9 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
                   isSelected
                     ? 'bg-btn font-semibold text-btn-text'
                     : outside
-                      ? 'text-ink-2/80'
-                      : 'text-ink',
-                  !isSelected && isToday ? 'ring-1 ring-accent' : '',
+                      ? 'text-ink-2 group-hover:bg-neutral-soft'
+                      : 'text-ink group-hover:bg-accent-soft',
+                  !isSelected && isToday ? 'font-semibold ring-1 ring-accent' : '',
                 ].join(' ')}
               >
                 {date.getDate()}

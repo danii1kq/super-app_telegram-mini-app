@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect, type CSSProperties } from 'react';
 import { Icon, ScreenSkeleton } from '@/shared/ui';
 import { useT, type DictKey } from '@/shared/i18n';
@@ -11,6 +11,29 @@ const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
   { to: '/profile', label: 'settings', icon: 'settings' },
 ];
 
+function TabLinks({ layout }: { layout: 'dock' | 'compact' | 'wide' }) {
+  const t = useT();
+  const dock = layout === 'dock';
+  const wide = layout === 'wide';
+  const arrangement = dock
+    ? 'flex-col justify-center gap-0.5 px-0.5 text-[11px] leading-3'
+    : wide ? 'justify-start gap-3 px-2.5 text-body-secondary' : 'justify-center';
+
+  return TABS.map((tab) => (
+    <NavLink
+      key={tab.to}
+      to={tab.to}
+      aria-label={t(tab.label)}
+      className={`group flex min-h-11 min-w-0 items-center rounded-xl font-medium text-ink/75 hover:bg-neutral-soft/70 hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent motion-safe:transition-colors ${arrangement}`}
+    >
+      <span className={`flex shrink-0 items-center justify-center group-aria-[current=page]:bg-accent group-aria-[current=page]:text-page motion-safe:transition-colors ${dock ? 'size-6 rounded-lg' : 'size-8 rounded-[10px]'}`}>
+        <Icon name={tab.icon} size={dock ? 17 : 19} />
+      </span>
+      {layout === 'compact' ? null : <span className="max-w-full truncate">{t(tab.label)}</span>}
+    </NavLink>
+  ));
+}
+
 /**
  * Core sections keep the tabs; catalogue applications own their screen.
  *
@@ -19,12 +42,10 @@ const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
  * to put navigation, and a rail leaves the full height to the content.
  */
 export function AppShell() {
-  const t = useT();
   const location = useLocation();
   const viewport = useViewport();
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
-  const insideApp = location.pathname.startsWith('/apps/');
-  const hideTabs = insideApp;
+  const hideTabs = Boolean(matchPath('/apps/*', location.pathname)?.params['*']);
   const rail = !hideTabs && viewport !== 'mobile';
   const wide = viewport === 'desktop';
 
@@ -38,33 +59,17 @@ export function AppShell() {
     >
       {rail ? (
         <nav
-          aria-label={t('apps')}
-          className="fixed inset-y-0 left-0 z-40 flex flex-col gap-1 border-r border-line bg-surface/90 px-2 py-3 backdrop-blur-xl"
-          style={{ width: wide ? '15rem' : '5.5rem' }}
+          aria-label="SruNal"
+          className="fixed inset-y-0 left-0 z-40 flex w-[var(--rail-space)] flex-col gap-1.5 border-r border-line bg-surface/92 px-3 pb-3 backdrop-blur-xl"
+          style={{ paddingTop: 'calc(var(--safe-top) + 0.625rem)' }}
         >
-          <span className={`flex items-center gap-2 px-2 pb-2 text-headline-md font-bold tracking-[-0.03em] text-ink ${wide ? '' : 'justify-center'}`}>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-surface">
-              <Icon name="apps" size={22} />
+          <span className={`mb-3 flex min-h-11 items-center gap-3 border-b border-line px-2.5 pb-3 text-headline-md font-bold tracking-[-0.045em] text-ink ${wide ? '' : 'justify-center'}`}>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-page shadow-[0_3px_10px_-3px_var(--app-accent)]">
+              <Icon name="apps" size={21} />
             </span>
             {wide ? <span className="truncate">SruNal</span> : null}
           </span>
-          {TABS.map((tab) => (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              aria-label={t(tab.label)}
-              className={({ isActive }) =>
-                `group flex min-h-11 items-center gap-2.5 rounded-[13px] px-2.5 text-body-secondary-strong transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-                  isActive ? 'bg-accent-soft text-accent ring-1 ring-accent/12 ring-inset' : 'text-ink/65 hover:bg-neutral-soft/70'
-                } ${wide ? '' : 'justify-center'}`
-              }
-            >
-              <span className="motion-tab flex size-7 shrink-0 items-center justify-center rounded-[9px] group-aria-[current=page]:bg-accent group-aria-[current=page]:text-surface">
-                <Icon name={tab.icon} size={19} />
-              </span>
-              {wide ? <span className="truncate">{t(tab.label)}</span> : null}
-            </NavLink>
-          ))}
+          <TabLinks layout={wide ? 'wide' : 'compact'} />
         </nav>
       ) : null}
 
@@ -78,26 +83,12 @@ export function AppShell() {
 
       {hideTabs || rail ? null : (
         <nav
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/90 shadow-[0_-6px_18px_#1725540d] backdrop-blur-xl"
+          aria-label="SruNal"
+          className="fixed inset-x-0 bottom-0 z-40 bg-surface/96 shadow-[inset_0_1px_0_var(--app-line),0_-8px_28px_#0d15460c] backdrop-blur-xl"
           style={{ paddingBottom: 'var(--safe-bottom)' }}
         >
-          <div className="mx-auto flex w-full max-w-[480px] items-stretch">
-            {TABS.map((tab) => (
-              <NavLink
-                key={tab.to}
-                to={tab.to}
-                className={({ isActive }) =>
-                  `group flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
-                    isActive ? 'text-accent' : 'text-ink/65 hover:text-ink'
-                  }`
-                }
-              >
-                <span className="motion-tab flex h-6 w-12 items-center justify-center rounded-full group-aria-[current=page]:bg-accent group-aria-[current=page]:text-surface group-aria-[current=page]:shadow-[0_2px_8px_#17255426]">
-                  <Icon name={tab.icon} size={19} />
-                </span>
-                <span className="max-w-full truncate px-0.5 text-[11px] leading-4 font-medium group-aria-[current=page]:font-semibold">{t(tab.label)}</span>
-              </NavLink>
-            ))}
+          <div className="mx-auto grid h-14 w-full max-w-[480px] grid-cols-4 gap-1 px-3 py-1">
+            <TabLinks layout="dock" />
           </div>
         </nav>
       )}

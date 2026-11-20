@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { BackButton } from '@/shared/telegram/hooks';
 import { hasNativeBackButton } from '@/shared/telegram/sdk';
 import { useT } from '@/shared/i18n';
@@ -67,7 +67,14 @@ export function BetaBadge() {
   return <span className="inline-flex shrink-0 items-center rounded-md bg-danger-soft px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-wide text-danger">BETA</span>;
 }
 
-/** Fixed Telegram-style header with an optional leading control. */
+const TAB_ROOTS = ['/feed', '/calendar', '/apps', '/profile'];
+
+export function useIsTabRoot() {
+  const { pathname } = useLocation();
+  return TAB_ROOTS.some((path) => matchPath(path, pathname));
+}
+
+/** Fixed header with native Telegram Back on secondary screens. */
 export function AppHeader({
   title,
   onBack,
@@ -81,34 +88,40 @@ export function AppHeader({
 }) {
   const t = useT();
   const navigate = useNavigate();
+  const isTabRoot = useIsTabRoot();
+  const showBack = Boolean(onBack) || !isTabRoot;
+  const brandMark = title === 'SruNal' && (leadingIcon === 'apps' || leadingIcon === 'dynamic_feed');
   const back = onBack ?? (() => {
     if (window.history.state?.idx > 0) navigate(-1);
     else navigate('/feed', { replace: true });
   });
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-page">
-      <BackButton onClick={back} />
+    <header
+      className="fixed right-0 top-0 z-50 bg-surface/92 shadow-[inset_0_-1px_0_var(--app-line),0_6px_22px_#0d154608] backdrop-blur-xl"
+      style={{ left: 'var(--rail-space, 0px)' }}
+    >
+      <BackButton visible={showBack} onClick={back} />
       <div
         className="mx-auto flex h-14 w-full max-w-[480px] items-center justify-between px-4 md:max-w-[900px] xl:max-w-[1100px]"
         style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {!hasNativeBackButton() ? <button
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          {showBack && !hasNativeBackButton() ? <button
             type="button"
             aria-label={t('back')}
             onClick={back}
-            className="group -ml-1 flex size-11 shrink-0 items-center justify-center rounded-xl text-accent focus-visible:outline-2 focus-visible:outline-accent"
+            className="group -ml-1 flex size-11 shrink-0 items-center justify-center rounded-xl text-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
           >
-            <span className="flex size-8 items-center justify-center rounded-[11px] bg-neutral-soft/65 transition-colors group-hover:bg-neutral-soft group-active:bg-accent-soft">
-              <Icon name="arrow_back_ios_new" size={17} />
+            <span className="flex size-8 items-center justify-center rounded-[10px] bg-neutral-soft/75 group-hover:bg-neutral-soft group-active:bg-accent-soft motion-safe:transition-colors">
+              <Icon name="arrow_back_ios_new" size={16} />
             </span>
           </button> : null}
           {leadingIcon ? (
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-[11px] bg-accent-soft text-accent ring-1 ring-accent/10 ring-inset">
-              <Icon name={leadingIcon} size={19} />
+            <span className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] ${brandMark ? 'bg-accent text-page shadow-[0_3px_10px_-3px_var(--app-accent)]' : 'bg-accent-soft text-accent'}`}>
+              <Icon name={brandMark ? 'apps' : leadingIcon} size={19} />
             </span>
           ) : null}
-          <h1 className="min-w-0 truncate text-headline-md font-bold tracking-[-0.03em] text-ink">{title}</h1>
+          <h1 className="min-w-0 truncate text-headline-md font-bold tracking-[-0.045em] text-ink">{title}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">{trailing}</div>
       </div>
@@ -446,7 +459,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled || progress}
-      className={`motion-tap h-12 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-button text-btn-text shadow-[0_4px_12px_rgba(36,129,204,0.25)] disabled:opacity-50 ${full ? 'flex w-full' : 'inline-flex'}`}
+      className={`motion-tap h-12 items-center justify-center gap-2 rounded-xl bg-btn px-4 text-button text-btn-text shadow-sm shadow-btn/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 ${full ? 'flex w-full' : 'inline-flex'}`}
     >
       {progress ? (
         <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />

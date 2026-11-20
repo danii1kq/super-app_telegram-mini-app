@@ -40,12 +40,12 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
 
   return (
     <article ref={view} className="relative">
-    <Card className="rounded-[22px] border border-line/70 p-4 md:p-5">
+    <Card className="rounded-[24px] border border-line/80 p-4 shadow-sm shadow-ink/5 md:p-5">
       {!detail ? <Link to={`/posts/${post.id}`} aria-label={`${t('postOpen')}: ${post.author_name}`}
-        className="absolute inset-0 z-0 rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-accent" /> : null}
+        className="absolute inset-0 z-0 rounded-[24px] outline-none focus-visible:ring-2 focus-visible:ring-accent" /> : null}
       <div className="flex items-center gap-3">
-        <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-w-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          <Avatar photoUrl={avatar} name={post.author_name} size={40} />
+        <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-h-11 min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span className="shrink-0 rounded-full ring-2 ring-accent-soft"><Avatar photoUrl={avatar} name={post.author_name} size={42} /></span>
           <div className="flex min-w-0 flex-col">
             <span className="text-body-strong text-ink [overflow-wrap:anywhere]">{post.author_name}</span>
             <time dateTime={post.created_at} className="text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
@@ -54,24 +54,24 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
         <div className="ml-auto flex shrink-0 items-center">
           {detail && post.author_id === me?.id ? <button type="button" onClick={() => void remove()}
             disabled={confirming || deletion.isPending} aria-label={t('delete')}
-            className="relative z-10 -mr-2 flex size-11 items-center justify-center text-ink-2 disabled:opacity-50">
+            className="relative z-10 flex size-11 items-center justify-center rounded-xl bg-neutral-soft/60 text-ink-2 disabled:opacity-50">
             <Icon name="delete_outline" size={20} />
           </button> : detail ? (
             <ReportButton kind="post" targetId={post.id} targetName={post.author_name} compact />
           ) : null}
         </div>
       </div>
-      <p className="whitespace-pre-wrap break-words pt-3 text-body-lg leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
+      {post.body ? <p className="whitespace-pre-wrap break-words pt-4 text-body-lg leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p> : null}
       {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`)} /> : null}
-      <div className="mt-3 -mb-1 flex items-center gap-1 border-t border-line/70 pt-2">
+      <div className="mt-4 flex items-center gap-1 rounded-2xl bg-neutral-soft/70 p-1 pr-3">
         <button type="button" disabled={reaction.isPending} aria-pressed={post.liked_by_me}
           aria-label={`${post.liked_by_me ? t('unlike') : t('like')}: ${post.likes}`}
           onClick={() => reaction.mutate(post.id, { onError: () => feedback(t('saveFailed'), 'error') })}
-          className={`relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums hover:bg-neutral-soft/60 disabled:opacity-50 ${post.liked_by_me ? 'bg-accent-soft text-accent' : 'text-ink-2'}`}>
+          className={`relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums hover:bg-accent-soft disabled:opacity-50 ${post.liked_by_me ? 'bg-accent-soft text-accent' : 'text-ink-2'}`}>
           <Icon name="favorite" size={20} filled={post.liked_by_me} />{post.likes}
         </button>
         <Link to={`${detail ? '' : `/posts/${post.id}`}#comments-${post.id}`} aria-label={`${t('commentsTitle')}: ${post.comments}`}
-          className="relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums text-ink-2 hover:bg-neutral-soft/60">
+          className="relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums text-ink-2 hover:bg-accent-soft">
           <Icon name="chat_bubble" size={20} />{post.comments}
         </Link>
         <span className="ml-auto flex items-center gap-1 text-caption tabular-nums text-ink-2" aria-label={`${t('postViews')}: ${post.views}`} title={t('postViews')}>

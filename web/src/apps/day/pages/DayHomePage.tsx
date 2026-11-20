@@ -27,10 +27,10 @@ function EventRow({ event, onOpen }: { event: DayEvent; onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       aria-label={`${t('dayEventDetails')}: ${event.title}`}
-      className="flex w-full gap-3 rounded-2xl border border-line/70 bg-surface p-3 text-left active:bg-neutral-soft"
+      className="flex min-h-16 w-full items-center gap-3 rounded-[20px] border border-line/80 bg-surface p-3 text-left hover:border-accent/40 focus-visible:outline-2 focus-visible:outline-accent active:bg-neutral-soft"
     >
-      <span className="flex w-12 shrink-0 flex-col items-start pt-0.5 text-caption tabular-nums text-ink-2">
-        <span className="text-body-secondary-strong text-ink">
+      <span className="flex min-h-10 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-neutral-soft/75 px-1 text-center text-caption tabular-nums text-ink-2">
+        <span className="font-semibold text-accent">
           {event.all_day ? t('dayAllDay') : formatDateTime(event.starts_at, lang).split(', ').pop()}
         </span>
         {!event.all_day ? <span>{formatDateTime(event.ends_at, lang).split(', ').pop()}</span> : null}
@@ -178,7 +178,7 @@ export function DayHomePage() {
       }
       bottomSpace
     >
-      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:pt-5">
+      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-4 pt-4 md:pt-6">
         {session === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
         {ready && !weatherCity ? (
           <Banner tone="info" icon="partly_cloudy_day" title={t('dayWeatherSetupPrompt')} action={<Link to="/profile#weather" className="inline-flex min-h-11 items-center font-semibold">{t('dayWeatherSetup')}</Link>} />
@@ -197,36 +197,37 @@ export function DayHomePage() {
         ) : null}
         {connect.isError ? <Banner tone="danger" icon="error" title={t('dayConnectFailed')} /> : null}
 
-        {/* The selected day, with the chevron that folds the grid away. */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setGridOpen((open) => !open)}
-            aria-expanded={gridOpen}
-            className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-line/70 bg-surface px-3 text-left active:bg-neutral-soft"
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-              <Icon name="event" size={18} />
-            </span>
-            <span className="min-w-0 flex-1 truncate text-body-strong capitalize text-ink">
-              {new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' }).format(selected)}
-            </span>
-            <Icon name={gridOpen ? 'expand_less' : 'expand_more'} size={22} className="shrink-0 text-ink-2" />
-          </button>
-          <button type="button" onClick={goToday} className="flex min-h-14 shrink-0 items-center rounded-2xl bg-accent-soft px-3 text-caption font-semibold text-accent active:opacity-80">
-            {t('dayToday')}
-          </button>
-        </div>
+        <section className="overflow-hidden rounded-[24px] border border-line/80 bg-surface shadow-sm shadow-ink/5">
+          <div className="flex items-center gap-2 bg-linear-to-r from-accent-soft to-surface p-2.5 sm:p-3">
+            <button
+              type="button"
+              onClick={() => setGridOpen((open) => !open)}
+              aria-expanded={gridOpen}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl p-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:bg-surface/60"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-accent">
+                <Icon name="event" size={19} />
+              </span>
+              <span className="min-w-0 flex-1 text-body-strong capitalize text-ink">
+                {new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' }).format(selected)}
+              </span>
+              <Icon name={gridOpen ? 'expand_less' : 'expand_more'} size={20} className="shrink-0 text-ink-2" />
+            </button>
+            <button type="button" onClick={goToday} className="flex min-h-11 shrink-0 items-center rounded-xl bg-accent-soft px-3 text-body-secondary-strong text-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:opacity-80">
+              {t('dayToday')}
+            </button>
+          </div>
 
-        {gridOpen ? (
-          <MonthGrid
-            month={month}
-            selected={selected}
-            counts={counts}
-            onSelectDay={selectDay}
-            onMonthChange={setMonth}
-          />
-        ) : null}
+          {gridOpen ? (
+            <MonthGrid
+              month={month}
+              selected={selected}
+              counts={counts}
+              onSelectDay={selectDay}
+              onMonthChange={setMonth}
+            />
+          ) : null}
+        </section>
 
         {linked ? (
           <div className="flex gap-2">
@@ -238,7 +239,7 @@ export function DayHomePage() {
               type="button"
               onClick={() => setImporting(true)}
               aria-label={t('dayImport')}
-              className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-surface text-accent active:bg-accent-soft"
+              className="motion-tap flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent focus-visible:outline-2 focus-visible:outline-accent active:opacity-80"
             >
               <Icon name="document_scanner" size={22} />
             </button>
@@ -254,12 +255,13 @@ export function DayHomePage() {
               {dayEvents.map((event) => <EventRow key={`${event.id}:${event.starts_at}`} event={event} onOpen={() => setEditing(event.id)} />)}
             </div>
           ) : (
-            <EmptyState
-              icon="event_available"
-              title={t(!linked ? 'dayConnectToSee' : 'dayNoEvents')}
-              text={linked ? t('dayNoEventsText') : undefined}
-              action={undefined}
-            />
+            <div className="rounded-[24px] border border-line/80 bg-surface">
+              <EmptyState
+                icon="event_available"
+                title={t(!linked ? 'dayConnectToSee' : 'dayNoEvents')}
+                text={linked ? t('dayNoEventsText') : undefined}
+              />
+            </div>
           )
         ) : null}
 

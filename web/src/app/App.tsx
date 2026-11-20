@@ -12,6 +12,7 @@ import { AppShell } from './AppShell';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { startWarmUp } from './warmup';
 import { FeedPage } from '@/core/social/FeedPage';
+import { useIsTabRoot } from '@/shared/ui';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
 const PostComposerPage = lazy(() => import('@/core/social/PostComposerPage').then(module => ({ default: module.PostComposerPage })));
@@ -44,6 +45,7 @@ export function App() {
   const artDestination = artLaunch ? `/apps/art/${artLaunch[1]}/${artLaunch[2]}` : null;
   const queryClient = useQueryClient();
   const t = useT();
+  const isTabRoot = useIsTabRoot();
   useEffect(() => installPullToRefresh(async () => {
     if (status !== 'ready') { retry(); return; }
     if (queryClient.isMutating()) return;
@@ -77,7 +79,7 @@ export function App() {
   if (needsRules(me, 'srunal')) return <RulesPage scope="srunal" required />;
   return (
     <>
-    <BackButton onClick={home} />
+    <BackButton visible={!isTabRoot} onClick={home} />
     <RouteErrorBoundary>
     <Suspense fallback={null}>
       <Routes>

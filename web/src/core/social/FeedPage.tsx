@@ -5,35 +5,30 @@ import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Scree
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
 
-/**
- * The feed.
- *
- * Composing lives behind the floating button, not in a card on top: the first
- * screen belongs to posts. The button sits above the tab bar, and its offset
- * comes from --tabbar-space, so a taller bar or a bigger safe area never covers
- * the last card.
- */
 export function FeedPage() {
   const t = useT();
   const navigate = useNavigate();
   const { status } = useSession();
   const ready = status === 'ready';
   const feed = useFeed(ready);
+  const empty = ready && feed.data?.length === 0;
+  const compose = () => navigate('/feed/new');
 
   return (<>
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
-      {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
-
-      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
+      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-4 pt-4 md:gap-5 md:pt-6">
+        {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner> : null}
         {feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
         {feed.isError && !feed.isFetchNextPageError ? (
           <Banner tone="danger" icon="error" title={t('error')} action={
             <button type="button" onClick={() => void feed.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>
           }>{t('retryConnection')}</Banner>
         ) : null}
-        {ready && feed.data?.length === 0 ? (
-          <div className="rounded-[22px] border border-line/70 bg-surface">
-            <EmptyState icon="dynamic_feed" title={t('empty')} text={t('feedEmpty')} />
+        {empty ? (
+          <div className="rounded-[24px] border border-line/80 bg-linear-to-b from-accent-soft to-surface shadow-sm shadow-ink/5">
+            <EmptyState icon="dynamic_feed" title={t('empty')} text={t('feedEmpty')} action={
+              <PrimaryButton onClick={compose}><Icon name="add" size={20} />{t('createPost')}</PrimaryButton>
+            } />
           </div>
         ) : null}
         {feed.data?.map((post) => <PostCard key={post.id} post={post} />)}
@@ -43,16 +38,12 @@ export function FeedPage() {
       </div>
     </Screen>
 
-      {ready ? (
+      {ready && !empty ? (
         <button
           type="button"
-          onClick={() => navigate('/feed/new')}
+          onClick={compose}
           aria-label={t('createPost')}
-          className="motion-tap fixed z-40 grid size-12 place-items-center rounded-2xl bg-btn text-btn-text shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-          style={{
-            bottom: 'calc(var(--tabbar-space) + 1rem)',
-            right: 'max(1rem, calc((100% - var(--rail-space) - 680px) / 2))',
-          }}
+          className="motion-tap fixed right-[max(1rem,calc((100%_-_480px)/2_+_1rem))] bottom-[calc(var(--tabbar-space)_+_1rem)] z-40 grid size-14 place-items-center rounded-[20px] bg-btn text-btn-text shadow-lg shadow-btn/25 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent md:right-[max(1rem,calc((100%_-_var(--rail-space,0px)_-_680px)/2))]"
         >
           <Icon name="add" size={25} />
         </button>

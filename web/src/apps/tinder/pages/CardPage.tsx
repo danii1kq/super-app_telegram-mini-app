@@ -41,7 +41,7 @@ export function CardPage() {
               {item.bio ? <p className="whitespace-pre-wrap pt-1 text-body-lg text-ink">{item.bio}</p> : null}
               <div className="flex items-center gap-2 pt-3">
                 <button type="button" disabled={pass.isPending} onClick={() => pass.mutate(item.user_id, { onSuccess: back, onError: () => feedback(t('error'), 'error') })} className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-soft text-body-secondary-strong text-ink-2"><Icon name="close" size={20} />{t('tinderPass')}</button>
-                <button type="button" disabled={like.isPending} onClick={() => like.mutate(item.user_id, { onSuccess: (result) => { if (result.matched) feedback(t('tinderMatch')); back(); }, onError: () => feedback(t('error'), 'error') })} className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-body-secondary-strong text-white"><Icon name="favorite" size={20} />{t('tinderLike')}</button>
+                <button type="button" disabled={like.isPending} onClick={() => like.mutate(item.user_id, { onSuccess: (result) => { if (result.matched) feedback(t('tinderMatch')); back(); }, onError: () => feedback(t('error'), 'error') })} className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-btn text-body-secondary-strong text-btn-text"><Icon name="favorite" size={20} />{t('tinderLike')}</button>
               </div>
               {telegramContact(item.username) ? (
                 <button type="button" onClick={() => openTelegramLink(telegramContact(item.username)!)} className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-accent-soft text-body-strong text-accent"><Icon name="send" size={18} />{t('profileTelegram')}</button>

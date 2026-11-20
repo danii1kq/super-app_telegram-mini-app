@@ -1,8 +1,5 @@
 /**
- * SruNal design tokens, taken from the existing SruNal DocGen Mini App.
- *
- * Surfaces and text follow the Telegram theme through --tg-theme-* variables;
- * accents, statuses and the type scale are the DocGen extension palette.
+ * SruNal design tokens. Telegram can supply the base colors in auto mode.
  */
 
 @import '../../../shared/fonts.css';
@@ -11,23 +8,24 @@
 @custom-variant dark (&:where([data-scheme='dark'], [data-scheme='dark'] *));
 
 :root {
-  --app-bg: var(--tg-theme-secondary-bg-color, #efeff4);
-  --app-surface: var(--tg-theme-section-bg-color, #ffffff);
-  --app-surface-2: var(--tg-theme-bg-color, #ffffff);
-  --app-ink: var(--tg-theme-text-color, #000000);
-  --app-ink-2: var(--tg-theme-subtitle-text-color, #8e8e93);
-  --app-hint: var(--tg-theme-hint-color, #8e8e93);
-  --app-link: var(--tg-theme-link-color, #2481cc);
-  --app-btn: var(--tg-theme-button-color, #2481cc);
-  --app-btn-text: var(--tg-theme-button-text-color, #ffffff);
-  --app-line: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.2));
+  color-scheme: light;
+  --app-bg: var(--palette-bg, #f1f3fb);
+  --app-surface: var(--palette-surface, #ffffff);
+  --app-surface-2: var(--palette-surface-2, #f7f8fe);
+  --app-ink: var(--palette-ink, #171d34);
+  --app-ink-2: var(--palette-ink-2, #505a78);
+  --app-hint: var(--palette-hint, #626c87);
+  --app-link: var(--palette-link, #4653bd);
+  --app-btn: var(--palette-btn, #4653bd);
+  --app-btn-text: var(--palette-btn-text, #ffffff);
+  --app-line: var(--palette-line, #dce1f0);
 
-  --app-accent: #2481cc;
-  --app-accent-soft: #e8f1fb;
-  --app-outline: #707882;
-  --app-outline-variant: #c0c7d3;
-  --app-neutral: #6d6d72;
-  --app-neutral-soft: #ececef;
+  --app-accent: #4653bd;
+  --app-accent-soft: #e8ebff;
+  --app-outline: #67718b;
+  --app-outline-variant: #c6cee3;
+  --app-neutral: #626c87;
+  --app-neutral-soft: #eef0f8;
   --app-success: #15803d;
   --app-success-soft: #e8f5ee;
   --app-warning: #b45309;
@@ -44,31 +42,24 @@
   --tabbar-space: 0px;
 }
 
-/**
- * Dark scheme.
- *
- * The page is darker than the cards: a single flat colour makes every surface
- * merge into one block. Inside Telegram the client variables win, outside them
- * the Telegram dark palette is the fallback.
- */
 :root[data-scheme='dark'] {
-  --app-bg: var(--tg-theme-secondary-bg-color, #0e1621);
-  --app-surface: var(--tg-theme-section-bg-color, #17212b);
-  --app-surface-2: var(--tg-theme-bg-color, #17212b);
-  --app-ink: var(--tg-theme-text-color, #ffffff);
-  --app-ink-2: var(--tg-theme-subtitle-text-color, #8a9bb0);
-  --app-hint: var(--tg-theme-hint-color, #8a9bb0);
-  --app-link: var(--tg-theme-link-color, #6ab3f3);
-  --app-btn: var(--tg-theme-button-color, #5288c1);
-  --app-btn-text: var(--tg-theme-button-text-color, #ffffff);
-  --app-line: var(--tg-theme-section-separator-color, #2a3743);
+  color-scheme: dark;
+  --app-bg: var(--palette-bg, #101524);
+  --app-surface: var(--palette-surface, #1a2236);
+  --app-surface-2: var(--palette-surface-2, #1d263c);
+  --app-ink: var(--palette-ink, #eff2ff);
+  --app-ink-2: var(--palette-ink-2, #b5bfd9);
+  --app-hint: var(--palette-hint, #9ca8c6);
+  --app-link: var(--palette-link, #acb8ff);
+  --app-btn: var(--palette-btn, #5261c5);
+  --app-line: var(--palette-line, #323e5a);
 
-  --app-accent: #6ab3f3;
-  --app-accent-soft: #1c2e40;
-  --app-outline: #8c939c;
-  --app-outline-variant: #3d4a57;
-  --app-neutral: #8c939c;
-  --app-neutral-soft: #232f3b;
+  --app-accent: #acb8ff;
+  --app-accent-soft: #29355d;
+  --app-outline: #9ca8c6;
+  --app-outline-variant: #475676;
+  --app-neutral: #9ca8c6;
+  --app-neutral-soft: #27314a;
   --app-success: #6ee7a0;
   --app-success-soft: #12291d;
   --app-warning: #d9a95c;
@@ -77,30 +68,17 @@
   --app-danger-soft: #3a161a;
 }
 
-:root[data-theme-mode='light'] {
-  --app-bg: #efeff4;
-  --app-surface: #ffffff;
-  --app-surface-2: #ffffff;
-  --app-ink: #000000;
-  --app-ink-2: #8e8e93;
-  --app-hint: #8e8e93;
-  --app-link: #2481cc;
-  --app-btn: #2481cc;
-  --app-btn-text: #ffffff;
-  --app-line: rgba(60, 60, 67, 0.2);
-}
-
-:root[data-theme-mode='dark'] {
-  --app-bg: #0e1621;
-  --app-surface: #17212b;
-  --app-surface-2: #17212b;
-  --app-ink: #ffffff;
-  --app-ink-2: #8a9bb0;
-  --app-hint: #8a9bb0;
-  --app-link: #6ab3f3;
-  --app-btn: #5288c1;
-  --app-btn-text: #ffffff;
-  --app-line: #2a3743;
+:root[data-telegram-theme] {
+  --palette-bg: var(--tg-theme-secondary-bg-color);
+  --palette-surface: var(--tg-theme-section-bg-color);
+  --palette-surface-2: var(--tg-theme-bg-color);
+  --palette-ink: var(--tg-theme-text-color);
+  --palette-ink-2: var(--tg-theme-subtitle-text-color);
+  --palette-hint: var(--tg-theme-hint-color);
+  --palette-link: var(--tg-theme-link-color);
+  --palette-btn: var(--tg-theme-button-color);
+  --palette-btn-text: var(--tg-theme-button-text-color);
+  --palette-line: var(--tg-theme-section-separator-color);
 }
 
 @theme inline {

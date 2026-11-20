@@ -157,7 +157,7 @@ function FriendActions({ isMe, state, telegramUrl, busy, onEdit, onAdd, onCancel
   if (isMe) {
     return (
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onEdit} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-body-secondary-strong text-btn-text">
+        <button type="button" onClick={onEdit} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-btn px-4 text-body-secondary-strong text-btn-text">
           <Icon name="edit" size={18} />{t('edit')}
         </button>
         {telegramUrl ? (
@@ -275,12 +275,12 @@ function FriendAction({ state, busy, onAdd, onCancel, onAccept, onDecline, onRem
     return (
       <div className="flex gap-2">
         <SecondaryButton disabled={busy} onClick={onDecline}>{t('friendsDecline')}</SecondaryButton>
-        <button type="button" disabled={busy} onClick={onAccept} className="flex min-h-11 items-center rounded-xl bg-accent px-4 text-body-secondary-strong text-btn-text disabled:opacity-50">{t('friendsAccept')}</button>
+        <button type="button" disabled={busy} onClick={onAccept} className="flex min-h-11 items-center rounded-xl bg-btn px-4 text-body-secondary-strong text-btn-text disabled:opacity-50">{t('friendsAccept')}</button>
       </div>
     );
   }
   return (
-    <button type="button" disabled={busy} onClick={onAdd} className="flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-body-secondary-strong text-btn-text disabled:opacity-50">
+    <button type="button" disabled={busy} onClick={onAdd} className="flex min-h-11 items-center gap-1.5 rounded-xl bg-btn px-4 text-body-secondary-strong text-btn-text disabled:opacity-50">
       <Icon name="person_add" size={18} />{t('friendAdd')}
     </button>
   );

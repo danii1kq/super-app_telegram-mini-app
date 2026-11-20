@@ -368,7 +368,7 @@ function DeckCard({ card, onLike, onPass, onOpen, busy }: {
       </button>
       <div className="flex items-center gap-2 px-4 pb-4">
         <button type="button" disabled={busy} onClick={onPass} className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-soft text-body-secondary-strong text-ink-2"><Icon name="close" size={20} />{t('tinderPass')}</button>
-        <button type="button" disabled={busy} onClick={onLike} className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-body-secondary-strong text-white"><Icon name="favorite" size={20} />{t('tinderLike')}</button>
+        <button type="button" disabled={busy} onClick={onLike} className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-btn text-body-secondary-strong text-btn-text"><Icon name="favorite" size={20} />{t('tinderLike')}</button>
       </div>
       </Card>
     </div>
