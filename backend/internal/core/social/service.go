@@ -38,6 +38,7 @@ type Post struct {
 	Comments    int
 	LikedByMe   bool
 	Views       int
+	Attachment  *Attachment
 }
 
 // Feed returns posts visible to viewer: own posts, followed authors and the
@@ -98,14 +99,16 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 }
 
 type NewPost struct {
-	Body      string
-	Audience  string
-	Community *int64
+	Body       string
+	Audience   string
+	Community  *int64
+	image      []byte
+	requestKey string
 }
 
 func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost) (Post, error) {
 	input.Body = strings.TrimSpace(input.Body)
-	if input.Body == "" {
+	if input.Body == "" && len(input.image) == 0 {
 		return Post{}, httpapi.Validation(map[string]string{"body": "Текст не может быть пустым"}, "Проверьте поля")
 	}
 	if len([]rune(input.Body)) > 4000 {
@@ -132,8 +135,24 @@ func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost)
 		}
 	}
 
+	var file preparedAttachment
+	if len(input.image) > 0 {
+		var err error
+		file, err = prepareAttachment(input.image)
+		if err != nil {
+			return Post{}, err
+		}
+	}
+
 	var id int64
+	var attachment *Attachment
+	var replayed bool
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		if file.Size > 0 {
+			if err := lockAttachmentQuota(ctx, tx, authorID); err != nil {
+				return err
+			}
+		}
 		if input.Community != nil {
 			// Posting into a community requires active membership.
 			var member bool
@@ -149,34 +168,55 @@ func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost)
 			}
 		}
 
+		if err := tx.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('social_posts', 'id'))`).Scan(&id); err != nil {
+			return err
+		}
+		var public *string
+		var sealed []byte
+		var keyID *string
 		if input.Audience == "public" {
-			return tx.QueryRow(ctx,
-				`INSERT INTO social_posts (author_id, community_id, audience, body_public)
-				 VALUES ($1, $2, 'public', $3) RETURNING id`,
-				authorID, input.Community, input.Body,
-			).Scan(&id)
+			public = &input.Body
+		} else {
+			body, err := s.content.SealString(input.Body, PostTextAAD(id, authorID))
+			if err != nil {
+				return err
+			}
+			sealed, keyID = body.Ciphertext, &body.KeyID
 		}
-
-		if err := tx.QueryRow(ctx,
-			`SELECT nextval(pg_get_serial_sequence('social_posts', 'id'))`,
-		).Scan(&id); err != nil {
+		err := tx.QueryRow(ctx, `INSERT INTO social_posts (id, author_id, community_id, audience, body_public, body_sealed, key_id, request_key)
+		 OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3, $4, $5, $6, $7, nullif($8,''))
+		 ON CONFLICT (author_id, request_key) WHERE request_key IS NOT NULL DO NOTHING RETURNING id`,
+			id, authorID, input.Community, input.Audience, public, sealed, keyID, input.requestKey,
+		).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) && input.requestKey != "" {
+			replayed = true
+			return tx.QueryRow(ctx, `SELECT id FROM social_posts WHERE author_id=$1 AND request_key=$2`, authorID, input.requestKey).Scan(&id)
+		}
+		if err != nil || file.Size == 0 {
 			return err
 		}
-		sealed, err := s.content.SealString(input.Body, PostTextAAD(id, authorID))
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx,
-			`INSERT INTO social_posts (id, author_id, community_id, audience, body_sealed, key_id)
-			 OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3, $4, $5, $6)`,
-			id, authorID, input.Community, input.Audience, sealed.Ciphertext, sealed.KeyID,
-		)
+		saved, err := s.storeAttachment(ctx, tx, authorID, id, 0, file)
+		attachment = &saved
 		return err
 	})
 	if err != nil {
 		return Post{}, err
 	}
-	return s.byID(ctx, id, authorID)
+	post, err := s.byID(ctx, id, authorID)
+	if err != nil {
+		return Post{}, err
+	}
+	if replayed {
+		items, err := s.attachmentsFor(ctx, []int64{id})
+		if err != nil {
+			return Post{}, err
+		}
+		if stored, ok := items[id]; ok {
+			attachment = &stored
+		}
+	}
+	post.Attachment = attachment
+	return post, nil
 }
 
 func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {

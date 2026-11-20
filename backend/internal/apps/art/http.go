@@ -238,8 +238,8 @@ func (h *Handler) comment(w http.ResponseWriter, r *http.Request, v int64) (any,
 		Body    string `json:"body"`
 		ReplyTo string `json:"reply_to"`
 	}
-	multipart := httpapi.IsCommentUpload(r)
-	key, err := httpapi.CommentKey(r, multipart)
+	multipart := httpapi.IsMultipart(r)
+	key, err := httpapi.RequestKey(r, multipart)
 	if err != nil {
 		return nil, err
 	}

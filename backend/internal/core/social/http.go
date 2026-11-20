@@ -68,6 +68,10 @@ func toDTO(post Post) postDTO {
 		LikedByMe:  post.LikedByMe,
 		Views:      post.Views,
 	}
+	if post.Attachment != nil {
+		attachment := toAttachmentDTO(*post.Attachment)
+		dto.Attachment = &attachment
+	}
 	if post.CommunityID != nil {
 		dto.CommunityID = strconv.FormatInt(*post.CommunityID, 10)
 	}
@@ -142,13 +146,29 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	multipart := httpapi.IsMultipart(r)
+	key, err := httpapi.RequestKey(r, multipart)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	var body createPostRequest
-	if err := httpapi.DecodeJSON(w, r, &body, 32<<10); err != nil {
+	var image []byte
+	if multipart {
+		invalid := httpapi.BadRequest("invalid_post_form", "Проверьте текст и файл публикации")
+		fields, file, err := httpapi.ReadImageForm(w, r, maxAttachmentBytes, invalid, "body", "audience", "community_id")
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		body = createPostRequest{Body: fields["body"], Audience: fields["audience"], Community: fields["community_id"]}
+		image = file
+	} else if err := httpapi.DecodeJSON(w, r, &body, 32<<10); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
 
-	input := NewPost{Body: body.Body, Audience: body.Audience}
+	input := NewPost{Body: body.Body, Audience: body.Audience, image: image, requestKey: key}
 	if body.Community != "" {
 		id, err := strconv.ParseInt(body.Community, 10, 64)
 		if err != nil {

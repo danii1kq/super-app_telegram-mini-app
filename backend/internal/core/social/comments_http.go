@@ -142,8 +142,8 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 		Body      string `json:"body"`
 		ReplyToID string `json:"reply_to_id"`
 	}
-	multipart := httpapi.IsCommentUpload(r)
-	key, err := httpapi.CommentKey(r, multipart)
+	multipart := httpapi.IsMultipart(r)
+	key, err := httpapi.RequestKey(r, multipart)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
