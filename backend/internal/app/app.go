@@ -212,7 +212,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 
 	_ = ctx
 	_ = deps
-	return mux, nil
+	return withSecurityHeaders(mux), nil
 }
 
 // serveSPA mounts the built front end on every path the API did not claim.

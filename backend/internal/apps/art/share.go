@@ -109,7 +109,9 @@ func (h *Handler) RegisterSharing(mux *http.ServeMux, origin, miniApp string) {
 			cover = `<meta property="og:image" content="` + html.EscapeString(origin+sharePath+token+"/cover") + `">`
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		// The preview is a standalone page: it loads nothing and frames nobody.
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+		w.Header().Set("X-Frame-Options", "DENY")
 		fmt.Fprintf(w, `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>%s</title><meta property="og:title" content="%s"><meta property="og:description" content="%s · SruArt">%s<h1>%s</h1><p>%s</p><a href="%s">Открыть SruArt в Telegram</a></html>`, title, title, author, cover, title, author, link)
 	}
 	if origin != "" && miniApp != "" {

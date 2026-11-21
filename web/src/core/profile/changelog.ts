@@ -22,6 +22,26 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.9',
+    date: '2026-11-21',
+    added: [
+      n('Кнопка «Поделиться» в постах, комментариях, ответах и профиле стала стрелкой вправо.',
+        'Жазбалардағы, пікірлердегі, жауаптардағы және профильдегі «Бөлісу» батырмасы оң жақты көрсеткішке айналды.',
+        'The share button in posts, comments, replies and profiles is now a right arrow.'),
+    ],
+    fixed: [
+      n('Если сервер занят обработкой картинки, приложение повторяет отправку само. Ошибку не приходится повторять вручную.',
+        'Сервер суретті өңдеумен бос болса, қолданбама жіберуді өзі қайталайды. Қатені қолмен қайталауға тура келмейді.',
+        'When the server is busy processing an image, the app retries the upload on its own. You no longer have to resend it by hand.'),
+      n('Списки расходов и людей в SruSplit обновляются реже и не мешают приложению в фоне.',
+        'SruSplit-тегі шығындар мен адамдар тізімі сирек жаңарады және қолданбаны фонда бейермейді.',
+        'SruSplit expense and people lists refresh less often and no longer keep working in the background.'),
+      n('Часы в SruPulse останавливаются, когда приложение свёрнуто.',
+        'SruPulse сағаттары қолданба жабылғанда тоқтайды.',
+        'The SruPulse clock stops when the app is closed.'),
+    ],
+  },
+  {
     version: '0.3.8',
     date: '2026-11-21',
     added: [

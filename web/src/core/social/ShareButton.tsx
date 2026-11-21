@@ -17,7 +17,7 @@ export function ShareButton({ payload, withLabel = false, className }: Props) {
   return <>
     <button type="button" aria-haspopup="dialog" aria-label={t('share')} onClick={() => setOpen(true)}
       className={className ?? 'relative z-10 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-neutral-soft focus-visible:ring-2 focus-visible:ring-accent'}>
-      <Icon name="share" size={18} />{withLabel ? t('share') : null}
+      <Icon name="arrow_forward" size={18} />{withLabel ? t('share') : null}
     </button>
     {open ? <ShareDialog key={payload} payload={payload} close={() => setOpen(false)} /> : null}
   </>;
