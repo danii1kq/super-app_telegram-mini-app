@@ -4,7 +4,7 @@ export interface Post {
   id: string; author: Person; title: string; caption: string; tags: string[]; section: string; created_at: string;
   feedback_question: string;
   nsfw: boolean;
-  pictures: Picture[]; likes: number; comments: number; liked: boolean; saved: boolean; votes: number; voted: boolean;
+  pictures: Picture[]; likes: number; comments: number; shares: number; liked: boolean; saved: boolean; votes: number; voted: boolean;
 }
 export interface Section { id: string; name: string; cover: string; description: string }
 export interface Theme {

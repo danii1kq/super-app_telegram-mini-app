@@ -38,6 +38,7 @@ type Post struct {
 	Comments    int
 	LikedByMe   bool
 	Views       int
+	Shares      int64
 	Attachment  *Attachment
 }
 
@@ -60,7 +61,7 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id) AS likes,
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL) AS comments,
 		        EXISTS (SELECT 1 FROM social_reactions r2 WHERE r2.post_id = p.id AND r2.user_id = $1) AS liked,
-		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views
+		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views, p.shares
 		   FROM social_posts p
 		   JOIN users u ON u.id = p.author_id
 		  WHERE `+visiblePostSQL+`
@@ -81,7 +82,7 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		var keyID *string
 		if err := rows.Scan(&post.ID, &post.AuthorID, &post.AuthorName,
 			&post.Body, &sealed, &keyID, &post.Audience, &post.CommunityID,
-			&post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views,
+			&post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares,
 		); err != nil {
 			return nil, err
 		}
@@ -229,11 +230,11 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id),
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL),
 		        EXISTS (SELECT 1 FROM social_reactions r WHERE r.post_id = p.id AND r.user_id = $1),
-		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id)
+		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id), p.shares
 		   FROM social_posts p JOIN users u ON u.id = p.author_id
 		  WHERE `+visiblePostSQL+` AND p.id = $2`, viewerID, id,
 	).Scan(&post.ID, &post.AuthorID, &post.AuthorName, &post.Body, &sealed, &keyID,
-		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views)
+		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Post{}, httpapi.NotFound("Публикация не найдена")
 	}

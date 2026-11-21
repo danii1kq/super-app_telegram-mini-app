@@ -22,6 +22,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/feed", h.auth.Middleware(http.HandlerFunc(h.feed)))
 	mux.Handle("POST /api/v1/posts", h.auth.Middleware(http.HandlerFunc(h.createPost)))
 	mux.Handle("GET /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.post)))
+	mux.Handle("POST /api/v1/posts/{id}/share", h.auth.Middleware(http.HandlerFunc(h.sharePost)))
 	mux.Handle("POST /api/v1/posts/{id}/view", h.auth.Middleware(http.HandlerFunc(h.view)))
 	mux.Handle("GET /api/v1/posts/{id}/comments", h.auth.Middleware(http.HandlerFunc(h.comments)))
 	mux.Handle("POST /api/v1/posts/{id}/comments", h.auth.Middleware(http.HandlerFunc(h.createComment)))
@@ -51,6 +52,7 @@ type postDTO struct {
 	Comments    int    `json:"comments"`
 	LikedByMe   bool   `json:"liked_by_me"`
 	Views       int    `json:"views"`
+	Shares      int64  `json:"shares"`
 	// Attachment is metadata only: the bytes are fetched per card when it nears
 	// the viewport, so a feed page never carries image data.
 	Attachment *attachmentDTO `json:"attachment,omitempty"`
@@ -68,6 +70,7 @@ func toDTO(post Post) postDTO {
 		Comments:   post.Comments,
 		LikedByMe:  post.LikedByMe,
 		Views:      post.Views,
+		Shares:     post.Shares,
 	}
 	if post.Attachment != nil {
 		attachment := toAttachmentDTO(*post.Attachment)

@@ -2,7 +2,7 @@
 
 [Русская версия](readme-ru.md)
 
-SruNal v0.3.8 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+SruNal v0.3.9 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
 Open **My restrictions** in Settings to see your hidden posts, comments and penalties or submit an appeal. In the feed and SruArt, one button opens the whole reply branch.
 

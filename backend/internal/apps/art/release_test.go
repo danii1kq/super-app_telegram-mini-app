@@ -224,3 +224,25 @@ func TestSharedArtReplyChecksPostAndHiddenParents(t *testing.T) {
 		t.Fatalf("hidden target status %d", res.Code)
 	}
 }
+
+func TestArtPostShareCountIgnoresLinkGeneration(t *testing.T) {
+	s, mux := fixture(t)
+	n := post(t, s, 1, picture(t, s, 1))
+	id := strconv.FormatInt(n, 10)
+	NewHandler(s, auth.NewService(s.pool, nil, s.content, time.Hour)).RegisterSharing(mux, "", "https://t.me/srunal_test_bot")
+	if w := request(t, mux, 2, "POST", "/share/post/"+id, nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request(t, mux, 2, "POST", "/posts/"+id+"/share", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"shares":1`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request(t, mux, 2, "GET", "/posts/"+id, nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"shares":1`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if _, err := s.pool.Exec(t.Context(), "UPDATE art_posts SET hidden_at=now() WHERE id=$1", n); err != nil {
+		t.Fatal(err)
+	}
+	if w := request(t, mux, 2, "POST", "/posts/"+id+"/share", nil); w.Code != 404 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}

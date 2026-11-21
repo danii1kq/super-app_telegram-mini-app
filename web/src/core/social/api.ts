@@ -14,6 +14,7 @@ export interface Post {
   comments: number;
   liked_by_me: boolean;
   views: number;
+  shares: number;
   /** Metadata only: the bytes are fetched per card when it nears the viewport. */
   attachment?: AttachmentMeta;
 }

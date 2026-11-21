@@ -75,7 +75,7 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
           className="relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums text-ink-2 hover:bg-neutral-soft/60">
           <Icon name="chat_bubble" size={20} />{post.comments}
         </Link>
-        {me ? <ShareButton payload={`feed_post_${post.id}`} /> : null}
+        {me ? <ShareButton payload={`feed_post_${post.id}`} shares={post.shares ?? 0} /> : null}
         <span className="ml-auto flex items-center gap-1 text-caption tabular-nums text-ink-2" aria-label={`${t('postViews')}: ${post.views}`} title={t('postViews')}>
           <Icon name="visibility" size={17} />{post.views}
         </span>

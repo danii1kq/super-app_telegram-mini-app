@@ -26,6 +26,7 @@ type Post struct {
 	Pictures         []Picture `json:"pictures"`
 	Likes            int       `json:"likes"`
 	Comments         int       `json:"comments"`
+	Shares           int64     `json:"shares"`
 	Liked            bool      `json:"liked"`
 	Saved            bool      `json:"saved"`
 	Votes            int       `json:"votes"`
@@ -135,7 +136,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
 		}
 	}
 	rows, err := s.pool.Query(ctx, `SELECT p.id,u.id,coalesce(nullif(a.settings->>'name',''),u.public_name),coalesce(a.settings->>'avatar',''),
- EXISTS(SELECT 1 FROM art_follows WHERE follower_id=$1 AND author_id=u.id),p.title,p.caption,p.tags,p.section,p.created_at,p.feedback_question,p.nsfw,
+ EXISTS(SELECT 1 FROM art_follows WHERE follower_id=$1 AND author_id=u.id),p.title,p.caption,p.tags,p.section,p.created_at,p.feedback_question,p.nsfw,p.shares,
  (SELECT count(*) FROM art_likes WHERE post_id=p.id), (SELECT count(*) FROM art_comments WHERE post_id=p.id AND hidden_at IS NULL),
  EXISTS(SELECT 1 FROM art_likes WHERE post_id=p.id AND user_id=$1),EXISTS(SELECT 1 FROM art_saves WHERE post_id=p.id AND user_id=$1),
  (SELECT count(*) FROM art_votes WHERE post_id=p.id AND contest_id=$9),EXISTS(SELECT 1 FROM art_votes WHERE post_id=p.id AND contest_id=$9 AND user_id=$1)
@@ -156,7 +157,7 @@ func (s *Service) Feed(ctx context.Context, viewer int64, f FeedFilter) ([]Post,
 	for rows.Next() {
 		var p Post
 		p.Pictures = []Picture{}
-		if err = rows.Scan(&p.ID, &p.Author.ID, &p.Author.Name, &p.Author.Avatar, &p.Author.Following, &p.Title, &p.Caption, &p.Tags, &p.Section, &p.CreatedAt, &p.FeedbackQuestion, &p.NSFW, &p.Likes, &p.Comments, &p.Liked, &p.Saved, &p.Votes, &p.Voted); err != nil {
+		if err = rows.Scan(&p.ID, &p.Author.ID, &p.Author.Name, &p.Author.Avatar, &p.Author.Following, &p.Title, &p.Caption, &p.Tags, &p.Section, &p.CreatedAt, &p.FeedbackQuestion, &p.NSFW, &p.Shares, &p.Likes, &p.Comments, &p.Liked, &p.Saved, &p.Votes, &p.Voted); err != nil {
 			rows.Close()
 			return nil, err
 		}

@@ -155,3 +155,17 @@ func (h *Handler) loadShare(r *http.Request, viewer, target int64, kind string) 
 		return 0, shareCard{}, httpapi.NotFound("Страница не найдена")
 	}
 }
+
+func (h *Handler) recordShare(_ http.ResponseWriter, r *http.Request, viewer int64) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var shares int64
+	err = h.service.pool.QueryRow(r.Context(), `UPDATE art_posts p SET shares=p.shares+1 FROM users u
+	 WHERE p.id=$2 AND u.id=p.author_id AND `+VisiblePostSQL+` RETURNING p.shares`, viewer, id).Scan(&shares)
+	if err != nil {
+		return nil, notFound(err, "Работа не найдена")
+	}
+	return map[string]int64{"shares": shares}, nil
+}

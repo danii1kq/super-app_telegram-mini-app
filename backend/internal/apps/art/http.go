@@ -26,6 +26,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		"GET /art/people": h.people, "GET /art/tags": h.tags,
 		"GET /art/contests": h.contests, "POST /art/contests": h.createContest, "GET /art/contests/{id}": h.contest,
 		"PUT /art/contests/{id}/entry": h.contestAction, "PUT /art/contests/{id}/vote": h.contestAction,
+		"POST /art/posts/{id}/share":     h.recordShare,
 		"DELETE /art/media/{id}":         h.deleteMedia,
 		"DELETE /art/contest-files/{id}": h.deleteContestFile,
 	}

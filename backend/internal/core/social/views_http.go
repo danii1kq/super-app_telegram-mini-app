@@ -1,10 +1,12 @@
 package social
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/jackc/pgx/v5"
 )
 
 func (h *Handler) post(w http.ResponseWriter, r *http.Request) {
@@ -86,4 +88,24 @@ func (h *Handler) authorPosts(w http.ResponseWriter, r *http.Request) {
 		out = append(out, dto)
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"posts": out, "next_before": next})
+}
+
+func (h *Handler) sharePost(w http.ResponseWriter, r *http.Request) {
+	user, _ := auth.UserFrom(r.Context())
+	id, err := cursorID(r.PathValue("id"))
+	if err != nil || id == 0 {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
+		return
+	}
+	var shares int64
+	err = h.service.pool.QueryRow(r.Context(), `UPDATE social_posts p SET shares=p.shares+1
+	 WHERE p.id=$2 AND `+visiblePostSQL+` RETURNING p.shares`, user.ID, id).Scan(&shares)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = httpapi.NotFound("Публикация не найдена")
+	}
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]int64{"shares": shares})
 }
