@@ -208,12 +208,12 @@ export function useFoodPacket(onPour: (id: number) => void) {
     const room = scene.current?.getBoundingClientRect();
     if (!room) return;
     const x = clamp((event.clientX - grabOffset.current.x - room.left) / room.width, .08, .92);
-    // The desk line is 78% down the scene; the packet may rise from there to the
-    // tank rim, which is where the water starts.
-    const deskY = room.top + room.height * .78;
-    const rimY = room.top + room.height * .46;
+    // The packet may be lifted from the desk right up to the top of the tank,
+    // so it can be held above the water instead of only at the rim.
+    const deskY = room.top + room.height * .798;
+    const topY = room.top + room.height * .40;
     const pointerY = event.clientY - grabOffset.current.y;
-    const lift = clamp(deskY - pointerY, 0, deskY - rimY);
+    const lift = clamp(deskY - pointerY, 0, deskY - topY);
     place(x, lift);
     track(event.clientX);
     if (shaken()) pour(x, lift);
