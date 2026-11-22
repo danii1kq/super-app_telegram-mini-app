@@ -3,100 +3,93 @@ import { useEffect, useRef } from 'react';
 /**
  * The room.
  *
- * A small room at night: a wall with a window onto a city, a wooden desk with a
- * visible top, front edge and legs, and the clutter that makes a desk feel
- * lived in. The tank stands on that desk.
+ * A warm little room, the kind you would actually keep a fish tank in: cream
+ * walls with a sunlit patch, a window with curtains, framed pictures, a plant,
+ * and a wooden floor with boards running toward the viewer. The desk stands on
+ * that floor against the wall, and the tank stands on the desk.
  *
- * The canvas is portrait, matching a phone screen, because a square canvas
- * stretched to fill a tall viewport turns every vertical line into a smear and
- * every circle into an ellipse. Everything is laid out in fractions of the
- * canvas so the proportions survive any screen.
+ * The palette is deliberately warm in both modes. Night is not a blue void here,
+ * it is the same room with the lamp on and the window dark.
  */
 const WIDTH = 256;
 const HEIGHT = 554;
 
 /**
- * The tabletop.
+ * The desk.
  *
- * DESK is where the table's front face begins and EDGE is how thick that face
- * is, so the wood you can actually stand something on starts at DESK + EDGE.
- * That sum is exported: the tank and the food packet both anchor to it, and a
- * single number means they cannot drift apart from the drawing.
+ * DESK is where the tabletop's front face begins, EDGE is how thick that face
+ * is, and TOP is how deep the visible surface runs. DESK_SURFACE is the line the
+ * tank and the food packet stand on, exported so nothing has to guess it.
  */
 const DESK = 0.78;
 const EDGE = 0.018;
-/** How deep the visible tabletop is, as a share of the height. */
 const TOP = 0.022;
 
-/**
- * Where the wood surface is, as a share of the canvas height.
- *
- * This is the back edge of the tabletop: the line the tank's feet and the food
- * packet stand on. The wood extends TOP further down, so there is visible
- * surface in front of whatever is standing there.
- */
 export const DESK_SURFACE = DESK + EDGE;
 
 type Point = readonly [number, number];
+type Tint = readonly [number, number, number];
 
 function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
   const pixels = ctx.createImageData(WIDTH, HEIGHT);
   const deskY = Math.round(DESK * HEIGHT);
   const edgeH = Math.round(EDGE * HEIGHT);
+  const woodY = deskY + edgeH;
+  const floorTop = woodY + Math.round(TOP * HEIGHT) + Math.round(0.03 * HEIGHT);
 
-  const wall: [number, number, number] = day ? [150, 142, 126] : [26, 31, 45];
-  // The floor: warmer than the wall, so the desk stands on a surface instead of
-  // stopping in the dark.
-  const floorLight: [number, number, number] = day ? [124, 104, 84] : [46, 40, 38];
-  const floorDark: [number, number, number] = day ? [104, 86, 69] : [36, 31, 30];
-  /** Where the wall ends and the floor begins. */
-  const floorTop = deskY + edgeH + Math.round(TOP * HEIGHT) + Math.round(0.04 * HEIGHT);
-  const wood: [number, number, number] = day ? [178, 130, 90] : [124, 84, 56];
-  const woodEdge: [number, number, number] = day ? [142, 100, 67] : [80, 54, 36];
+  // Warm walls, warm wood. Night keeps the same hues, just dimmer and lit by
+  // the lamp instead of the window.
+  const wall: Tint = day ? [252, 234, 208] : [104, 84, 76];
+  const wallLow: Tint = day ? [242, 219, 188] : [88, 70, 64];
+  const woodTop: Tint = day ? [214, 156, 104] : [132, 90, 60];
+  const woodEdge: Tint = day ? [168, 114, 74] : [96, 64, 44];
+  const floorLight: Tint = day ? [210, 160, 112] : [122, 84, 56];
+  const floorDark: Tint = day ? [186, 138, 94] : [104, 70, 48];
 
   for (let y = 0; y < HEIGHT; y++) {
-    const onEdge = y >= deskY && y < deskY + edgeH;
-    const onDesk = y >= deskY + edgeH;
+    const onEdge = y >= deskY && y < woodY;
+    const onDesk = y >= woodY && y < floorTop;
     const below = y >= floorTop;
 
     for (let x = 0; x < WIDTH; x++) {
       const grain = ((x * 1039 + y * 823) ^ (x * y * 839)) & 31;
-      // The lamp hangs above the tank, so its light pools around the middle.
-      const lamp = Math.max(0, 1 - Math.hypot((x - 118) / 150, (y - 300) / 250));
-      const warmth = (day ? 20 : 42) * lamp * lamp;
+      // Sunlight falls through the window and pools on the wall and the desk.
+      const sun = Math.max(0, 1 - Math.hypot((x - 128) / 128, (y - 150) / 190));
+      const warmth = (day ? 34 : 30) * sun * sun;
 
-      let base: [number, number, number];
+      let base: Tint;
       let detail = grain % 4 - 1;
 
       if (onEdge) {
+        // The front face of the tabletop: darker, with a lit top lip.
         base = woodEdge;
-        if (y === deskY) detail += 12;
-        if (y === deskY + edgeH - 1) detail -= 9;
-      } else if (onDesk && !below) {
-        base = wood;
-        const plank = Math.sin(y * 1.4 + Math.sin(x / 34) + Math.sin(x / 71 + y / 9));
-        detail += Math.round(plank * 3) + (grain === 0 ? 4 : 0);
+        if (y === deskY) detail += 14;
+        if (y === woodY - 1) detail -= 10;
+      } else if (onDesk) {
+        // The tabletop: oak grain running along its length.
+        base = woodTop;
+        const plank = Math.sin(y * 1.6 + Math.sin(x / 30) + Math.sin(x / 64 + y / 8));
+        detail += Math.round(plank * 3) + (grain === 0 ? 5 : 0);
       } else if (below) {
-        // Floorboards, running away from the viewer: the boards widen as they
-        // come closer, and a seam every board gives the floor its grain.
+        // Floorboards, widening as they come toward the viewer.
         const depth = (y - floorTop) / Math.max(1, HEIGHT - floorTop);
-        const boardWidth = 14 + depth * 26;
+        const boardWidth = 16 + depth * 30;
         const boardPos = (x - WIDTH / 2) / boardWidth + 40;
-        const seam = Math.abs(boardPos % 1) < .045;
-        const tint = Math.floor(boardPos) % 2 === 0 ? floorLight : floorDark;
-        base = tint;
-        detail += seam ? -13 : (grain % 3) - 1;
-        detail += Math.round(depth * 9);
+        const seam = Math.abs(boardPos % 1) < .04;
+        base = Math.floor(boardPos) % 2 === 0 ? floorLight : floorDark;
+        detail += seam ? -15 : (grain % 3) - 1;
+        detail += Math.round(depth * 8);
       } else {
-        base = wall;
+        // The wall: a soft vertical gradient, brighter near the window.
+        base = x < 26 || x > 230 ? wallLow : wall;
         const shade = Math.max(0, 1 - Math.abs(x - 128) / 200);
-        detail += Math.round(shade * 4);
+        detail += Math.round(shade * 3);
       }
 
       const index = (y * WIDTH + x) * 4;
       pixels.data[index] = base[0] + detail + warmth;
-      pixels.data[index + 1] = base[1] + detail + warmth * .74;
-      pixels.data[index + 2] = base[2] + detail + warmth * .4;
+      pixels.data[index + 1] = base[1] + detail + warmth * .78;
+      pixels.data[index + 2] = base[2] + detail + warmth * .52;
       pixels.data[index + 3] = 255;
     }
   }
@@ -114,128 +107,148 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
     ctx.fill();
   };
 
-  // --- Window onto the city, upper half of the wall.
-  const winX = 58, winY = 46, winW = 140, winH = 168;
-  rect(day ? '#a9b6c2' : '#0e1728', winX, winY, winW, winH);
+  // --- The window: sky, a strip of green outside, and a frame.
+  const winX = 58, winY = 44, winW = 140, winH = 168;
+  rect(day ? '#bfe4f2' : '#1a2438', winX, winY, winW, winH);
+  // A soft sky gradient: lighter at the top.
+  for (let i = 0; i < winH; i += 2) {
+    const t = i / winH;
+    ctx.fillStyle = day
+      ? `rgba(255, 255, 255, ${(0.35 * (1 - t)).toFixed(3)})`
+      : `rgba(120, 150, 200, ${(0.16 * (1 - t)).toFixed(3)})`;
+    ctx.fillRect(winX, winY + i, winW, 2);
+  }
+  // Trees and rooftops below the skyline.
+  for (let bx = winX + 2; bx < winX + winW - 2; bx += 9) {
+    const tall = 16 + ((bx * 13) % 24);
+    rect(day ? '#8fbf7a' : '#243a34', bx, winY + winH - tall, 7, tall);
+  }
+  rect(day ? '#7aa868' : '#1e332e', winX, winY + winH - 10, winW, 10);
+  // Window frame and mullions.
+  const frame = day ? '#f6efe2' : '#3a3f52';
+  rect(frame, winX, winY, winW, 5);
+  rect(frame, winX, winY + winH - 5, winW, 5);
+  rect(frame, winX, winY, 5, winH);
+  rect(frame, winX + winW - 5, winY, 5, winH);
+  rect(frame, winX + winW / 2 - 2, winY, 4, winH);
+  rect(frame, winX, winY + winH / 2 - 2, winW, 4);
+  // The sill.
+  rect(day ? '#e2d3bd' : '#33384a', winX - 7, winY + winH, winW + 14, 6);
 
-  // Skyline: buildings of varied height with lit windows.
-  for (let bx = winX + 3; bx < winX + winW - 3; bx += 13) {
-    const tall = 46 + ((bx * 17) % 62);
-    const top = winY + winH - tall;
-    rect(day ? '#8d9aa7' : '#152238', bx, top, 11, tall);
-    for (let wy = top + 5; wy < winY + winH - 4; wy += 7) {
-      for (let wx = bx + 2; wx < bx + 10; wx += 4) {
-        const lit = ((wx * 7 + wy * 13) % 9) < (day ? 1 : 4);
-        if (!lit) continue;
-        rect(day ? '#c6d2dc' : ((wx + wy) % 3 === 0 ? '#ffcf85' : '#8fb9dd'), wx, wy, 2, 3);
-      }
+  // --- Curtains: soft folds either side of the glass.
+  const curtain = day ? '#7fb3b8' : '#3f5a63';
+  const curtainLit = day ? '#9ccbd0' : '#4d6d77';
+  for (const side of [0, 1]) {
+    const cx = side === 0 ? winX - 16 : winX + winW + 2;
+    rect(curtain, cx, winY - 6, 14, winH + 14);
+    for (let f = 0; f < 3; f++) {
+      rect(f % 2 === 0 ? curtainLit : curtain, cx + 2 + f * 4, winY - 6, 2, winH + 14);
     }
   }
+  // The rod.
+  rect(day ? '#b08a5e' : '#4a4238', winX - 20, winY - 9, winW + 40, 3);
 
-  // Window frame, mullions and sill.
-  const frame = day ? '#6f5b47' : '#2b3546';
-  rect(frame, winX, winY, winW, 4);
-  rect(frame, winX, winY + winH - 4, winW, 4);
-  rect(frame, winX, winY, 4, winH);
-  rect(frame, winX + winW - 4, winY, 4, winH);
-  rect(frame, winX + winW / 2 - 1, winY, 3, winH);
-  rect(frame, winX, winY + winH / 2 - 1, winW, 3);
-  rect(day ? '#8a7660' : '#38425a', winX - 6, winY + winH, winW + 12, 5);
+  // --- Framed pictures on the wall.
+  const frameDark = day ? '#a8763f' : '#4a3a2c';
+  const frameLight = day ? '#c99457' : '#5c4836';
+  // Left picture: a little plant in a pot.
+  rect(frameDark, 10, 78, 34, 44);
+  rect(day ? '#f7f0e0' : '#2c2f3e', 13, 81, 28, 38);
+  rect(day ? '#6fae63' : '#2e4a3a', 22, 92, 10, 14);
+  rect(day ? '#5b9450' : '#264034', 18, 98, 6, 8);
+  rect(day ? '#5b9450' : '#264034', 30, 96, 6, 10);
+  rect(day ? '#c07a52' : '#5a3a2c', 21, 106, 12, 8);
+  // Right picture: a little landscape.
+  rect(frameLight, 212, 86, 36, 40);
+  rect(day ? '#f7f0e0' : '#2c2f3e', 215, 89, 30, 34);
+  rect(day ? '#a9d6e8' : '#22303f', 215, 89, 30, 18);
+  rect(day ? '#8fbf7a' : '#2a4438', 215, 107, 30, 16);
+  rect(day ? '#e8c46a' : '#4a4230', 228, 96, 6, 6);
 
-  // The lamp stands at the left edge: a base on the desk, a straight post, and
-  // a dome shade hanging over the tank rim. Drawn with arcs so the shade is a
-  // real dome instead of a skewed polygon.
-  const lampBody = day ? '#b4705a' : '#c0705a';
-  const lampDark = day ? '#8d5442' : '#96503e';
-  const lampLit = day ? '#f7dfb4' : '#ffd79a';
+  // --- A small shelf with books, right of the window.
+  rect(day ? '#b08a5e' : '#4a4238', 206, 150, 44, 4);
+  rect(day ? '#c96f5a' : '#5c3a34', 210, 136, 7, 14);
+  rect(day ? '#5a8fa8' : '#33465a', 219, 132, 6, 18);
+  rect(day ? '#d9a94e' : '#5c4a2c', 227, 139, 7, 11);
+  rect(day ? '#7fa86a' : '#3a4a34', 236, 134, 6, 16);
 
-  // Base, standing on the wood surface rather than hovering above it.
-  const woodY = deskY + edgeH;
+  // --- A plant on the floor at the left, in a terracotta pot.
+  const potTop = floorTop - 22;
+  polygon(day ? '#c47a52' : '#6a4432', [[4, potTop], [30, potTop], [27, floorTop + 4], [7, floorTop + 4]]);
+  rect(day ? '#d98d61' : '#7a4e38', 2, potTop - 4, 30, 6);
+  // Leaves: a few tall blades and a couple of broad ones.
+  for (const [lx, ly, lw, lh] of [[8, potTop - 40, 6, 38], [17, potTop - 50, 5, 48], [2, potTop - 30, 5, 28], [24, potTop - 34, 5, 32]] as const) {
+    rect(day ? '#4e8a4a' : '#2e4a34', lx, ly, lw, lh);
+    rect(day ? '#63a35a' : '#3a5c40', lx, ly, 2, lh);
+  }
+  polygon(day ? '#5c9a52' : '#35543a', [[20, potTop - 28], [34, potTop - 44], [38, potTop - 38], [24, potTop - 22]]);
+  polygon(day ? '#5c9a52' : '#35543a', [[6, potTop - 24], [-2, potTop - 42], [2, potTop - 46], [12, potTop - 28]]);
+
+  // --- The desk lamp.
+  //
+  // It stands in the left corner of the desk, small enough to fit beside the
+  // tank: a round base, a short post, a jointed arm and a cone shade tipped at
+  // the glass. Drawn as one connected shape, because a shade that does not touch
+  // its arm reads as a floating box.
+  const lampBody = day ? '#c0705a' : '#8a4e3e';
+  const lampDark = day ? '#96503e' : '#6e3c30';
+  const lampLit = day ? '#ffe9b8' : '#ffd79a';
+
+  // Base, sitting on the wood.
   ctx.fillStyle = lampDark;
   ctx.beginPath();
-  ctx.ellipse(26, woodY + 1, 20, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(26, woodY + 1, 15, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = lampBody;
   ctx.beginPath();
-  ctx.ellipse(26, woodY - 1, 17, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(26, woodY - 1, 12, 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Post, straight up from the base.
-  rect(lampBody, 22, 168, 7, woodY - 174);
-  rect(lampDark, 27, 168, 2, woodY - 174);
+  // Post, from the base up to the elbow.
+  rect(lampBody, 23, 372, 6, woodY - 374);
+  rect(lampDark, 27, 372, 2, woodY - 374);
 
   // Elbow.
-  rect(lampDark, 18, 160, 15, 12);
+  rect(lampDark, 20, 364, 12, 10);
 
-  // Arm, a clean bar angled up and right.
-  polygon(lampBody, [[22, 164], [30, 158], [74, 122], [68, 114]]);
-  polygon(lampDark, [[22, 164], [26, 161], [70, 118], [68, 114]]);
+  // Arm: a short bar angling right and up.
+  polygon(lampBody, [[23, 368], [30, 364], [50, 344], [44, 338]]);
 
-  // Dome shade: a half-circle with a flat mouth, tipped toward the water.
-  ctx.save();
-  ctx.translate(78, 112);
-  ctx.rotate(-0.28);
-  ctx.fillStyle = lampDark;
-  ctx.beginPath();
-  ctx.arc(0, 0, 26, Math.PI, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = lampBody;
-  ctx.beginPath();
-  ctx.arc(0, -1, 23, Math.PI, 0);
-  ctx.closePath();
-  ctx.fill();
+  // Shade: a cone whose neck sits on the arm's end and whose mouth opens down.
+  polygon(lampDark, [[40, 336], [62, 330], [70, 358], [46, 366]]);
+  polygon(lampBody, [[43, 339], [59, 334], [66, 355], [49, 362]]);
   // The lit mouth.
-  ctx.fillStyle = lampLit;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  polygon(lampLit, [[49, 363], [69, 357], [67, 364], [51, 370]]);
 
-  // --- Potted plant at the left edge of the desk.
-  polygon(day ? '#9c5f47' : '#8a4f3c', [[8, woodY - 30], [40, woodY - 30], [36, woodY + 2], [12, woodY + 2]]);
-  rect(day ? '#b07054' : '#9c5a44', 6, woodY - 33, 36, 5);
-  for (const [px, py, w, h] of [[14, deskY - 74, 8, 42], [26, deskY - 84, 7, 52], [6, deskY - 62, 7, 30]] as const) {
-    rect(day ? '#4e7a4a' : '#3f6b45', px, py, w, h);
-    rect(day ? '#5f8f56' : '#4d7d50', px, py, 2, h);
-  }
-
-  // --- Books stacked at the right edge.
-  rect(day ? '#8a5a4a' : '#7d4a3e', 196, woodY - 9, 46, 9);
-  rect(day ? '#5f6f7d' : '#4a5a6b', 200, woodY - 18, 40, 9);
-  rect(day ? '#a08a5e' : '#8a7550', 198, woodY - 25, 42, 7);
-
-  // --- A mug on the right, because every desk has one.
-  rect(day ? '#c8bda8' : '#a89b86', 168, woodY - 19, 16, 19);
-  rect(day ? '#ded4c0' : '#bdb09a', 168, woodY - 21, 16, 3);
-  ctx.strokeStyle = day ? '#c8bda8' : '#a89b86';
+  // --- A mug on the desk, right of the tank.
+  rect(day ? '#e8dcc8' : '#6a6050', 172, woodY - 18, 15, 18);
+  rect(day ? '#f4ebda' : '#7a7060', 172, woodY - 20, 15, 3);
+  ctx.strokeStyle = day ? '#e8dcc8' : '#6a6050';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(186, woodY - 9, 5, -Math.PI / 2, Math.PI / 2);
+  ctx.arc(189, woodY - 9, 5, -Math.PI / 2, Math.PI / 2);
   ctx.stroke();
 
-  // --- Desk legs, from under the tabletop all the way to the floor.
-  //
-  // The desk stands in front of the wall, so its feet meet the floor low in the
-  // frame, near the viewer, not at the skirting line behind it. A desk whose
-  // legs stop in mid-air reads as a floating slab.
-  const legTop = deskY + edgeH + Math.round(TOP * HEIGHT);
-  const legFoot = HEIGHT - Math.round(0.03 * HEIGHT);
-  const legH = legFoot - legTop;
-  for (const legX of [18, 226]) {
-    // The leg itself, lit on the left and shaded on the right.
-    rect(day ? '#7d5a3e' : '#4e3524', legX, legTop, 12, legH);
-    rect(day ? '#8f6a48' : '#5e412c', legX, legTop, 3, legH);
-    rect(day ? '#5f442d' : '#3a2719', legX + 9, legTop, 3, legH);
-    // A foot, so the leg meets the floor with weight instead of a cut edge.
-    rect(day ? '#6a4c33' : '#33251a', legX - 1, legFoot - 6, 14, 6);
+  // --- Desk legs, from under the tabletop to the floor.
+  const legTop = woodY + Math.round(TOP * HEIGHT);
+  const legFoot = HEIGHT - Math.round(0.02 * HEIGHT);
+  for (const legX of [16, 228]) {
+    rect(day ? '#a8763f' : '#5a3e28', legX, legTop, 13, legFoot - legTop);
+    rect(day ? '#c08a52' : '#6e4a30', legX, legTop, 3, legFoot - legTop);
+    rect(day ? '#7d5730' : '#422c1c', legX + 10, legTop, 3, legFoot - legTop);
+    // A foot, so the leg meets the floor with weight.
+    rect(day ? '#8a6038' : '#4a3220', legX - 1, legFoot - 6, 15, 6);
   }
+
+  // --- Skirting where the wall meets the floor.
+  rect(day ? '#e6d6c0' : '#3a3a4a', 0, floorTop - 5, WIDTH, 5);
+  rect(day ? '#d2bfa6' : '#2e2e3c', 0, floorTop, WIDTH, 2);
 
   // --- Contact shadow where the tank meets the desk.
   for (let layer = 3; layer > 0; layer--) {
-    ctx.fillStyle = 'rgba(6, 14, 16, 0.15)';
+    ctx.fillStyle = 'rgba(40, 22, 12, 0.13)';
     ctx.beginPath();
-    ctx.ellipse(128, deskY + 1, 54 + layer * 8, 2 + layer * 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(128, woodY + 2, 54 + layer * 8, 2 + layer * 2, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 }
