@@ -14,6 +14,7 @@ func Register(mux *http.ServeMux, session *auth.Service, pool *postgres.Pool) {
 	h := handler{pool: pool}
 	mux.Handle("GET /api/v1/me/activity", session.Middleware(http.HandlerFunc(h.list)))
 	mux.Handle("GET /api/v1/me/activity/summary", session.Middleware(http.HandlerFunc(h.summary)))
+	mux.Handle("POST /api/v1/me/activity/read-all", session.Middleware(http.HandlerFunc(h.readAll)))
 	mux.Handle("POST /api/v1/me/activity/{id}/read", session.Middleware(http.HandlerFunc(h.read)))
 }
 
@@ -30,8 +31,12 @@ func (h handler) list(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	filter := ""
+	if r.URL.Query().Get("unread") == "1" {
+		filter = " AND read_at IS NULL"
+	}
 	rows, err := h.pool.Query(r.Context(), `SELECT id,kind,target_id,related_id,created_at,read_at
-	 FROM user_activity WHERE user_id=$1 AND id < coalesce(nullif($2::bigint,0),9223372036854775807)
+	 FROM user_activity WHERE user_id=$1 AND id < coalesce(nullif($2::bigint,0),9223372036854775807)`+filter+`
 	 ORDER BY id DESC LIMIT 21`, user.ID, before)
 	if err != nil {
 		httpapi.WriteError(w, httpapi.Internal(err))
@@ -83,6 +88,16 @@ func (h handler) read(w http.ResponseWriter, r *http.Request) {
 	}
 	if result.RowsAffected() == 0 {
 		httpapi.WriteError(w, httpapi.NotFound("Событие не найдено"))
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handler) readAll(w http.ResponseWriter, r *http.Request) {
+	user, _ := auth.UserFrom(r.Context())
+	if _, err := h.pool.Exec(r.Context(), `UPDATE user_activity SET read_at=now()
+	 WHERE user_id=$1 AND read_at IS NULL`, user.ID); err != nil {
+		httpapi.WriteError(w, httpapi.Internal(err))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

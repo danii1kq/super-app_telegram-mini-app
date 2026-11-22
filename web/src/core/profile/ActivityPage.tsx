@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { api } from '@/shared/api/client';
 import { useI18n } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/i18n/date';
-import { AppHeader, Banner, Card, EmptyState, Hairline, Row, Screen, SecondaryButton, Skeleton } from '@/shared/ui';
+import { AppHeader, Banner, Card, EmptyState, Hairline, Row, Screen, SecondaryButton, Segmented, Skeleton } from '@/shared/ui';
+
+import { useFeedback } from '@/shared/ui/toast';
 
 type Summary = { unread: number; bot_enabled: boolean; activity_bot_enabled: boolean };
 export function useActivitySummary() {
@@ -44,9 +47,12 @@ export function ActivityPage() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const cache = useQueryClient();
+  const feedback = useFeedback();
+  const summary = useActivitySummary();
+  const [mode, setMode] = useState<'all' | 'unread'>('all');
   const history = useInfiniteQuery({
-    queryKey: ['activity', me?.id, 'history'],
-    queryFn: ({ pageParam, signal }) => api<Page>(`/me/activity?before=${pageParam}`, { signal }),
+    queryKey: ['activity', me?.id, 'history', mode],
+    queryFn: ({ pageParam, signal }) => api<Page>(`/me/activity?before=${pageParam}&unread=${mode === 'unread' ? 1 : 0}`, { signal }),
     initialPageParam: '',
     getNextPageParam: page => page.next || undefined,
     staleTime: 0,
@@ -56,13 +62,23 @@ export function ActivityPage() {
     mutationFn: (id: string) => api<void>(`/me/activity/${id}/read`, { method: 'POST' }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['activity', me?.id] }),
   });
+  const readAll = useMutation({
+    mutationFn: () => api<void>('/me/activity/read-all', { method: 'POST' }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['activity', me?.id] }),
+    onError: () => feedback(t('saveFailed'), 'error'),
+  });
   const items = history.data?.pages.flatMap(page => page.items ?? []) ?? [];
   return <Screen header={<AppHeader title={t('activityTitle')} leadingIcon="notifications" onBack={() => navigate('/profile')} />} bottomSpace>
     <section className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-4">
+      <Segmented options={[{ value: 'all', label: t('feedAll') }, { value: 'unread', label: t('activityUnreadFilter') }]}
+        value={mode} onChange={setMode} />
+      {!!summary.data?.unread && <SecondaryButton disabled={readAll.isPending} onClick={() => readAll.mutate()}>
+        {t('activityReadAll')}
+      </SecondaryButton>}
       {history.isPending && <Skeleton className="h-28 rounded-xl" />}
       {history.isError && !history.isFetchNextPageError && <Banner tone="danger" icon="error" title={t('error')}
         action={<button type="button" onClick={() => void history.refetch()}>{t('retry')}</button>} />}
-      {history.isSuccess && !items.length && <EmptyState icon="inbox" title={t('activityEmpty')} />}
+      {history.isSuccess && !items.length && <EmptyState icon="inbox" title={t(mode === 'unread' ? 'activityNoUnread' : 'activityEmpty')} />}
       {!!items.length && <Card>{items.map((item, index) => <div key={item.id}>
         {index > 0 && <Hairline />}
         <Row icon={icons[item.kind]} title={t(titles[item.kind])} subtitle={formatDateTime(item.created_at, lang)}

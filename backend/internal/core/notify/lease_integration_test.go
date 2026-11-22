@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
@@ -328,5 +330,45 @@ func TestTinderDeliveryUsesItsOwnCipherContextAndPreferences(t *testing.T) {
 	}
 	if len(bot.messages) != 1 {
 		t.Fatal("ignored Tinder notification preference")
+	}
+}
+
+func TestActivityReadAllAffectsOnlyTheCurrentAccount(t *testing.T) {
+	w, _, _ := leaseFixture(t)
+	ctx := t.Context()
+	if _, err := w.pool.Exec(ctx, `INSERT INTO users (telegram_id_lookup,telegram_id_sealed,key_id,public_name)
+	 VALUES('other',''::bytea,'test','Other');
+	 INSERT INTO user_activity(user_id,kind,target_id,related_id)
+	 SELECT 1,'feed_reply',n,1 FROM generate_series(1,25) n;
+	 INSERT INTO user_activity(user_id,kind,target_id,related_id) VALUES(2,'feed_reply',1,1)`); err != nil {
+		t.Fatal(err)
+	}
+	const token = "test-activity-user"
+	if _, err := w.pool.Exec(ctx, `INSERT INTO sessions(user_id,token_hash,expires_at) VALUES(1,$1,now()+interval '1 hour')`, secure.TokenHash(token)); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	activity.Register(mux, auth.NewService(w.pool, nil, w.delivery, time.Hour), w.pool)
+	request := func(method, path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		out := httptest.NewRecorder()
+		mux.ServeHTTP(out, r)
+		return out
+	}
+	if res := request("GET", "/api/v1/me/activity?unread=1"); res.Code != 200 || !strings.Contains(res.Body.String(), `"next":"6"`) {
+		t.Fatal(res.Code, res.Body.String())
+	}
+	for range 2 {
+		if res := request("POST", "/api/v1/me/activity/read-all"); res.Code != 204 {
+			t.Fatal(res.Code, res.Body.String())
+		}
+	}
+	if res := request("GET", "/api/v1/me/activity?unread=1"); res.Code != 200 || !strings.Contains(res.Body.String(), `"items":[]`) {
+		t.Fatal(res.Code, res.Body.String())
+	}
+	var otherUnread int
+	if err := w.pool.QueryRow(ctx, `SELECT count(*) FROM user_activity WHERE user_id=2 AND read_at IS NULL`).Scan(&otherUnread); err != nil || otherUnread != 1 {
+		t.Fatal(otherUnread, err)
 	}
 }
