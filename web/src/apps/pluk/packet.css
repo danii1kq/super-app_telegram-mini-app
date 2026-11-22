@@ -16,7 +16,7 @@
   z-index: 3;
   /* --pour-y is the glass rim measured from the diorama top, so the packet
      hangs above it rather than floating in the water. */
-  top: var(--pour-y, 18%);
+  top: var(--pour-y, 47.5%);
   left: var(--pour-x, 57%);
   padding: 0;
   border: 0;

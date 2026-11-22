@@ -1,126 +1,191 @@
+/**
+ * Pluk: a fish tank on a desk in a small room.
+ *
+ * The scene fills the screen. The room is painted on a canvas behind
+ * everything; the tank is DOM on top of it, standing on the desk the canvas
+ * draws. Controls live in the bar at the top and in the menu behind the three
+ * dots, so nothing competes with the tank for space.
+ *
+ * There is no separate pedestal: the tank stands on the room's own table, which
+ * is why the glass is positioned by the desk line rather than by a block of its
+ * own.
+ */
+
 .pluk-page {
   --pluk-ink: #eef2e7;
   --pluk-muted: #acbdb8;
   --pluk-line: #29403d;
   --pluk-mint: #bce3c5;
+  position: relative;
+  display: flex;
+  overflow: hidden;
   min-height: 100dvh;
-  padding: calc(14px + var(--safe-top)) 14px calc(24px + var(--safe-bottom));
+  flex-direction: column;
   color: var(--pluk-ink);
-  background: radial-gradient(ellipse at 50% 30%, #1b3533 0%, #101f21 51%, #0b171a 100%);
+  background: #0b1417;
 }
 
-.pluk-inner {
-  width: min(100%, 540px);
-  margin-inline: auto;
-}
+/* --- The scene ------------------------------------------------------- */
 
-.pluk-header {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
-  align-items: center;
-  padding: 0 2px;
-  margin-bottom: 12px;
-}
-
-.pluk-header h1 {
-  margin: 0;
-  color: #edf5e8;
-  font: 500 clamp(2.2rem, 9vw, 2.85rem)/1.05 Georgia, 'Times New Roman', serif;
-  letter-spacing: -0.055em;
-  text-align: center;
-}
-
-.pluk-page button, .pluk-page a { -webkit-tap-highlight-color: transparent; }
-
-.pluk-page button:focus-visible, .pluk-page a:focus-visible, .pluk-page input:focus-visible {
-  outline: 2px solid var(--pluk-mint);
-  outline-offset: 3px;
-}
-
-.pluk-round {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 1px solid var(--pluk-line);
-  border-radius: 11px;
-  background: #112426;
-  color: #cbdad1;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.pluk-round[aria-pressed="true"] { color: var(--pluk-mint); }
-.pluk-round:disabled { opacity: .5; cursor: default; }
-
-.pluk-diorama {
-  --glass-edge: #dcf7e0a8;
-  --tank-tint: #152e3052;
+.pluk-stage {
+  --glass-edge: #dff8ea;
   --case-top: #b4d9c3;
   --case-front: #85b6a7;
   --case-side: #57897f;
   --plant-pixel: #71eb9e;
-  position: relative;
+  position: absolute;
+  inset: 0;
   isolation: isolate;
   overflow: hidden;
-  width: 100%;
-  aspect-ratio: 1.1;
-  border: 1px solid #8d9c8870;
-  border-radius: 12px;
-  background: #555f57;
-  box-shadow: 0 12px 28px #050c0f55;
+  background: #0b1417;
 }
 
-.pluk-diorama[data-day="true"] {
-  --glass-edge: #f0ffe8c9;
-  --tank-tint: #24434750;
+.pluk-stage[data-day='true'] {
+  --glass-edge: #f4fff0;
   --case-top: #d6edd0;
   --case-front: #acd2bd;
   --case-side: #77ad9f;
   --plant-pixel: #65e799;
 }
 
-.pluk-stand {
-  position: absolute;
-  top: 67%;
-  left: 18.8%;
-  right: 18.8%;
-  height: 11.5%;
-  border-radius: 3px 3px 2px 2px;
-  border: 1px solid var(--case-side);
-  background:
-    radial-gradient(circle at 91% 53%, #cdfadd 0 1px, #50776d 2px, transparent 3px),
-    linear-gradient(90deg, #ffffff15, transparent 13%, transparent 83%, #568f7d24 94%, #385b534d 94%),
-    linear-gradient(to bottom, var(--case-top) 0 12%, #8fbda9 12% 15%, var(--case-front) 15% 86%, var(--case-side) 86% 92%, #558277 92% 100%);
-  box-shadow: inset 2px 1px 0 #d9f4df90, inset -2px 0 #3c6d5d62, 1px 2px 0 #2a423a99;
-}
-
-.pluk-stand::before, .pluk-stand::after {
-  position: absolute;
-  width: 11%;
-  height: 70%;
-  top: 100%;
+/* A vignette keeps the eye on the tank without flattening the room. */
+.pluk-stage::after {
   content: '';
-  border-radius: 0 0 1px 1px;
-  background:
-    linear-gradient(90deg, #d4e9d340 0 7%, transparent 7% 70%, #376b6060 70%),
-    linear-gradient(to bottom, var(--case-side), var(--case-front) 43%, var(--case-front) 93%, #507d70 93%);
-  box-shadow: 1px 1px 0 #26373178;
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 44%, transparent 46%, #06100f9e 100%);
+  pointer-events: none;
 }
 
-.pluk-stand::before { left: 4%; }
-.pluk-stand::after { right: 4%; }
+/**
+ * The lamp's pool of light, breathing.
+ *
+ * The room is a still painting, so the motion that sells it is light: a warm
+ * glow that swells and fades as if the bulb were alive, laid over the canvas
+ * with screen blending so it lights the wood instead of covering it.
+ */
+.pluk-lamp {
+  position: absolute;
+  z-index: 1;
+  left: 2%;
+  top: 18%;
+  width: 58%;
+  height: 56%;
+  background: radial-gradient(ellipse at 52% 34%, #ffd79a33, #ffbe6a14 42%, transparent 68%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: pluk-lamp-breathe 7s ease-in-out infinite;
+}
 
+@keyframes pluk-lamp-breathe {
+  0%, 100% { opacity: .72; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+/* Dust drifting through the light. Each mote gets its own drift and delay. */
+.pluk-motes {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pluk-motes i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #ffe9bd;
+  opacity: 0;
+  animation: pluk-mote 14s linear infinite;
+}
+
+.pluk-motes i:nth-child(1) { left: 22%; top: 46%; animation-delay: 0s; }
+.pluk-motes i:nth-child(2) { left: 34%; top: 58%; animation-delay: -2.4s; }
+.pluk-motes i:nth-child(3) { left: 46%; top: 38%; animation-delay: -5.1s; }
+.pluk-motes i:nth-child(4) { left: 58%; top: 62%; animation-delay: -7.6s; }
+.pluk-motes i:nth-child(5) { left: 30%; top: 68%; animation-delay: -9.8s; }
+.pluk-motes i:nth-child(6) { left: 52%; top: 50%; animation-delay: -12.2s; }
+
+@keyframes pluk-mote {
+  0% { opacity: 0; transform: translate(0, 0); }
+  12% { opacity: .5; }
+  70% { opacity: .32; }
+  100% { opacity: 0; transform: translate(14px, -46px); }
+}
+
+/**
+ * City lights in the window, twinkling.
+ *
+ * The window itself is painted on the canvas; these dots sit over it and blink
+ * on their own clocks, which is enough to make the street feel inhabited.
+ */
+.pluk-city {
+  position: absolute;
+  z-index: 1;
+  left: 17%;
+  top: 9%;
+  width: 66%;
+  height: 42%;
+  pointer-events: none;
+}
+
+.pluk-city i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: #ffd489;
+  box-shadow: 0 0 5px #ffc46a99;
+  animation: pluk-twinkle 5.5s ease-in-out infinite;
+}
+
+.pluk-city i:nth-child(1) { left: 8%; top: 22%; animation-delay: -0.4s; }
+.pluk-city i:nth-child(2) { left: 21%; top: 48%; animation-delay: -1.9s; }
+.pluk-city i:nth-child(3) { left: 34%; top: 16%; animation-delay: -3.2s; }
+.pluk-city i:nth-child(4) { left: 47%; top: 61%; animation-delay: -0.9s; }
+.pluk-city i:nth-child(5) { left: 59%; top: 34%; animation-delay: -4.4s; }
+.pluk-city i:nth-child(6) { left: 71%; top: 55%; animation-delay: -2.7s; }
+.pluk-city i:nth-child(7) { left: 84%; top: 24%; animation-delay: -5.6s; }
+.pluk-city i:nth-child(8) { left: 15%; top: 72%; animation-delay: -3.9s; }
+
+@keyframes pluk-twinkle {
+  0%, 100% { opacity: .35; }
+  50% { opacity: 1; }
+}
+
+/* --- The tank -------------------------------------------------------- */
+
+/**
+ * The glass.
+ *
+ * A real tank is mostly air and water you can see through: the room behind it
+ * stays visible, tinted blue-green and slightly blurred. The border is the
+ * sheet edge, the highlight down the left is the reflection of the lamp.
+ */
 .pluk-glass {
   position: absolute;
-  inset: 18% 26.4% 32.4%;
+  z-index: 3;
+  top: 46%;
+  bottom: 24.4%;
+  left: 50%;
+  width: min(62%, 268px);
+  transform: translateX(-50%);
   border: 1px solid var(--glass-edge);
-  border-right: 3px solid #b9d5c493;
-  border-left: 2px solid #d6e4cfb8;
-  background-color: var(--tank-tint);
-  box-shadow: -1px 0 #30483e80, 2px 0 #3f574c85, inset 1px 1px #d1e3c652, inset -2px 0 #4a675e66;
+  border-right: 3px solid #cfeadeaa;
+  border-left: 2px solid #e6f3e4c4;
+  border-radius: 3px 3px 2px 2px;
+  box-shadow:
+    -1px 0 #2b423a66,
+    2px 0 #3d554b7a,
+    inset 1px 1px #d9ece0a6,
+    inset -2px 0 #43605a5c,
+    0 14px 26px -14px #04100fbb;
 }
 
+/* The tank's own light strip under the hood. */
 .pluk-hood {
   position: absolute;
   inset: -3px -3px auto -2px;
@@ -130,7 +195,60 @@
   pointer-events: none;
 }
 
-.pluk-waterbox { position: absolute; inset: 0; overflow: hidden; }
+/**
+ * Water.
+ *
+ * Translucent, so the room shows through: the wall, the window, the lamp, all
+ * tinted and softened. The bottom darkens where the gravel blocks the light.
+ */
+.pluk-waterbox {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    #5fd0e026 0%,
+    #3fb4cc33 24%,
+    #2b93b03d 56%,
+    #1d728c4d 80%,
+    #14586e5c 100%
+  );
+  backdrop-filter: blur(.6px) saturate(1.35) hue-rotate(-8deg);
+}
+
+/* The water line: a bright surface that breathes. */
+.pluk-waterbox::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  background: linear-gradient(180deg, #c8f2ff8c 0 2px, #7fd4ec4d 2px 4px, transparent 4px);
+  animation: pluk-surface 5.5s ease-in-out infinite;
+}
+
+@keyframes pluk-surface {
+  0%, 100% { transform: translateY(0) scaleY(1); opacity: .82; }
+  50% { transform: translateY(1.6px) scaleY(1.4); opacity: 1; }
+}
+
+/* Light shafts falling through the water, drifting. */
+.pluk-waterbox::after {
+  content: '';
+  position: absolute;
+  inset: -12% 0;
+  background:
+    linear-gradient(104deg, transparent 12%, #cdf3ff1c 12.5% 21%, transparent 21.5%),
+    linear-gradient(99deg, transparent 46%, #cdf3ff14 46.5% 57%, transparent 57.5%),
+    radial-gradient(ellipse at 50% -6%, #a8e8ff26, transparent 60%);
+  pointer-events: none;
+  animation: pluk-caustic 9s ease-in-out infinite alternate;
+}
+
+@keyframes pluk-caustic {
+  from { transform: translateX(-2.5%) skewX(-1.5deg); opacity: .78; }
+  to { transform: translateX(2.5%) skewX(1.5deg); opacity: 1; }
+}
 
 .pluk-waterlight {
   position: absolute;
@@ -143,7 +261,7 @@
 .pluk-gravel {
   position: absolute;
   inset: auto 0 0;
-  height: 4px;
+  height: 5px;
   background: repeating-linear-gradient(to right, transparent 0 7px, #96cd9c80 7px 8px, transparent 8px 17px);
   box-shadow: inset 0 -1px #95ca9d70;
 }
@@ -161,7 +279,7 @@
   opacity: .88;
   clip-path: polygon(25% 100%, 25% 70%, 45% 70%, 45% 45%, 24% 45%, 24% 17%, 43% 17%, 43% 0, 66% 0, 66% 19%, 52% 19%, 52% 40%, 76% 40%, 76% 69%, 55% 69%, 55% 100%);
   transform-origin: bottom center;
-  animation: pluk-sway 2.7s ease-in-out infinite alternate;
+  animation: pluk-sway 3.6s ease-in-out infinite;
 }
 
 .pluk-aquascape--sand i:nth-child(2) { left: 78%; --height: 9%; animation-delay: -1.3s; }
@@ -194,14 +312,52 @@
   border-block: 3px solid #aebaaa;
   background: repeating-linear-gradient(90deg, #f8cf94 0 3px, #e6ab74 3px 4px);
   box-shadow: 0 0 13px #f0d49c77;
+  transform-origin: bottom center;
+  animation: pluk-lantern-glow 4.2s ease-in-out infinite;
 }
 
-@keyframes pluk-sway { to { transform: skewX(9deg); } }
+/**
+ * The lantern breathes.
+ *
+ * A lamp underwater flickers as the surface moves above it. A slow swell of the
+ * glow, plus a small tilt, is enough to read as a live flame rather than a
+ * painted rectangle.
+ */
+@keyframes pluk-lantern-glow {
+  0%, 100% { box-shadow: 0 0 10px #f0d49c66; transform: rotate(-1.2deg) scaleY(1); }
+  40%      { box-shadow: 0 0 20px #ffd9a0cc; transform: rotate(1deg) scaleY(1.03); }
+  70%      { box-shadow: 0 0 14px #f0d49c99; transform: rotate(.4deg) scaleY(.99); }
+}
 
+/* Stones settle in the current: a tiny drift, not a slide. */
+.pluk-aquascape--stones i {
+  animation: pluk-stone-drift 9s ease-in-out infinite;
+}
+
+@keyframes pluk-stone-drift {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(1.5px); }
+}
+
+/**
+ * Water plants bend, they do not lean.
+ *
+ * A fixed skew reads as a tilted picture. A plant in moving water bends at the
+ * stem, stretches a little, and comes back, and each blade is on its own clock
+ * so the clump never moves as one block.
+ */
+@keyframes pluk-sway {
+  0%   { transform: skewX(-4deg) scaleY(1); }
+  35%  { transform: skewX(5deg) scaleY(1.03); }
+  65%  { transform: skewX(2deg) scaleY(.985); }
+  100% { transform: skewX(-4deg) scaleY(1); }
+}
+
+/* The glass reflection: a diagonal streak and the lit edges. */
 .pluk-reflection {
   position: absolute;
   inset: 0;
-  background: linear-gradient(119deg, #eeffda0f 0 9%, transparent 9.2% 75%, #ebfde80a 75.2% 77%, transparent 77.2%);
+  background: linear-gradient(119deg, #eeffda12 0 9%, transparent 9.2% 75%, #ebfde80a 75.2% 77%, transparent 77.2%);
   box-shadow: inset 3px 0 #e0efce30, inset -1px 0 #d1ebd669, inset 0 -2px #acccaf63;
   pointer-events: none;
 }
@@ -215,175 +371,259 @@
 
 .pluk-hitbox:focus-visible { outline-offset: -4px !important; }
 
-.pluk-status {
-  display: grid;
-  min-height: 39px;
-  padding: 7px 2px 6px;
-  place-items: center;
-  color: var(--pluk-muted);
-  font-size: .78rem;
-  text-align: center;
-}
+/* --- The bar --------------------------------------------------------- */
 
-.pluk-controls {
+.pluk-bar {
+  position: relative;
+  z-index: 8;
   display: grid;
-  grid-template-columns: 1.5fr 1fr .85fr;
-  gap: 7px;
-}
-
-.pluk-control {
-  display: flex;
-  min-height: 49px;
-  min-width: 0;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 5px;
-  border: 1px solid var(--pluk-line);
-  border-radius: 12px;
-  background: #172c2d;
-  color: #e2ebe1;
-  cursor: pointer;
-  font-size: .82rem;
-  font-weight: 630;
-  line-height: 1.1;
+  padding: calc(10px + var(--safe-top)) 14px 0;
 }
 
-.pluk-control .icon { flex-shrink: 0; }
-.pluk-control--feed { border-color: #d5efcf65; background: var(--pluk-mint); color: #1b3b30; }
-.pluk-control[aria-expanded="true"], .pluk-control[aria-pressed="true"] { border-color: #84b49e; }
-.pluk-control:disabled { opacity: .68; cursor: default; }
+.pluk-bar h1 {
+  margin: 0;
+  color: #f2f8ee;
+  font: 500 clamp(1.9rem, 7.5vw, 2.5rem)/1.05 Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.05em;
+  text-align: center;
+  text-shadow: 0 2px 12px #04100f99;
+}
+
+.pluk-round {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #ffffff26;
+  border-radius: 13px;
+  background: #0d1c1ecc;
+  color: #dceadd;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.pluk-round:disabled { opacity: .5; cursor: default; }
 
 @media (hover: hover) {
-  .pluk-control:not(:disabled):hover, .pluk-round:hover { filter: brightness(1.12); }
+  .pluk-round:hover { background: #162c2ecc; }
 }
 
-.pluk-control:not(:disabled):active, .pluk-round:not(:disabled):active { transform: translateY(1px); }
+.pluk-page button, .pluk-page a { -webkit-tap-highlight-color: transparent; }
 
-.pluk-journal, .pluk-decor {
-  margin-top: 10px;
-  padding: 11px 12px;
-  border: 1px solid var(--pluk-line);
-  border-radius: 13px;
-  background: #122628;
+.pluk-page button:focus-visible,
+.pluk-page a:focus-visible,
+.pluk-page input:focus-visible {
+  outline: 2px solid var(--pluk-mint);
+  outline-offset: 3px;
 }
 
-.pluk-journal-row {
+/**
+ * The menu control.
+ *
+ * The icon subset has no more_vert, so the three dots are drawn here rather
+ * than borrowed from the font: three 4px dots read as a menu at any size.
+ */
+.pluk-dots {
+  position: relative;
+  display: block;
+  width: 4px;
+  height: 18px;
+}
+
+.pluk-dots::before,
+.pluk-dots::after,
+.pluk-dots > span {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pluk-dots::before { top: 0; }
+.pluk-dots > span { top: 7px; }
+.pluk-dots::after { top: 14px; }
+
+.pluk-status {
+  position: relative;
+  z-index: 5;
+  margin-top: auto;
+  padding: 10px 16px calc(14px + var(--safe-bottom));
+  color: #d7e6d8;
+  font-size: .8rem;
+  text-align: center;
+  text-shadow: 0 1px 8px #04100fcc;
+  pointer-events: none;
+}
+
+/* --- The menu -------------------------------------------------------- */
+
+.pluk-scrim {
+  position: fixed;
+  z-index: 9;
+  inset: 0;
+  border: 0;
+  background: #04100f66;
+  cursor: default;
+  backdrop-filter: blur(2px);
+}
+
+.pluk-menu {
+  position: fixed;
+  z-index: 10;
+  top: calc(10px + var(--safe-top));
+  right: 12px;
+  display: flex;
+  width: min(88vw, 300px);
+  max-height: calc(100dvh - 20px - var(--safe-top) - var(--safe-bottom));
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid #ffffff1f;
+  border-radius: 18px;
+  background: #0d1d1fe8;
+  box-shadow: 0 18px 44px #04100fcc;
+  backdrop-filter: blur(14px);
+  animation: pluk-menu-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes pluk-menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.pluk-menu-head {
   display: flex;
   min-width: 0;
-  align-items: center;
-  gap: 9px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ffffff14;
 }
 
-.pluk-fish-marker {
-  display: grid;
-  flex: 0 0 42px;
-  height: 42px;
-  place-items: center;
-  border: 1px solid #bcb28635;
-  border-radius: 9px;
-  background: #273934;
-}
+.pluk-menu-head strong { min-width: 0; overflow: hidden; font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
+.pluk-menu-head span { flex: none; color: var(--pluk-muted); font-size: .78rem; white-space: nowrap; }
 
-.pluk-fish-marker i {
-  position: relative;
-  width: 20px;
-  height: 11px;
-  border-radius: 64% 51% 50% 69%;
-  background: radial-gradient(circle at 74% 42%, #694734 0 6%, transparent 8%), linear-gradient(171deg, #f5c991, #ba7d5f);
-}
-
-.pluk-fish-marker i::before {
-  position: absolute;
-  inset: -1px auto -1px -7px;
-  width: 9px;
-  content: '';
-  background: #e9ad7d;
-  clip-path: polygon(0 0, 100% 43%, 100% 57%, 0 100%, 24% 50%);
-}
-
-.pluk-fish-name, .pluk-name-form { flex: 1 1 0; min-width: 0; }
-
-.pluk-fish-name button {
+.pluk-menu-row {
   display: flex;
-  width: fit-content;
-  max-width: 100%;
-  min-height: 26px;
+  min-width: 0;
+  min-height: 40px;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  cursor: pointer;
+  justify-content: space-between;
+  gap: 4px 10px;
+  color: var(--pluk-muted);
+  font-size: .8rem;
   text-align: start;
 }
 
-.pluk-fish-name button .icon { color: #a7bba9; }
-.pluk-fish-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pluk-fish-name > span, .pluk-fish-count > span { display: block; color: var(--pluk-muted); font-size: .72rem; }
-.pluk-fish-count { min-width: 42px; text-align: center; }
-.pluk-fish-count > strong { display: block; font-size: 1.05rem; }
+.pluk-menu-row > span { flex: none; }
+.pluk-menu-row > strong {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--pluk-ink);
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+
+.pluk-menu-row .icon { color: #8fae9c; }
+
+.pluk-menu-progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: -2px;
+  appearance: none;
+  border-radius: 5px;
+  background: #2e4743;
+  overflow: hidden;
+}
+
+.pluk-menu-progress::-webkit-progress-bar { background: #2e4743; }
+.pluk-menu-progress::-webkit-progress-value { border-radius: 5px; background: var(--pluk-mint); }
+.pluk-menu-progress::-moz-progress-bar { border-radius: 5px; background: var(--pluk-mint); }
+
+.pluk-menu-toggles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.pluk-menu-toggles button {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--pluk-line);
+  border-radius: 11px;
+  background: #16302f;
+  color: #dceadd;
+  cursor: pointer;
+  font-size: .78rem;
+  font-weight: 620;
+}
+
+.pluk-menu-toggles button[aria-pressed='true'] { border-color: #84b49e; color: var(--pluk-mint); }
+
+.pluk-menu-decor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pluk-menu-decor button {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--pluk-line);
+  border-radius: 9px;
+  background: #16302f;
+  color: var(--pluk-ink);
+  cursor: pointer;
+  font-size: .74rem;
+  text-align: start;
+}
+
+.pluk-menu-decor button .icon { flex-shrink: 0; }
+.pluk-menu-decor button[aria-pressed='true'] { border-color: #95c3a4; color: var(--pluk-mint); }
+.pluk-menu-decor button:disabled { color: var(--pluk-muted); cursor: default; }
+.pluk-menu-decor small { display: block; font-size: .66rem; }
 
 .pluk-name-form { display: flex; align-items: center; gap: 6px; }
+
 .pluk-name-form input {
   width: 100%;
   min-width: 0;
-  padding: 6px 8px;
+  padding: 7px 9px;
   border: 1px solid #6b9286;
-  border-radius: 7px;
+  border-radius: 8px;
   background: #142c2d;
   color: var(--pluk-ink);
   font-size: 16px;
 }
 
 .pluk-name-form button { flex-shrink: 0; }
-.pluk-progress { margin-top: 10px; }
-.pluk-progress div {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px 10px;
-  flex-wrap: wrap;
-  color: var(--pluk-muted);
-  font-size: .73rem;
-}
 
-.pluk-progress strong { color: #bfe0c7; }
-
-.pluk-progress progress {
-  display: block;
-  width: 100%;
-  height: 4px;
-  margin-top: 6px;
-  appearance: none;
-  color: var(--pluk-mint);
-  background: #2e4743;
-  border-radius: 5px;
-  overflow: hidden;
-}
-
-.pluk-progress progress::-webkit-progress-bar { background: #2e4743; }
-.pluk-progress progress::-webkit-progress-value { border-radius: 5px; background: var(--pluk-mint); }
-.pluk-progress progress::-moz-progress-bar { border-radius: 5px; background: var(--pluk-mint); }
-
-.pluk-decor { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-
-.pluk-decor button {
-  display: flex;
-  min-height: 53px;
-  align-items: center;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--pluk-line);
-  border-radius: 8px;
-  background: #1a3230;
-  color: var(--pluk-ink);
-  cursor: pointer;
-  font-size: .76rem;
-  text-align: start;
-}
-
-.pluk-decor button .icon { flex-shrink: 0; }
-.pluk-decor button[aria-pressed="true"] { border-color: #95c3a4; color: var(--pluk-mint); }
-.pluk-decor button:disabled { color: var(--pluk-muted); cursor: default; }
-.pluk-decor small { display: block; font-size: .68rem; }
-
+/**
+ * Reduced motion, for a game.
+ *
+ * A system-wide "reduce motion" setting exists to stop decorative movement from
+ * making an interface hard to use. In Pluk the movement IS the content: a still
+ * tank with still water and a dead lamp is not a calmer version of the game, it
+ * is a broken one. So the ambient life of the room keeps running, and only the
+ * interface transitions are switched off.
+ */
 @media (prefers-reduced-motion: reduce) {
-  .pluk-aquascape i { animation: none !important; }
+  .pluk-menu { animation: none; }
 }

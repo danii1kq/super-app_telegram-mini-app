@@ -9,9 +9,28 @@ type Flake = {
   phase: number; size: number; age: number; bottom: number; ripple: boolean;
 };
 type Bubble = { x: number; y: number; age: number; phase: number; radius: number; rise: number };
+/**
+ * A fish with a personality.
+ *
+ * The first version gave every fish the same slow drift toward a random point,
+ * which reads as a screensaver rather than as an animal. A real fish patrols at
+ * its own pace, holds its own depth, darts when something startles it, hovers to
+ * look at things, and beats its tail faster the faster it goes. Those five
+ * numbers are what make three fish look like three fish.
+ */
 type Swimmer = Fish & {
   x: number; y: number; vx: number; vy: number; face: number; heading: number; phase: number;
   goalX: number; goalY: number; wanderAt: number; hungryAt: number; target?: Flake;
+  /** Cruising speed, as a share of the tank width per second. */
+  cruise: number;
+  /** The depth band this fish likes, 0 = surface, 1 = gravel. */
+  depth: number;
+  /** How often it darts off for no reason, in seconds. */
+  dartAt: number;
+  /** How long it holds still to look at something. */
+  hoverUntil: number;
+  /** Tail beat rate at cruise, in radians per second. */
+  tempo: number;
 };
 const palettes = {
   gold: { body: '#6cffff', eye: '#dcffff', tail: 7, bars: 3 },
@@ -22,7 +41,7 @@ const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 const TAU = Math.PI * 2;
 const MAX_FLAKES = 90;
-const sizeOf = (f: Fish, width: number) => clamp(width / 195, .72, 1.7) * (f.grown ? 1.2 : 1);
+const sizeOf = (f: Fish, width: number) => clamp(width / 150, 1.05, 2.1) * (f.grown ? 1.2 : 1);
 
 function drawSwimmer(ctx: CanvasRenderingContext2D, f: Swimmer, w: number, h: number, time: number) {
   const p = palettes[f.kind];
@@ -92,7 +111,7 @@ export function AquariumWater({ ref, fish, onBite }: Props) {
       const dt = previous ? clamp((now - previous) / 1000, 0, .05) : .016;
       previous = now;
       time += dt;
-      const quiet = motion.matches;
+      // Kept so a preference change re-schedules a frame; the scene never freezes.
       ctx!.clearRect(0, 0, w, h);
 
       for (let i = flakes.length - 1; i >= 0; i--) {
@@ -111,6 +130,9 @@ export function AquariumWater({ ref, fish, onBite }: Props) {
       for (const swimmer of fishList) {
         const mouth = 11.8 * sizeOf(swimmer, w);
         if (swimmer.target && !flakes.includes(swimmer.target)) swimmer.target = undefined;
+
+        // Look for food whenever it is hungry. This is the only part that
+        // depends on food existing; everything below runs all the time.
         if (!swimmer.target && time >= swimmer.hungryAt) {
           let best = Infinity;
           for (const f of flakes) {
@@ -127,27 +149,64 @@ export function AquariumWater({ ref, fish, onBite }: Props) {
         }
 
         const food = swimmer.target;
-        if (!quiet || food) {
-          if (!food && time >= swimmer.wanderAt) {
-            swimmer.goalX = between(.13, .87);
-            swimmer.goalY = between(.23, .76);
-            swimmer.wanderAt = time + between(1.4, 4.6);
-          }
-          const goalX = food ? food.x - swimmer.heading * mouth / w : swimmer.goalX;
-          const goalY = food ? food.y : swimmer.goalY + .012 * Math.sin(time * 2 + swimmer.phase * .03);
-          const aimX = (goalX - swimmer.x) * w;
-          const aimY = (goalY - swimmer.y) * h;
-          const distance = Math.max(1, Math.hypot(aimX, aimY));
-          const speed = Math.min(distance * (food ? 6.4 : 1.1), w * (food ? .75 : .16));
-          const turn = 1 - Math.exp(-dt * (food ? 11 : 3));
-          swimmer.vx += (aimX / distance * speed / w - swimmer.vx) * turn;
-          swimmer.vy += (aimY / distance * speed / h - swimmer.vy) * turn;
-          if (!food && Math.abs(swimmer.vx) > .03) swimmer.heading = Math.sign(swimmer.vx);
-          swimmer.face += (swimmer.heading - swimmer.face) * (1 - Math.exp(-12 * dt));
-          swimmer.x = clamp(swimmer.x + swimmer.vx * dt, mouth / w, 1 - mouth / w);
-          swimmer.y = clamp(swimmer.y + swimmer.vy * dt, .04, .91);
-          swimmer.phase += dt * (3 + Math.hypot(swimmer.vx, swimmer.vy) * 17);
+
+        // --- Decide where to go. Four moods, chosen by the fish itself.
+        if (food) {
+          // Chase.
+          swimmer.goalX = food.x - swimmer.heading * mouth / w;
+          swimmer.goalY = food.y;
+        } else if (time < swimmer.hoverUntil) {
+          // Hover: hold position and drift a little, tail beating slowly.
+          swimmer.goalX = swimmer.x + Math.sin(time * .7 + swimmer.phase) * .004;
+          swimmer.goalY = swimmer.y + Math.cos(time * .55 + swimmer.phase) * .003;
+        } else if (time >= swimmer.dartAt) {
+          // Dart: a quick burst to a new spot, then back to cruising.
+          swimmer.goalX = between(.1, .9);
+          swimmer.goalY = clamp(swimmer.depth + between(-.16, .16), .12, .86);
+          swimmer.dartAt = time + between(3.5, 9);
+          swimmer.hoverUntil = time + between(.5, 1.6);
+          swimmer.wanderAt = swimmer.hoverUntil + between(.2, .6);
+        } else if (time >= swimmer.wanderAt) {
+          // Patrol: pick a new point inside this fish's own depth band.
+          swimmer.goalX = between(.1, .9);
+          swimmer.goalY = clamp(swimmer.depth + between(-.1, .1), .12, .86);
+          swimmer.wanderAt = time + between(2.2, 5.5);
         }
+
+        // --- Steer. Food is urgent; everything else is unhurried.
+        const aimX = (swimmer.goalX - swimmer.x) * w;
+        const aimY = (swimmer.goalY - swimmer.y) * h;
+        const distance = Math.max(1, Math.hypot(aimX, aimY));
+        const darting = !food && time >= swimmer.dartAt - .01 && distance > w * .25;
+        const topSpeed = w * (food ? .78 : darting ? .5 : swimmer.cruise);
+        // A fish eases into a stop rather than snapping to it.
+        const speed = Math.min(distance * (food ? 6.4 : 2.2), topSpeed);
+        const turn = 1 - Math.exp(-dt * (food ? 11 : darting ? 6 : 2.6));
+        swimmer.vx += (aimX / distance * speed / w - swimmer.vx) * turn;
+        swimmer.vy += (aimY / distance * speed / h - swimmer.vy) * turn;
+
+        // --- Keep a little personal space: fish do not swim through each other.
+        for (const other of fishList) {
+          if (other === swimmer) continue;
+          const dx = (other.x - swimmer.x) * w;
+          const dy = (other.y - swimmer.y) * h;
+          const gap = Math.hypot(dx, dy);
+          const personal = mouth * 1.5;
+          if (gap > 0.01 && gap < personal) {
+            const push = (1 - gap / personal) * .55;
+            swimmer.vx -= (dx / gap) * push * dt;
+            swimmer.vy -= (dy / gap) * push * dt;
+          }
+        }
+
+        if (Math.abs(swimmer.vx) > .012) swimmer.heading = Math.sign(swimmer.vx);
+        swimmer.face += (swimmer.heading - swimmer.face) * (1 - Math.exp(-9 * dt));
+        swimmer.x = clamp(swimmer.x + swimmer.vx * dt, mouth / w, 1 - mouth / w);
+        swimmer.y = clamp(swimmer.y + swimmer.vy * dt, .05, .9);
+
+        // --- Tail beat follows effort: idle is slow, a dart is a flick.
+        const effort = Math.hypot(swimmer.vx, swimmer.vy) / Math.max(.001, swimmer.cruise);
+        swimmer.phase += dt * swimmer.tempo * (0.55 + Math.min(2.6, effort) * 1.5);
 
         if (food) {
           const pitch = clamp(swimmer.vy * swimmer.heading, -.44, .44);
@@ -166,16 +225,22 @@ export function AquariumWater({ ref, fish, onBite }: Props) {
         }
       }
 
-      if (!quiet && time >= nextBubble) {
-        const source = fishList[Math.floor(Math.random() * fishList.length)];
-        if (source) bubble(source.x + source.face * 10 * sizeOf(source, w) / w, source.y - .025);
-        nextBubble = time + between(.55, 1.25);
+      // Bubbles come from the fish and from the plants on the gravel, so the
+      // tank is alive even when every fish happens to be hovering.
+      if (time >= nextBubble) {
+        const source = fishList.length ? fishList[Math.floor(Math.random() * fishList.length)] : undefined;
+        if (source && Math.random() < .62) {
+          bubble(source.x + source.face * 10 * sizeOf(source, w) / w, source.y - .025);
+        } else {
+          bubble(between(.12, .88), .93, Math.random() < .5);
+        }
+        nextBubble = time + between(.32, .95);
       }
       for (let i = bubbles.length - 1; i >= 0; i--) {
         const b = bubbles[i]!;
         b.age += dt;
         const by = b.y - b.age * b.rise;
-        if (by < .025 || quiet && b.age > .5) { bubbles.splice(i, 1); continue; }
+        if (by < .025) { bubbles.splice(i, 1); continue; }
         const bx = (b.x + Math.sin(b.age * 3 + b.phase) * .012) * w;
         ctx!.globalAlpha = Math.min(.85, b.age * 5, by * 12);
         ctx!.lineWidth = 1;
@@ -188,7 +253,7 @@ export function AquariumWater({ ref, fish, onBite }: Props) {
       for (const swimmer of fishList) drawSwimmer(ctx!, swimmer, w, h, time);
 
       for (const f of flakes) {
-        if (f.ripple && !quiet && f.age > .07 && f.age < .4) {
+        if (f.ripple && f.age > .07 && f.age < .4) {
           const progress = (f.age - .07) / .33;
           ctx!.globalAlpha = .38 * (1 - progress);
           ctx!.strokeStyle = '#a6f9f4';
@@ -206,8 +271,9 @@ export function AquariumWater({ ref, fish, onBite }: Props) {
         ctx!.restore();
       }
       ctx!.globalAlpha = 1;
-      if (!quiet || flakes.length || bubbles.length) schedule();
-      else previous = 0;
+      // Always keep the loop alive: the tank is the content, and a frozen tank
+      // is a broken one, not a calmer one.
+      schedule();
     }
 
     function size() {
@@ -229,6 +295,14 @@ export function AquariumWater({ ref, fish, onBite }: Props) {
           return previousFish ? Object.assign(previousFish, f) : {
             ...f, x: .4 + i * .1, y: .49 + Math.sin(i * 2) * .2, vx: 0, vy: 0, face: 1, heading: 1,
             phase: i * 2.2, goalX: .7, goalY: .47, wanderAt: time + 1, hungryAt: 0,
+            // Three different animals: one quick and shallow, one slow and deep,
+            // one in between. The numbers are per fish, not per species, so a
+            // second gold fish still behaves like its own fish.
+            cruise: .085 + (i % 3) * .028 + Math.random() * .02,
+            depth: .34 + (i % 3) * .16,
+            dartAt: time + 2 + i * 1.7 + Math.random() * 2,
+            hoverUntil: 0,
+            tempo: 5.4 + (i % 3) * 1.9,
           };
         });
         schedule();
