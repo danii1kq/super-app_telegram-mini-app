@@ -45,14 +45,19 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
   const edgeH = Math.round(EDGE * HEIGHT);
 
   const wall: [number, number, number] = day ? [150, 142, 126] : [26, 31, 45];
-  const floor: [number, number, number] = day ? [120, 112, 100] : [18, 22, 31];
+  // The floor: warmer than the wall, so the desk stands on a surface instead of
+  // stopping in the dark.
+  const floorLight: [number, number, number] = day ? [124, 104, 84] : [46, 40, 38];
+  const floorDark: [number, number, number] = day ? [104, 86, 69] : [36, 31, 30];
+  /** Where the wall ends and the floor begins. */
+  const floorTop = deskY + edgeH + Math.round(TOP * HEIGHT) + Math.round(0.04 * HEIGHT);
   const wood: [number, number, number] = day ? [178, 130, 90] : [124, 84, 56];
   const woodEdge: [number, number, number] = day ? [142, 100, 67] : [80, 54, 36];
 
   for (let y = 0; y < HEIGHT; y++) {
     const onEdge = y >= deskY && y < deskY + edgeH;
     const onDesk = y >= deskY + edgeH;
-    const below = y >= deskY + edgeH + Math.round(TOP * HEIGHT);
+    const below = y >= floorTop;
 
     for (let x = 0; x < WIDTH; x++) {
       const grain = ((x * 1039 + y * 823) ^ (x * y * 839)) & 31;
@@ -72,8 +77,16 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
         const plank = Math.sin(y * 1.4 + Math.sin(x / 34) + Math.sin(x / 71 + y / 9));
         detail += Math.round(plank * 3) + (grain === 0 ? 4 : 0);
       } else if (below) {
-        base = floor;
-        detail -= 5;
+        // Floorboards, running away from the viewer: the boards widen as they
+        // come closer, and a seam every board gives the floor its grain.
+        const depth = (y - floorTop) / Math.max(1, HEIGHT - floorTop);
+        const boardWidth = 14 + depth * 26;
+        const boardPos = (x - WIDTH / 2) / boardWidth + 40;
+        const seam = Math.abs(boardPos % 1) < .045;
+        const tint = Math.floor(boardPos) % 2 === 0 ? floorLight : floorDark;
+        base = tint;
+        detail += seam ? -13 : (grain % 3) - 1;
+        detail += Math.round(depth * 9);
       } else {
         base = wall;
         const shade = Math.max(0, 1 - Math.abs(x - 128) / 200);
@@ -201,14 +214,22 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
   ctx.arc(186, woodY - 9, 5, -Math.PI / 2, Math.PI / 2);
   ctx.stroke();
 
-  // --- Desk legs. Short, so the floor stays visible under the desk instead of
-  // the desk filling the bottom of the frame.
+  // --- Desk legs, from under the tabletop all the way to the floor.
+  //
+  // The desk stands in front of the wall, so its feet meet the floor low in the
+  // frame, near the viewer, not at the skirting line behind it. A desk whose
+  // legs stop in mid-air reads as a floating slab.
   const legTop = deskY + edgeH + Math.round(TOP * HEIGHT);
-  const legH = Math.round(0.12 * HEIGHT);
-  rect(day ? '#7d5a3e' : '#4e3524', 18, legTop, 12, legH);
-  rect(day ? '#7d5a3e' : '#4e3524', 226, legTop, 12, legH);
-  rect(day ? '#5f442d' : '#3a2719', 28, legTop, 2, legH);
-  rect(day ? '#5f442d' : '#3a2719', 236, legTop, 2, legH);
+  const legFoot = HEIGHT - Math.round(0.03 * HEIGHT);
+  const legH = legFoot - legTop;
+  for (const legX of [18, 226]) {
+    // The leg itself, lit on the left and shaded on the right.
+    rect(day ? '#7d5a3e' : '#4e3524', legX, legTop, 12, legH);
+    rect(day ? '#8f6a48' : '#5e412c', legX, legTop, 3, legH);
+    rect(day ? '#5f442d' : '#3a2719', legX + 9, legTop, 3, legH);
+    // A foot, so the leg meets the floor with weight instead of a cut edge.
+    rect(day ? '#6a4c33' : '#33251a', legX - 1, legFoot - 6, 14, 6);
+  }
 
   // --- Contact shadow where the tank meets the desk.
   for (let layer = 3; layer > 0; layer--) {
