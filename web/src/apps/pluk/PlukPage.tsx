@@ -5,7 +5,7 @@ import { BackButton } from '@/shared/telegram/hooks';
 import { hasNativeBackButton } from '@/shared/telegram/sdk';
 import { Icon } from '@/shared/ui';
 import { AquariumWater } from './AquariumWater';
-import { PixelRoom } from './PixelRoom';
+import { Room3D } from './Room3D';
 import { useFoodPacket } from './useFoodPacket';
 import { createSound } from './sound';
 import './pluk.css';
@@ -77,7 +77,7 @@ function feedingCount(count: number, lang: Language): string {
 }
 
 function readSave(key: string, name: string): Save {
-  const initial: Save = { name, meals: 0, decor: 'sand', day: false, sound: false };
+  const initial: Save = { name, meals: 0, decor: 'sand', day: true, sound: false };
   try {
     const stored = localStorage.getItem(key);
     if (!stored) return initial;
@@ -88,7 +88,9 @@ function readSave(key: string, name: string): Save {
       name: typeof value.name === 'string' ? value.name.trim().slice(0, 24) || name : name,
       meals,
       decor: DECOR.find(item => item.id === value.decor && item.opensAt <= meals)?.id ?? 'sand',
-      day: false,
+      // Day is the intended first impression: a stored night flag from an
+      // earlier session should not hide the room the game is built around.
+      day: true,
       sound: value.sound === true,
     };
   } catch {
@@ -173,7 +175,7 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
 
       {/* The scene is the screen: room, pedestal and tank fill the viewport. */}
       <div className="pluk-stage" ref={packet.scene} data-day={state.day} data-pouring={packet.pouring}>
-        <PixelRoom day={state.day} />
+        <Room3D day={state.day} />
         <div className="pluk-lamp" aria-hidden="true" />
         <div className="pluk-city" aria-hidden="true">
           <i /><i /><i /><i /><i /><i /><i /><i />
