@@ -12,33 +12,33 @@
  */
 
 .pluk-page {
-  /* Warm ink on warm paper, not light ink on a dark void: the room behind the
-     tank is cream and oak, and the chrome has to agree with it. */
-  --pluk-ink: #3b2a20;
-  --pluk-muted: #8a6f5c;
-  --pluk-line: #d8bfa4;
-  --pluk-mint: #7fb3a0;
+  /* The room is cool green with one warm lamp, so the chrome is pale on deep
+     green: light ink, muted sage, and the lamp's amber as the accent. */
+  --pluk-ink: #eaf2ec;
+  --pluk-muted: #9db3aa;
+  --pluk-line: #3f5751;
+  --pluk-mint: #8fc4a8;
   position: relative;
   display: flex;
   overflow: hidden;
   min-height: 100dvh;
   flex-direction: column;
   color: var(--pluk-ink);
-  background: #f6ddbe;
+  background: #2b3d3a;
 }
 
-/* Night keeps the same warmth, just dimmer: the room is lit by the lamp. */
-.pluk-page:has(.pluk-stage[data-day='false']) {
-  --pluk-ink: #f2e3d0;
-  --pluk-muted: #b39a86;
-  --pluk-line: #5c4a3e;
-  background: #3a2e28;
+/* Day is the same room with the window lit: slightly lighter, same hues. */
+.pluk-page:has(.pluk-stage[data-day='true']) {
+  --pluk-ink: #f2f7f2;
+  --pluk-muted: #b8c9c0;
+  --pluk-line: #4a6360;
+  background: #334744;
 }
 
 /* --- The scene ------------------------------------------------------- */
 
 .pluk-stage {
-  --glass-edge: #eafaff;
+  --glass-edge: #d8f2f8;
   --case-top: #b4d9c3;
   --case-front: #85b6a7;
   --case-side: #57897f;
@@ -47,8 +47,7 @@
   inset: 0;
   isolation: isolate;
   overflow: hidden;
-  /* The 3D canvas fills this; the colour only shows for a frame before it paints. */
-  background: #f3ddbe;
+  background: #2b3d3a;
 }
 
 .pluk-stage[data-day='true'] {
@@ -66,7 +65,7 @@
   position: absolute;
   z-index: 6;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 44%, transparent 58%, #3a241a40 100%);
+  background: radial-gradient(ellipse at 50% 44%, transparent 58%, #0a141240 100%);
   pointer-events: none;
 }
 
@@ -180,12 +179,13 @@
 .pluk-glass {
   position: absolute;
   z-index: 3;
-  /* The 3D desk's top edge lands at 76% of the viewport with the current
-     camera, so the tank's bottom edge sits on it. */
-  top: 34%;
-  bottom: 24%;
-  left: 50%;
-  width: min(64%, 268px);
+  /* The desk surface is at 78% of the height: the tank's base sits on it. It is
+     a desktop tank, not a wall, so it takes a quarter of the frame and stands
+     right of centre, leaving the window and the lamp in view. */
+  top: 54%;
+  bottom: 22%;
+  left: 58%;
+  width: min(56%, 232px);
   transform: translateX(-50%);
   border: 1px solid var(--glass-edge);
   border-right: 3px solid #cfeadeaa;
@@ -398,43 +398,35 @@
 
 .pluk-bar h1 {
   margin: 0;
-  color: #4a3324;
+  color: #f4f8f2;
   font: 500 clamp(1.9rem, 7.5vw, 2.5rem)/1.05 Georgia, 'Times New Roman', serif;
   letter-spacing: -0.05em;
   text-align: center;
-  text-shadow: 0 1px 0 #fff6;
+  text-shadow: 0 2px 10px #0e1a18aa;
 }
 
-.pluk-page:has(.pluk-stage[data-day='false']) .pluk-bar h1 {
-  color: #f6e9d8;
-  text-shadow: 0 2px 10px #1a0f0a99;
-}
+
 
 .pluk-round {
   display: grid;
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 1px solid #c9a887;
+  border: 1px solid #5c7a72;
   border-radius: 13px;
-  background: #fdf3e4d9;
-  color: #5c4030;
+  background: #24332fd9;
+  color: #e8f2ea;
   cursor: pointer;
   backdrop-filter: blur(8px);
-  box-shadow: 0 2px 8px -4px #6b4a2e66;
+  box-shadow: 0 2px 8px -4px #0a1412aa;
 }
 
-.pluk-page:has(.pluk-stage[data-day='false']) .pluk-round {
-  border-color: #6b5445;
-  background: #2e2622d9;
-  color: #f0dfcb;
-}
+
 
 .pluk-round:disabled { opacity: .5; cursor: default; }
 
 @media (hover: hover) {
-  .pluk-round:hover { background: #fff8ec; }
-  .pluk-page:has(.pluk-stage[data-day='false']) .pluk-round:hover { background: #3a302a; }
+  .pluk-round:hover { background: #2f4340; }
 }
 
 .pluk-page button, .pluk-page a { -webkit-tap-highlight-color: transparent; }
@@ -480,17 +472,14 @@
   z-index: 5;
   margin-top: auto;
   padding: 10px 16px calc(14px + var(--safe-bottom));
-  color: #6b4a34;
+  color: #cfdcd4;
   font-size: .8rem;
   text-align: center;
-  text-shadow: 0 1px 0 #fff8;
+  text-shadow: 0 1px 8px #0e1a18cc;
   pointer-events: none;
 }
 
-.pluk-page:has(.pluk-stage[data-day='false']) .pluk-status {
-  color: #e8d4bd;
-  text-shadow: 0 1px 8px #1a0f0acc;
-}
+
 
 /* --- The menu -------------------------------------------------------- */
 
@@ -499,7 +488,7 @@
   z-index: 9;
   inset: 0;
   border: 0;
-  background: #3a2a1e55;
+  background: #0a141255;
   cursor: default;
   backdrop-filter: blur(2px);
 }
@@ -516,10 +505,10 @@
   gap: 10px;
   overflow-y: auto;
   padding: 14px;
-  border: 1px solid #d8bfa4;
+  border: 1px solid #4a6360;
   border-radius: 18px;
-  background: #fdf4e6f2;
-  box-shadow: 0 18px 44px #6b4a2e55;
+  background: #22322ff2;
+  box-shadow: 0 18px 44px #0a1412aa;
   backdrop-filter: blur(14px);
   animation: pluk-menu-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
@@ -536,7 +525,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #e0cbb2;
+  border-bottom: 1px solid #3f5751;
 }
 
 .pluk-menu-head strong { min-width: 0; overflow: hidden; font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -575,7 +564,7 @@
   margin-top: -2px;
   appearance: none;
   border-radius: 5px;
-  background: #e3cfb6;
+  background: #3f5751;
   overflow: hidden;
 }
 
@@ -597,8 +586,8 @@
   gap: 6px;
   border: 1px solid var(--pluk-line);
   border-radius: 11px;
-  background: #f7ebd9;
-  color: #5c4030;
+  background: #2b3d3a;
+  color: #e8f2ea;
   cursor: pointer;
   font-size: .78rem;
   font-weight: 620;
@@ -638,9 +627,9 @@
   width: 100%;
   min-width: 0;
   padding: 7px 9px;
-  border: 1px solid #c9a887;
+  border: 1px solid #5c7a72;
   border-radius: 8px;
-  background: #fffaf0;
+  background: #1d2b28;
   color: var(--pluk-ink);
   font-size: 16px;
 }

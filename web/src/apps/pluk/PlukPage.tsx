@@ -5,7 +5,7 @@ import { BackButton } from '@/shared/telegram/hooks';
 import { hasNativeBackButton } from '@/shared/telegram/sdk';
 import { Icon } from '@/shared/ui';
 import { AquariumWater } from './AquariumWater';
-import { Room3D } from './Room3D';
+import { PixelRoom } from './PixelRoom';
 import { useFoodPacket } from './useFoodPacket';
 import { createSound } from './sound';
 import './pluk.css';
@@ -175,7 +175,7 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
 
       {/* The scene is the screen: room, pedestal and tank fill the viewport. */}
       <div className="pluk-stage" ref={packet.scene} data-day={state.day} data-pouring={packet.pouring}>
-        <Room3D day={state.day} />
+        <PixelRoom day={state.day} />
         <div className="pluk-lamp" aria-hidden="true" />
         <div className="pluk-city" aria-hidden="true">
           <i /><i /><i /><i /><i /><i /><i /><i />
