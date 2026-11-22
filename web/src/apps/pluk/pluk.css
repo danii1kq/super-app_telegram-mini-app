@@ -169,9 +169,10 @@
   position: absolute;
   z-index: 3;
   top: 46%;
-  bottom: 24.4%;
+  /* The tank's floor is the wood surface: --desk-line comes from the room. */
+  bottom: var(--desk-line, 20.2%);
   left: 50%;
-  width: min(62%, 268px);
+  width: min(56%, 244px);
   transform: translateX(-50%);
   border: 1px solid var(--glass-edge);
   border-right: 3px solid #cfeadeaa;
