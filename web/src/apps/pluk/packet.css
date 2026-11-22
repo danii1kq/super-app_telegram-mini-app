@@ -14,10 +14,10 @@
 .pluk-packet {
   position: absolute;
   z-index: 5;
-  /* The desk line in the room canvas is at 78% of the height, so the packet's
-     bottom edge sits there. Dragging lifts it by --packet-lift and nothing else,
-     which means it can never float: with no drag it is always on the desk. */
-  bottom: calc(22% + var(--packet-lift, 0px));
+  /* The packet's bottom edge sits on the wood surface the room draws, which it
+     publishes as --desk-line. Dragging lifts it by --packet-lift and nothing
+     else, so with no drag it is always on the desk. */
+  bottom: calc(var(--desk-line, 20.2%) + var(--packet-lift, 0px));
   left: var(--packet-x, 84%);
   top: auto;
   padding: 0;

@@ -26,7 +26,7 @@ const SHAKE_AMPLITUDE = 12;
 /** Pause between two pours, so one shake does not empty the packet at once. */
 const POUR_GAP = 220;
 /** Where the packet rests: on the desk, right of the tank. */
-const REST = { x: .84 };
+const REST = { x: .88 };
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 

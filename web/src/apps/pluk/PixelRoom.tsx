@@ -15,9 +15,27 @@ import { useEffect, useRef } from 'react';
 const WIDTH = 256;
 const HEIGHT = 554;
 
-/** The tabletop, as a share of the height: the tank's feet land here. */
+/**
+ * The tabletop.
+ *
+ * DESK is where the table's front face begins and EDGE is how thick that face
+ * is, so the wood you can actually stand something on starts at DESK + EDGE.
+ * That sum is exported: the tank and the food packet both anchor to it, and a
+ * single number means they cannot drift apart from the drawing.
+ */
 const DESK = 0.78;
 const EDGE = 0.018;
+/** How deep the visible tabletop is, as a share of the height. */
+const TOP = 0.055;
+
+/**
+ * Where the wood surface is, as a share of the canvas height.
+ *
+ * This is the back edge of the tabletop: the line the tank's feet and the food
+ * packet stand on. The wood extends TOP further down, so there is visible
+ * surface in front of whatever is standing there.
+ */
+export const DESK_SURFACE = DESK + EDGE;
 
 type Point = readonly [number, number];
 
@@ -34,7 +52,7 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
   for (let y = 0; y < HEIGHT; y++) {
     const onEdge = y >= deskY && y < deskY + edgeH;
     const onDesk = y >= deskY + edgeH;
-    const below = y >= deskY + edgeH + Math.round(0.02 * HEIGHT);
+    const below = y >= deskY + edgeH + Math.round(TOP * HEIGHT);
 
     for (let x = 0; x < WIDTH; x++) {
       const grain = ((x * 1039 + y * 823) ^ (x * y * 839)) & 31;
@@ -118,19 +136,20 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
   const lampDark = day ? '#8d5442' : '#96503e';
   const lampLit = day ? '#f7dfb4' : '#ffd79a';
 
-  // Base.
+  // Base, standing on the wood surface rather than hovering above it.
+  const woodY = deskY + edgeH;
   ctx.fillStyle = lampDark;
   ctx.beginPath();
-  ctx.ellipse(26, deskY - 4, 20, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(26, woodY + 1, 20, 6, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = lampBody;
   ctx.beginPath();
-  ctx.ellipse(26, deskY - 6, 17, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(26, woodY - 1, 17, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Post, straight up from the base.
-  rect(lampBody, 22, 168, 7, deskY - 174);
-  rect(lampDark, 27, 168, 2, deskY - 174);
+  rect(lampBody, 22, 168, 7, woodY - 174);
+  rect(lampDark, 27, 168, 2, woodY - 174);
 
   // Elbow.
   rect(lampDark, 18, 160, 15, 12);
@@ -161,25 +180,25 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
   ctx.restore();
 
   // --- Potted plant at the left edge of the desk.
-  polygon(day ? '#9c5f47' : '#8a4f3c', [[8, deskY - 30], [40, deskY - 30], [36, deskY - 1], [12, deskY - 1]]);
-  rect(day ? '#b07054' : '#9c5a44', 6, deskY - 33, 36, 5);
+  polygon(day ? '#9c5f47' : '#8a4f3c', [[8, woodY - 30], [40, woodY - 30], [36, woodY + 2], [12, woodY + 2]]);
+  rect(day ? '#b07054' : '#9c5a44', 6, woodY - 33, 36, 5);
   for (const [px, py, w, h] of [[14, deskY - 74, 8, 42], [26, deskY - 84, 7, 52], [6, deskY - 62, 7, 30]] as const) {
     rect(day ? '#4e7a4a' : '#3f6b45', px, py, w, h);
     rect(day ? '#5f8f56' : '#4d7d50', px, py, 2, h);
   }
 
   // --- Books stacked at the right edge.
-  rect(day ? '#8a5a4a' : '#7d4a3e', 196, deskY - 10, 46, 9);
-  rect(day ? '#5f6f7d' : '#4a5a6b', 200, deskY - 19, 40, 9);
-  rect(day ? '#a08a5e' : '#8a7550', 198, deskY - 26, 42, 7);
+  rect(day ? '#8a5a4a' : '#7d4a3e', 196, woodY - 9, 46, 9);
+  rect(day ? '#5f6f7d' : '#4a5a6b', 200, woodY - 18, 40, 9);
+  rect(day ? '#a08a5e' : '#8a7550', 198, woodY - 25, 42, 7);
 
   // --- A mug on the right, because every desk has one.
-  rect(day ? '#c8bda8' : '#a89b86', 168, deskY - 20, 16, 19);
-  rect(day ? '#ded4c0' : '#bdb09a', 168, deskY - 22, 16, 3);
+  rect(day ? '#c8bda8' : '#a89b86', 168, woodY - 19, 16, 19);
+  rect(day ? '#ded4c0' : '#bdb09a', 168, woodY - 21, 16, 3);
   ctx.strokeStyle = day ? '#c8bda8' : '#a89b86';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(186, deskY - 10, 5, -Math.PI / 2, Math.PI / 2);
+  ctx.arc(186, woodY - 9, 5, -Math.PI / 2, Math.PI / 2);
   ctx.stroke();
 
   // --- Desk legs, going down out of frame.
@@ -192,7 +211,7 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
 
   // --- A rug on the floor: a woven band with a border and a fringe, so the
   // bottom of the frame reads as a room rather than as a solid bar.
-  const rugTop = deskY + edgeH + Math.round(0.07 * HEIGHT);
+  const rugTop = deskY + edgeH + Math.round(TOP * HEIGHT) + Math.round(0.03 * HEIGHT);
   const rugH = Math.round(0.11 * HEIGHT);
   const rugX = 30, rugW = WIDTH - 60;
   rect(day ? '#5e4f42' : '#332b3c', rugX, rugTop, rugW, rugH);
@@ -222,6 +241,15 @@ export function PixelRoom({ day }: { day: boolean }) {
     const context = canvasRef.current?.getContext('2d', { alpha: false });
     if (context) drawRoom(context, day);
   }, [day]);
+
+  // Publish the desk line to the scene, so the tank and the packet stand on the
+  // wood the canvas actually drew instead of on a percentage someone guessed.
+  useEffect(() => {
+    canvasRef.current?.parentElement?.style.setProperty(
+      '--desk-line',
+      ((1 - DESK_SURFACE) * 100).toFixed(2) + '%',
+    );
+  }, []);
 
   return (
     <canvas ref={canvasRef} width={WIDTH} height={HEIGHT} aria-hidden="true"
