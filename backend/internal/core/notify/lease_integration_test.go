@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/danii1kq/srunal/internal/apps/day"
 	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
@@ -61,7 +63,7 @@ func leaseFixture(t *testing.T) (*Worker, *leasedBot, func(string) int64) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	for _, name := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000004_session_initdata.up.sql", "000006_split.up.sql", "000009_split_receipts_debts.up.sql", "000010_split_report_media_notify.up.sql", "000018_split_payment_confirmation.up.sql", "000020_split_reminders.up.sql", "000030_tinder_notifications.up.sql", "000042_roles_and_moderation.up.sql", "000044_skid_subscriptions.up.sql", "000034_friends.up.sql", "000060_user_activity.up.sql"} {
+	for _, name := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000004_session_initdata.up.sql", "000006_split.up.sql", "000009_split_receipts_debts.up.sql", "000010_split_report_media_notify.up.sql", "000018_split_payment_confirmation.up.sql", "000020_split_reminders.up.sql", "000030_tinder_notifications.up.sql", "000042_roles_and_moderation.up.sql", "000044_skid_subscriptions.up.sql", "000034_friends.up.sql", "000060_user_activity.up.sql", "000033_day_builtin.up.sql"} {
 		raw, err := os.ReadFile("../../../../db/migrations/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -370,5 +372,50 @@ func TestActivityReadAllAffectsOnlyTheCurrentAccount(t *testing.T) {
 	var otherUnread int
 	if err := w.pool.QueryRow(ctx, `SELECT count(*) FROM user_activity WHERE user_id=2 AND read_at IS NULL`).Scan(&otherUnread); err != nil || otherUnread != 1 {
 		t.Fatal(otherUnread, err)
+	}
+}
+
+func TestDayReminderUsesGeneralBotSettingAndKeepsEventPrivate(t *testing.T) {
+	w, bot, _ := leaseFixture(t)
+	ctx := t.Context()
+	if _, err := w.pool.Exec(ctx, `UPDATE user_settings SET split_debt_notifications=false WHERE user_id=1`); err != nil {
+		t.Fatal(err)
+	}
+	s := day.NewService(w.pool, nil, w.delivery)
+	s.SetDelivery(w.delivery)
+	minutes, off := 15, 0
+	start := time.Now().Add(5 * time.Minute)
+	input := day.CreateEventInput{Title: "Private title", SourceRef: "work_task:25", StartsAt: start.Format(time.RFC3339),
+		EndsAt: start.Add(30 * time.Minute).Format(time.RFC3339), ReminderMinutes: &minutes}
+	first, err := s.Create(ctx, 1, "", input)
+	if err != nil || first.ReminderMinutes != 15 || first.SourceRef != "work_task:25" {
+		t.Fatal(first, err)
+	}
+	if err = w.tick(ctx); err != nil || len(bot.messages) != 1 {
+		t.Fatal(bot.messages, err)
+	}
+	sent := bot.messages[0]
+	if strings.Contains(sent.Text, input.Title) || sent.ReplyMarkup == nil ||
+		sent.ReplyMarkup.InlineKeyboard[0][0].URL != "https://t.me/srunal_test_bot?start=day_event_"+first.ID {
+		t.Fatal(sent)
+	}
+	input.Title = "Edited title"
+	firstID, _ := strconv.ParseInt(first.ID, 10, 64)
+	if _, err = s.Update(ctx, 1, "", firstID, first.Version, input); err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.Create(ctx, 1, "", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondID, _ := strconv.ParseInt(second.ID, 10, 64)
+	input.ReminderMinutes = &off
+	input.SourceRef = ""
+	changed, err := s.Update(ctx, 1, "", secondID, second.Version, input)
+	if err != nil || changed.ReminderMinutes != 0 || changed.SourceRef != "work_task:25" {
+		t.Fatal(changed, err)
+	}
+	if err = w.tick(ctx); err != nil || len(bot.messages) != 1 {
+		t.Fatal(bot.messages, err)
 	}
 }

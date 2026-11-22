@@ -128,6 +128,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 
 	dayClient := day.NewClient(cfg.DayAPIURL, cfg.DayAPIToken)
 	dayService := day.NewService(pool, dayClient, content)
+	dayService.SetDelivery(delivery)
 	visionClient := vision.NewClient(cfg.DeepSeekBaseURL, cfg.DeepSeekAPIKey, cfg.DeepSeekModel)
 	dayVision := vision.NewClient(cfg.DeepSeekBaseURL, cfg.DayDeepSeekAPIKey, cfg.DeepSeekModel)
 	day.NewHandler(dayService, authService, dayVision, day.NewWeatherClient(cfg.WeatherAPIKey)).Register(mux)

@@ -44,3 +44,13 @@ export function parseLocalInput(value: string): Date | undefined {
 export function localDayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
+
+export function workEventDraft(task?: { id: string; deadline?: string; title: string }) {
+  if (!task?.deadline || typeof task.title !== 'string' || !/^[1-9][0-9]{0,18}$/.test(task.id)) return;
+  const start = task.deadline + 'T18:00';
+  const end = task.deadline + 'T18:30';
+  if (!parseLocalInput(start) || !parseLocalInput(end)) return;
+  return { taskId: task.id, title: task.title, start, end };
+}
+
+export type WorkEventDraft = NonNullable<ReturnType<typeof workEventDraft>>;

@@ -9,6 +9,7 @@ export interface DayEvent {
   all_day: boolean;
   location?: string;
   source_ref?: string;
+  reminder_minutes?: number;
   recurring?: boolean;
   editable?: boolean;
   version?: number;

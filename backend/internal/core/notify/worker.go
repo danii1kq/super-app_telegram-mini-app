@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/danii1kq/srunal/internal/apps/day"
 	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
 	"github.com/danii1kq/srunal/internal/platform/secure"
@@ -142,7 +143,8 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		return
 	}
 	isActivity := item.kind == activity.DeliveryKind
-	isSplit := !isActivity && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")
+	isDay := item.kind == day.ReminderKind
+	isSplit := !isActivity && !isDay && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")
 	if !allowed || (!enabled && isSplit) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
 		return
@@ -261,6 +263,8 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	aad := noticeAAD(item.userID, item.dedupeKey)
 	if isActivity {
 		aad = activity.DeliveryAAD(item.userID, item.dedupeKey)
+	} else if isDay {
+		aad = day.ReminderAAD(item.userID, item.dedupeKey)
 	} else if strings.HasPrefix(item.kind, "tinder.") {
 		aad = "tinder_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
 	} else if strings.HasPrefix(item.kind, "friend.") {
@@ -282,6 +286,16 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		}
 		if err != nil {
 			w.fail(ctx, item, "activity lookup failed", time.Minute)
+			return
+		}
+	} else if isDay {
+		body, err = w.dayReminder(ctx, item, string(raw), lang)
+		if err != nil {
+			w.fail(ctx, item, "day reminder lookup failed", time.Minute)
+			return
+		}
+		if body.Text == "" {
+			w.mark(ctx, item, "skipped", "day event changed or expired")
 			return
 		}
 	} else if err := json.Unmarshal(raw, &body); err != nil {
@@ -332,7 +346,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			body.Text = "SruSplit: an update is available. Open the app for details."
 		}
 	}
-	if !isActivity {
+	if !isActivity && !isDay {
 		body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
 	}
 	request := telegram.SendMessageRequest{

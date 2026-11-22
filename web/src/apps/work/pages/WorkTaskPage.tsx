@@ -74,6 +74,11 @@ export function WorkTaskPage() {
               {deadline ? <span className="flex items-center gap-1"><Icon name="event" size={15} />{deadline}</span> : null}
               <span className="flex items-center gap-1"><Icon name="forum" size={15} />{data.offers}</span>
             </div>
+            {deadline && data.state !== 'cancelled' && <button type="button"
+              className="flex min-h-11 items-center gap-2 self-start rounded-xl px-2 text-body-secondary-strong text-accent hover:bg-neutral-soft/60"
+              onClick={() => navigate('/calendar', { state: { workDeadline: { id: data.id, title: data.title, deadline: data.deadline } } })}>
+              <Icon name="calendar_month" size={18} />{t('workAddToCalendar')}
+            </button>}
             <p className="whitespace-pre-wrap break-words text-body text-ink [overflow-wrap:anywhere]">{data.body}</p>
             <div className="flex items-center gap-2 pt-1">
               <Avatar name={data.author_name} size={32} />

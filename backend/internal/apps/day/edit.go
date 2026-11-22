@@ -108,6 +108,9 @@ func (s *Service) Update(ctx context.Context, userID int64, initData string, eve
 	if s.Builtin() {
 		return s.nativeUpdate(ctx, userID, eventID, version, input)
 	}
+	if input.ReminderMinutes != nil && *input.ReminderMinutes != 0 {
+		return Event{}, httpapi.Conflict("day_builtin_required", "Напоминания доступны во встроенном календаре")
+	}
 	linked, err := s.Linked(ctx, userID)
 	if err != nil {
 		return Event{}, err
@@ -163,12 +166,13 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Title    string `json:"title"`
-		StartsAt string `json:"starts_at"`
-		EndsAt   string `json:"ends_at"`
-		Location string `json:"location"`
-		AllDay   bool   `json:"all_day"`
-		Version  int    `json:"version"`
+		Title           string `json:"title"`
+		StartsAt        string `json:"starts_at"`
+		EndsAt          string `json:"ends_at"`
+		Location        string `json:"location"`
+		AllDay          bool   `json:"all_day"`
+		Version         int    `json:"version"`
+		ReminderMinutes *int   `json:"reminder_minutes"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 8<<10); err != nil {
 		httpapi.WriteError(w, err)
@@ -179,7 +183,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	event, err := h.service.Update(r.Context(), user.ID, initData, id, body.Version, CreateEventInput{Title: body.Title, StartsAt: body.StartsAt, EndsAt: body.EndsAt, Location: body.Location, AllDay: body.AllDay})
+	event, err := h.service.Update(r.Context(), user.ID, initData, id, body.Version, CreateEventInput{Title: body.Title, StartsAt: body.StartsAt, EndsAt: body.EndsAt, Location: body.Location, AllDay: body.AllDay, ReminderMinutes: body.ReminderMinutes})
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

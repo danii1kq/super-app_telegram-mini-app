@@ -39,6 +39,9 @@ func (s *Service) readNative(userID int64, row pgx.Row) (Event, error) {
 	}
 	event.ID = strconv.FormatInt(id, 10)
 	event.Title, event.Location, event.SourceRef, event.Editable = details.Title, details.Location, details.SourceRef, true
+	if details.ReminderMinutes != nil {
+		event.ReminderMinutes = *details.ReminderMinutes
+	}
 	return event, nil
 }
 
@@ -79,7 +82,10 @@ func (s *Service) nativeCreate(ctx context.Context, userID int64, input CreateEv
 			return err
 		}
 		event, err = s.readNative(userID, tx.QueryRow(ctx, `INSERT INTO day_events(id,user_id,details_sealed,key_id,starts_at,ends_at,all_day) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING `+nativeColumns, id, userID, sealed.Ciphertext, sealed.KeyID, input.StartsAt, input.EndsAt, input.AllDay))
-		return err
+		if err != nil {
+			return err
+		}
+		return s.queueReminder(ctx, tx, userID, event)
 	})
 	return event, err
 }
@@ -89,19 +95,29 @@ func (s *Service) nativeEvent(ctx context.Context, userID, id int64) (Event, err
 }
 
 func (s *Service) nativeUpdate(ctx context.Context, userID, id int64, version int, input CreateEventInput) (Event, error) {
-	sealed, err := s.sealNative(userID, id, input)
-	if err != nil {
-		return Event{}, err
-	}
-	event, err := s.readNative(userID, s.pool.QueryRow(ctx, `UPDATE day_events SET details_sealed=$3,key_id=$4,starts_at=$5,ends_at=$6,all_day=$7,version=version+1 WHERE id=$1 AND user_id=$2 AND version=$8 RETURNING `+nativeColumns, id, userID, sealed.Ciphertext, sealed.KeyID, input.StartsAt, input.EndsAt, input.AllDay, version))
-	if err != nil {
-		var apiErr *httpapi.Error
-		if errors.As(err, &apiErr) && apiErr.Status == 404 {
-			if _, lookupErr := s.nativeEvent(ctx, userID, id); lookupErr != nil {
-				return Event{}, lookupErr
-			}
-			return Event{}, httpapi.Conflict("day_event_changed", "Событие уже изменилось, обновите календарь")
+	var event Event
+	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		current, err := s.readNative(userID, tx.QueryRow(ctx, `SELECT `+nativeColumns+` FROM day_events WHERE id=$1 AND user_id=$2 FOR UPDATE`, id, userID))
+		if err != nil {
+			return err
 		}
-	}
+		if current.Version != version {
+			return httpapi.Conflict("day_event_changed", "Событие уже изменилось, обновите календарь")
+		}
+		input.SourceRef = current.SourceRef
+		if input.ReminderMinutes == nil && current.ReminderMinutes != 0 {
+			input.ReminderMinutes = &current.ReminderMinutes
+		}
+		sealed, err := s.sealNative(userID, id, input)
+		if err != nil {
+			return err
+		}
+		event, err = s.readNative(userID, tx.QueryRow(ctx, `UPDATE day_events SET details_sealed=$3,key_id=$4,starts_at=$5,ends_at=$6,all_day=$7,version=version+1
+		 WHERE id=$1 AND user_id=$2 RETURNING `+nativeColumns, id, userID, sealed.Ciphertext, sealed.KeyID, input.StartsAt, input.EndsAt, input.AllDay))
+		if err != nil {
+			return err
+		}
+		return s.queueReminder(ctx, tx, userID, event)
+	})
 	return event, err
 }

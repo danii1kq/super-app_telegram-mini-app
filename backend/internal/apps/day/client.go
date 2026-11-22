@@ -46,25 +46,27 @@ func (c *Client) Configured() bool {
 }
 
 type Event struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	StartsAt  time.Time `json:"starts_at"`
-	EndsAt    time.Time `json:"ends_at"`
-	AllDay    bool      `json:"all_day"`
-	Location  string    `json:"location,omitempty"`
-	SourceRef string    `json:"source_ref,omitempty"`
-	Recurring bool      `json:"recurring,omitempty"`
-	Editable  bool      `json:"editable"`
-	Version   int       `json:"version,omitempty"`
+	ID              string    `json:"id"`
+	Title           string    `json:"title"`
+	StartsAt        time.Time `json:"starts_at"`
+	EndsAt          time.Time `json:"ends_at"`
+	AllDay          bool      `json:"all_day"`
+	Location        string    `json:"location,omitempty"`
+	SourceRef       string    `json:"source_ref,omitempty"`
+	Recurring       bool      `json:"recurring,omitempty"`
+	Editable        bool      `json:"editable"`
+	Version         int       `json:"version,omitempty"`
+	ReminderMinutes int       `json:"reminder_minutes,omitempty"`
 }
 
 type CreateEventInput struct {
-	Title     string `json:"title"`
-	StartsAt  string `json:"starts_at"`
-	EndsAt    string `json:"ends_at"`
-	AllDay    bool   `json:"all_day"`
-	Location  string `json:"location,omitempty"`
-	SourceRef string `json:"source_ref,omitempty"`
+	Title           string `json:"title"`
+	StartsAt        string `json:"starts_at"`
+	EndsAt          string `json:"ends_at"`
+	AllDay          bool   `json:"all_day"`
+	Location        string `json:"location,omitempty"`
+	SourceRef       string `json:"source_ref,omitempty"`
+	ReminderMinutes *int   `json:"reminder_minutes,omitempty"`
 }
 
 // authenticate exchanges an already verified payload for the upstream's user session.

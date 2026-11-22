@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, eventsOnDay, localDayKey, localInput, parseLocalInput, sortEvents, startOfWeek } from './calendar.ts';
+import { addDays, eventsOnDay, localDayKey, localInput, parseLocalInput, sortEvents, startOfWeek, workEventDraft } from './calendar.ts';
 
 test('calendar uses local week boundaries across DST and exclusive event endings', () => {
   const previousZone = process.env.TZ;
@@ -24,4 +24,11 @@ test('calendar uses local week boundaries across DST and exclusive event endings
   } finally {
     if (previousZone === undefined) delete process.env.TZ; else process.env.TZ = previousZone;
   }
+});
+
+test('a SruWork deadline stays on its local calendar date', () => {
+  assert.deepEqual(workEventDraft({ id: '5', title: 'Draft', deadline: '2026-12-02' }), {
+    taskId: '5', title: 'Draft', start: '2026-12-02T18:00', end: '2026-12-02T18:30',
+  });
+  assert.equal(workEventDraft({ id: '5', title: 'Draft', deadline: '2026-02-30' }), undefined);
 });

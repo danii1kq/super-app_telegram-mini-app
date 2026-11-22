@@ -2,6 +2,7 @@ package day
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/danii1kq/srunal/internal/core/auth"
@@ -128,11 +129,13 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Title    string `json:"title"`
-		StartsAt string `json:"starts_at"`
-		EndsAt   string `json:"ends_at"`
-		AllDay   bool   `json:"all_day"`
-		Location string `json:"location"`
+		Title           string `json:"title"`
+		StartsAt        string `json:"starts_at"`
+		EndsAt          string `json:"ends_at"`
+		AllDay          bool   `json:"all_day"`
+		Location        string `json:"location"`
+		WorkTaskID      string `json:"work_task_id"`
+		ReminderMinutes *int   `json:"reminder_minutes"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 8<<10); err != nil {
 		httpapi.WriteError(w, err)
@@ -143,7 +146,20 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	event, err := h.service.Create(r.Context(), user.ID, initData, CreateEventInput{Title: body.Title, StartsAt: body.StartsAt, EndsAt: body.EndsAt, AllDay: body.AllDay, Location: body.Location})
+	var source string
+	if body.WorkTaskID != "" {
+		id, err := strconv.ParseInt(body.WorkTaskID, 10, 64)
+		if err != nil || id <= 0 || strconv.FormatInt(id, 10) != body.WorkTaskID {
+			httpapi.WriteError(w, httpapi.BadRequest("invalid_work_task", "Некорректный ID заявки"))
+			return
+		}
+		if !h.service.Builtin() {
+			httpapi.WriteError(w, httpapi.Conflict("day_builtin_required", "Для заявки нужен встроенный календарь"))
+			return
+		}
+		source = "work_task:" + body.WorkTaskID
+	}
+	event, err := h.service.Create(r.Context(), user.ID, initData, CreateEventInput{Title: body.Title, StartsAt: body.StartsAt, EndsAt: body.EndsAt, AllDay: body.AllDay, Location: body.Location, SourceRef: source, ReminderMinutes: body.ReminderMinutes})
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

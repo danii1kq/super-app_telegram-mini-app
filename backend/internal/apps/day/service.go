@@ -15,9 +15,10 @@ import (
 
 // Service bridges the SruNal account to SruDay.
 type Service struct {
-	pool    *postgres.Pool
-	client  *Client
-	content *secure.Cipher
+	pool     *postgres.Pool
+	client   *Client
+	content  *secure.Cipher
+	delivery *secure.Cipher
 }
 
 func NewService(pool *postgres.Pool, client *Client, content ...*secure.Cipher) *Service {
@@ -27,6 +28,8 @@ func NewService(pool *postgres.Pool, client *Client, content ...*secure.Cipher) 
 	}
 	return s
 }
+
+func (s *Service) SetDelivery(delivery *secure.Cipher) { s.delivery = delivery }
 
 func (s *Service) Builtin() bool {
 	return s.content != nil && (s.client == nil || !s.client.Configured())
@@ -114,6 +117,13 @@ func deadlineDay(input CreateEventInput, zone string) (CreateEventInput, error) 
 func validateEvent(input *CreateEventInput) error {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Location = strings.TrimSpace(input.Location)
+	if input.ReminderMinutes != nil {
+		switch *input.ReminderMinutes {
+		case 0, 15, 60:
+		default:
+			return httpapi.BadRequest("invalid_reminder", "Выберите время напоминания")
+		}
+	}
 	start, startErr := time.Parse(time.RFC3339, input.StartsAt)
 	end, endErr := time.Parse(time.RFC3339, input.EndsAt)
 	if input.Title == "" || len([]rune(input.Title)) > 200 || len([]rune(input.Location)) > 200 || startErr != nil || endErr != nil || end.Sub(start) < time.Minute || end.Sub(start) > 30*24*time.Hour {
@@ -129,6 +139,9 @@ func (s *Service) Create(ctx context.Context, userID int64, initData string, inp
 	}
 	if s.Builtin() {
 		return s.nativeCreate(ctx, userID, input)
+	}
+	if input.ReminderMinutes != nil && *input.ReminderMinutes != 0 {
+		return Event{}, httpapi.Conflict("day_builtin_required", "Напоминания доступны во встроенном календаре")
 	}
 	linked, err := s.Linked(ctx, userID)
 	if err != nil {

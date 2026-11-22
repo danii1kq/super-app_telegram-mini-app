@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDayEvents, useDayStatus, useWeather, type DayEvent } from '../api';
-import { addDays, eventsOnDay, localDayKey, sortEvents } from '../calendar';
+import { addDays, eventsOnDay, localDayKey, sortEvents, workEventDraft } from '../calendar';
 import { useConnectDay, useDisconnectDay } from '../mutations';
 import { EventComposer } from './EventComposer';
 import { DayWeather, loadWeatherCity } from './WeatherPicker';
@@ -13,6 +13,7 @@ import { useT, useI18n } from '@/shared/i18n';
 import { formatDateTime, localeOf } from '@/shared/i18n/date';
 import { useSession } from '@/app/session';
 import { useFeedback } from '@/shared/ui/toast';
+import { validShareId } from '@/core/social/shareLinks';
 import { showConfirm } from '@/shared/telegram/sdk';
 
 /** One event row: time on the left, the event on the right. */
@@ -53,6 +54,12 @@ export function DayHomePage() {
   const { status: session } = useSession();
   const ready = session === 'ready';
   const status = useDayStatus(ready);
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const requestedEvent = params.get('event') ?? '';
+  const linkedEvent = validShareId(requestedEvent) ? requestedEvent : '';
+  const workDraft = workEventDraft(state?.workDeadline);
   const connect = useConnectDay();
   const disconnect = useDisconnectDay();
 
@@ -139,25 +146,44 @@ export function DayHomePage() {
       </Screen>
     );
   }
-  if (editing) {
+  const closeEvent = () => {
+    setEditing(null);
+    if (linkedEvent) setParams({}, { replace: true });
+  };
+  const editId = editing || linkedEvent;
+  if (editId) {
     return (
-      <Screen header={<AppHeader title={t('dayEventDetails')} onBack={() => setEditing(null)} leadingIcon="event" />} bottomSpace reading>
+      <Screen header={<AppHeader title={t('dayEventDetails')} onBack={closeEvent} leadingIcon="event" />} bottomSpace reading>
         <EventEditor
-          id={editing}
-          onClose={() => setEditing(null)}
-          onSaved={(date) => { setEditing(null); setSelected(date); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }}
+          id={editId}
+          reminders={status.data?.builtin === true}
+          onClose={closeEvent}
+          onSaved={(date) => { closeEvent(); setSelected(date); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }}
         />
       </Screen>
     );
   }
-  if (composing) {
+  if (composing || workDraft) {
+    const cancel = () => {
+      setComposing(false);
+      if (workDraft) navigate('/apps/work/task/' + workDraft.taskId, { replace: true });
+    };
     return (
-      <Screen header={<AppHeader title={t('dayCreate')} onBack={() => setComposing(false)} leadingIcon="event" />} bottomSpace reading>
+      <Screen header={<AppHeader title={t('dayCreate')} onBack={cancel} leadingIcon="event" />} bottomSpace reading>
         <div className="pt-3">
-          <EventComposer
-            onCancel={() => setComposing(false)}
-            onCreated={(date) => { setComposing(false); setSelected(date); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }}
-          />
+          {workDraft && status.data?.builtin !== true ? (
+            status.isPending ? <Skeleton className="h-40" /> :
+              <Banner tone="warning" icon="info" title={t(status.isError ? 'error' : 'dayWorkBuiltin')}
+                action={status.isError ? <button type="button" onClick={() => void status.refetch()}>{t('retry')}</button> : undefined} />
+          ) : <EventComposer
+            workDraft={workDraft}
+            reminders={status.data?.builtin === true}
+            onCancel={cancel}
+            onCreated={(date) => {
+              setComposing(false); setSelected(date); setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+              if (workDraft) navigate('/calendar', { replace: true });
+            }}
+          />}
         </div>
       </Screen>
     );

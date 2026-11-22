@@ -22,10 +22,12 @@ export function useDisconnectDay() {
   });
 }
 
+type EventInput = { title: string; starts_at: string; ends_at: string; location: string; all_day?: boolean; reminder_minutes?: number; work_task_id?: string };
+
 export function useCreateDayEvent() {
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: (input: { title: string; starts_at: string; ends_at: string; location: string; all_day?: boolean }) => api<DayEvent>('/day/events', { method: 'POST', body: input }),
+    mutationFn: (input: EventInput) => api<DayEvent>('/day/events', { method: 'POST', body: input }),
     retry: false,
     onSuccess: () => cache.invalidateQueries({ queryKey: dayKeys.all }),
   });
@@ -34,7 +36,7 @@ export function useCreateDayEvent() {
 export function useUpdateDayEvent() {
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...input }: { id: string; version: number; title: string; starts_at: string; ends_at: string; location: string; all_day: boolean }) => api<DayEvent>(`/day/events/${id}`, { method: 'PATCH', body: input }),
+    mutationFn: ({ id, ...input }: EventInput & { id: string; version: number }) => api<DayEvent>(`/day/events/${id}`, { method: 'PATCH', body: input }),
     retry: false,
     onSuccess: () => cache.invalidateQueries({ queryKey: dayKeys.all }),
   });
