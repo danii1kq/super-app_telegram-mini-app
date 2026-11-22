@@ -177,9 +177,6 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
       <div className="pluk-stage" ref={packet.scene} data-day={state.day} data-pouring={packet.pouring}>
         <PixelRoom day={state.day} />
         <div className="pluk-lamp" aria-hidden="true" />
-        <div className="pluk-city" aria-hidden="true">
-          <i /><i /><i /><i /><i /><i /><i /><i />
-        </div>
         <div className="pluk-motes" aria-hidden="true">
           <i /><i /><i /><i /><i /><i />
         </div>

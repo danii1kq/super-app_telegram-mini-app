@@ -79,19 +79,22 @@
 .pluk-lamp {
   position: absolute;
   z-index: 1;
-  left: 2%;
-  top: 18%;
-  width: 58%;
-  height: 56%;
-  background: radial-gradient(ellipse at 52% 34%, #ffd79a33, #ffbe6a14 42%, transparent 68%);
+  /* The room publishes the lamp's position, so the breathing light sits on the
+     lamp it drew instead of somewhere near it. */
+  left: var(--lamp-left, 8%);
+  top: var(--lamp-top, 30%);
+  width: var(--lamp-size, 240px);
+  height: var(--lamp-size, 240px);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 50% 50%, #ffd79a4d, #ffbe6a1f 38%, transparent 68%);
   mix-blend-mode: screen;
   pointer-events: none;
   animation: pluk-lamp-breathe 7s ease-in-out infinite;
 }
 
 @keyframes pluk-lamp-breathe {
-  0%, 100% { opacity: .72; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.06); }
+  0%, 100% { opacity: .72; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
 }
 
 /* Dust drifting through the light. Each mote gets its own drift and delay. */
@@ -127,46 +130,6 @@
   100% { opacity: 0; transform: translate(14px, -46px); }
 }
 
-/**
- * City lights in the window, twinkling.
- *
- * The window itself is painted on the canvas; these dots sit over it and blink
- * on their own clocks, which is enough to make the street feel inhabited.
- */
-.pluk-city {
-  position: absolute;
-  z-index: 1;
-  left: 17%;
-  top: 9%;
-  width: 66%;
-  height: 42%;
-  pointer-events: none;
-}
-
-.pluk-city i {
-  position: absolute;
-  width: 3px;
-  height: 3px;
-  border-radius: 1px;
-  background: #ffd489;
-  box-shadow: 0 0 5px #ffc46a99;
-  animation: pluk-twinkle 5.5s ease-in-out infinite;
-}
-
-.pluk-city i:nth-child(1) { left: 8%; top: 22%; animation-delay: -0.4s; }
-.pluk-city i:nth-child(2) { left: 21%; top: 48%; animation-delay: -1.9s; }
-.pluk-city i:nth-child(3) { left: 34%; top: 16%; animation-delay: -3.2s; }
-.pluk-city i:nth-child(4) { left: 47%; top: 61%; animation-delay: -0.9s; }
-.pluk-city i:nth-child(5) { left: 59%; top: 34%; animation-delay: -4.4s; }
-.pluk-city i:nth-child(6) { left: 71%; top: 55%; animation-delay: -2.7s; }
-.pluk-city i:nth-child(7) { left: 84%; top: 24%; animation-delay: -5.6s; }
-.pluk-city i:nth-child(8) { left: 15%; top: 72%; animation-delay: -3.9s; }
-
-@keyframes pluk-twinkle {
-  0%, 100% { opacity: .35; }
-  50% { opacity: 1; }
-}
-
 /* --- The tank -------------------------------------------------------- */
 
 /**
@@ -179,14 +142,12 @@
 .pluk-glass {
   position: absolute;
   z-index: 3;
-  /* The desk surface is at 78% of the height: the tank's base sits on it. It is
-     a desktop tank, not a wall, so it takes a quarter of the frame and stands
-     right of centre, leaving the window and the lamp in view. */
-  top: 54%;
-  bottom: 22%;
-  left: 58%;
-  width: min(56%, 232px);
-  transform: translateX(-50%);
+  /* The room publishes where it drew the tank, in viewport percentages, so the
+     glass stands exactly on the wood instead of near it. */
+  top: var(--tank-top, 50%);
+  height: var(--tank-height, 30%);
+  left: var(--tank-left, 44%);
+  width: var(--tank-width, 38%);
   border: 1px solid var(--glass-edge);
   border-right: 3px solid #cfeadeaa;
   border-left: 2px solid #e6f3e4c4;

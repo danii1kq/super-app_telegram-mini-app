@@ -26,7 +26,7 @@ const SHAKE_AMPLITUDE = 12;
 /** Pause between two pours, so one shake does not empty the packet at once. */
 const POUR_GAP = 220;
 /** Where the packet rests: on the desk, right of the tank. */
-const REST = { x: .88 };
+const REST = { x: .86 };
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
@@ -61,20 +61,64 @@ export function useFoodPacket(onPour: (id: number) => void) {
     current.current = { x, lift };
     const el = scene.current;
     if (!el) return;
-    el.style.setProperty('--packet-x', (x * 100).toFixed(2) + '%');
+    const style = getComputedStyle(el);
+    const left = parseFloat(style.getPropertyValue('--room-left')) || 0;
+    const width = parseFloat(style.getPropertyValue('--room-width')) || 100;
+    el.style.setProperty('--packet-x', (left + x * width).toFixed(2) + '%');
     el.style.setProperty('--packet-lift', Math.max(0, Math.round(lift)) + 'px');
   }
 
   // It starts life on the desk.
   useEffect(() => { place(REST.x, 0); }, []);
 
+  /**
+   * Keep the packet on the desk when the room changes shape.
+   *
+   * The packet's position is stored as a share of the room and written out as
+   * a share of the page, because the room is a portrait painting fitted into
+   * whatever screen it lands on. When the screen changes, that written value
+   * no longer means the same place, so it has to be written again.
+   */
+  useEffect(() => {
+    const host = scene.current;
+    if (!host) return;
+    const observer = new ResizeObserver(() => {
+      place(current.current.x, current.current.lift);
+    });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
   /** Release the packet wherever the pointer ended up. */
+  /**
+   * The room's rectangle inside the viewport, in pixels.
+   *
+   * The room is a portrait painting fitted into whatever screen it lands on,
+   * so the desk is a narrow column in the middle of a wide screen. Everything
+   * that belongs to the room is measured against that column, not against the
+   * page, or the packet ends up a metre away from the tank.
+   */
+  function roomRect() {
+    const host = scene.current;
+    if (!host) return null;
+    const box = host.getBoundingClientRect();
+    const style = getComputedStyle(host);
+    const left = parseFloat(style.getPropertyValue('--room-left')) || 0;
+    const width = parseFloat(style.getPropertyValue('--room-width')) || 100;
+    return {
+      left: box.left + box.width * left / 100,
+      width: box.width * width / 100,
+      top: box.top,
+      height: box.height,
+    };
+  }
+
   const release = useCallback(() => {
     if (owner.current === null) return;
     owner.current = null;
     setGrab(false);
     const rect = packet.current?.getBoundingClientRect();
-    const room = scene.current?.getBoundingClientRect();
+    const room = roomRect();
     if (!rect || !room) return;
     const x = clamp((rect.left + rect.width / 2 - room.left) / room.width, .08, .92);
     // It always settles back onto the desk, never floating in the air.
@@ -166,7 +210,7 @@ export function useFoodPacket(onPour: (id: number) => void) {
   /** Pour from the packet's own position, if it is over the tank. */
   function pour(x: number, lift: number) {
     const glass = tank.current?.getBoundingClientRect();
-    const room = scene.current?.getBoundingClientRect();
+    const room = roomRect();
     if (!glass || !room) return;
 
     // Food only goes in the tank: shaking the packet over the desk is a shake
@@ -205,7 +249,7 @@ export function useFoodPacket(onPour: (id: number) => void) {
 
   function move(event: PointerEvent<HTMLButtonElement>) {
     if (owner.current !== event.pointerId) return;
-    const room = scene.current?.getBoundingClientRect();
+    const room = roomRect();
     if (!room) return;
     const x = clamp((event.clientX - grabOffset.current.x - room.left) / room.width, .08, .92);
     // The packet may be lifted from the desk right up to the top of the tank,
