@@ -36,6 +36,7 @@ const copy = {
     grown: 'Рыбка подросла!', newDecor: 'Открылось новое украшение', next: 'До следующего открытия',
     done: 'Все рыбки выросли', portions: 'кормлений', fishCount: 'Рыбок',
     sand: 'Песчаное дно', reeds: 'Водоросли', stones: 'Речные камни', lantern: 'Лунный фонарь',
+    menu: 'Меню', close: 'Закрыть', sound: 'Звук', light: 'Освещение',
   },
   kk: {
     title: 'Плюк', back: 'SruGame-ге қайту', name: 'Ұшқын', rename: 'Балықтың аты', save: 'Сақтау',
@@ -45,6 +46,7 @@ const copy = {
     grown: 'Балық өсті!', newDecor: 'Жаңа әшекей ашылды', next: 'Келесі жаңалыққа дейін',
     done: 'Барлық балық өсті', portions: 'рет жем беру', fishCount: 'Балық саны',
     sand: 'Құмды түп', reeds: 'Балдырлар', stones: 'Өзен тастары', lantern: 'Ай шамы',
+    menu: 'Мәзір', close: 'Жабу', sound: 'Дыбыс', light: 'Жарық',
   },
   en: {
     title: 'Pluk', back: 'Back to SruGame', name: 'Ember', rename: 'Fish name', save: 'Save',
@@ -54,6 +56,7 @@ const copy = {
     grown: 'A fish has grown!', newDecor: 'A new decoration is available', next: 'Until the next discovery',
     done: 'All fish are fully grown', portions: 'feedings', fishCount: 'Fish',
     sand: 'Sandy floor', reeds: 'Water plants', stones: 'River stones', lantern: 'Moon lantern',
+    menu: 'Menu', close: 'Close', sound: 'Sound', light: 'Light',
   },
 };
 
@@ -78,7 +81,7 @@ function readSave(key: string, name: string): Save {
       name: typeof value.name === 'string' ? value.name.trim().slice(0, 24) || name : name,
       meals,
       decor: DECOR.find(item => item.id === value.decor && item.opensAt <= meals)?.id ?? 'sand',
-      day: value.day === true,
+      day: false,
       sound: value.sound === true,
     };
   } catch {
@@ -112,7 +115,7 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
   const key = 'srunal:pluk:1:' + account;
   const [state, setState] = useState(() => readSave(key, words.name));
   const [message, setMessage] = useState('');
-  const [showDecor, setShowDecor] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(state.name);
   const uneatenGestures = useRef(new Set<number>());
@@ -170,79 +173,63 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
   return (
     <main className="pluk-page">
       <BackButton onClick={() => navigate('/apps/game')} />
-      <div className="pluk-inner">
-        <header className="pluk-header">
-          {!hasNativeBackButton()
-            ? <Link aria-label={words.back} className="pluk-round" to="/apps/game"><Icon name="arrow_back" size={21} /></Link>
-            : <span />}
-          <h1>{words.title}</h1>
-          <button
-            aria-label={state.sound ? words.mute : words.unmute}
-            aria-pressed={state.sound}
-            className="pluk-round"
-            type="button"
-            onClick={() => {
-              if (!state.sound) resumeSound();
-              setState(previousState => ({ ...previousState, sound: !previousState.sound }));
-            }}
-          ><Icon name={state.sound ? 'volume_up' : 'volume_off'} size={21} /></button>
-        </header>
 
-        <div className="pluk-diorama" ref={packet.scene} data-day={state.day} data-pouring={packet.pouring}>
-          <PixelRoom day={state.day} />
-          <div className="pluk-stand" aria-hidden="true" />
-          <div className="pluk-glass">
-            <div className="pluk-waterbox" ref={packet.tank}>
-              <div className="pluk-waterlight" aria-hidden="true" />
-              <div className="pluk-gravel" aria-hidden="true" />
-              <div className={'pluk-aquascape pluk-aquascape--' + state.decor} aria-hidden="true">
-                <i /><i /><i /><i /><i />
-              </div>
-              <AquariumWater ref={packet.water} fish={fish} onBite={onBite} />
-              <div className="pluk-reflection" aria-hidden="true" />
-              <button className="pluk-hitbox" data-aim="water" type="button" aria-label={words.feed} {...packet.handlers} />
+      {/* The scene is the screen: room, pedestal and tank fill the viewport. */}
+      <div className="pluk-stage" ref={packet.scene} data-day={state.day} data-pouring={packet.pouring}>
+        <PixelRoom day={state.day} />
+        <div className="pluk-lamp" aria-hidden="true" />
+        <div className="pluk-city" aria-hidden="true">
+          <i /><i /><i /><i /><i /><i /><i /><i />
+        </div>
+        <div className="pluk-motes" aria-hidden="true">
+          <i /><i /><i /><i /><i /><i />
+        </div>
+        <div className="pluk-glass">
+          <div className="pluk-waterbox" ref={packet.tank}>
+            <div className="pluk-waterlight" aria-hidden="true" />
+            <div className="pluk-gravel" aria-hidden="true" />
+            <div className={'pluk-aquascape pluk-aquascape--' + state.decor} aria-hidden="true">
+              <i /><i /><i /><i /><i />
             </div>
-            <div className="pluk-hood" aria-hidden="true" />
+            <AquariumWater ref={packet.water} fish={fish} onBite={onBite} />
+            <div className="pluk-reflection" aria-hidden="true" />
+            <button className="pluk-hitbox" data-aim="water" type="button" aria-label={words.feed} {...packet.handlers} />
           </div>
-          <button className="pluk-packet" type="button" aria-label={words.tap} {...packet.handlers}>
-            <span className="pluk-sachet" aria-hidden="true">
-              <span className="pluk-sachet-fish">‹)))‹</span>
-              <b>{words.packet}</b>
-              <span className="pluk-sachet-stripe" />
-            </span>
-          </button>
+          <div className="pluk-hood" aria-hidden="true" />
         </div>
+        <button className="pluk-packet" type="button" aria-label={words.tap} {...packet.handlers}>
+          <span className="pluk-sachet" aria-hidden="true">
+            <span className="pluk-sachet-fish">‹)))‹</span>
+            <b>{words.packet}</b>
+            <span className="pluk-sachet-stripe" />
+          </span>
+        </button>
+      </div>
 
-        <div className="pluk-status" role="status">{message || words.tap}</div>
+      <header className="pluk-bar">
+        {!hasNativeBackButton()
+          ? <Link aria-label={words.back} className="pluk-round" to="/apps/game"><Icon name="arrow_back" size={21} /></Link>
+          : <span />}
+        <h1>{words.title}</h1>
+        <button
+          aria-label={words.menu}
+          aria-expanded={menu}
+          aria-haspopup="dialog"
+          className="pluk-round"
+          type="button"
+          onClick={() => setMenu(value => !value)}
+        ><span className="pluk-dots" aria-hidden="true"><span /></span></button>
+      </header>
 
-        <div className="pluk-controls">
-          <button className="pluk-control pluk-control--feed" type="button" {...packet.handlers}>
-            <Icon name="water" size={21} />{words.feed}
-          </button>
-          <button className="pluk-control" type="button" aria-expanded={showDecor} aria-controls={showDecor ? 'pluk-decor' : undefined} onClick={() => setShowDecor(value => !value)}>
-            <Icon name="potted_plant" size={20} />{words.decor}
-          </button>
-          <button className="pluk-control" type="button" aria-pressed={state.day} onClick={() => setState(value => ({ ...value, day: !value.day }))}>
-            <Icon name={state.day ? 'sunny' : 'star'} size={20} />{state.day ? words.day : words.night}
-          </button>
-        </div>
+      {menu && (
+        <>
+          <button className="pluk-scrim" type="button" aria-label={words.close} onClick={() => setMenu(false)} />
+          <div className="pluk-menu" role="dialog" aria-label={words.menu}>
+            <div className="pluk-menu-head">
+              <strong>{words.tank}</strong>
+              <span>{fish.length} {words.fishCount}</span>
+            </div>
 
-        {showDecor && (
-          <section className="pluk-decor" id="pluk-decor" aria-label={words.decor}>
-            {DECOR.map(item => {
-              const left = item.opensAt - state.meals;
-              return <button key={item.id} type="button" aria-pressed={state.decor === item.id} disabled={left > 0}
-                onClick={() => setState(value => ({ ...value, decor: item.id }))}>
-                <Icon name={left > 0 ? 'lock' : item.icon} size={21} />
-                <span>{words[item.id]}{left > 0 && <small>{feedingCount(left, lang)}</small>}</span>
-              </button>;
-            })}
-          </section>
-        )}
-
-        <section className="pluk-journal" aria-label={words.tank}>
-          <div className="pluk-journal-row">
-            <div className="pluk-fish-marker" aria-hidden="true"><i /></div>
             {editing ? (
               <form className="pluk-name-form" onSubmit={event => {
                 event.preventDefault();
@@ -256,25 +243,43 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
                 <button type="submit" className="pluk-round" aria-label={words.save} disabled={!draft.trim()}><Icon name="check" size={19} /></button>
               </form>
             ) : (
-              <div className="pluk-fish-name">
-                <button type="button" aria-label={words.rename + ': ' + state.name} onClick={() => { setDraft(state.name); setEditing(true); }}>
-                  <strong>{state.name}</strong><Icon name="edit" size={14} />
-                </button>
-                <span>{state.meals >= FISH[0].growsAt ? words.adult : words.young}</span>
-              </div>
+              <button type="button" className="pluk-menu-row" onClick={() => { setDraft(state.name); setEditing(true); }}>
+                <span>{words.rename}</span>
+                <strong>{state.name}<Icon name="edit" size={14} /></strong>
+              </button>
             )}
-            <div className="pluk-fish-count"><strong>{fish.length}</strong><span>{words.fishCount}</span></div>
-          </div>
 
-          <div className="pluk-progress" aria-label={next ? words.next : words.done}>
-            <div>
-              <span>{next ? words.next : words.done}</span>
-              {next && <strong>{feedingCount(next - state.meals, lang)}</strong>}
+            <div className="pluk-menu-row">
+              <span>{state.meals >= FISH[0].growsAt ? words.adult : words.young}</span>
+              <strong>{next ? feedingCount(next - state.meals, lang) : words.done}</strong>
             </div>
-            <progress max={1} value={progress} aria-label={words.next} />
+            <progress className="pluk-menu-progress" max={1} value={progress} aria-label={words.next} />
+
+            <div className="pluk-menu-toggles">
+              <button type="button" aria-pressed={state.sound} onClick={() => {
+                if (!state.sound) resumeSound();
+                setState(previousState => ({ ...previousState, sound: !previousState.sound }));
+              }}><Icon name={state.sound ? 'volume_up' : 'volume_off'} size={19} />{words.sound}</button>
+              <button type="button" aria-pressed={state.day} onClick={() => setState(value => ({ ...value, day: !value.day }))}>
+                <Icon name={state.day ? 'sunny' : 'star'} size={19} />{state.day ? words.day : words.night}
+              </button>
+            </div>
+
+            <div className="pluk-menu-decor">
+              {DECOR.map(item => {
+                const left = item.opensAt - state.meals;
+                return <button key={item.id} type="button" aria-pressed={state.decor === item.id} disabled={left > 0}
+                  onClick={() => setState(value => ({ ...value, decor: item.id }))}>
+                  <Icon name={left > 0 ? 'lock' : item.icon} size={19} />
+                  <span>{words[item.id]}{left > 0 && <small>{feedingCount(left, lang)}</small>}</span>
+                </button>;
+              })}
+            </div>
           </div>
-        </section>
-      </div>
+        </>
+      )}
+
+      <div className="pluk-status" role="status">{message || words.tap}</div>
     </main>
   );
 }
