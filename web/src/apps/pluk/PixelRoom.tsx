@@ -26,7 +26,7 @@ const HEIGHT = 554;
 const DESK = 0.78;
 const EDGE = 0.018;
 /** How deep the visible tabletop is, as a share of the height. */
-const TOP = 0.055;
+const TOP = 0.022;
 
 /**
  * Where the wood surface is, as a share of the canvas height.
@@ -201,29 +201,14 @@ function drawRoom(ctx: CanvasRenderingContext2D, day: boolean) {
   ctx.arc(186, woodY - 9, 5, -Math.PI / 2, Math.PI / 2);
   ctx.stroke();
 
-  // --- Desk legs, going down out of frame.
-  const legTop = deskY + edgeH;
-  const legH = HEIGHT - legTop;
+  // --- Desk legs. Short, so the floor stays visible under the desk instead of
+  // the desk filling the bottom of the frame.
+  const legTop = deskY + edgeH + Math.round(TOP * HEIGHT);
+  const legH = Math.round(0.12 * HEIGHT);
   rect(day ? '#7d5a3e' : '#4e3524', 18, legTop, 12, legH);
   rect(day ? '#7d5a3e' : '#4e3524', 226, legTop, 12, legH);
   rect(day ? '#5f442d' : '#3a2719', 28, legTop, 2, legH);
   rect(day ? '#5f442d' : '#3a2719', 236, legTop, 2, legH);
-
-  // --- A rug on the floor: a woven band with a border and a fringe, so the
-  // bottom of the frame reads as a room rather than as a solid bar.
-  const rugTop = deskY + edgeH + Math.round(TOP * HEIGHT) + Math.round(0.03 * HEIGHT);
-  const rugH = Math.round(0.11 * HEIGHT);
-  const rugX = 30, rugW = WIDTH - 60;
-  rect(day ? '#5e4f42' : '#332b3c', rugX, rugTop, rugW, rugH);
-  rect(day ? '#6f5d4c' : '#3f3549', rugX + 4, rugTop + 4, rugW - 8, rugH - 8);
-  // Woven stripes across the rug.
-  for (let ry = rugTop + 8; ry < rugTop + rugH - 6; ry += 7) {
-    rect(day ? '#7d6a56' : '#4a3f55', rugX + 6, ry, rugW - 12, 2);
-  }
-  // Fringe along the near edge.
-  for (let fx = rugX + 3; fx < rugX + rugW - 3; fx += 5) {
-    rect(day ? '#8a7660' : '#514560', fx, rugTop + rugH, 2, 3);
-  }
 
   // --- Contact shadow where the tank meets the desk.
   for (let layer = 3; layer > 0; layer--) {
