@@ -1,40 +1,45 @@
 /**
  * The food packet.
  *
- * The packet is the one control that lives inside the diorama instead of the
- * button row, because feeding is a gesture along the glass rather than a tap.
- * useFoodPacket writes --pour-x and --pour-y onto .pluk-diorama as the finger
- * moves, so the packet follows the pointer without React re-rendering on every
- * move. data-pouring on the same element is what tips it over the rim.
+ * It is an object on the desk. It rests on the table, you drag it with a finger,
+ * and you shake it to pour. The position comes from --packet-x and --packet-y,
+ * which the hook writes straight onto the scene while dragging, so the packet
+ * follows the finger without a React render per pointer move.
  *
- * Colours come from the diorama's own tokens so the packet belongs to the tank
- * rather than sitting on top of it.
+ * The sachet is drawn with gradients and pseudo-elements: paper body, crimped
+ * top, printed fish, a stripe, and a stamp with the portions left. No image, so
+ * it stays sharp at any density.
  */
 
 .pluk-packet {
   position: absolute;
-  z-index: 3;
-  /* --pour-y is the glass rim measured from the scene top, so the packet hangs
-     on the rim rather than floating above the tank. With no gesture yet it
-     rests at the right corner of the rim, out of the window. */
-  top: var(--pour-y, 46%);
-  left: var(--pour-x, 78%);
+  z-index: 5;
+  top: var(--packet-y, 78%);
+  left: var(--packet-x, 84%);
   padding: 0;
   border: 0;
   background: none;
   cursor: grab;
   touch-action: none;
-  transform: translate(-50%, -88%) rotate(-6deg);
+  /* The packet is held by its top edge, so it hangs from the finger. */
+  transform: translate(-50%, -100%) rotate(-4deg);
   transform-origin: 50% 0%;
-  transition: transform 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
-/* While feeding the packet tips toward the water. */
-.pluk-diorama[data-pouring='true'] .pluk-packet {
+/* Lifted off the desk while held: it rises a little and tilts. */
+.pluk-packet[data-grab='true'] {
+  z-index: 8;
   cursor: grabbing;
-  transform: translate(-50%, -80%) rotate(38deg);
+  transform: translate(-50%, -108%) rotate(2deg) scale(1.04);
   transition-duration: 90ms;
+}
+
+/* A shake tips the packet over, so the gesture has a visible answer. */
+.pluk-packet[data-pour='true'] {
+  transform: translate(-50%, -104%) rotate(26deg) scale(1.04);
+  transition-duration: 60ms;
 }
 
 .pluk-packet:focus-visible {
@@ -44,9 +49,10 @@
 }
 
 /**
- * The sachet: a small paper bag with a folded top, a fish printed on the front
- * and a stripe along the bottom. Drawn with gradients and pseudo-elements, so
- * it needs no image and stays sharp at any density.
+ * The sachet.
+ *
+ * Warm paper against the dark room, so it reads as a physical object on the
+ * desk rather than as another piece of UI.
  */
 .pluk-sachet {
   position: relative;
@@ -60,7 +66,7 @@
   border-radius: 4px 4px 7px 7px;
   background: linear-gradient(180deg, #f3e6c4 0 12%, #e8d5a8 12% 100%);
   box-shadow:
-    0 6px 14px #050c0f66,
+    0 8px 16px -6px #04100fbb,
     inset 0 -2px 0 #c9b183,
     inset 0 1px 0 #fff8;
   color: #4a3a1c;
@@ -122,32 +128,12 @@
   opacity: 0.85;
 }
 
-/* A phone in landscape has less vertical room, so the packet shrinks rather
-   than covering the tank. */
-@media (max-height: 620px) {
-  .pluk-sachet {
-    width: 52px;
-    height: 66px;
-    font-size: 8px;
-  }
-
-  .pluk-sachet b {
-    font-size: 9px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pluk-packet,
-  .pluk-diorama[data-pouring='true'] .pluk-packet {
-    transition: none;
-  }
-}
 /**
- * The portion counter on the sachet.
+ * The portion stamp.
  *
- * A pour ends after five pinches, and without a number that reads as the packet
- * breaking. The count sits in the corner of the sachet like a stamp, so the end
- * of a portion is something you can see coming.
+ * A pour ends after five shakes, and without a number that reads as the packet
+ * breaking. The count sits in the corner like a stamp, so the end of a portion
+ * is something you can see coming.
  */
 .pluk-sachet-left {
   position: absolute;
@@ -175,4 +161,26 @@
 
 .pluk-packet[data-empty='true'] .pluk-sachet-left {
   background: #7a6a4a;
+}
+
+/* A phone in landscape has less vertical room, so the packet shrinks rather
+   than covering the tank. */
+@media (max-height: 620px) {
+  .pluk-sachet {
+    width: 52px;
+    height: 66px;
+    font-size: 8px;
+  }
+
+  .pluk-sachet b {
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pluk-packet,
+  .pluk-packet[data-grab='true'],
+  .pluk-packet[data-pour='true'] {
+    transition: none;
+  }
 }
