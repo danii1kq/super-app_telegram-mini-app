@@ -1,6 +1,25 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { WaterHandle } from './AquariumWater';
 
+/**
+ * Feeding.
+ *
+ * The packet is a gesture, not a button: you hold it and drag it along the glass,
+ * and food falls where you point. The first version poured a continuous stream
+ * for as long as the finger was down, which had two problems: it buried the tank
+ * in flakes within two seconds, and only the first portion counted, so the rest
+ * of the stream was decoration.
+ *
+ * A pour is now a measured portion: one pinch every PINCH_MS while the packet is
+ * held, up to PORTION pinches per gesture. Each pinch is its own id, so every one
+ * of them can be eaten and counted. Lifting the finger ends the pour; holding
+ * still keeps it going, which is what a person expects from a shaker.
+ */
+const PINCH_MS = 260;
+const PORTION = 5;
+/** How long the packet stays empty before it refills itself. */
+const REFILL_MS = 2600;
+
 export function useFoodPacket(onPour: (id: number) => void) {
   const tank = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
@@ -9,14 +28,36 @@ export function useFoodPacket(onPour: (id: number) => void) {
   const aim = useRef(.55);
   const owner = useRef<number | 'key' | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const pinches = useRef(0);
   const [pouring, setPouring] = useState(false);
+  const [left, setLeft] = useState(PORTION);
 
+  /**
+   * End the gesture without refilling the packet.
+   *
+   * The portion is spent, not reset: refilling on release is what made the
+   * counter flicker back to five between pinches. The refill happens on a timer
+   * after the packet is empty, so a portion is a real limit you can see.
+   */
   const stop = useCallback(() => {
     owner.current = null;
     window.clearInterval(timer.current);
     timer.current = undefined;
     setPouring(false);
   }, []);
+
+  /** Refill after a pause, so the packet is never permanently empty. */
+  const refill = useCallback(() => {
+    pinches.current = 0;
+    setLeft(PORTION);
+  }, []);
+
+  // A packet left empty refills on its own, so the game never dead-ends.
+  useEffect(() => {
+    if (left > 0) return;
+    const id = window.setTimeout(refill, REFILL_MS);
+    return () => window.clearTimeout(id);
+  }, [left, refill]);
 
   useEffect(() => {
     const onVisibility = () => { if (document.hidden) stop(); };
@@ -39,16 +80,31 @@ export function useFoodPacket(onPour: (id: number) => void) {
     scene.current.style.setProperty('--pour-y', (glass.top - room.top + 1) + 'px');
   }
 
+  /** One pinch: a new id, so this portion can be eaten and counted on its own. */
+  function pinch() {
+    if (pinches.current >= PORTION) {
+      // The packet is empty: stop pouring and start the refill.
+      window.clearInterval(timer.current);
+      timer.current = undefined;
+      owner.current = null;
+      setPouring(false);
+      window.setTimeout(refill, REFILL_MS);
+      return;
+    }
+    const id = ++serial.current;
+    onPour(id);
+    water.current?.sprinkle(id, aim.current);
+    pinches.current += 1;
+    setLeft(PORTION - pinches.current);
+  }
+
   function start(source: number | 'key', clientX?: number) {
     if (owner.current !== null) return;
     owner.current = source;
     position(clientX);
-    const id = ++serial.current;
-    onPour(id);
     setPouring(true);
-    const scatter = () => water.current?.sprinkle(id, aim.current);
-    scatter();
-    timer.current = window.setInterval(scatter, 145);
+    pinch();
+    timer.current = window.setInterval(pinch, PINCH_MS);
   }
 
   function release(event: PointerEvent<HTMLButtonElement>) {
@@ -88,5 +144,6 @@ export function useFoodPacket(onPour: (id: number) => void) {
       }
     },
   };
-  return { scene, tank, water, pouring, handlers };
+
+  return { scene, tank, water, pouring, left, portion: PORTION, handlers };
 }
