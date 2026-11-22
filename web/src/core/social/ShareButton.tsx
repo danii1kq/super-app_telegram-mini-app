@@ -11,9 +11,9 @@ import { useFeedback } from '@/shared/ui/toast';
 import { feedKeys } from './api';
 import { miniAppLaunchURL, sharedDestination } from './shareLinks';
 
-type Props = { payload: string; withLabel?: boolean; className?: string; shares?: number };
+type Props = { payload: string; withLabel?: boolean; className?: string; shares?: number; iconSize?: number };
 
-export function ShareButton({ payload, withLabel = false, className, shares }: Props) {
+export function ShareButton({ payload, withLabel = false, className, shares, iconSize = 20 }: Props) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [recorded, setRecorded] = useState(0);
@@ -39,12 +39,8 @@ export function ShareButton({ payload, withLabel = false, className, shares }: P
   return <>
     <button type="button" aria-haspopup="dialog" aria-label={count === undefined ? t('share') : `${t('share')} (${count})`}
       onClick={() => setOpen(true)}
-      className={className ?? 'motion-tap relative z-10 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-1 text-body-secondary tabular-nums text-ink-2 focus-visible:ring-2 focus-visible:ring-accent'}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-soft text-ink" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M13 7.5V3.8L22 12l-9 8.2V16c-4.6 0-8.4 1.5-11 4.2C3.2 13.8 6.9 9.1 13 7.5Z" />
-        </svg>
-      </span>
+      className={className ?? 'motion-tap relative z-10 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums text-ink-2 hover:bg-neutral-soft/60 focus-visible:ring-2 focus-visible:ring-accent'}>
+      <Icon name="arrow_back" size={iconSize} />
       {withLabel ? t('share') : null}{count === undefined ? null : <span aria-hidden="true">{count}</span>}
     </button>
     {open ? <ShareDialog key={payload} payload={payload} close={() => setOpen(false)} onShare={() => void recordShare()} /> : null}

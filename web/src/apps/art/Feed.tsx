@@ -23,7 +23,7 @@ function ArtworkActions({ post, contest, ended = false }: { post: Post; contest?
       <button type="button" className={post.liked ? 'selected' : ''} aria-label={t('artLike')} aria-pressed={post.liked}
         disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/like`, body: { enabled: !post.liked } })}><Icon name="favorite" filled={post.liked} />{post.likes}</button>
       <Link to={commentsPath} aria-label={t('artComments')}><Icon name="chat_bubble" />{post.comments}</Link>
-      <ShareButton payload={`art_post_${post.id}`} shares={post.shares ?? 0} />
+      <ShareButton payload={`art_post_${post.id}`} shares={post.shares ?? 0} iconSize={22} className="motion-tap tabular-nums focus-visible:ring-2 focus-visible:ring-accent" />
       {contest && <button type="button" disabled={ended || action.isPending || post.author.id === me?.id}
         className={post.voted ? 'selected' : ''} aria-pressed={post.voted} onClick={() => action.mutate({ path: `/contests/${contest}/vote`, body: { post: post.id } })}>
         <Icon name="star" filled={post.voted} />{post.votes} {t(post.voted ? 'artVoted' : 'artVote')}</button>}
