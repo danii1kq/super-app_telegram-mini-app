@@ -7,6 +7,7 @@ import { Icon } from '@/shared/ui';
 import { AquariumWater } from './AquariumWater';
 import { PixelRoom } from './PixelRoom';
 import { useFoodPacket } from './useFoodPacket';
+import { createSound } from './sound';
 import './pluk.css';
 import './packet.css';
 
@@ -37,6 +38,7 @@ const copy = {
     done: 'Все рыбки выросли', portions: 'кормлений', fishCount: 'Рыбок',
     sand: 'Песчаное дно', reeds: 'Водоросли', stones: 'Речные камни', lantern: 'Лунный фонарь',
     menu: 'Меню', close: 'Закрыть', sound: 'Звук', light: 'Освещение',
+    pouring: 'Сыпем корм… осталось {n}', empty: 'Пакетик пуст, подожди немного',
   },
   kk: {
     title: 'Плюк', back: 'SruGame-ге қайту', name: 'Ұшқын', rename: 'Балықтың аты', save: 'Сақтау',
@@ -47,6 +49,7 @@ const copy = {
     done: 'Барлық балық өсті', portions: 'рет жем беру', fishCount: 'Балық саны',
     sand: 'Құмды түп', reeds: 'Балдырлар', stones: 'Өзен тастары', lantern: 'Ай шамы',
     menu: 'Мәзір', close: 'Жабу', sound: 'Дыбыс', light: 'Жарық',
+    pouring: 'Жем себілуде… қалды {n}', empty: 'Қалта бос, сәл күте тұр',
   },
   en: {
     title: 'Pluk', back: 'Back to SruGame', name: 'Ember', rename: 'Fish name', save: 'Save',
@@ -57,6 +60,7 @@ const copy = {
     done: 'All fish are fully grown', portions: 'feedings', fishCount: 'Fish',
     sand: 'Sandy floor', reeds: 'Water plants', stones: 'River stones', lantern: 'Moon lantern',
     menu: 'Menu', close: 'Close', sound: 'Sound', light: 'Light',
+    pouring: 'Pouring… {n} left', empty: 'The packet is empty, wait a moment',
   },
 };
 
@@ -89,21 +93,6 @@ function readSave(key: string, name: string): Save {
   }
 }
 
-function plop(audio: AudioContext) {
-  if (audio.state !== 'running') return;
-  const time = audio.currentTime;
-  const oscillator = audio.createOscillator();
-  const volume = audio.createGain();
-  oscillator.frequency.setValueAtTime(440, time);
-  oscillator.frequency.exponentialRampToValueAtTime(230, time + 0.11);
-  volume.gain.setValueAtTime(0.001, time);
-  volume.gain.exponentialRampToValueAtTime(0.095, time + 0.017);
-  volume.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
-  oscillator.connect(volume).connect(audio.destination);
-  oscillator.start(time);
-  oscillator.stop(time + 0.17);
-}
-
 const milestones = [...new Set([
   ...DECOR.map(item => item.opensAt),
   ...FISH.flatMap(item => [item.opensAt, item.growsAt]),
@@ -120,27 +109,22 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
   const [draft, setDraft] = useState(state.name);
   const uneatenGestures = useRef(new Set<number>());
   const mealCount = useRef(state.meals);
-  const lastSound = useRef(-Infinity);
-  const audio = useRef<AudioContext | null>(null);
+  const lastPlop = useRef(-Infinity);
+  const sound = useRef(createSound());
 
   useEffect(() => {
     try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* Storage may be disabled. */ }
   }, [key, state]);
-  useEffect(() => () => { void audio.current?.close().catch(() => {}); }, []);
+  useEffect(() => () => sound.current.close(), []);
 
   function resumeSound() {
-    if (!window.AudioContext) return;
-    try {
-      audio.current ??= new AudioContext();
-      if (audio.current.state === 'suspended') void audio.current.resume().catch(() => {});
-    } catch { /* Still playable when audio is unavailable. */ }
+    sound.current.resume();
   }
 
   const packet = useFoodPacket(id => {
-    // Old uneaten portions eventually sink and disappear from the simulation.
-    uneatenGestures.current.delete(id - 128);
+    // Every pinch is its own portion: it can be eaten, and it counts once.
     uneatenGestures.current.add(id);
-    if (state.sound) resumeSound();
+    if (state.sound) sound.current.splash();
     setMessage(words.feeding);
   });
 
@@ -151,17 +135,27 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
   }, [message, packet.pouring]);
 
   const onBite = useCallback((id: number) => {
-    if (state.sound && audio.current && performance.now() - lastSound.current > 160) {
-      lastSound.current = performance.now();
-      plop(audio.current);
-    }
+    // A flake can only be eaten once: the id is removed when it is taken.
     if (!uneatenGestures.current.delete(id)) return;
+
+    if (state.sound && performance.now() - lastPlop.current > 90) {
+      lastPlop.current = performance.now();
+      sound.current.plop();
+    }
+
     const meals = ++mealCount.current;
     setState(previous => ({ ...previous, meals }));
-    if (FISH.some(fish => fish.opensAt === meals)) setMessage(words.newFish);
-    else if (FISH.some(fish => fish.growsAt === meals)) setMessage(words.grown);
-    else if (DECOR.some(item => item.opensAt === meals)) setMessage(words.newDecor);
-    else setMessage(words.bite);
+
+    const unlocked = FISH.some(fish => fish.opensAt === meals || fish.growsAt === meals)
+      || DECOR.some(item => item.opensAt === meals);
+    if (unlocked) {
+      if (state.sound) sound.current.chime();
+      if (FISH.some(fish => fish.opensAt === meals)) setMessage(words.newFish);
+      else if (FISH.some(fish => fish.growsAt === meals)) setMessage(words.grown);
+      else setMessage(words.newDecor);
+    } else {
+      setMessage(words.bite);
+    }
   }, [state.sound, words]);
 
   const fish = FISH.filter(item => item.opensAt <= state.meals)
@@ -197,11 +191,12 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
           </div>
           <div className="pluk-hood" aria-hidden="true" />
         </div>
-        <button className="pluk-packet" type="button" aria-label={words.tap} {...packet.handlers}>
+        <button className="pluk-packet" type="button" aria-label={words.tap} data-empty={packet.left === 0} {...packet.handlers}>
           <span className="pluk-sachet" aria-hidden="true">
             <span className="pluk-sachet-fish">‹)))‹</span>
             <b>{words.packet}</b>
             <span className="pluk-sachet-stripe" />
+            <span className="pluk-sachet-left" aria-hidden="true">{packet.left}</span>
           </span>
         </button>
       </div>
@@ -279,7 +274,9 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
         </>
       )}
 
-      <div className="pluk-status" role="status">{message || words.tap}</div>
+      <div className="pluk-status" role="status">
+        {packet.pouring ? words.pouring.replace('{n}', String(packet.left)) : (message || words.tap)}
+      </div>
     </main>
   );
 }

@@ -14,10 +14,11 @@
 .pluk-packet {
   position: absolute;
   z-index: 3;
-  /* --pour-y is the glass rim measured from the diorama top, so the packet
-     hangs above it rather than floating in the water. */
-  top: var(--pour-y, 47.5%);
-  left: var(--pour-x, 57%);
+  /* --pour-y is the glass rim measured from the scene top, so the packet hangs
+     on the rim rather than floating above the tank. With no gesture yet it
+     rests at the right corner of the rim, out of the window. */
+  top: var(--pour-y, 46%);
+  left: var(--pour-x, 78%);
   padding: 0;
   border: 0;
   background: none;
@@ -140,4 +141,38 @@
   .pluk-diorama[data-pouring='true'] .pluk-packet {
     transition: none;
   }
+}
+/**
+ * The portion counter on the sachet.
+ *
+ * A pour ends after five pinches, and without a number that reads as the packet
+ * breaking. The count sits in the corner of the sachet like a stamp, so the end
+ * of a portion is something you can see coming.
+ */
+.pluk-sachet-left {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 2;
+  display: grid;
+  min-width: 13px;
+  height: 13px;
+  place-items: center;
+  border-radius: 4px;
+  background: #2f6f63;
+  color: #f4ffe9;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An empty packet fades and stops inviting the gesture. */
+.pluk-packet[data-empty='true'] .pluk-sachet {
+  opacity: .55;
+  filter: saturate(.5);
+}
+
+.pluk-packet[data-empty='true'] .pluk-sachet-left {
+  background: #7a6a4a;
 }
