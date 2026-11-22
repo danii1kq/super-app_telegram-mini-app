@@ -22,6 +22,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/feed", h.auth.Middleware(http.HandlerFunc(h.feed)))
 	mux.Handle("POST /api/v1/posts", h.auth.Middleware(http.HandlerFunc(h.createPost)))
 	mux.Handle("GET /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.post)))
+	mux.Handle("PUT /api/v1/posts/{id}/save", h.auth.Middleware(http.HandlerFunc(h.savePost)))
+	mux.Handle("DELETE /api/v1/posts/{id}/save", h.auth.Middleware(http.HandlerFunc(h.savePost)))
 	mux.Handle("POST /api/v1/posts/{id}/share", h.auth.Middleware(http.HandlerFunc(h.sharePost)))
 	mux.Handle("POST /api/v1/posts/{id}/view", h.auth.Middleware(http.HandlerFunc(h.view)))
 	mux.Handle("GET /api/v1/posts/{id}/comments", h.auth.Middleware(http.HandlerFunc(h.comments)))
@@ -53,6 +55,7 @@ type postDTO struct {
 	LikedByMe   bool   `json:"liked_by_me"`
 	Views       int    `json:"views"`
 	Shares      int64  `json:"shares"`
+	Saved       bool   `json:"saved"`
 	// Attachment is metadata only: the bytes are fetched per card when it nears
 	// the viewport, so a feed page never carries image data.
 	Attachment *attachmentDTO `json:"attachment,omitempty"`
@@ -71,6 +74,7 @@ func toDTO(post Post) postDTO {
 		LikedByMe:  post.LikedByMe,
 		Views:      post.Views,
 		Shares:     post.Shares,
+		Saved:      post.Saved,
 	}
 	if post.Attachment != nil {
 		attachment := toAttachmentDTO(*post.Attachment)
@@ -99,7 +103,12 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 		limit = 20
 	}
 
-	posts, err := h.service.Feed(r.Context(), user.ID, before, limit+1)
+	mode := r.URL.Query().Get("mode")
+	if mode != "" && mode != "saved" {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_feed_mode", "Некорректный режим ленты"))
+		return
+	}
+	posts, err := h.service.posts(r.Context(), user.ID, 0, before, limit+1, mode == "saved")
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

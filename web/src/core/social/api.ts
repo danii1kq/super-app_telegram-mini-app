@@ -15,6 +15,7 @@ export interface Post {
   liked_by_me: boolean;
   views: number;
   shares: number;
+  saved: boolean;
   /** Metadata only: the bytes are fetched per card when it nears the viewport. */
   attachment?: AttachmentMeta;
 }
@@ -33,11 +34,13 @@ export const feedKeys = {
   viewed: (viewerId: string, postId: string) => ['social', 'viewed', viewerId, postId] as const,
 };
 
-export function useFeed(enabled = true) {
+export type FeedMode = '' | 'saved';
+
+export function useFeed(enabled = true, mode: FeedMode = '') {
   return useInfiniteQuery({
-    queryKey: feedKeys.all,
+    queryKey: mode ? [...feedKeys.all, mode] : feedKeys.all,
     initialPageParam: '',
-    queryFn: ({ pageParam, signal }) => api<{ posts: Post[]; next_before: string | null }>(`/feed?before=${pageParam}`, { signal }),
+    queryFn: ({ pageParam, signal }) => api<{ posts: Post[]; next_before: string | null }>(`/feed?before=${pageParam}&mode=${mode}`, { signal }),
     getNextPageParam: (last) => last.next_before ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.posts),
     enabled,

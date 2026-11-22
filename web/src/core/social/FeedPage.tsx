@@ -1,7 +1,7 @@
-import { useNavigate } from 'react-router-dom';
-import { useFeed } from './api';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useFeed, type FeedMode } from './api';
 import { PostCard } from './PostCard';
-import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen } from '@/shared/ui';
+import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen, Segmented } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
 
@@ -18,13 +18,17 @@ export function FeedPage() {
   const navigate = useNavigate();
   const { status } = useSession();
   const ready = status === 'ready';
-  const feed = useFeed(ready);
+  const [params, setParams] = useSearchParams();
+  const mode: FeedMode = params.get('view') === 'saved' ? 'saved' : '';
+  const feed = useFeed(ready, mode);
 
   return (<>
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
+        {ready && <Segmented options={[{ value: '', label: t('feedAll') }, { value: 'saved', label: t('artSaved') }]}
+          value={mode} onChange={next => setParams(next ? { view: next } : {})} />}
         {feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
         {feed.isError && !feed.isFetchNextPageError ? (
           <Banner tone="danger" icon="error" title={t('error')} action={
@@ -33,7 +37,7 @@ export function FeedPage() {
         ) : null}
         {ready && feed.data?.length === 0 ? (
           <div className="rounded-[22px] border border-line/70 bg-surface">
-            <EmptyState icon="dynamic_feed" title={t('empty')} text={t('feedEmpty')} />
+            <EmptyState icon={mode === 'saved' ? 'bookmark' : 'dynamic_feed'} title={t('empty')} text={t(mode === 'saved' ? 'feedSavedEmpty' : 'feedEmpty')} />
           </div>
         ) : null}
         {feed.data?.map((post) => <PostCard key={post.id} post={post} />)}
@@ -43,7 +47,7 @@ export function FeedPage() {
       </div>
     </Screen>
 
-      {ready ? (
+      {ready && mode !== 'saved' ? (
         <button
           type="button"
           onClick={() => navigate('/feed/new')}

@@ -12,7 +12,8 @@ export function PostPage() {
   const { id = '' } = useParams();
   const t = useT();
   const navigate = useNavigate();
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
+  const feedPath = state?.feedView === 'saved' ? '/feed?view=saved' : '/feed';
   const { status } = useSession();
   const post = usePost(id, status === 'ready');
   const [viewer, setViewer] = useState(false);
@@ -23,13 +24,13 @@ export function PostPage() {
     return () => cancelAnimationFrame(frame);
   }, [id, hash, post.data?.id]);
 
-  return <Screen header={<AppHeader title={t('postTitle')} onBack={() => navigate('/feed')} />} bottomSpace reading>
+  return <Screen header={<AppHeader title={t('postTitle')} onBack={() => navigate(feedPath)} />} bottomSpace reading>
     <div className="pt-3">
       {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
       {post.isLoading ? <Skeleton className="h-48 w-full" /> : null}
       {post.isError ? <Banner tone="danger" icon="error" title={t('postUnavailable')} action={<button type="button" onClick={() => void post.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
       {post.data && !post.isError && status === 'ready' ? <>
-        <PostCard key={post.data.id} post={post.data} detail onDeleted={() => navigate('/feed', { replace: true })} onOpenPhoto={() => setViewer(true)} />
+        <PostCard key={post.data.id} post={post.data} detail onDeleted={() => navigate(feedPath, { replace: true })} onOpenPhoto={() => setViewer(true)} />
         {viewer && post.data.attachment ? <PhotoViewer photos={[post.data.attachment]} index={0} onClose={() => setViewer(false)} /> : null}
         <CommentThread key={id} postId={id} enabled />
       </> : null}

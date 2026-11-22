@@ -21,6 +21,20 @@ export function useCreatePost() {
   });
 }
 
+export function useSavePost(postId: string) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (saved: boolean) => api<void>(`/posts/${postId}/save`, { method: saved ? 'PUT' : 'DELETE' }),
+    onSuccess: (_data, saved) => {
+      cache.setQueryData<Post>(feedKeys.post(postId), post => post ? { ...post, saved } : post);
+      return Promise.all([
+        cache.invalidateQueries({ queryKey: feedKeys.all }),
+        cache.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' }),
+      ]);
+    },
+  });
+}
+
 export function useToggleReaction() {
   const queryClient = useQueryClient();
   return useMutation({

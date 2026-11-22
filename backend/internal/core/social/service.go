@@ -39,6 +39,7 @@ type Post struct {
 	LikedByMe   bool
 	Views       int
 	Shares      int64
+	Saved       bool
 	Attachment  *Attachment
 }
 
@@ -46,10 +47,10 @@ type Post struct {
 // communities the viewer belongs to. The restriction lives in the SQL, not in
 // the handler.
 func (s *Service) Feed(ctx context.Context, viewerID int64, beforeID int64, limit int) ([]Post, error) {
-	return s.posts(ctx, viewerID, 0, beforeID, limit)
+	return s.posts(ctx, viewerID, 0, beforeID, limit, false)
 }
 
-func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64, limit int) ([]Post, error) {
+func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64, limit int, savedOnly bool) ([]Post, error) {
 	if limit <= 0 || limit > 51 {
 		limit = 20
 	}
@@ -61,14 +62,16 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id) AS likes,
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL) AS comments,
 		        EXISTS (SELECT 1 FROM social_reactions r2 WHERE r2.post_id = p.id AND r2.user_id = $1) AS liked,
-		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views, p.shares
+		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views, p.shares, sv.post_id IS NOT NULL
 		   FROM social_posts p
 		   JOIN users u ON u.id = p.author_id
+		   LEFT JOIN social_post_saves sv ON sv.post_id=p.id AND sv.user_id=$1
 		  WHERE `+visiblePostSQL+`
 		    AND ($2::bigint = 0 OR p.id < $2)
 		    AND ($4::bigint = 0 OR (p.author_id = $4 AND p.community_id IS NULL))
+		    AND (NOT $5::boolean OR sv.post_id IS NOT NULL)
 		  ORDER BY p.id DESC
-		  LIMIT $3`, viewerID, beforeID, limit, authorID,
+		  LIMIT $3`, viewerID, beforeID, limit, authorID, savedOnly,
 	)
 	if err != nil {
 		return nil, err
@@ -82,7 +85,7 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		var keyID *string
 		if err := rows.Scan(&post.ID, &post.AuthorID, &post.AuthorName,
 			&post.Body, &sealed, &keyID, &post.Audience, &post.CommunityID,
-			&post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares,
+			&post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved,
 		); err != nil {
 			return nil, err
 		}
@@ -230,11 +233,12 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id),
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL),
 		        EXISTS (SELECT 1 FROM social_reactions r WHERE r.post_id = p.id AND r.user_id = $1),
-		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id), p.shares
+		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id), p.shares,
+		        EXISTS (SELECT 1 FROM social_post_saves sv WHERE sv.user_id=$1 AND sv.post_id=p.id)
 		   FROM social_posts p JOIN users u ON u.id = p.author_id
 		  WHERE `+visiblePostSQL+` AND p.id = $2`, viewerID, id,
 	).Scan(&post.ID, &post.AuthorID, &post.AuthorName, &post.Body, &sealed, &keyID,
-		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares)
+		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Post{}, httpapi.NotFound("Публикация не найдена")
 	}
