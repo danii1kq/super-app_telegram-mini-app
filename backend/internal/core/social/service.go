@@ -47,10 +47,10 @@ type Post struct {
 // communities the viewer belongs to. The restriction lives in the SQL, not in
 // the handler.
 func (s *Service) Feed(ctx context.Context, viewerID int64, beforeID int64, limit int) ([]Post, error) {
-	return s.posts(ctx, viewerID, 0, beforeID, limit, false)
+	return s.posts(ctx, viewerID, 0, beforeID, limit, "")
 }
 
-func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64, limit int, savedOnly bool) ([]Post, error) {
+func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64, limit int, mode string) ([]Post, error) {
 	if limit <= 0 || limit > 51 {
 		limit = 20
 	}
@@ -69,9 +69,13 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		  WHERE `+visiblePostSQL+`
 		    AND ($2::bigint = 0 OR p.id < $2)
 		    AND ($4::bigint = 0 OR (p.author_id = $4 AND p.community_id IS NULL))
-		    AND (NOT $5::boolean OR sv.post_id IS NOT NULL)
+		    AND ($5::text <> 'saved' OR sv.post_id IS NOT NULL)
+		    AND ($5 <> 'friends' OR EXISTS (
+		        SELECT 1 FROM social_friends f
+		        WHERE f.user_low=LEAST($1,p.author_id) AND f.user_high=GREATEST($1,p.author_id)
+		    ))
 		  ORDER BY p.id DESC
-		  LIMIT $3`, viewerID, beforeID, limit, authorID, savedOnly,
+		  LIMIT $3`, viewerID, beforeID, limit, authorID, mode,
 	)
 	if err != nil {
 		return nil, err

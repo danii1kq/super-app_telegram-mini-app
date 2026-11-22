@@ -13,7 +13,8 @@ export function PostPage() {
   const t = useT();
   const navigate = useNavigate();
   const { hash, state } = useLocation();
-  const feedPath = state?.feedView === 'saved' ? '/feed?view=saved' : '/feed';
+  const view = state?.feedView;
+  const feedPath = view === 'saved' || view === 'friends' ? '/feed?view=' + view : '/feed';
   const { status } = useSession();
   const post = usePost(id, status === 'ready');
   const [viewer, setViewer] = useState(false);

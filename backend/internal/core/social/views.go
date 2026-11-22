@@ -36,5 +36,5 @@ func (s *Service) AuthorPosts(ctx context.Context, viewerID, authorID, beforeID 
 	if _, err := s.Person(ctx, viewerID, authorID); err != nil {
 		return nil, err
 	}
-	return s.posts(ctx, viewerID, authorID, beforeID, limit, false)
+	return s.posts(ctx, viewerID, authorID, beforeID, limit, "")
 }

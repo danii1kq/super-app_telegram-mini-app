@@ -104,11 +104,11 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mode := r.URL.Query().Get("mode")
-	if mode != "" && mode != "saved" {
+	if mode != "" && mode != "saved" && mode != "friends" {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_feed_mode", "Некорректный режим ленты"))
 		return
 	}
-	posts, err := h.service.posts(r.Context(), user.ID, 0, before, limit+1, mode == "saved")
+	posts, err := h.service.posts(r.Context(), user.ID, 0, before, limit+1, mode)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

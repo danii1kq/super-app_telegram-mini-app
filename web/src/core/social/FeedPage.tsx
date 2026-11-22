@@ -19,7 +19,8 @@ export function FeedPage() {
   const { status } = useSession();
   const ready = status === 'ready';
   const [params, setParams] = useSearchParams();
-  const mode: FeedMode = params.get('view') === 'saved' ? 'saved' : '';
+  const view = params.get('view');
+  const mode: FeedMode = view === 'saved' || view === 'friends' ? view : '';
   const feed = useFeed(ready, mode);
 
   return (<>
@@ -27,7 +28,7 @@ export function FeedPage() {
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
-        {ready && <Segmented options={[{ value: '', label: t('feedAll') }, { value: 'saved', label: t('artSaved') }]}
+        {ready && <Segmented options={[{ value: '', label: t('feedAll') }, { value: 'friends', label: t('feedFriends') }, { value: 'saved', label: t('artSaved') }]}
           value={mode} onChange={next => setParams(next ? { view: next } : {})} />}
         {feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
         {feed.isError && !feed.isFetchNextPageError ? (
@@ -37,7 +38,7 @@ export function FeedPage() {
         ) : null}
         {ready && feed.data?.length === 0 ? (
           <div className="rounded-[22px] border border-line/70 bg-surface">
-            <EmptyState icon={mode === 'saved' ? 'bookmark' : 'dynamic_feed'} title={t('empty')} text={t(mode === 'saved' ? 'feedSavedEmpty' : 'feedEmpty')} />
+            <EmptyState icon={mode === 'saved' ? 'bookmark' : 'dynamic_feed'} title={t('empty')} text={t(mode === 'saved' ? 'feedSavedEmpty' : mode === 'friends' ? 'feedFriendsEmpty' : 'feedEmpty')} />
           </div>
         ) : null}
         {feed.data?.map((post) => <PostCard key={post.id} post={post} />)}

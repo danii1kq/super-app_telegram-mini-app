@@ -34,7 +34,7 @@ export const feedKeys = {
   viewed: (viewerId: string, postId: string) => ['social', 'viewed', viewerId, postId] as const,
 };
 
-export type FeedMode = '' | 'saved';
+export type FeedMode = '' | 'saved' | 'friends';
 
 export function useFeed(enabled = true, mode: FeedMode = '') {
   return useInfiniteQuery({
