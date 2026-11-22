@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { useT } from '@/shared/i18n';
@@ -7,12 +7,59 @@ import { useArtAction, useArtPages, useArtQuery } from './api';
 import { ArtImage, ArtistLink, Dialog, Empty, ErrorMessage, FollowButton, More, SensitiveToggle } from './components';
 import { artPath, type Page, type Person, type Post, type Profile } from './model';
 import { ArtComments } from './ArtComments';
-import { ShareButton } from './ShareButton';
+import { ShareButton } from '@/core/social/ShareButton';
 import { ArtworkViewer } from './ArtworkViewer';
 import { ReportButton } from '@/core/moderation/ReportButton';
 
+const feedOffsets = new Map<string, number>();
+
+function ArtworkActions({ post, contest, ended = false }: { post: Post; contest?: string; ended?: boolean }) {
+  const t = useT();
+  const { me } = useSession();
+  const action = useArtAction();
+  const commentsPath = `${artPath}/post/${post.id}#art-comments`;
+  return <>
+    <div className="art-post-actions">
+      <button type="button" className={post.liked ? 'selected' : ''} aria-label={t('artLike')} aria-pressed={post.liked}
+        disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/like`, body: { enabled: !post.liked } })}><Icon name="favorite" filled={post.liked} />{post.likes}</button>
+      <Link to={commentsPath} aria-label={t('artComments')}><Icon name="chat_bubble" />{post.comments}</Link>
+      <ShareButton payload={`art_post_${post.id}`} shares={post.shares ?? 0} iconSize={22} className="motion-tap tabular-nums focus-visible:ring-2 focus-visible:ring-accent" />
+      {contest && <button type="button" disabled={ended || action.isPending || post.author.id === me?.id}
+        className={post.voted ? 'selected' : ''} aria-pressed={post.voted} onClick={() => action.mutate({ path: `/contests/${contest}/vote`, body: { post: post.id } })}>
+        <Icon name="star" filled={post.voted} />{post.votes} {t(post.voted ? 'artVoted' : 'artVote')}</button>}
+      <button type="button" className={`art-save ${post.saved ? 'selected' : ''}`} aria-label={t(post.saved ? 'artUnsave' : 'artSave')}
+        aria-pressed={post.saved} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/save`, body: { enabled: !post.saved } })}>
+        <Icon name="bookmark" filled={post.saved} /></button>
+    </div>
+    <ErrorMessage error={action.error} />
+  </>;
+}
+
+function FeedArtwork({ post }: { post: Post }) {
+  const t = useT();
+  const title = post.title || t('artUntitled');
+  const path = `${artPath}/post/${post.id}`;
+  const cover = post.pictures[0];
+  const ratio = cover?.width && cover.height ? Math.min(1.65, Math.max(.82, cover.width / cover.height)) : 1.25;
+  return <article className="art-feed-card" aria-label={title}>
+    <Link className="art-feed-cover" to={path} aria-label={`${t('postOpen')} · ${title}`}
+      style={{ '--art-cover-ratio': ratio } as CSSProperties}>
+      <ArtImage id={post.nsfw ? undefined : cover?.id} alt={title} spoiler={post.nsfw ? 'badge' : undefined} />
+      {post.pictures.length > 1 && <span className="art-feed-frames" aria-label={t('artHasSketch')}>
+        <Icon name="collections" size={17} />{post.pictures.length}
+      </span>}
+    </Link>
+    <div className="art-feed-copy">
+      <ArtistLink person={post.author} />
+      {post.title && <h2><Link to={path}>{post.title}</Link></h2>}
+      {post.caption && <p className="art-feed-caption">{post.caption}</p>}
+      <ArtworkActions post={post} />
+    </div>
+  </article>;
+}
+
 export function Artwork({ post, contest, ended = false, detailed = false, initialFrame = 0 }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean; initialFrame?: number }) {
-  const t = useT(); const { me } = useSession(); const action = useArtAction(); const track = useRef<HTMLDivElement>(null);
+  const t = useT(); const { me } = useSession(); const track = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState(initialFrame); const [zoom, setZoom] = useState(false); const [manage, setManage] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const concealed = post.nsfw && !revealed;
@@ -54,12 +101,7 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
     <div className="art-post-info"><div className="art-post-title">{post.title && <h2>{detailed ? title : <Link to={path}>{title}</Link>}</h2>}<span>{frame + 1}/{post.pictures.length}</span></div>
       {post.caption && (detailed ? <p className="art-caption">{post.caption}</p> : <Link to={`${artPath}/post/${post.id}`} className="art-caption">{post.caption}</Link>)}
       <div className="art-tags">{post.tags.map(tag => <Link key={tag} to={`${artPath}?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>
-      <div className="art-post-actions">
-        <button type="button" className={post.liked ? 'selected' : ''} aria-label={t('artLike')} aria-pressed={post.liked} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/like`, body: { enabled: !post.liked } })}><Icon name="favorite" filled={post.liked} />{post.likes}</button>
-        <Link to={commentsPath} aria-label={t('artComments')}><Icon name="chat_bubble" />{post.comments}</Link>
-        {contest && <button type="button" disabled={ended || action.isPending || post.author.id === me?.id} className={post.voted ? 'selected' : ''} aria-pressed={post.voted} onClick={() => action.mutate({ path: `/contests/${contest}/vote`, body: { post: post.id } })}><Icon name="star" filled={post.voted} />{post.votes} {t(post.voted ? 'artVoted' : 'artVote')}</button>}
-        <button type="button" className={`art-save ${post.saved ? 'selected' : ''}`} aria-label={t(post.saved ? 'artUnsave' : 'artSave')} aria-pressed={post.saved} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/save`, body: { enabled: !post.saved } })}><Icon name="bookmark" filled={post.saved} /></button>
-      </div><ErrorMessage error={action.error} />
+      <ArtworkActions post={post} contest={contest} ended={ended} />
     </div>
     {manage && <Manage post={post} close={() => setManage(false)} onSensitiveChange={() => { setRevealed(false); setZoom(false); }} />}
     {zoom && !concealed && selectedPicture && <ArtworkViewer key={selectedPicture.id} picture={selectedPicture} title={title} close={() => setZoom(false)} />}
@@ -79,12 +121,18 @@ export function ArtFeed() {
   const t = useT(); const [params, setParams] = useSearchParams(); const mode = params.get('mode') ?? 'all'; const tag = params.get('tag') ?? ''; const query = params.get('q') ?? '';
   const [search, setSearch] = useState(query); const data = useArtPages<Post>(`/feed?mode=${encodeURIComponent(mode)}&tag=${encodeURIComponent(tag)}&q=${encodeURIComponent(query)}`);
   const end = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const historyKey = useLocation().key;
   const people = useArtQuery<Page<Person>>(`/people?q=${encodeURIComponent(query)}`, !!query);
   const items = data.data?.pages.flatMap(page => page.items) ?? [];
+  useLayoutEffect(() => {
+    if (data.isSuccess && scroller.current) scroller.current.scrollTop = feedOffsets.get(historyKey) ?? 0;
+  }, [data.isSuccess, historyKey]);
   useEffect(() => setSearch(tag ? `#${tag}` : query), [query, tag]);
   useEffect(() => {
     if (!end.current || !data.hasNextPage || data.isFetchingNextPage || data.isFetchNextPageError || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(entries => { if (entries[0]?.isIntersecting) void data.fetchNextPage(); }, { rootMargin: '350px' });
+    const observer = new IntersectionObserver(entries => { if (entries[0]?.isIntersecting) void data.fetchNextPage(); },
+      { root: scroller.current, rootMargin: '350px' });
     observer.observe(end.current); return () => observer.disconnect();
   }, [data.hasNextPage, data.isFetchingNextPage, data.isFetchNextPageError, data.fetchNextPage]);
   const kind = mode === 'following' ? 'Following' : mode === 'saved' ? 'Saved' : '';
@@ -101,11 +149,18 @@ export function ArtFeed() {
       {(tag || query) && <div className="art-filter"><span>{tag ? `#${tag}` : query}</span><button type="button" aria-label={t('artReset')} onClick={() => setParams({ mode })}><Icon name="close" size={18} /></button></div>}
       {!!people.data?.items.length && <div className="art-search-artists" aria-label={t('artArtists')}>{people.data.items.map(person => <ArtistLink key={person.id} person={person} />)}</div>}
     </div>
-    <div className="art-feed-scroll" key={`${mode}:${tag}:${query}`} tabIndex={0} aria-label={t('artFeed')}>
+    <div className="art-feed-scroll" ref={scroller} key={historyKey} tabIndex={0} aria-label={t('artFeed')}
+      onScroll={event => {
+        feedOffsets.delete(historyKey);
+        feedOffsets.set(historyKey, event.currentTarget.scrollTop);
+        if (feedOffsets.size > 24) feedOffsets.delete(feedOffsets.keys().next().value!);
+      }}>
       <ErrorMessage error={data.error} />{data.error && <button type="button" className="art-button" onClick={() => void data.refetch()}>{t('artRetry')}</button>}
-      {data.isPending && <div className="art-feed-loading" role="status">{t('artLoading')}</div>}
+      {data.isPending && <div className="art-feed-grid" role="status" aria-label={t('artLoading')}>
+        {[0, 1, 2].map(index => <div key={index} className="art-feed-placeholder" />)}
+      </div>}
       {!data.isPending && !data.error && items.length === 0 && <Empty icon={mode === 'saved' ? 'bookmark' : 'palette'} title={tag || query ? t('artNoResults') : t(kind === 'Following' ? 'artFollowingEmpty' : kind === 'Saved' ? 'artSavedEmpty' : 'artEmpty')} hint={tag || query ? undefined : t(kind === 'Following' ? 'artFollowingHint' : kind === 'Saved' ? 'artSavedHint' : 'artEmptyHint')}><Link className="art-button" to={kind ? artPath : `${artPath}/new`}>{t(kind ? 'artAll' : 'artNew')}</Link></Empty>}
-      {items.map(post => <Artwork key={post.id} post={post} />)}
+      {items.length > 0 && <div className="art-feed-grid">{items.map(post => <FeedArtwork key={post.id} post={post} />)}</div>}
       <div ref={end} className="art-feed-end" />
       <More hasMore={data.hasNextPage} busy={data.isFetchingNextPage} load={() => void data.fetchNextPage()} />
     </div>
@@ -121,9 +176,10 @@ export function ArtPostPage() {
   useEffect(() => {
     if (postId && hash === '#art-comments') document.getElementById('art-comments')?.scrollIntoView();
   }, [postId, hash]);
-  return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <>
-    <div className="art-single-share"><ShareButton kind="post" id={data.data.id} /></div>
-    <Artwork key={data.data.id} post={data.data} detailed initialFrame={start} />
+  return <div className="art-single"><ErrorMessage error={data.error} />{data.isPending && <p role="status">{t('artLoading')}</p>}{data.data && <div className="art-detail-layout">
+    <div className="art-detail-work">
+      <Artwork key={data.data.id} post={data.data} detailed initialFrame={start} />
+    </div>
     <ArtComments key={data.data.id} post={data.data} />
-  </>}</div>;
+  </div>}</div>;
 }

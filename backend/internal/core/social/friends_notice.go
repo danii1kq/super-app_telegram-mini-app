@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 )
 
@@ -77,6 +78,9 @@ func (s *Service) notificationsEnabled(ctx context.Context, tx pgx.Tx, userID in
 // where the request version is known and a stale button cannot accept a newer
 // request. The button opens the requests screen.
 func (s *Service) notifyFriendRequest(ctx context.Context, tx pgx.Tx, fromID, toID int64, version int) error {
+	if err := activity.Record(ctx, tx, nil, toID, activity.FriendRequest, fromID, int64(version)); err != nil {
+		return err
+	}
 	enabled, err := s.notificationsEnabled(ctx, tx, toID)
 	if err != nil || !enabled {
 		return err

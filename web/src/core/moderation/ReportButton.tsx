@@ -12,8 +12,9 @@ const reasons = [
   ['violence', 'reportViolence'], ['sexual', 'reportSexual'], ['privacy', 'reportPrivacy'], ['other', 'reportOther'],
 ] as const satisfies readonly (readonly [string, DictKey])[];
 
-type ReportKind = 'post' | 'user' | 'art_post' | 'art_profile';
-const reportTitle = (kind: ReportKind) => kind === 'post' || kind === 'art_post' ? 'reportPost' : 'reportUser';
+type ReportKind = 'post' | 'user' | 'art_post' | 'art_profile' | 'comment' | 'art_comment';
+const reportTitle = (kind: ReportKind) => kind === 'comment' || kind === 'art_comment' ? 'reportComment'
+  : kind === 'post' || kind === 'art_post' ? 'reportPost' : 'reportUser';
 
 export function ReportButton({ kind, targetId, targetName, compact = false }: {
   kind: ReportKind; targetId: string; targetName?: string; compact?: boolean;

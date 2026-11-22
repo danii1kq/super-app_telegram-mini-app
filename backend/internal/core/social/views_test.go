@@ -2,10 +2,16 @@ package social
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/danii1kq/srunal/internal/core/auth"
+	"github.com/danii1kq/srunal/internal/platform/secure"
 )
 
 func TestTelegramProfileLink(t *testing.T) {
@@ -132,5 +138,57 @@ func TestUniqueViewsAndProfiles(t *testing.T) {
 	posts, err = s.AuthorPosts(ctx, stranger, largeID, largeID, 20)
 	if err != nil || len(posts) != 1 {
 		t.Fatalf("bigint profile cursor: %d %v", len(posts), err)
+	}
+}
+
+func TestRecordPostSharesChecksVisibilityAndCountsConcurrentActions(t *testing.T) {
+	s, ctx := socialTestService(t)
+	users := attachmentIDs(t, s, ctx, "share-author", "share-viewer")
+	author, viewer := users[0], users[1]
+	const token = "test-share-viewer"
+	if _, err := s.pool.Exec(ctx, `INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')`,
+		viewer, secure.TokenHash(token)); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	NewHandler(s, auth.NewService(s.pool, nil, s.content, time.Hour)).Register(mux)
+	share := func(id int64) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/posts/"+strconv.FormatInt(id, 10)+"/share", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		return w
+	}
+	closed, err := s.CreatePost(ctx, author, NewPost{Body: "Closed", Audience: "followers"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := share(closed.ID); w.Code != http.StatusNotFound {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	public, err := s.CreatePost(ctx, author, NewPost{Body: "Public", Audience: "public"})
+	if err != nil || public.Shares != 0 {
+		t.Fatal(public, err)
+	}
+	var wait sync.WaitGroup
+	for range 4 {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			if w := share(public.ID); w.Code != http.StatusOK {
+				t.Errorf("share status %d: %s", w.Code, w.Body.String())
+			}
+		}()
+	}
+	wait.Wait()
+	post, err := s.byID(ctx, public.ID, viewer)
+	if err != nil || post.Shares != 4 {
+		t.Fatal(post.Shares, err)
+	}
+	if err = s.DeletePost(ctx, author, public.ID); err != nil {
+		t.Fatal(err)
+	}
+	if w := share(public.ID); w.Code != http.StatusNotFound {
+		t.Fatal(w.Code, w.Body.String())
 	}
 }

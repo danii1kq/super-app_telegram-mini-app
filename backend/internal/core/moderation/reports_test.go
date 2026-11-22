@@ -56,7 +56,7 @@ func reportFixture(t *testing.T) (*Service, context.Context, func(string, string
 		admin.Exec(context.Background(), `DROP SCHEMA `+name+` CASCADE`)
 		admin.Close(context.Background())
 	})
-	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000042_roles_and_moderation.up.sql", "000043_report_hardening.up.sql", "000046_art.up.sql", "000052_art_moderation_previews_rules.up.sql"} {
+	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000037_feed_attachments.up.sql", "000042_roles_and_moderation.up.sql", "000043_report_hardening.up.sql", "000046_art.up.sql", "000052_art_moderation_previews_rules.up.sql", "000057_art_comment_images.up.sql", "000058_art_comment_moderation.up.sql", "000059_moderation_appeals.up.sql", "000034_friends.up.sql", "000060_user_activity.up.sql"} {
 		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
 			t.Fatal(err)
@@ -155,6 +155,60 @@ func TestArtworkReportsAndVisibilityActions(t *testing.T) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	if w := request("POST", "/api/v1/mod/art/posts/50/restore", "", 40); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestResolvedCommentReportCanRestore(t *testing.T) {
+	s, ctx, request := reportFixture(t)
+	if _, err := s.pool.Exec(ctx, `INSERT INTO art_posts (id,author_id,title) OVERRIDING SYSTEM VALUE VALUES (50,20,'Art');
+ INSERT INTO art_comments (id,post_id,author_id,body) OVERRIDING SYSTEM VALUE VALUES (50,50,20,'Test comment');`); err != nil {
+		t.Fatal(err)
+	}
+	w := request("POST", "/api/v1/reports", `{"target_kind":"art_comment","target_id":"50","category":"spam"}`, 10)
+	var created struct{ ID string }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &created) != nil || created.ID == "" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	for _, step := range []struct{ path, body string }{
+		{"/api/v1/mod/art/comments/50/hide", `{"reason":"Example reason"}`},
+		{"/api/v1/mod/reports/" + created.ID + "/resolve", `{"state":"resolved"}`},
+	} {
+		if w := request("POST", step.path, step.body, 30); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	path := "/api/v1/mod/reports?state=resolved"
+	if w := request("GET", path, "", 30); !strings.Contains(w.Body.String(), `"target_hidden":true`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request("POST", "/api/v1/mod/art/comments/50/restore", "", 30); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request("GET", path, "", 30); !strings.Contains(w.Body.String(), `"target_hidden":false`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestPersonalModerationHistory(t *testing.T) {
+	s, ctx, request := reportFixture(t)
+	if err := s.HideTarget(ctx, 30, "post", 50, "Public reason"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Warn(ctx, 30, 20, "Warning reason"); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/me/moderation?section=hidden"
+	w := request("GET", path, "", 20)
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "private, no-store" || !strings.Contains(w.Body.String(), "Public reason") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = request("GET", path+"&user_id=20", "", 10)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"items":[]`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = request("GET", "/api/v1/me/moderation?section=penalties", "", 20)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Warning reason") {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }
@@ -319,7 +373,7 @@ func TestHideAndAuditCommitTogether(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.HideTarget(ctx, 30, "post", 50); err == nil {
+	if err = s.HideTarget(ctx, 30, "post", 50, "test"); err == nil {
 		t.Fatal("expected audit failure")
 	}
 	var hidden bool

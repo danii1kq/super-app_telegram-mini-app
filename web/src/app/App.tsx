@@ -13,6 +13,7 @@ import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { startWarmUp } from './warmup';
 import { FeedPage } from '@/core/social/FeedPage';
 import { useIsTabRoot } from '@/shared/ui';
+import { sharedDestination } from '@/core/social/shareLinks';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
 const PostComposerPage = lazy(() => import('@/core/social/PostComposerPage').then(module => ({ default: module.PostComposerPage })));
@@ -21,9 +22,12 @@ const FriendsPage = lazy(() => import('@/core/social/FriendsPage').then(module =
 const CataloguePage = lazy(() => import('@/apps/CataloguePage').then(module => ({ default: module.CataloguePage })));
 const SupportPage = lazy(() => import('@/apps/SupportPage').then(module => ({ default: module.SupportPage })));
 const ProfilePage = lazy(() => import('@/core/profile/ProfilePage').then(module => ({ default: module.ProfilePage })));
+const ActivityPage = lazy(() => import('@/core/profile/ActivityPage').then(module => ({ default: module.ActivityPage })));
 const ChangelogPage = lazy(() => import('@/core/profile/ChangelogPage').then(module => ({ default: module.ChangelogPage })));
 const PersonFriendsPage = lazy(() => import('@/core/profile/PersonFriendsPage').then(module => ({ default: module.PersonFriendsPage })));
 const ModPage = lazy(() => import('@/core/moderation/ModPage').then(module => ({ default: module.ModPage })));
+const PersonalModerationPage = lazy(() => import('@/core/moderation/PersonalModerationPage').then(module => ({ default: module.PersonalModerationPage })));
+const BlockedAppealsPage = lazy(() => import('@/core/moderation/BlockedAppealsPage').then(module => ({ default: module.BlockedAppealsPage })));
 const AdminPage = lazy(() => import('@/core/moderation/AdminPage').then(module => ({ default: module.AdminPage })));
 const DocApp = lazy(() => import('@/apps/doc/routes'));
 const DayApp = lazy(() => import('@/apps/day/routes'));
@@ -42,8 +46,7 @@ const ArtApp = lazy(() => import('@/apps/art/routes'));
 export function App() {
   const {me, status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
   const [launchParam] = useState(startParam);
-  const artLaunch = /^art_(gallery|post)_([1-9][0-9]{0,18})$/.exec(launchParam);
-  const artDestination = artLaunch ? `/apps/art/${artLaunch[1]}/${artLaunch[2]}` : null;
+  const destination = sharedDestination(launchParam);
   const queryClient = useQueryClient();
   const t = useT();
   const isTabRoot = useIsTabRoot();
@@ -58,13 +61,15 @@ export function App() {
     return startWarmUp();
   }, [status]);
   useEffect(() => {
-    if (status !== 'ready' || launched.current) return;
+    if (status !== 'ready' || launched.current || needsRules(me, 'srunal')) return;
     launched.current = true;
     if (window.location.pathname !== '/' && window.location.pathname !== '/feed') return;
     const value = launchParam;
     if (value === 'tinder') navigate('/apps/tinder', { replace: true });
     else if (value === 'art') navigate('/apps/art', { replace: true });
-    else if (artDestination) navigate(artDestination, { replace: true });
+    else if (destination) navigate(destination, { replace: true });
+    else if (value === 'friends_requests') navigate('/friends/requests', { replace: true });
+    else if (value === 'friends') navigate('/friends', { replace: true });
     else if (value === 'skid') navigate('/apps/skid', { replace: true });
     else if (/^skid_offer_[A-Za-z0-9_-]{1,150}$/.test(value)) navigate('/apps/skid?source=all&offer=' + value.slice(11), { replace: true });
     else if (/^skid_[a-z]{2,20}$/.test(value)) navigate('/apps/skid?section=' + value.slice(5), { replace: true });
@@ -74,8 +79,12 @@ export function App() {
     else if (/^split_join_[A-Za-z0-9_-]{32,64}$/.test(value)) navigate('/apps/split/join/' + value.slice(11), { replace: true });
     else if (/^split_receipt_[0-9]+$/.test(value)) navigate('/apps/split/open/' + value.slice(14), { replace: true });
     else if (/^split_debts_[0-9]+$/.test(value)) navigate('/apps/split/' + value.slice(12) + '/debts', { replace: true });
-  }, [status, navigate, launchParam, artDestination]);
+  }, [status, me, navigate, launchParam, destination]);
   const home = () => navigate('/feed', { replace: true });
+  if (status === 'blocked') {
+    const query = destination?.split('?')[1] ?? window.location.search;
+    return <Suspense fallback={null}><BlockedAppealsPage appealId={new URLSearchParams(query).get('appeal') ?? ''} /></Suspense>;
+  }
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
   if (needsRules(me, 'srunal')) return <RulesPage scope="srunal" required />;
   return (
@@ -85,7 +94,7 @@ export function App() {
     <Suspense fallback={null}>
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<Navigate to={artDestination ?? '/feed'} replace />} />
+          <Route index element={<Navigate to={destination ?? '/feed'} replace />} />
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/feed/new" element={<PostComposerPage />} />
           <Route path="/posts/:id" element={<PostPage />} />
@@ -113,7 +122,9 @@ export function App() {
           <Route path="/apps/farm/*" element={<Navigate to="/apps/game/farm" replace />} />
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/activity" element={<ActivityPage />} />
           <Route path="/profile/rules" element={<RulesPage scope="srunal" />} />
+          <Route path="/profile/moderation" element={<PersonalModerationPage />} />
           <Route path="/changelog" element={<ChangelogPage />} />
           <Route path="/mod" element={<ModPage />} />
           <Route path="/admin" element={<AdminPage />} />

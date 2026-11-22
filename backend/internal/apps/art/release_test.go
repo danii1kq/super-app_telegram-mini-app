@@ -194,3 +194,55 @@ func TestShareFallbackUsesBotStart(t *testing.T) {
 		t.Fatalf("fallback share: %d %s", response.Code, response.Body.String())
 	}
 }
+
+func TestSharedArtReplyChecksPostAndHiddenParents(t *testing.T) {
+	s, mux := fixture(t)
+	ctx := t.Context()
+	n := post(t, s, 1, picture(t, s, 1))
+	root, err := s.createComment(ctx, 1, n, artCommentInput{body: "Parent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := s.createComment(ctx, 2, n, artCommentInput{body: "Reply", replyTo: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/posts/" + strconv.FormatInt(n, 10) + "/comments?view=focus&comment_id="
+	res := request(t, mux, 2, "GET", path+strconv.FormatInt(reply, 10), nil)
+	if res.Code != 200 || !strings.Contains(res.Body.String(), "Parent") || !strings.Contains(res.Body.String(), "Reply") {
+		t.Fatalf("focus %d %s", res.Code, res.Body.String())
+	}
+	if _, err = s.pool.Exec(ctx, "UPDATE art_comments SET hidden_at=now() WHERE id=$1", root); err != nil {
+		t.Fatal(err)
+	}
+	res = request(t, mux, 2, "GET", path+strconv.FormatInt(reply, 10), nil)
+	if res.Code != 200 || strings.Contains(res.Body.String(), "Parent") || strings.Contains(res.Body.String(), "reply_to_id") {
+		t.Fatalf("focus for promoted reply %d %s", res.Code, res.Body.String())
+	}
+	res = request(t, mux, 2, "GET", path+strconv.FormatInt(root, 10), nil)
+	if res.Code != 404 {
+		t.Fatalf("hidden target status %d", res.Code)
+	}
+}
+
+func TestArtPostShareCountIgnoresLinkGeneration(t *testing.T) {
+	s, mux := fixture(t)
+	n := post(t, s, 1, picture(t, s, 1))
+	id := strconv.FormatInt(n, 10)
+	NewHandler(s, auth.NewService(s.pool, nil, s.content, time.Hour)).RegisterSharing(mux, "", "https://t.me/srunal_test_bot")
+	if w := request(t, mux, 2, "POST", "/share/post/"+id, nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request(t, mux, 2, "POST", "/posts/"+id+"/share", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"shares":1`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := request(t, mux, 2, "GET", "/posts/"+id, nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"shares":1`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if _, err := s.pool.Exec(t.Context(), "UPDATE art_posts SET hidden_at=now() WHERE id=$1", n); err != nil {
+		t.Fatal(err)
+	}
+	if w := request(t, mux, 2, "POST", "/posts/"+id+"/share", nil); w.Code != 404 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}

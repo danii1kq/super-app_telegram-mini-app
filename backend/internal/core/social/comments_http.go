@@ -17,6 +17,7 @@ type commentDTO struct {
 	Body       string           `json:"body"`
 	CreatedAt  string           `json:"created_at"`
 	ReplyTo    *commentQuoteDTO `json:"reply_to,omitempty"`
+	ParentID   *string          `json:"reply_to_id,omitempty"`
 	Attachment *attachmentDTO   `json:"attachment,omitempty"`
 	ReplyCount *int64           `json:"reply_count,omitempty"`
 }
@@ -34,6 +35,10 @@ func commentToDTO(comment Comment) commentDTO {
 	if quote := comment.ReplyTo; quote != nil {
 		out.ReplyTo = &commentQuoteDTO{ID: itoa(quote.ID), AuthorName: quote.AuthorName, Body: quote.Body}
 	}
+	if comment.ParentID != nil {
+		parent := itoa(*comment.ParentID)
+		out.ParentID = &parent
+	}
 	if comment.Attachment != nil {
 		attachment := toAttachmentDTO(*comment.Attachment)
 		out.Attachment = &attachment
@@ -50,6 +55,48 @@ func (h *Handler) comments(w http.ResponseWriter, r *http.Request) {
 	postID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || postID <= 0 {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
+		return
+	}
+	if r.URL.Query().Get("view") == "focus" {
+		target, err := httpapi.CommentFocus(r.URL.Query())
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		comments, err := h.service.commentPage(r.Context(), user.ID, postID, 0, &target, "focus")
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		items := make([]commentDTO, 0, len(comments))
+		for _, comment := range comments {
+			items = append(items, commentToDTO(comment))
+		}
+		httpapi.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+		return
+	}
+	if r.URL.Query().Get("view") == "branch" {
+		parent, after, err := httpapi.BranchCursor(r.URL.Query())
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		comments, err := h.service.commentPage(r.Context(), user.ID, postID, after, &parent, "branch")
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		var next *string
+		if len(comments) > httpapi.BranchPageSize {
+			comments = comments[:httpapi.BranchPageSize]
+			value := itoa(comments[len(comments)-1].ID)
+			next = &value
+		}
+		items := make([]commentDTO, 0, len(comments))
+		for _, comment := range comments {
+			items = append(items, commentToDTO(comment))
+		}
+		httpapi.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "next_after": next})
 		return
 	}
 	before, err := cursorID(r.URL.Query().Get("before"))
@@ -95,8 +142,8 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 		Body      string `json:"body"`
 		ReplyToID string `json:"reply_to_id"`
 	}
-	multipart := httpapi.IsCommentUpload(r)
-	key, err := httpapi.CommentKey(r, multipart)
+	multipart := httpapi.IsMultipart(r)
+	key, err := httpapi.RequestKey(r, multipart)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

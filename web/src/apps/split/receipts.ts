@@ -103,7 +103,7 @@ export function useGroupMembers(groupId: string) {
 }
 
 export function useGroupPeople(groupId: string) {
-  return useQuery({queryKey:debtKeys.members(groupId),queryFn:()=>api<{members:string[];people:{id:string;public_name:string}[]}>(`/split/groups/${groupId}/members`),select:r=>r.people,enabled:Boolean(groupId),refetchInterval:5000});
+  return useQuery({queryKey:debtKeys.members(groupId),queryFn:()=>api<{members:string[];people:{id:string;public_name:string}[]}>(`/split/groups/${groupId}/members`),select:r=>r.people,enabled:Boolean(groupId),refetchInterval:15000,refetchIntervalInBackground:false});
 }
 
 export function useReceipt(id: string) {
@@ -118,7 +118,7 @@ export function useReceipt(id: string) {
 }
 
 export function useReceipts(groupId: string) {
-  return useQuery({ queryKey: ['split', 'receipts', groupId], queryFn: () => api<{receipts: Pick<Receipt, 'id' | 'group_id' | 'status' | 'version' | 'total_minor' | 'created_at'>[]}>(`/split/groups/${groupId}/receipts`), select: r => r.receipts, enabled: Boolean(groupId), refetchInterval: 5000 });
+  return useQuery({ queryKey: ['split', 'receipts', groupId], queryFn: () => api<{receipts: Pick<Receipt, 'id' | 'group_id' | 'status' | 'version' | 'total_minor' | 'created_at'>[]}>(`/split/groups/${groupId}/receipts`), select: r => r.receipts, enabled: Boolean(groupId), refetchInterval: 15000, refetchIntervalInBackground: false });
 }
 
 export function useReceiptAction(id: string, groupId: string) {
@@ -144,6 +144,7 @@ export function useDebts(groupId: string) {
     select: (data) => data.debts,
     enabled: Boolean(groupId),
     refetchInterval: 5000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
 }

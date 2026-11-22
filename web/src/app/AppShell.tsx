@@ -42,6 +42,7 @@ function TabLinks({ layout }: { layout: 'dock' | 'compact' | 'wide' }) {
  * to put navigation, and a rail leaves the full height to the content.
  */
 export function AppShell() {
+  const t = useT();
   const location = useLocation();
   const viewport = useViewport();
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
@@ -59,9 +60,9 @@ export function AppShell() {
     >
       {rail ? (
         <nav
-          aria-label="SruNal"
-          className="fixed inset-y-0 left-0 z-40 flex w-[var(--rail-space)] flex-col gap-1.5 border-r border-line bg-surface px-3 pb-3"
-          style={{ paddingTop: 'calc(var(--safe-top) + 0.625rem)' }}
+          aria-label={t('apps')}
+          className="fixed inset-y-0 start-0 z-40 flex flex-col gap-1 overflow-y-auto border-e border-line bg-surface px-2 pb-3"
+          style={{ width: 'var(--rail-space)', paddingTop: 'calc(var(--safe-top) + .75rem)' }}
         >
           <span className={`mb-3 flex min-h-11 items-center gap-3 border-b border-line px-2.5 pb-3 text-headline-md font-bold tracking-[-0.045em] text-ink ${wide ? '' : 'justify-center'}`}>
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-ink shadow-sm shadow-accent/30">
@@ -73,7 +74,7 @@ export function AppShell() {
         </nav>
       ) : null}
 
-      <div className="flex min-h-screen flex-1 flex-col" style={{ paddingLeft: 'var(--rail-space)' }}>
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col" style={{ paddingInlineStart: 'var(--rail-space)' }}>
         {/* The chrome stays mounted while a screen loads: only the content area
             swaps, so the navigation never blinks out from under the finger. */}
         <Suspense fallback={<ScreenSkeleton />}>

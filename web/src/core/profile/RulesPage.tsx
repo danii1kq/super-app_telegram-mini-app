@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { needsRules, useSession, type RulesScope } from '@/app/session';
 import { useT } from '@/shared/i18n';
 import { AppHeader, Card, PrimaryButton, Screen } from '@/shared/ui';
@@ -36,7 +36,10 @@ export function RulesContent({ scope, required = false }: { scope: RulesScope; r
     <ul className="list-disc space-y-2 pl-5 text-body-secondary text-ink">
       <li>{t('rulesRespect')}</li>
       <li>{t('rulesSafety')}</li>
-      {scope === 'art' && <><li>{t('rulesArtOnly')}</li><li>{t('rulesArtSpoiler')}</li></>}
+      {scope === 'art' ? <><li>{t('rulesArtOnly')}</li><li>{t('rulesArtSpoiler')}</li></> : <>
+        <li>{t('rulesFeedSexual')}</li>
+        <li>{t('rulesNsfwArt')}{!accepting && <> <Link to="/apps/art/rules" className="font-semibold text-accent underline">{t('artRules')}</Link></>}</li>
+      </>}
     </ul>
     {error && <p className="text-body-secondary text-danger" role="alert">{error}</p>}
     {accepting && <PrimaryButton full disabled={pending} progress={pending} onClick={() => void submit()}>{t('rulesAccept')}</PrimaryButton>}
@@ -49,5 +52,5 @@ export function RulesPage({ scope, required = false }: { scope: RulesScope; requ
   const header = required && scope === 'srunal' ? undefined : (
     <AppHeader title={t(scope === 'art' ? 'artRules' : 'srunalRules')} onBack={() => navigate(scope === 'art' ? '/apps' : '/profile')} />
   );
-  return <Screen header={header}><RulesContent scope={scope} required={required} /></Screen>;
+  return <Screen header={header} reading><RulesContent scope={scope} required={required} /></Screen>;
 }

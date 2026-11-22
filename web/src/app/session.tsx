@@ -35,7 +35,7 @@ export function needsRules(me: Me | null, scope: RulesScope): boolean {
 
 interface SessionValue {
   me: Me | null;
-  status: 'loading' | 'ready' | 'error' | 'outside';
+  status: 'loading' | 'ready' | 'error' | 'outside' | 'blocked';
   error?: string;
   retry: () => void;
   logout: () => void;
@@ -78,6 +78,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             body: { name: 'Разработчик' },
           });
           cache.removeQueries({ queryKey: ['social'] });
+          cache.removeQueries({ queryKey: ['moderation'] });
+          cache.removeQueries({ queryKey: ['activity'] });
           setSessionToken(response.token);
           setMe(response.me);
           setStatus('ready');
@@ -98,10 +100,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         body: { init_data: signed },
       });
       cache.removeQueries({ queryKey: ['social'] });
+      cache.removeQueries({ queryKey: ['moderation'] });
+      cache.removeQueries({ queryKey: ['activity'] });
       setSessionToken(response.token);
       setMe(response.me);
       setStatus('ready');
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'account_blocked') {
+        clearSessionToken();
+        cache.removeQueries({ queryKey: ['moderation'] });
+        cache.removeQueries({ queryKey: ['activity'] });
+        setMe(null);
+        setStatus('blocked');
+        return;
+      }
       setError(err instanceof ApiError ? err.message : 'loginFailed');
       setStatus('error');
     }
@@ -116,6 +128,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // changing t would re-register it on every render and drop the state.
     setUnauthorizedHandler(() => {
       cache.removeQueries({ queryKey: ['social'] });
+      cache.removeQueries({ queryKey: ['moderation'] });
+      cache.removeQueries({ queryKey: ['activity'] });
       setMe(null);
       setStatus('error');
       setError('sessionExpired');
@@ -128,6 +142,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     clearSessionToken();
     cache.removeQueries({ queryKey: ['social'] });
+    cache.removeQueries({ queryKey: ['moderation'] });
+    cache.removeQueries({ queryKey: ['activity'] });
     setMe(null);
     setStatus('outside');
   }, [cache]);

@@ -34,38 +34,51 @@ func (s *Service) ResolveReport(ctx context.Context, moderatorID, reportID int64
 }
 
 // HideTarget hides a post or a comment and writes the audit row.
-func (s *Service) HideTarget(ctx context.Context, moderatorID int64, kind string, targetID int64) error {
-	return s.setHidden(ctx, moderatorID, kind, targetID, true)
+func (s *Service) HideTarget(ctx context.Context, moderatorID int64, kind string, targetID int64, reason string) error {
+	reason = strings.TrimSpace(reason)
+	if len([]rune(reason)) > 1000 {
+		return httpapi.BadRequest("invalid_reason", "Укажите причину до 1000 символов")
+	}
+	return s.setHidden(ctx, moderatorID, kind, targetID, true, reason)
 }
 
 // RestoreTarget brings hidden content back.
 func (s *Service) RestoreTarget(ctx context.Context, moderatorID int64, kind string, targetID int64) error {
-	return s.setHidden(ctx, moderatorID, kind, targetID, false)
+	return s.setHidden(ctx, moderatorID, kind, targetID, false, "")
 }
 
-func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string, targetID int64, hide bool) error {
-	var query string
-	switch kind {
-	case "post":
-		query = `UPDATE social_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
-		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
-		          WHERE id=$1 AND deleted_at IS NULL`
-	case "comment":
-		query = `UPDATE social_comments SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
-		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
-		          WHERE id=$1 AND deleted_at IS NULL`
-	case "art_post":
-		query = `UPDATE art_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1`
-	default:
-		return httpapi.Validation(map[string]string{"target_kind": "Допустимо: post, comment, art_post"}, "Проверьте поля")
-	}
+func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string, targetID int64, hide bool, reason string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if err := changeHidden(ctx, tx, moderatorID, kind, targetID, hide, reason); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func changeHidden(ctx context.Context, tx pgx.Tx, moderatorID int64, kind string, targetID int64, hide bool, reason string) error {
+	var query string
+	switch kind {
+	case "post":
+		query = `UPDATE social_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
+		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
+		          WHERE id=$1 AND deleted_at IS NULL AND (hidden_at IS NULL)=$2`
+	case "comment":
+		query = `UPDATE social_comments SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END,
+		                hidden_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END
+		          WHERE id=$1 AND deleted_at IS NULL AND (hidden_at IS NULL)=$2`
+	case "art_post":
+		query = `UPDATE art_posts SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1 AND (hidden_at IS NULL)=$2`
+	case "art_comment":
+		query = `UPDATE art_comments SET hidden_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1 AND (hidden_at IS NULL)=$2`
+	default:
+		return httpapi.BadRequest("invalid_target", "Выберите публикацию или комментарий")
+	}
 	args := []any{targetID, hide}
-	if kind != "art_post" {
+	if kind == "post" || kind == "comment" {
 		args = append(args, moderatorID)
 	}
 	tag, err := tx.Exec(ctx, query, args...)
@@ -81,11 +94,8 @@ func (s *Service) setHidden(ctx context.Context, moderatorID int64, kind string,
 	}
 	_, err = tx.Exec(ctx,
 		`INSERT INTO social_moderation_actions (moderator_id, target_kind, target_id, action, note)
-		 VALUES ($1,$2,$3,$4,$5)`, moderatorID, kind, targetID, action, "")
-	if err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+		 VALUES ($1,$2,$3,$4,$5)`, moderatorID, kind, targetID, action, reason)
+	return err
 }
 
 // Warn records a warning in the audit log and returns the author to notify.
@@ -126,10 +136,34 @@ func (s *Service) Restrict(ctx context.Context, issuerID, userID int64, kind, re
 		value := time.Now().Add(duration)
 		expires = &value
 	}
-	_, err := s.pool.Exec(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var held int64
+	err = tx.QueryRow(ctx, `SELECT id FROM users WHERE id=$1 AND status='active' FOR UPDATE`, userID).Scan(&held)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpapi.NotFound("Пользователь не найден")
+	}
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx,
 		`INSERT INTO user_restrictions (user_id, kind, reason, issued_by, expires_at)
 		 VALUES ($1,$2,$3,$4,$5)`, userID, kind, reason, issuerID, expires)
-	return err
+	if err != nil {
+		return err
+	}
+	if kind == "ban" {
+		if _, err := tx.Exec(ctx, `UPDATE users SET status='blocked',updated_at=now() WHERE id=$1`, userID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, userID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 // A moderator cannot sanction a peer, an admin, or their own account.
@@ -152,10 +186,34 @@ func (s *Service) guardTarget(ctx context.Context, issuerID, targetID int64, min
 }
 
 // Lift removes an active restriction of one kind.
-func (s *Service) Lift(ctx context.Context, issuerID, userID int64, kind string) error {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE user_restrictions SET revoked_at=now()
-		  WHERE user_id=$1 AND kind=$2 AND revoked_at IS NULL`, userID, kind)
+func (s *Service) Lift(ctx context.Context, userID int64, kind string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var held int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id=$1 AND status<>'deleted' FOR UPDATE`, userID).Scan(&held); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httpapi.NotFound("Пользователь не найден")
+		}
+		return err
+	}
+	if err := liftRestriction(ctx, tx, userID, kind, 0); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func liftRestriction(ctx context.Context, tx pgx.Tx, userID int64, kind string, id int64) error {
+	_, err := tx.Exec(ctx, `UPDATE user_restrictions SET revoked_at=now()
+	 WHERE user_id=$1 AND kind=$2 AND revoked_at IS NULL AND ($3::bigint=0 OR id=$3)`, userID, kind, id)
+	if err != nil || kind != "ban" {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE users SET status='active',updated_at=now() WHERE id=$1 AND status='blocked'
+	 AND NOT EXISTS (SELECT 1 FROM user_restrictions WHERE user_id=$1 AND kind='ban' AND revoked_at IS NULL
+	  AND (expires_at IS NULL OR expires_at>now()))`, userID)
 	return err
 }
 

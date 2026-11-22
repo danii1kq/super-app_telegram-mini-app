@@ -39,7 +39,7 @@ export const moderationKeys = {
   audit: ['moderation', 'audit'] as const,
 };
 
-export function useReports(state: string) {
+export function useReports(state: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: moderationKeys.reports(state),
     initialPageParam: '',
@@ -47,6 +47,7 @@ export function useReports(state: string) {
     getNextPageParam: page => page.next_before ?? undefined,
     select: data => data.pages.flatMap(page => page.reports),
     staleTime: 15_000,
+    enabled,
   });
 }
 
@@ -76,28 +77,26 @@ export function useResolveReport() {
   });
 }
 
-export function useHideTarget(kind: 'post' | 'comment') {
-  const cache = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api<{ ok: boolean }>(`/mod/${kind}s/${id}/hide`, { method: 'POST' }),
-    onSuccess: () => Promise.all([
-      cache.invalidateQueries({ queryKey: ['moderation', 'reports'] }),
-      cache.resetQueries({ queryKey: ['social', 'comments'] }),
-      cache.invalidateQueries({ queryKey: ['social', 'post'] }),
-      cache.invalidateQueries({ queryKey: ['social', 'feed'] }),
-    ]),
-  });
+export const contentRoutes = { post: 'posts', comment: 'comments', art_post: 'art/posts', art_comment: 'art/comments' } as const;
+export type ContentKind = keyof typeof contentRoutes;
+
+export function isContentKind(kind: string): kind is ContentKind {
+  return Object.hasOwn(contentRoutes, kind);
 }
 
-export function useArtVisibility() {
+export function useTargetVisibility() {
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, hide }: { id: string; hide: boolean }) =>
-      api<{ ok: boolean }>(`/mod/art/posts/${id}/${hide ? 'hide' : 'restore'}`, { method: 'POST' }),
+    mutationFn: ({ kind, id, reason }: { kind: ContentKind; id: string; reason?: string }) =>
+      api<{ ok: boolean }>(`/mod/${contentRoutes[kind]}/${id}/${reason ? 'hide' : 'restore'}`, {
+        method: 'POST', body: reason ? { reason } : undefined,
+      }),
     onSuccess: () => Promise.all([
       cache.invalidateQueries({ queryKey: ['moderation', 'reports'] }),
+      cache.invalidateQueries({ queryKey: ['social'] }),
       cache.invalidateQueries({ queryKey: ['art'] }),
       cache.resetQueries({ queryKey: ['art-images'] }),
+      cache.invalidateQueries({ queryKey: ['moderation', 'personal'] }),
     ]),
   });
 }

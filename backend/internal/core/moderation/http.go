@@ -23,11 +23,16 @@ func NewHandler(service *Service, authService *auth.Service) *Handler {
 func (h *Handler) Register(mux *http.ServeMux) {
 	// Any signed-in user.
 	mux.Handle("POST /api/v1/reports", h.auth.Middleware(http.HandlerFunc(h.createReport)))
+	mux.Handle("GET /api/v1/me/moderation", h.auth.SessionOnly(http.HandlerFunc(h.myHistory)))
+	mux.Handle("GET /api/v1/me/moderation/appeals", h.auth.SessionOnly(http.HandlerFunc(h.myAppeals)))
+	mux.Handle("POST /api/v1/me/moderation/appeals", h.auth.SessionOnly(http.HandlerFunc(h.createAppeal)))
 	mux.Handle("POST /api/v1/blocks", h.auth.Middleware(http.HandlerFunc(h.block)))
 	mux.Handle("DELETE /api/v1/blocks/{id}", h.auth.Middleware(http.HandlerFunc(h.unblock)))
 
 	// Moderator and above.
 	mux.Handle("GET /api/v1/mod/reports", h.service.RequireRole(h.auth, RoleModerator, h.listReports))
+	mux.Handle("GET /api/v1/mod/appeals", h.service.RequireRole(h.auth, RoleModerator, h.modAppeals))
+	mux.Handle("POST /api/v1/mod/appeals/{id}/resolve", h.service.RequireRole(h.auth, RoleModerator, h.reviewAppeal))
 	mux.Handle("POST /api/v1/mod/reports/{id}/resolve", h.service.RequireRole(h.auth, RoleModerator, h.resolveReport))
 	mux.Handle("POST /api/v1/mod/posts/{id}/hide", h.service.RequireRole(h.auth, RoleModerator, h.hidePost))
 	mux.Handle("POST /api/v1/mod/posts/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.restorePost))
@@ -35,6 +40,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/mod/comments/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.restoreComment))
 	mux.Handle("POST /api/v1/mod/art/posts/{id}/hide", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_post", true)))
 	mux.Handle("POST /api/v1/mod/art/posts/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_post", false)))
+	mux.Handle("POST /api/v1/mod/art/comments/{id}/hide", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_comment", true)))
+	mux.Handle("POST /api/v1/mod/art/comments/{id}/restore", h.service.RequireRole(h.auth, RoleModerator, h.targetAction("art_comment", false)))
 	mux.Handle("POST /api/v1/mod/users/{id}/warn", h.service.RequireRole(h.auth, RoleModerator, h.warn))
 	mux.Handle("POST /api/v1/mod/users/{id}/mute", h.service.RequireRole(h.auth, RoleModerator, h.mute))
 
@@ -216,7 +223,16 @@ func (h *Handler) targetAction(kind string, hide bool) http.HandlerFunc {
 			return
 		}
 		if hide {
-			err = h.service.HideTarget(r.Context(), user.ID, kind, targetID)
+			var body struct {
+				Reason string `json:"reason"`
+			}
+			if r.ContentLength != 0 {
+				if err := httpapi.DecodeJSON(w, r, &body, 6<<10); err != nil {
+					httpapi.WriteError(w, err)
+					return
+				}
+			}
+			err = h.service.HideTarget(r.Context(), user.ID, kind, targetID, body.Reason)
 		} else {
 			err = h.service.RestoreTarget(r.Context(), user.ID, kind, targetID)
 		}
@@ -378,36 +394,16 @@ func (h *Handler) ban(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	// A ban closes every session and blocks new logins.
-	if _, err := h.service.pool.Exec(r.Context(),
-		`UPDATE users SET status='blocked', updated_at=now() WHERE id=$1`, targetID); err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
-	if _, err := h.service.pool.Exec(r.Context(), `DELETE FROM sessions WHERE user_id=$1`, targetID); err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (h *Handler) unban(w http.ResponseWriter, r *http.Request) {
-	user, ok := auth.UserFrom(r.Context())
-	if !ok {
-		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
-		return
-	}
 	targetID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
 		return
 	}
-	if err := h.service.Lift(r.Context(), user.ID, targetID, "ban"); err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
-	if _, err := h.service.pool.Exec(r.Context(),
-		`UPDATE users SET status='active', updated_at=now() WHERE id=$1`, targetID); err != nil {
+	if err := h.service.Lift(r.Context(), targetID, "ban"); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}

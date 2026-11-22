@@ -5,13 +5,33 @@ import { feedKeys, type Post } from './api';
 export function useCreatePost() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { body: string; audience: Post['audience'] }) =>
-      api<Post>('/posts', { method: 'POST', body: input }),
+    mutationFn: ({ clientId, image, ...input }: { body: string; audience: Post['audience']; image: File | null; clientId: string }) => {
+      if (!image) return api<Post>('/posts', { method: 'POST', body: input, clientId });
+      const form = new FormData();
+      form.append('body', input.body);
+      form.append('audience', input.audience);
+      form.append('image', image);
+      return api<Post>('/posts', { method: 'POST', body: form, clientId });
+    },
     onSuccess: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: feedKeys.all }),
       queryClient.invalidateQueries({ queryKey: feedKeys.authorPostsAll }),
       queryClient.invalidateQueries({ queryKey: feedKeys.profiles }),
     ]),
+  });
+}
+
+export function useSavePost(postId: string) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (saved: boolean) => api<void>(`/posts/${postId}/save`, { method: saved ? 'PUT' : 'DELETE' }),
+    onSuccess: (_data, saved) => {
+      cache.setQueryData<Post>(feedKeys.post(postId), post => post ? { ...post, saved } : post);
+      return Promise.all([
+        cache.invalidateQueries({ queryKey: feedKeys.all }),
+        cache.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' }),
+      ]);
+    },
   });
 }
 

@@ -96,13 +96,10 @@ export function AppHeader({
     else navigate('/feed', { replace: true });
   });
   return (
-    <header
-      className="fixed right-0 top-0 z-50 bg-surface/96 shadow-[inset_0_-1px_0_var(--app-line),0_4px_16px_#19223708] backdrop-blur-xl"
-      style={{ left: 'var(--rail-space, 0px)' }}
-    >
+    <header className="screen-header fixed end-0 top-0 z-50 bg-page">
       <BackButton visible={showBack} onClick={back} />
       <div
-        className="mx-auto flex h-14 w-full max-w-[480px] items-center justify-between px-4 md:max-w-[900px] xl:max-w-[1100px]"
+        className="screen-content flex h-14 items-center justify-between"
         style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -134,10 +131,12 @@ export function Screen({
   children,
   header,
   bottomSpace = false,
+  reading = false,
 }: {
   children: ReactNode;
   header?: ReactNode;
   bottomSpace?: boolean;
+  reading?: boolean;
 }) {
   // The tab bar is fixed, so its height is reserved here instead of guessed by
   // each screen: --tabbar-space is 0 when the shell hides the tabs.
@@ -148,7 +147,7 @@ export function Screen({
     <>
       {header}
       <main
-        className="motion-screen mx-auto flex w-full max-w-[480px] flex-1 flex-col bg-page px-4 md:max-w-[900px] xl:max-w-[1100px]"
+        className={`screen-content motion-screen flex min-w-0 flex-1 flex-col bg-page ${reading ? 'screen-reading' : ''}`}
         style={{ paddingTop: 'calc(3.5rem + var(--safe-top))' }}
       >
         <div className="flex w-full flex-col" style={{ paddingBottom: bottom }}>{children}</div>
@@ -369,9 +368,9 @@ export function Skeleton({ className = '' }: { className?: string }) {
 export function ScreenSkeleton() {
   return (
     <div aria-hidden="true">
-      <header className="fixed inset-x-0 top-0 z-50 bg-page/90 backdrop-blur-xl">
+      <header className="screen-header fixed end-0 top-0 z-50 bg-page/90 backdrop-blur-xl">
         <div
-          className="mx-auto flex h-14 w-full max-w-[480px] items-center gap-3 px-4 md:max-w-[900px] xl:max-w-[1100px]"
+          className="screen-content flex h-14 items-center gap-3"
           style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
         >
           <Skeleton className="size-6 shrink-0 rounded-md" />
@@ -379,7 +378,7 @@ export function ScreenSkeleton() {
         </div>
       </header>
       <main
-        className="mx-auto flex w-full max-w-[480px] flex-col gap-3 px-4 md:max-w-[900px] xl:max-w-[1100px]"
+        className="screen-content flex flex-col gap-3"
         style={{ paddingTop: 'calc(3.5rem + var(--safe-top) + 0.75rem)' }}
       >
         <Skeleton className="h-12 w-full rounded-[14px]" />

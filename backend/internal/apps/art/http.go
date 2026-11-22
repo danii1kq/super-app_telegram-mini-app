@@ -26,6 +26,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		"GET /art/people": h.people, "GET /art/tags": h.tags,
 		"GET /art/contests": h.contests, "POST /art/contests": h.createContest, "GET /art/contests/{id}": h.contest,
 		"PUT /art/contests/{id}/entry": h.contestAction, "PUT /art/contests/{id}/vote": h.contestAction,
+		"POST /art/posts/{id}/share":     h.recordShare,
 		"DELETE /art/media/{id}":         h.deleteMedia,
 		"DELETE /art/contest-files/{id}": h.deleteContestFile,
 	}
@@ -191,6 +192,29 @@ func (h *Handler) comments(w http.ResponseWriter, r *http.Request, v int64) (any
 	if err != nil {
 		return nil, err
 	}
+	if r.URL.Query().Get("view") == "focus" {
+		target, err := httpapi.CommentFocus(r.URL.Query())
+		if err != nil {
+			return nil, err
+		}
+		items, err := h.service.commentPage(r.Context(), v, n, 0, &target, "focus")
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"items": items}, nil
+	}
+	if r.URL.Query().Get("view") == "branch" {
+		parent, after, err := httpapi.BranchCursor(r.URL.Query())
+		if err != nil {
+			return nil, err
+		}
+		items, err := h.service.commentPage(r.Context(), v, n, after, &parent, "branch")
+		if err != nil {
+			return nil, err
+		}
+		items, next := cursor(items, httpapi.BranchPageSize, func(c Comment) int64 { return c.ID })
+		return map[string]any{"items": items, "next_after": next}, nil
+	}
 	before, err := optionalID(r.URL.Query().Get("before"))
 	if err != nil {
 		return nil, err
@@ -215,8 +239,8 @@ func (h *Handler) comment(w http.ResponseWriter, r *http.Request, v int64) (any,
 		Body    string `json:"body"`
 		ReplyTo string `json:"reply_to"`
 	}
-	multipart := httpapi.IsCommentUpload(r)
-	key, err := httpapi.CommentKey(r, multipart)
+	multipart := httpapi.IsMultipart(r)
+	key, err := httpapi.RequestKey(r, multipart)
 	if err != nil {
 		return nil, err
 	}

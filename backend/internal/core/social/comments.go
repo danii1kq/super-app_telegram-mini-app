@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/jackc/pgx/v5"
@@ -19,6 +20,7 @@ type Comment struct {
 	Body       string
 	CreatedAt  time.Time
 	ReplyTo    *CommentQuote
+	ParentID   *int64
 	Attachment *Attachment
 	ReplyCount *int64
 }
@@ -46,15 +48,46 @@ const visibleCommentSQL = `c.deleted_at IS NULL AND c.hidden_at IS NULL
    WHERE (b.blocker_id = c.author_id AND b.blocked_id = $1)
       OR (b.blocker_id = $1 AND b.blocked_id = c.author_id))`
 
+// VisibleCommentSQL also checks moderation report targets.
+const VisibleCommentSQL = visibleCommentSQL
+
 // Comments returns the next page, newest first after checking post access.
 func (s *Service) Comments(ctx context.Context, viewerID, postID, beforeID int64) ([]Comment, error) {
 	return s.comments(ctx, viewerID, postID, beforeID, nil)
 }
 
 func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64, thread *int64) ([]Comment, error) {
-	rows, err := s.pool.Query(ctx, `WITH readable_comments AS NOT MATERIALIZED (
+	return s.commentPage(ctx, viewerID, postID, beforeID, thread, "")
+}
+
+func (s *Service) commentPage(ctx context.Context, viewerID, postID, cursor int64, thread *int64, view string) ([]Comment, error) {
+	cte, order, root := "", "c.id DESC", ""
+	page := `WHERE c.post_id=p.id AND ($3::bigint=0 OR c.id<$3)
+	    AND ($4::bigint IS NULL OR c.reply_to_id=$4 OR ($4=0 AND NOT EXISTS (
+	      SELECT 1 FROM readable_comments r WHERE r.id=c.reply_to_id
+	    ))) ORDER BY c.id DESC LIMIT 21`
+	if view == "focus" {
+		cte = `, ancestors(id, parent) AS (
+		  SELECT id, reply_to_id FROM readable_comments WHERE id=$4
+		  UNION ALL
+		  SELECT c.id, c.reply_to_id FROM ancestors a
+		  JOIN readable_comments c ON c.id=a.parent AND c.id<a.id
+		)`
+		page = `JOIN ancestors a ON a.id=c.id WHERE c.post_id=p.id AND $3::bigint=0`
+		order = "c.id"
+	} else if view == "branch" {
+		cte = `, descendants(id) AS (
+		    SELECT id FROM readable_comments WHERE reply_to_id=$4 AND id>$4
+		    UNION ALL
+		    SELECT c.id FROM descendants d JOIN readable_comments c ON c.reply_to_id=d.id AND c.id>d.id
+		  )`
+		page = `JOIN descendants d ON d.id=c.id WHERE c.post_id=p.id AND c.id>$3 ORDER BY c.id LIMIT 31`
+		order = "c.id"
+		root = `AND NOT EXISTS (SELECT 1 FROM readable_comments r JOIN readable_comments up ON up.id=r.reply_to_id WHERE r.id=$4)`
+	}
+	rows, err := s.pool.Query(ctx, `WITH RECURSIVE readable_comments AS NOT MATERIALIZED (
 	  SELECT c.* FROM social_comments c WHERE c.post_id = $2 AND `+visibleCommentSQL+`
-	 )
+	 )`+cte+`
 	 SELECT coalesce(c.id, 0), coalesce(c.author_id, 0), coalesce(u.public_name, ''),
 	  coalesce(c.body_public, ''), c.body_sealed, c.key_id, coalesce(c.created_at, 'epoch'::timestamptz),
 	  parent.id, coalesce(parent.author_id, 0), coalesce(parent_user.public_name, ''),
@@ -65,11 +98,7 @@ func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64
 	 FROM social_posts p
 	 LEFT JOIN LATERAL (
 	   SELECT c.* FROM readable_comments c
-	   WHERE c.post_id = p.id AND ($3::bigint = 0 OR c.id < $3)
-	     AND ($4::bigint IS NULL OR c.reply_to_id = $4 OR ($4 = 0 AND NOT EXISTS (
-	       SELECT 1 FROM readable_comments r WHERE r.id = c.reply_to_id
-	     )))
-	   ORDER BY c.id DESC LIMIT 21
+	   `+page+`
 	 ) c ON true
 	 LEFT JOIN users u ON u.id = c.author_id
 	 LEFT JOIN LATERAL (
@@ -79,8 +108,8 @@ func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64
 	 LEFT JOIN users parent_user ON parent_user.id = parent.author_id
 	 LEFT JOIN social_attachments a ON a.comment_id = c.id
 	 WHERE p.id = $2 AND `+visiblePostSQL+`
-	   AND (coalesce($4::bigint, 0) = 0 OR EXISTS (SELECT 1 FROM readable_comments r WHERE r.id = $4))
-	 ORDER BY c.id DESC`, viewerID, postID, beforeID, thread)
+	   AND (coalesce($4::bigint, 0) = 0 OR EXISTS (SELECT 1 FROM readable_comments r WHERE r.id = $4)) `+root+`
+	 ORDER BY `+order, viewerID, postID, cursor, thread)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +140,9 @@ func (s *Service) comments(ctx context.Context, viewerID, postID, beforeID int64
 		if err != nil {
 			return nil, err
 		}
-		if parentID != nil {
+		if view != "" {
+			comment.ParentID = parentID
+		} else if parentID != nil {
 			comment.ReplyTo, err = s.quoteComment(*parentID, parentAuthorID, parentName, parent)
 			if err != nil {
 				return nil, err
@@ -177,9 +208,9 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 				return err
 			}
 		}
+		var parentAuthorID int64
 		if input.ReplyToID != 0 {
 			var parent commentText
-			var parentAuthorID int64
 			var parentName string
 			err := tx.QueryRow(ctx, `SELECT c.author_id, u.public_name, coalesce(c.body_public, ''), c.body_sealed, c.key_id
 			 FROM social_comments c JOIN users u ON u.id = c.author_id
@@ -205,7 +236,7 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 		if audience == "public" {
 			public = &body
 		} else {
-			value, err := s.content.SealString(body, commentAAD(comment.ID, authorID))
+			value, err := s.content.SealString(body, CommentTextAAD(comment.ID, authorID))
 			if err != nil {
 				return err
 			}
@@ -222,6 +253,11 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 				return err
 			}
 			comment.Attachment = &attachment
+		}
+		if parentAuthorID != authorID {
+			if err := activity.Record(ctx, tx, s.delivery, parentAuthorID, activity.FeedReply, comment.ID, postID); err != nil {
+				return err
+			}
 		}
 		return tx.QueryRow(ctx, `SELECT public_name FROM users WHERE id = $1`, authorID).Scan(&comment.AuthorName)
 	})
@@ -279,7 +315,7 @@ func (s *Service) openComment(id, authorID int64, text commentText) (string, err
 	if len(text.sealed) == 0 || text.keyID == nil {
 		return text.public, nil
 	}
-	return s.content.OpenString(secure.Sealed{KeyID: *text.keyID, Ciphertext: text.sealed}, commentAAD(id, authorID))
+	return s.content.OpenString(secure.Sealed{KeyID: *text.keyID, Ciphertext: text.sealed}, CommentTextAAD(id, authorID))
 }
 
 func (s *Service) quoteComment(id, authorID int64, authorName string, text commentText) (*CommentQuote, error) {
@@ -293,6 +329,7 @@ func (s *Service) quoteComment(id, authorID int64, authorName string, text comme
 	return &CommentQuote{ID: id, AuthorName: authorName, Body: body}, nil
 }
 
-func commentAAD(commentID, authorID int64) string {
+// CommentTextAAD binds private comment text to its comment and author.
+func CommentTextAAD(commentID, authorID int64) string {
 	return "social_comment:" + itoa(commentID) + ":author:" + itoa(authorID)
 }

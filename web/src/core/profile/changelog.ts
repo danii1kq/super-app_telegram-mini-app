@@ -22,6 +22,69 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.9',
+    date: '2026-11-21',
+    added: [
+      n('Кнопка «Поделиться» теперь выглядит как изогнутая стрелка. У постов в Ленте и SruArt появился счётчик отправок через Telegram и копирований ссылки.',
+        '«Бөлісу» батырмасы енді иілген жебе түрінде. Таспа мен SruArt жазбаларында Telegram арқылы бөлісу мен сілтемені көшіру саны көрсетіледі.',
+        'Share uses a curved arrow. Posts in the feed and SruArt show how often people opened Telegram sharing or copied the link.'),
+    ],
+    fixed: [
+      n('Если сервер занят обработкой картинки, приложение повторяет отправку само. Ошибку не приходится повторять вручную.',
+        'Сервер суретті өңдеумен бос болса, қолданбама жіберуді өзі қайталайды. Қатені қолмен қайталауға тура келмейді.',
+        'When the server is busy processing an image, the app retries the upload on its own. You no longer have to resend it by hand.'),
+      n('Списки расходов и людей в SruSplit обновляются реже и не мешают приложению в фоне.',
+        'SruSplit-тегі шығындар мен адамдар тізімі сирек жаңарады және қолданбаны фонда бейермейді.',
+        'SruSplit expense and people lists refresh less often and no longer keep working in the background.'),
+      n('Часы в SruPulse останавливаются, когда приложение свёрнуто.',
+        'SruPulse сағаттары қолданба жабылғанда тоқтайды.',
+        'The SruPulse clock stops when the app is closed.'),
+    ],
+  },
+  {
+    version: '0.3.8',
+    date: '2026-11-21',
+    added: [
+      n('Постами, комментариями и профилями в Ленте и SruArt можно делиться в Telegram или копировать ссылку. Ссылка открывает нужный ответ в ветке.',
+        'Лента мен SruArt-та жазбаларды, пікірлерді және профильдерді Telegram арқылы бөлісуге немесе сілтемесін көшіруге болады. Сілтеме тармақтағы тиісті жауапты ашады.',
+        'Share posts, comments and profiles from the feed and SruArt via Telegram or copy the link. Comment links open the exact reply.'),
+      n('В настройках появилась «Активность» с ответами, заявками в друзья и решениями по апелляциям. О новых ответах и апелляциях может сообщать бот.',
+        'Баптауларда жауаптар, достық өтініштері және апелляция шешімдері бар «Белсенділік» бөлімі пайда болды. Бот жауаптар мен апелляциялар туралы хабарлай алады.',
+        'Activity in Settings shows replies, friend requests and appeal decisions. You can opt in to bot messages for replies and appeals.'),
+    ],
+    fixed: [
+      n('Повторная отправка публикации после сбоя сохраняет один пост с фото или GIF. При ошибке в форме остаются текст и выбранный файл.',
+        'Қате болғаннан кейін қайта жіберілген жазба фото немесе GIF-пен бірге бір рет сақталады. Қате болса, мәтін мен таңдалған файл пішінде қалады.',
+        'Retrying a failed publish keeps one post with its photo or GIF. The composer retains your text and selected file after an error.'),
+    ],
+  },
+  {
+    version: '0.3.7',
+    date: '2026-11-21',
+    added: [
+      n('В настройках появились «Мои ограничения». Там можно посмотреть скрытое, узнать причину наказания и подать апелляцию.',
+        'Баптауларға «Менің шектеулерім» қосылды. Онда жасырылған жазбалар мен жаза себептері көрсетіледі және апелляция жіберуге болады.',
+        'My restrictions in Settings shows hidden content and penalties and lets you submit an appeal.'),
+      n('В правилах уточнены запрет сексуального контента в основной Ленте и назначение спойлера NSFW в SruArt.',
+        'Ережелерде негізгі лентадағы сексуалдық мазмұнға тыйым және SruArt-тағы NSFW спойлерінің мақсаты түсіндірілді.',
+        'The rules clarify the main feed’s sexual content ban and the NSFW spoiler in SruArt.'),
+    ],
+    fixed: [
+      n('Лента SruArt теперь показывает крупные карточки на телефоне и сетку на широком экране. Календарь и каталог лучше используют ширину планшета и ПК.',
+        'SruArt лентасы телефонда ірі карточкалармен, кең экранда тормен көрсетіледі. Күнтізбе мен каталог планшет пен компьютер енін тиімді пайдаланады.',
+        'SruArt shows large cards on phones and a grid on wider screens. The calendar and catalogue use tablet and desktop space better.'),
+      n('Одна кнопка раскрывает всю ветку ответов. Модератор может вернуть скрытый пост или комментарий из решённой жалобы.',
+        'Бір батырма жауаптардың бүкіл тармағын ашады. Модератор шешілген шағымнан жасырылған жазбаны немесе пікірді қайтара алады.',
+        'One button opens the whole reply branch. Moderators can restore hidden posts and comments from resolved reports.'),
+      n('Каталог подбирает число колонок по ширине окна. На планшетах и ПК карточки занимают больше доступного места.',
+        'Каталог баған санын терезе еніне қарай таңдайды. Планшет пен компьютерде карточкалар қолжетімді орынды көбірек пайдаланады.',
+        'The app catalogue adjusts its column count to the window width, making better use of tablet and desktop space.'),
+      n('В профиле SruArt значок жалобы расположен справа от ника. Обновлены шапки «Классика» и «Минимализм», в настройках появились миниатюры вариантов.',
+        'SruArt профилінде шағым белгісі аттың оң жағында орналасқан. «Классика» және «Минимализм» тақырыптары жаңартылып, баптауларда нұсқалардың алдын ала көріністері қосылды.',
+        'In SruArt profiles, the report icon sits beside the name. The Classic and Minimal headers have a new layout, with previews in the profile editor.'),
+    ],
+  },
+  {
     version: '0.3.6',
     date: '2026-11-20',
     added: [

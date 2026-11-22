@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { Post } from './api';
-import { useDeletePost, useToggleReaction } from './mutations';
+import { useDeletePost, useSavePost, useToggleReaction } from './mutations';
 import { usePostView } from './usePostView';
 import { PostAttachment } from './PostAttachment';
+import { ShareButton } from './ShareButton';
 import { useAvatar } from './useAvatar';
 
 import { Avatar, Card, Icon } from '@/shared/ui';
@@ -19,10 +20,14 @@ const postAction = 'motion-tap relative z-10 flex min-h-11 min-w-11 items-center
 export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { post: Post; detail?: boolean; onDeleted?: () => void; onOpenPhoto?: () => void }) {
   const t = useT();
   const navigate = useNavigate();
+  const location = useLocation();
+  const feedView = location.pathname === '/feed' ? new URLSearchParams(location.search).get('view') : location.state?.feedView;
+  const linkState = { feedView };
   const { lang } = useI18n();
   const { me, status } = useSession();
   const feedback = useFeedback();
   const reaction = useToggleReaction();
+  const save = useSavePost(post.id);
   const deletion = useDeletePost(() => { feedback(t('postDeleted')); onDeleted?.(); });
   const [confirming, setConfirming] = useState(false);
   const view = usePostView(post.id, me?.id ?? '', status === 'ready' && post.author_id !== me?.id);
@@ -42,8 +47,8 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
 
   return (
     <article ref={view} className="relative">
-    <Card className="rounded-[20px] border border-line px-4 pt-4 pb-2 shadow-sm shadow-ink/5 md:px-5 md:pt-5">
-      {!detail ? <Link to={`/posts/${post.id}`} aria-label={`${t('postOpen')}: ${post.author_name}`}
+    <Card className="rounded-[20px] border border-line/70 p-4 md:p-5">
+      {!detail ? <Link to={`/posts/${post.id}`} state={linkState} aria-label={`${t('postOpen')}: ${post.author_name}`}
         className="absolute inset-0 z-0 rounded-[20px] outline-none focus-visible:ring-2 focus-visible:ring-accent" /> : null}
       <div className="flex items-center gap-3">
         <Link to={`/people/${post.author_id}`} className="relative z-10 flex min-h-11 min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent">
@@ -64,22 +69,28 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
         </div>
       </div>
       {post.body ? <p className="whitespace-pre-wrap pt-3 text-body-lg leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p> : null}
-      {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`)} /> : null}
-      <footer className="mt-3.5 flex items-center gap-1.5 border-t border-line pt-1.5">
+      {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`, { state: linkState })} /> : null}
+      <div className="mt-3 -mb-1 flex flex-wrap items-center gap-1 border-t border-line/70 pt-2">
         <button type="button" disabled={reaction.isPending} aria-pressed={post.liked_by_me}
           aria-label={`${post.liked_by_me ? t('unlike') : t('like')}: ${post.likes}`}
           onClick={() => reaction.mutate(post.id, { onError: () => feedback(t('saveFailed'), 'error') })}
           className={`${postAction} hover:bg-accent-soft hover:text-accent disabled:opacity-50 ${post.liked_by_me ? 'bg-accent-soft text-accent' : 'bg-neutral-soft/70 text-ink-2'}`}>
           <Icon name="favorite" size={18} filled={post.liked_by_me} />{post.likes}
         </button>
-        <Link to={`${detail ? '' : `/posts/${post.id}`}#comments-${post.id}`} aria-label={`${t('commentsTitle')}: ${post.comments}`}
-          className={`${postAction} bg-neutral-soft/70 text-ink-2 hover:bg-accent-soft hover:text-accent`}>
-          <Icon name="chat_bubble" size={18} />{post.comments}
+        <Link to={`${detail ? '' : `/posts/${post.id}`}#comments-${post.id}`} state={linkState} aria-label={`${t('commentsTitle')}: ${post.comments}`}
+          className="relative z-10 flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums text-ink-2 hover:bg-neutral-soft/60">
+          <Icon name="chat_bubble" size={20} />{post.comments}
         </Link>
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 px-1 text-caption tabular-nums text-ink-2" aria-label={`${t('postViews')}: ${post.views}`} title={t('postViews')}>
-          <Icon name="visibility" size={16} />{post.views}
+        {me ? <ShareButton payload={`feed_post_${post.id}`} shares={post.shares ?? 0} /> : null}
+        {me ? <button type="button" aria-pressed={post.saved === true} aria-label={t(post.saved ? 'artUnsave' : 'artSave')}
+          disabled={save.isPending} onClick={() => save.mutate(!post.saved, { onError: () => feedback(t('saveFailed'), 'error') })}
+          className="relative z-10 flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-neutral-soft/60 aria-pressed:text-accent disabled:opacity-50">
+          <Icon name="bookmark" size={20} filled={post.saved} />
+        </button> : null}
+        <span className="ml-auto flex items-center gap-1 text-caption tabular-nums text-ink-2" aria-label={`${t('postViews')}: ${post.views}`} title={t('postViews')}>
+          <Icon name="visibility" size={17} />{post.views}
         </span>
-      </footer>
+      </div>
     </Card>
     </article>
   );

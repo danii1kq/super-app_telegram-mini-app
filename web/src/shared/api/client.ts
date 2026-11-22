@@ -47,7 +47,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   if (!form && options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.clientId) headers['Idempotency-Key'] = options.clientId;
 
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await send(path, {
     method: options.method ?? 'GET',
     headers,
     body: form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
@@ -68,8 +68,32 @@ export async function apiUpload<T>(path: string, file: Blob, mime: string, conse
   if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
   if (consent) headers['X-AI-Consent'] = consent;
 
-  const response = await fetch(`/api/v1${path}`, { method: 'POST', headers, body: file });
+  const response = await send(path, { method: 'POST', headers, body: file });
   return readResponse<T>(response);
+}
+
+/**
+ * Sends a request and waits out a busy server once.
+ *
+ * The API holds one shared slot for image uploads, so a second upload gets 429
+ * with Retry-After instead of waiting. The slot frees in seconds, so one
+ * automatic retry saves the person a second tap on a failed publish.
+ */
+async function send(path: string, init: RequestInit): Promise<Response> {
+  const response = await fetch(`/api/v1${path}`, init);
+  if (response.status !== 429) return response;
+  const wait = retryDelay(response.headers.get('Retry-After'));
+  if (wait === undefined) return response;
+  await new Promise(resolve => setTimeout(resolve, wait));
+  return fetch(`/api/v1${path}`, init);
+}
+
+/** Retry-After in seconds, capped so a bad header cannot freeze the screen. */
+export function retryDelay(header: string | null): number | undefined {
+  if (header === null || header.trim() === '') return undefined;
+  const seconds = Number(header);
+  if (!Number.isFinite(seconds) || seconds < 0) return undefined;
+  return Math.min(seconds, 10) * 1000;
 }
 
 /** Fetch private media using the same in-memory session as JSON requests. */

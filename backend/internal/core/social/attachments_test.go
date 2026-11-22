@@ -2,15 +2,15 @@ package social
 
 import (
 	"bytes"
-	"os"
-	"path/filepath"
-	"strconv"
 	"context"
 	"image"
 	"image/color"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"os"
+	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -153,6 +153,13 @@ func TestAttachmentQuota(t *testing.T) {
 	if _, err := s.AddAttachment(ctx, author, second.ID, 0, pngBytes(t)); err == nil {
 		t.Fatal("the quota was exceeded")
 	}
+	if _, err := s.CreatePost(ctx, author, NewPost{Body: "Rollback", Audience: "public", image: pngBytes(t), requestKey: "attempt"}); err == nil {
+		t.Fatal("published despite the attachment quota")
+	}
+	var count int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM social_posts WHERE request_key='attempt'`).Scan(&count); err != nil || count != 0 {
+		t.Fatal(count, err)
+	}
 }
 
 func jpegBytes(t *testing.T) []byte {
@@ -214,17 +221,17 @@ func attachmentIDs(t *testing.T, s *Service, ctx context.Context, names ...strin
 func attachmentTestService(t *testing.T) (*Service, context.Context) {
 	t.Helper()
 	service, ctx := friendTestService(t)
-	migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", "000037_feed_attachments.up.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.pool.Exec(ctx, string(migration)); err != nil {
-		t.Fatalf("attachments migration: %v", err)
+	for _, name := range []string{"000037_feed_attachments.up.sql", "000061_post_request_keys.up.sql", "000046_art.up.sql", "000062_post_shares.up.sql", "000063_feed_saves.up.sql"} {
+		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.pool.Exec(ctx, string(migration)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
 	return service, ctx
 }
-
-
 
 // TestAttachmentPhotoIsCompressed proves the server shrinks a large photo before
 // storing it: the stored bytes are smaller than the original, the long edge is

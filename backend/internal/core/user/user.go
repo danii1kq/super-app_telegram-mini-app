@@ -64,11 +64,13 @@ func (s *Service) Get(ctx context.Context, userID int64) (Profile, error) {
 }
 
 type SettingsPatch struct {
-	Lang           *string   `json:"lang"`
-	Theme          *string   `json:"theme"`
-	Timezone       *string   `json:"timezone"`
-	Pinned         *[]string `json:"pinned_apps"`
-	FriendsVisible *bool     `json:"friends_visible"`
+	Lang             *string   `json:"lang"`
+	Theme            *string   `json:"theme"`
+	Timezone         *string   `json:"timezone"`
+	Pinned           *[]string `json:"pinned_apps"`
+	BotNotifications *bool     `json:"bot_notifications_opt_in"`
+	ActivityBot      *bool     `json:"activity_bot_notifications"`
+	FriendsVisible   *bool     `json:"friends_visible"`
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch SettingsPatch) error {
@@ -93,9 +95,11 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		     timezone = coalesce($4, timezone),
 		     pinned_apps = coalesce($5, pinned_apps),
 		     friends_visible = coalesce($6, friends_visible),
+		     bot_notifications_opt_in = coalesce($7, bot_notifications_opt_in),
+		     activity_bot_notifications = coalesce($8, activity_bot_notifications),
 		     updated_at = now()
 		   WHERE user_id = $1`,
-		userID, patch.Lang, patch.Theme, patch.Timezone, patch.Pinned, patch.FriendsVisible,
+		userID, patch.Lang, patch.Theme, patch.Timezone, patch.Pinned, patch.FriendsVisible, patch.BotNotifications, patch.ActivityBot,
 	)
 	return err
 }

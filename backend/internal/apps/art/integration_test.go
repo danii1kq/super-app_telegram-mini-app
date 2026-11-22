@@ -318,6 +318,13 @@ func TestArtCommentReplies(t *testing.T) {
 		!strings.Contains(w.Body.String(), "Nested reply") {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	w := request(t, mux, 3, "GET", fmt.Sprintf("%s?view=branch&parent_id=%d", path, parent.ID), nil)
+	var tree struct{ Items []Comment }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &tree) != nil || len(tree.Items) != 2 ||
+		tree.Items[0].ID != replyID || tree.Items[0].ParentID != parent.ID ||
+		tree.Items[1].ParentID != replyID || tree.Items[1].ReplyTo != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
 	entries := list(3)
 	if w := request(t, mux, 3, "DELETE", fmt.Sprintf("/comments/%d", entries[0].ID), nil); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
@@ -385,6 +392,18 @@ func TestArtCommentImage(t *testing.T) {
 	if preview.Code != 200 || full.Code != 200 || preview.Header().Get("Content-Type") != "image/webp" ||
 		full.Header().Get("Content-Type") != "image/png" || preview.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatal(preview.Code, full.Code, preview.Header(), full.Header())
+	}
+	if _, err := s.pool.Exec(t.Context(), `UPDATE art_comments SET hidden_at=now() WHERE id=$1::text::bigint`, uploaded); err != nil {
+		t.Fatal(err)
+	}
+	if w := request(t, mux, 2, "GET", "/comments/"+uploaded+"/image?size=full", nil); w.Code != 404 {
+		t.Fatalf("hidden image status %d", w.Code)
+	}
+	if w := request(t, mux, 2, "GET", path+"?view=thread", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"items":[]`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if _, err := s.pool.Exec(t.Context(), `UPDATE art_comments SET hidden_at=NULL WHERE id=$1::text::bigint`, uploaded); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := s.pool.Exec(t.Context(), `INSERT INTO social_blocks(blocker_id,blocked_id) VALUES(3,2)`); err != nil {
 		t.Fatal(err)

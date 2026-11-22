@@ -75,7 +75,7 @@ func (h *Handler) turn(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_story_action", "Напиши действие длиной от 1 до 800 символов"))
 		return
 	}
-	key, err := httpapi.CommentKey(r, true)
+	key, err := httpapi.RequestKey(r, true)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

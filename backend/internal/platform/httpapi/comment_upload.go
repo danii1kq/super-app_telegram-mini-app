@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -16,13 +17,13 @@ type CommentForm struct {
 	Image   []byte
 }
 
-func IsCommentUpload(r *http.Request) bool {
+func IsMultipart(r *http.Request) bool {
 	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	return kind == "multipart/form-data"
 }
 
-// CommentKey is optional for old JSON clients and required for atomic uploads.
-func CommentKey(r *http.Request, required bool) (string, error) {
+// RequestKey is optional for old JSON clients and required for atomic uploads.
+func RequestKey(r *http.Request, required bool) (string, error) {
 	key := r.Header.Get("Idempotency-Key")
 	if key == "" && !required {
 		return "", nil
@@ -36,46 +37,50 @@ func CommentKey(r *http.Request, required bool) (string, error) {
 }
 
 func ReadCommentForm(w http.ResponseWriter, r *http.Request, maxFile int64) (CommentForm, error) {
+	fields, image, err := ReadImageForm(w, r, maxFile, BadRequest("invalid_comment_form", "Проверьте текст и файл комментария"), "body", "reply_to_id")
+	return CommentForm{Body: fields["body"], ReplyTo: fields["reply_to_id"], Image: image}, err
+}
+
+// ReadImageForm reads one bounded image and the permitted text fields without a temporary file.
+func ReadImageForm(w http.ResponseWriter, r *http.Request, maxFile int64, invalid error, textFields ...string) (map[string]string, []byte, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxFile+(64<<10))
 	read, err := r.MultipartReader()
-	invalid := BadRequest("invalid_comment_form", "Проверьте текст и файл комментария")
 	if err != nil {
-		return CommentForm{}, invalid
+		return nil, nil, invalid
 	}
-	var input CommentForm
-	seen := make(map[string]bool, 3)
+	fields := make(map[string]string, len(textFields))
+	var image []byte
 	for {
 		part, err := read.NextPart()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return CommentForm{}, invalid
+			return nil, nil, invalid
 		}
 		name := part.FormName()
-		if seen[name] || (name != "body" && name != "reply_to_id" && name != "image") {
-			return CommentForm{}, invalid
-		}
-		seen[name] = true
-		limit := int64(16 << 10)
 		if name == "image" {
-			limit = maxFile
+			if image != nil {
+				return nil, nil, invalid
+			}
+			image, err = io.ReadAll(io.LimitReader(part, maxFile+1))
+			if err != nil || len(image) == 0 || int64(len(image)) > maxFile {
+				return nil, nil, invalid
+			}
+			continue
 		}
-		data, err := io.ReadAll(io.LimitReader(part, limit+1))
-		if err != nil || int64(len(data)) > limit || (name != "image" && !utf8.Valid(data)) {
-			return CommentForm{}, invalid
+		if _, duplicate := fields[name]; duplicate || !slices.Contains(textFields, name) {
+			return nil, nil, invalid
 		}
-		switch name {
-		case "body":
-			input.Body = string(data)
-		case "reply_to_id":
-			input.ReplyTo = string(data)
-		case "image":
-			input.Image = data
+		const maxText = 16 << 10
+		data, err := io.ReadAll(io.LimitReader(part, maxText+1))
+		if err != nil || len(data) > maxText || !utf8.Valid(data) {
+			return nil, nil, invalid
 		}
+		fields[name] = string(data)
 	}
-	if len(input.Image) == 0 {
-		return CommentForm{}, invalid
+	if len(image) == 0 {
+		return nil, nil, invalid
 	}
-	return input, nil
+	return fields, image, nil
 }

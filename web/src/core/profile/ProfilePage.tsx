@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { loadWeatherCity, WeatherPicker } from '@/apps/day/pages/WeatherPicker';
@@ -7,15 +8,12 @@ import { AppHeader, Avatar, BetaBadge, Card, Hairline, Icon, Row, Screen, Segmen
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, type Lang } from '@/shared/i18n';
 import { saveThemeMode, applyThemeMode, loadThemeMode, type ThemeMode } from '@/app/theme';
-import { deviceStorage, openTelegramLink } from '@/shared/telegram/sdk';
+import { deviceStorage, openTelegramLink, requestBotWriteAccess, tg } from '@/shared/telegram/sdk';
 import { useAvatar } from '@/core/social/useAvatar';
+import { useActivitySummary } from './ActivityPage';
 
 /** The build the user is running. Shown in the profile, not hidden in a menu. */
 export const APP_VERSION = `v${__APP_VERSION__}`;
-
-const settingsPanel = 'rounded-[20px] border border-line shadow-sm shadow-ink/5 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-offset-[-2px] [&_button]:focus-visible:outline-accent';
-const preferenceHeading = 'flex items-center gap-2 text-body-secondary-strong text-ink';
-const preferenceIcon = 'grid size-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent';
 
 /** Profile and shell settings. */
 export function ProfilePage() {
@@ -28,6 +26,21 @@ export function ProfilePage() {
   const [theme, setTheme] = useState<ThemeMode>(loadThemeMode);
   const [weatherCity, setWeatherCity] = useState(loadWeatherCity);
   const [friendsVisible, setFriendsVisible] = useState(true);
+  const summary = useActivitySummary();
+  const cache = useQueryClient();
+  const notificationSettings = useMutation({
+    mutationFn: async (body: { bot_notifications_opt_in?: boolean; activity_bot_notifications?: boolean }) => {
+      if (body.bot_notifications_opt_in && tg?.requestWriteAccess && !await requestBotWriteAccess()) return false;
+      await api('/me/settings', { method: 'PATCH', body });
+      return true;
+    },
+    onSuccess: async saved => {
+      if (!saved) { feedback(t('splitBotAccessDeclined'), 'error'); return; }
+      await cache.invalidateQueries({ queryKey: ['activity', me?.id, 'summary'] });
+      feedback(t('saved'));
+    },
+    onError: () => feedback(t('saveFailed'), 'error'),
+  });
   const weatherSettings = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -70,13 +83,14 @@ export function ProfilePage() {
   };
 
   const accountName = me?.public_name ?? t('guest');
-  const identityLayout = 'flex min-h-24 w-full items-center gap-3 px-4 py-3.5 text-left sm:gap-4 sm:px-5';
+  const settingsPanel = 'rounded-[20px] border border-line shadow-sm shadow-ink/5 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-offset-[-2px] [&_button]:focus-visible:outline-accent';
+const identityLayout = 'flex min-h-24 w-full items-center gap-3 px-4 py-3.5 text-left sm:gap-4 sm:px-5';
   const identity = <>
-    <span className="shrink-0 rounded-full bg-surface p-0.5 ring-1 ring-line">
-      <Avatar photoUrl={avatar} name={accountName} size={50} />
+    <span className="shrink-0 rounded-full ring-2 ring-surface">
+      <Avatar photoUrl={avatar} name={accountName} size={54} />
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block text-headline-lg font-bold tracking-tight text-ink [overflow-wrap:anywhere]">{accountName}</span>
+      <span className="block text-headline-lg font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{accountName}</span>
       <span className="mt-0.5 block truncate text-caption text-ink-2">{me?.username ? `@${me.username}` : t('telegramNotLinked')}</span>
     </span>
   </>;
@@ -84,141 +98,131 @@ export function ProfilePage() {
   return (
     <Screen header={<AppHeader title={t('settings')} leadingIcon="settings" />}>
       <section className="mx-auto w-full max-w-[680px] space-y-3 pt-3 md:space-y-4 md:pt-5">
-        <div>
-          <SectionLabel>{t('account')}</SectionLabel>
-          <Card className={settingsPanel}>
-            {me?.id ? (
-              <Link
-                to={`/people/${me.id}`}
-                className={`${identityLayout} motion-safe:transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:bg-accent-soft`}
-              >
-                {identity}
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-                  <Icon name="chevron_right" size={22} />
-                </span>
-              </Link>
-            ) : <div className={identityLayout}>{identity}</div>}
-            {status === 'ready' ? (
+      <SectionLabel>{t('account')}</SectionLabel>
+      <Card className={settingsPanel}>
+        {me?.id ? (
+          <Link
+            to={`/people/${me.id}`}
+            className={`${identityLayout} motion-safe:transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:bg-accent-soft`}
+          >
+            {identity}
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+              <Icon name="chevron_right" size={22} />
+            </span>
+          </Link>
+        ) : <div className={identityLayout}>{identity}</div>}
+        {status === 'ready' ? (
+          <>
+            <Hairline />
+            <Row
+              icon="group"
+              title={t('friendsOpen')}
+              onClick={() => navigate('/friends')}
+            />
+            <Hairline />
+            <Row icon="notifications" title={t('activityTitle')}
+              value={summary.data?.unread ? <span className="rounded-full bg-accent-soft px-2 py-1 font-semibold text-accent"
+                aria-label={t('activityUnread')}>{summary.data.unread === 100 ? '99+' : summary.data.unread}</span> : undefined}
+              onClick={() => navigate('/profile/activity')} />
+            <Hairline />
+            <Row icon="shield" title={t('myModeration')} onClick={() => navigate('/profile/moderation')} />
+            <Hairline />
+            <Row
+              icon="visibility"
+              title={t('friendsVisibleTitle')}
+              subtitle={t('friendsVisibleHint')}
+              trailing={<Switch checked={friendsVisible} label={t('friendsVisibleTitle')} onChange={(next) => { setFriendsVisible(next); void patch({ friends_visible: next }); }} />}
+            />
+          </>
+        ) : null}
+      </Card>
+
+      {me?.role === 'moderator' || me?.role === 'admin' ? (
+        <>
+          <SectionLabel>{t('modSection')}</SectionLabel>
+          <Card>
+            <Row icon="shield" title={t('modTitle')} onClick={() => navigate('/mod')} />
+            {me.role === 'admin' ? (
               <>
                 <Hairline />
-                <Row
-                  icon="group"
-                  title={t('friendsOpen')}
-                  onClick={() => navigate('/friends')}
-                />
-                <Hairline />
-                <Row
-                  icon="visibility"
-                  title={t('friendsVisibleTitle')}
-                  subtitle={t('friendsVisibleHint')}
-                  trailing={<Switch checked={friendsVisible} label={t('friendsVisibleTitle')} onChange={(next) => { setFriendsVisible(next); void patch({ friends_visible: next }); }} />}
-                />
+                <Row icon="admin_panel_settings" title={t('adminTitle')} onClick={() => navigate('/admin')} />
               </>
             ) : null}
           </Card>
-        </div>
+        </>
+      ) : null}
 
-        {me?.role === 'moderator' || me?.role === 'admin' ? (
-          <div>
-            <SectionLabel>{t('modSection')}</SectionLabel>
-            <Card className={settingsPanel}>
-              <Row icon="shield" title={t('modTitle')} onClick={() => navigate('/mod')} />
-              {me.role === 'admin' ? (
-                <>
-                  <Hairline />
-                  <Row icon="admin_panel_settings" title={t('adminTitle')} onClick={() => navigate('/admin')} />
-                </>
-              ) : null}
-            </Card>
-          </div>
-        ) : null}
+      <SectionLabel>{t('appearance')}</SectionLabel>
+      <Card className="p-3">
+        <Segmented
+          options={[
+            { value: 'auto', label: t('themeAuto') },
+            { value: 'light', label: t('themeLight') },
+            { value: 'dark', label: t('themeDark') },
+          ]}
+          value={theme}
+          onChange={changeTheme}
+        />
+      </Card>
 
-        <Card className={`${settingsPanel} [&_button]:min-h-11`}>
-          <div className="grid md:grid-cols-2">
-            <section aria-labelledby="settings-appearance" className="min-w-0 space-y-2 p-3.5 md:p-4">
-              <h2 id="settings-appearance" className={preferenceHeading}>
-                <span className={preferenceIcon}><Icon name="palette" size={18} /></span>
-                {t('appearance')}
-              </h2>
-              <Segmented
-                options={[
-                  { value: 'auto', label: t('themeAuto') },
-                  { value: 'light', label: t('themeLight') },
-                  { value: 'dark', label: t('themeDark') },
-                ]}
-                value={theme}
-                onChange={changeTheme}
-              />
-            </section>
+      <SectionLabel>{t('language')}</SectionLabel>
+      <Card className="p-3">
+        <Segmented
+          options={[
+            { value: 'ru', label: 'Русский' },
+            { value: 'kk', label: 'Қазақша' },
+            { value: 'en', label: 'English' },
+          ]}
+          value={lang}
+          onChange={changeLang}
+        />
+      </Card>
 
-            <section aria-labelledby="settings-language" className="min-w-0 space-y-2 border-t border-line p-3.5 md:border-t-0 md:border-l md:p-4">
-              <h2 id="settings-language" className={preferenceHeading}>
-                <span className={preferenceIcon}><Icon name="language" size={18} /></span>
-                {t('language')}
-              </h2>
-              <Segmented
-                options={[
-                  { value: 'ru', label: 'Русский' },
-                  { value: 'kk', label: 'Қазақша' },
-                  { value: 'en', label: 'English' },
-                ]}
-                value={lang}
-                onChange={changeLang}
-              />
-            </section>
-          </div>
-        </Card>
+      {status === 'ready' ? <section id="weather" ref={weatherSettings} aria-label={t('dayWeatherChoose')} className="scroll-mt-20">
+        <SectionLabel>{t('dayWeatherChoose')}</SectionLabel>
+        <WeatherPicker city={weatherCity} onChange={setWeatherCity} />
+      </section> : null}
 
-        {status === 'ready' ? (
-          <section id="weather" ref={weatherSettings} aria-label={t('dayWeatherChoose')} className="scroll-mt-20">
-            {weatherCity ? <SectionLabel>{t('dayWeatherChoose')}</SectionLabel> : null}
-            <div className={`overflow-hidden ${settingsPanel}`}>
-              <WeatherPicker city={weatherCity} onChange={setWeatherCity} />
-            </div>
-          </section>
-        ) : null}
+      <SectionLabel>{t('notifications')}</SectionLabel>
+      <Card>
+        <Row
+          icon="notifications"
+          title={t('notificationsTitle')}
+          subtitle={t('notificationsSubtitle')}
+          trailing={summary.data ? <Switch checked={summary.data.bot_enabled} label={t('notificationsTitle')}
+            onChange={next => { if (!notificationSettings.isPending) notificationSettings.mutate({ bot_notifications_opt_in: next }); }} />
+            : summary.isError ? <button type="button" className="min-h-11 text-accent" onClick={() => void summary.refetch()}>{t('retry')}</button> : undefined}
+        />
+        {summary.data?.bot_enabled && <>
+          <Hairline />
+          <Row icon="chat_bubble" title={t('activityBotTitle')} trailing={
+            <Switch checked={summary.data.activity_bot_enabled} label={t('activityBotTitle')}
+              onChange={next => { if (!notificationSettings.isPending) notificationSettings.mutate({ activity_bot_notifications: next }); }} />
+          } />
+        </>}
+      </Card>
 
-        <div className="grid gap-3 md:grid-cols-2 md:gap-4">
-          <div className="flex min-w-0 flex-col">
-            <SectionLabel>{t('notifications')}</SectionLabel>
-            <Card className={`${settingsPanel} flex-1 justify-center`}>
-              <Row
-                icon="notifications"
-                title={t('notificationsTitle')}
-                subtitle={t('notificationsSubtitle')}
-                trailing={<Switch checked label={t('notifications')} onChange={() => feedback(t('soon'))} />}
-              />
-            </Card>
-          </div>
+      <SectionLabel>{t('timezone')}</SectionLabel>
+      <Card>
+        <Row icon="schedule" title={me?.timezone ?? 'Asia/Almaty'} subtitle="GMT+5" />
+      </Card>
 
-          <div className="flex min-w-0 flex-col">
-            <SectionLabel>{t('timezone')}</SectionLabel>
-            <Card className={`${settingsPanel} flex-1 justify-center`}>
-              <Row icon="schedule" title={me?.timezone ?? 'Asia/Almaty'} subtitle="GMT+5" />
-            </Card>
-          </div>
-        </div>
+      <SectionLabel>{t('version')}</SectionLabel>
+      <Card>
+        <Row icon="info" title={APP_VERSION} subtitle="SruNal" value={<BetaBadge />} iconTone="ink-2" onClick={() => navigate('/changelog')} />
+        <Row icon="info" title={t('srunalRules')} onClick={() => navigate('/profile/rules')} />
+      </Card>
 
-        <div>
-          <SectionLabel>{t('version')}</SectionLabel>
-          <Card className={settingsPanel}>
-            <Row icon="info" title={APP_VERSION} subtitle="SruNal" value={<BetaBadge />} iconTone="ink-2" onClick={() => navigate('/changelog')} />
-            <Hairline />
-            <Row icon="info" title={t('srunalRules')} onClick={() => navigate('/profile/rules')} />
-          </Card>
-        </div>
+      <div className="px-1 pt-4 text-caption text-ink-2">{t('profileNote')}</div>
 
-        <div className="flex flex-col gap-3">
-          <p className="px-1 text-caption text-ink-2">{t('profileNote')}</p>
-          <button
-            type="button"
-            onClick={() => openTelegramLink('https://t.me/meownuarka')}
-            className="flex min-h-12 w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-accent-soft px-4 py-2 text-body-secondary text-accent focus-visible:outline-2 focus-visible:outline-accent active:opacity-80"
-          >
-            {t('supportContact')}
-            <span className="font-semibold">@meownuarka</span>
-          </button>
-        </div>
+      <button
+        type="button"
+        onClick={() => openTelegramLink('https://t.me/meownuarka')}
+        className="mt-3 flex min-h-12 w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-line/70 bg-surface px-4 py-2 text-caption text-ink-2"
+      >
+        {t('supportContact')}
+        <span className="font-semibold text-accent">@meownuarka</span>
+      </button>
       </section>
     </Screen>
   );

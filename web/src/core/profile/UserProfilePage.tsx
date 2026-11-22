@@ -5,6 +5,7 @@ import { useRelation, type RelationState } from '@/core/social/friends';
 import { useAvatar } from '@/core/social/useAvatar';
 import { useAttachment } from '@/core/social/useAttachment';
 import { PhotoViewer } from '@/core/social/PhotoViewer';
+import { ShareButton } from '@/core/social/ShareButton';
 
 import { useCancelFriendRequest, useRemoveFriend, useRequestFriend, useRespondFriendRequest } from '@/core/social/friendsMutations';
 import { useSession } from '@/app/session';
@@ -83,6 +84,7 @@ export function UserProfilePage() {
           </div>
 
           <FriendActions
+            personId={person.id}
             isMe={person.is_me}
             state={friendship}
             telegramUrl={person.telegram_url}
@@ -141,7 +143,8 @@ function StatusChip({ isMe, state }: { isMe: boolean; state: RelationState }) {
  * One row of actions. A person owns their own profile, so friendship controls
  * make no sense there: editing and sharing take their place.
  */
-function FriendActions({ isMe, state, telegramUrl, busy, onEdit, onAdd, onCancel, onAccept, onDecline, onRemove }: {
+function FriendActions({ personId, isMe, state, telegramUrl, busy, onEdit, onAdd, onCancel, onAccept, onDecline, onRemove }: {
+  personId: string;
   isMe: boolean;
   state: RelationState;
   telegramUrl: string | null;
@@ -160,11 +163,7 @@ function FriendActions({ isMe, state, telegramUrl, busy, onEdit, onAdd, onCancel
         <button type="button" onClick={onEdit} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-btn px-4 text-body-secondary-strong text-btn-text">
           <Icon name="edit" size={18} />{t('edit')}
         </button>
-        {telegramUrl ? (
-          <SecondaryButton onClick={() => openTelegramLink(telegramUrl)}>
-            <Icon name="share" size={18} />{t('share')}
-          </SecondaryButton>
-        ) : null}
+        <ShareButton payload={`feed_profile_${personId}`} />
       </div>
     );
   }
@@ -190,6 +189,7 @@ function FriendActions({ isMe, state, telegramUrl, busy, onEdit, onAdd, onCancel
       >
         <Icon name="send" size={17} />{t('profileTelegram')}
       </button>
+      <ShareButton payload={`feed_profile_${personId}`} />
     </div>
   );
 }

@@ -38,16 +38,19 @@ type Post struct {
 	Comments    int
 	LikedByMe   bool
 	Views       int
+	Shares      int64
+	Saved       bool
+	Attachment  *Attachment
 }
 
 // Feed returns posts visible to viewer: own posts, followed authors and the
 // communities the viewer belongs to. The restriction lives in the SQL, not in
 // the handler.
 func (s *Service) Feed(ctx context.Context, viewerID int64, beforeID int64, limit int) ([]Post, error) {
-	return s.posts(ctx, viewerID, 0, beforeID, limit)
+	return s.posts(ctx, viewerID, 0, beforeID, limit, false)
 }
 
-func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64, limit int) ([]Post, error) {
+func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64, limit int, savedOnly bool) ([]Post, error) {
 	if limit <= 0 || limit > 51 {
 		limit = 20
 	}
@@ -59,14 +62,16 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id) AS likes,
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL) AS comments,
 		        EXISTS (SELECT 1 FROM social_reactions r2 WHERE r2.post_id = p.id AND r2.user_id = $1) AS liked,
-		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views
+		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views, p.shares, sv.post_id IS NOT NULL
 		   FROM social_posts p
 		   JOIN users u ON u.id = p.author_id
+		   LEFT JOIN social_post_saves sv ON sv.post_id=p.id AND sv.user_id=$1
 		  WHERE `+visiblePostSQL+`
 		    AND ($2::bigint = 0 OR p.id < $2)
 		    AND ($4::bigint = 0 OR (p.author_id = $4 AND p.community_id IS NULL))
+		    AND (NOT $5::boolean OR sv.post_id IS NOT NULL)
 		  ORDER BY p.id DESC
-		  LIMIT $3`, viewerID, beforeID, limit, authorID,
+		  LIMIT $3`, viewerID, beforeID, limit, authorID, savedOnly,
 	)
 	if err != nil {
 		return nil, err
@@ -80,12 +85,12 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		var keyID *string
 		if err := rows.Scan(&post.ID, &post.AuthorID, &post.AuthorName,
 			&post.Body, &sealed, &keyID, &post.Audience, &post.CommunityID,
-			&post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views,
+			&post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved,
 		); err != nil {
 			return nil, err
 		}
 		if len(sealed) > 0 && keyID != nil {
-			body, err := s.content.OpenString(secure.Sealed{KeyID: *keyID, Ciphertext: sealed}, postAAD(post.ID, post.AuthorID))
+			body, err := s.content.OpenString(secure.Sealed{KeyID: *keyID, Ciphertext: sealed}, PostTextAAD(post.ID, post.AuthorID))
 			if err != nil {
 				// A broken ciphertext is an error, never an empty post.
 				return nil, err
@@ -98,14 +103,16 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 }
 
 type NewPost struct {
-	Body      string
-	Audience  string
-	Community *int64
+	Body       string
+	Audience   string
+	Community  *int64
+	image      []byte
+	requestKey string
 }
 
 func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost) (Post, error) {
 	input.Body = strings.TrimSpace(input.Body)
-	if input.Body == "" {
+	if input.Body == "" && len(input.image) == 0 {
 		return Post{}, httpapi.Validation(map[string]string{"body": "Текст не может быть пустым"}, "Проверьте поля")
 	}
 	if len([]rune(input.Body)) > 4000 {
@@ -132,8 +139,24 @@ func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost)
 		}
 	}
 
+	var file preparedAttachment
+	if len(input.image) > 0 {
+		var err error
+		file, err = prepareAttachment(input.image)
+		if err != nil {
+			return Post{}, err
+		}
+	}
+
 	var id int64
+	var attachment *Attachment
+	var replayed bool
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		if file.Size > 0 {
+			if err := lockAttachmentQuota(ctx, tx, authorID); err != nil {
+				return err
+			}
+		}
 		if input.Community != nil {
 			// Posting into a community requires active membership.
 			var member bool
@@ -149,34 +172,55 @@ func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost)
 			}
 		}
 
+		if err := tx.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('social_posts', 'id'))`).Scan(&id); err != nil {
+			return err
+		}
+		var public *string
+		var sealed []byte
+		var keyID *string
 		if input.Audience == "public" {
-			return tx.QueryRow(ctx,
-				`INSERT INTO social_posts (author_id, community_id, audience, body_public)
-				 VALUES ($1, $2, 'public', $3) RETURNING id`,
-				authorID, input.Community, input.Body,
-			).Scan(&id)
+			public = &input.Body
+		} else {
+			body, err := s.content.SealString(input.Body, PostTextAAD(id, authorID))
+			if err != nil {
+				return err
+			}
+			sealed, keyID = body.Ciphertext, &body.KeyID
 		}
-
-		if err := tx.QueryRow(ctx,
-			`SELECT nextval(pg_get_serial_sequence('social_posts', 'id'))`,
-		).Scan(&id); err != nil {
+		err := tx.QueryRow(ctx, `INSERT INTO social_posts (id, author_id, community_id, audience, body_public, body_sealed, key_id, request_key)
+		 OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3, $4, $5, $6, $7, nullif($8,''))
+		 ON CONFLICT (author_id, request_key) WHERE request_key IS NOT NULL DO NOTHING RETURNING id`,
+			id, authorID, input.Community, input.Audience, public, sealed, keyID, input.requestKey,
+		).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) && input.requestKey != "" {
+			replayed = true
+			return tx.QueryRow(ctx, `SELECT id FROM social_posts WHERE author_id=$1 AND request_key=$2`, authorID, input.requestKey).Scan(&id)
+		}
+		if err != nil || file.Size == 0 {
 			return err
 		}
-		sealed, err := s.content.SealString(input.Body, postAAD(id, authorID))
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx,
-			`INSERT INTO social_posts (id, author_id, community_id, audience, body_sealed, key_id)
-			 OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3, $4, $5, $6)`,
-			id, authorID, input.Community, input.Audience, sealed.Ciphertext, sealed.KeyID,
-		)
+		saved, err := s.storeAttachment(ctx, tx, authorID, id, 0, file)
+		attachment = &saved
 		return err
 	})
 	if err != nil {
 		return Post{}, err
 	}
-	return s.byID(ctx, id, authorID)
+	post, err := s.byID(ctx, id, authorID)
+	if err != nil {
+		return Post{}, err
+	}
+	if replayed {
+		items, err := s.attachmentsFor(ctx, []int64{id})
+		if err != nil {
+			return Post{}, err
+		}
+		if stored, ok := items[id]; ok {
+			attachment = &stored
+		}
+	}
+	post.Attachment = attachment
+	return post, nil
 }
 
 func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
@@ -189,11 +233,12 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id),
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL),
 		        EXISTS (SELECT 1 FROM social_reactions r WHERE r.post_id = p.id AND r.user_id = $1),
-		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id)
+		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id), p.shares,
+		        EXISTS (SELECT 1 FROM social_post_saves sv WHERE sv.user_id=$1 AND sv.post_id=p.id)
 		   FROM social_posts p JOIN users u ON u.id = p.author_id
 		  WHERE `+visiblePostSQL+` AND p.id = $2`, viewerID, id,
 	).Scan(&post.ID, &post.AuthorID, &post.AuthorName, &post.Body, &sealed, &keyID,
-		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views)
+		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Post{}, httpapi.NotFound("Публикация не найдена")
 	}
@@ -201,7 +246,7 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		return Post{}, err
 	}
 	if len(sealed) > 0 && keyID != nil {
-		body, err := s.content.OpenString(secure.Sealed{KeyID: *keyID, Ciphertext: sealed}, postAAD(post.ID, post.AuthorID))
+		body, err := s.content.OpenString(secure.Sealed{KeyID: *keyID, Ciphertext: sealed}, PostTextAAD(post.ID, post.AuthorID))
 		if err != nil {
 			return Post{}, err
 		}
@@ -281,8 +326,8 @@ func (s *Service) Unfollow(ctx context.Context, followerID, authorID int64) erro
 	return err
 }
 
-// postAAD binds a ciphertext to its post and author.
-func postAAD(postID, authorID int64) string {
+// PostTextAAD binds a ciphertext to its post and author.
+func PostTextAAD(postID, authorID int64) string {
 	return "social_post:" + itoa(postID) + ":author:" + itoa(authorID)
 }
 

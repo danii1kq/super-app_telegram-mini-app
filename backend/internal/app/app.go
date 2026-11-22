@@ -23,6 +23,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/story"
 	"github.com/danii1kq/srunal/internal/apps/tinder"
 	"github.com/danii1kq/srunal/internal/apps/work"
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/core/bot"
 	"github.com/danii1kq/srunal/internal/core/moderation"
@@ -88,9 +89,13 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
-	auth.NewHandler(verifier, authService, cfg.TrustProxyIP).Register(mux)
+	telegramAuth := auth.NewHandler(verifier, authService, cfg.TrustProxyIP)
+	telegramAuth.Register(mux)
 	mux.HandleFunc("GET /api/v1/config", func(w http.ResponseWriter, r *http.Request) {
-		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"bot_url": telegram.MiniAppURL(cfg.BotUsername, "")})
+		httpapi.WriteJSON(w, http.StatusOK, map[string]string{
+			"bot_url":      telegram.MiniAppURL(cfg.BotUsername, ""),
+			"mini_app_url": telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName),
+		})
 	})
 	if cfg.DevInsecureKeys {
 		// Local development only: lets the Mini App be opened in a browser.
@@ -100,6 +105,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	userService.SetCiphers(content, identity)
 	userService.SetPhotoSource(telegram.NewClient(cfg.BotToken))
 	user.NewHandler(userService, authService).Register(mux)
+	activity.Register(mux, authService, pool)
 	socialService := social.NewService(pool, content)
 	socialService.SetDelivery(delivery)
 	social.NewHandler(socialService, authService).Register(mux)
@@ -107,10 +113,13 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	// to check routing only, so skip the privileged routes in that case.
 	if pool != nil {
 		moderationService := moderation.NewService(pool.Pool, content)
+		moderationService.SetDelivery(delivery)
 		if err := moderationService.EncryptLegacyReports(ctx); err != nil {
 			return nil, err
 		}
-		moderation.NewHandler(moderationService, authService).Register(mux)
+		moderationHandler := moderation.NewHandler(moderationService, authService)
+		moderationHandler.Register(mux)
+		moderationHandler.RegisterBlocked(mux, telegramAuth)
 	}
 
 	docClient := doc.NewClient(cfg.DocAPIURL, cfg.DocAPIToken)
@@ -139,7 +148,9 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	}
 
 	pulse.NewHandler(pulse.NewService(pool, content), authService).Register(mux)
-	artHandler := art.NewHandler(art.NewService(pool, content), authService)
+	artService := art.NewService(pool, content)
+	artService.SetDelivery(delivery)
+	artHandler := art.NewHandler(artService, authService)
 	artHandler.Register(mux)
 	artHandler.RegisterSharing(mux, cfg.PublicURL, telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName))
 	skidPath := filepath.Join(cfg.WebDir, "skid", "catalog.json")
@@ -207,7 +218,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 
 	_ = ctx
 	_ = deps
-	return mux, nil
+	return withSecurityHeaders(mux), nil
 }
 
 // serveSPA mounts the built front end on every path the API did not claim.

@@ -109,7 +109,9 @@ func (h *Handler) RegisterSharing(mux *http.ServeMux, origin, miniApp string) {
 			cover = `<meta property="og:image" content="` + html.EscapeString(origin+sharePath+token+"/cover") + `">`
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		// The preview is a standalone page: it loads nothing and frames nobody.
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+		w.Header().Set("X-Frame-Options", "DENY")
 		fmt.Fprintf(w, `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>%s</title><meta property="og:title" content="%s"><meta property="og:description" content="%s · SruArt">%s<h1>%s</h1><p>%s</p><a href="%s">Открыть SruArt в Telegram</a></html>`, title, title, author, cover, title, author, link)
 	}
 	if origin != "" && miniApp != "" {
@@ -152,4 +154,18 @@ func (h *Handler) loadShare(r *http.Request, viewer, target int64, kind string) 
 	default:
 		return 0, shareCard{}, httpapi.NotFound("Страница не найдена")
 	}
+}
+
+func (h *Handler) recordShare(_ http.ResponseWriter, r *http.Request, viewer int64) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var shares int64
+	err = h.service.pool.QueryRow(r.Context(), `UPDATE art_posts p SET shares=p.shares+1 FROM users u
+	 WHERE p.id=$2 AND u.id=p.author_id AND `+VisiblePostSQL+` RETURNING p.shares`, viewer, id).Scan(&shares)
+	if err != nil {
+		return nil, notFound(err, "Работа не найдена")
+	}
+	return map[string]int64{"shares": shares}, nil
 }

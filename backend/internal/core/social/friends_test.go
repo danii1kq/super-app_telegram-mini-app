@@ -299,6 +299,11 @@ func TestFriendNoticeSkippedWhenOptedOut(t *testing.T) {
 	).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("opted-out user got %d notices (%v)", count, err)
 	}
+	if err := s.pool.QueryRow(ctx,
+		`SELECT count(*) FROM user_activity WHERE user_id = $1 AND kind = 'friend_request' AND target_id = $2`, bob, alice,
+	).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("recipient activity missing: %d (%v)", count, err)
+	}
 }
 
 // TestMutualFollowsBecameFriends checks the migration rule: mutual follows turn
@@ -398,6 +403,7 @@ func friendTestService(t *testing.T) (*Service, context.Context) {
 		"000012_social_views.up.sql",
 		"000034_friends.up.sql",
 		"000042_roles_and_moderation.up.sql",
+		"000060_user_activity.up.sql",
 	} {
 		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {

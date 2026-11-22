@@ -1,5 +1,8 @@
 {$SRUNAL_DOMAIN} {
-	encode zstd br gzip
+	# Brotli is not a Caddy encoder: the standard image has no such module and
+	# the config fails to load with it. The API serves the precompressed .br
+	# assets itself, so the browser still gets brotli for the bundle.
+	encode zstd gzip
 
 	# One origin: the API also serves the built Mini App, so every path goes to
 	# the same upstream and a client-side route survives a reload.
@@ -11,12 +14,16 @@
 
 	header {
 		-Server
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
+		# The API sets its own headers, and a route may need a stricter one:
+		# the SruArt preview page frames nobody, and the Docgen app is
+		# proxied from another service that sends its own policy. The ? prefix
+		# makes these a floor for a response that arrives without one.
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
 		# Telegram opens the Mini App in a webview on the same origin.
-		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
-		# The API sets its own framing policy; this is the floor for every response.
-		X-Frame-Options SAMEORIGIN
+		?Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		?X-Frame-Options SAMEORIGIN
+		?Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self' https://web.telegram.org; form-action 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'"
 	}
 
 	# Hashed asset names never change contents, so they can be cached for a year.

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCreatePost } from './mutations';
-import { apiUpload } from '@/shared/api/client';
 import { setClosingConfirmation } from '@/shared/telegram/sdk';
 import { AppHeader, Banner, FieldError, Icon, PrimaryButton, Screen, SecondaryButton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
@@ -29,6 +28,7 @@ export function PostComposerPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  const requestKey = useRef<string | undefined>(undefined);
 
   const dirty = draft.trim().length > 0 || file !== null;
 
@@ -51,6 +51,7 @@ export function PostComposerPage() {
 
   const pick = (picked: File | null) => {
     setError('');
+    requestKey.current = undefined;
     setFile(picked);
   };
 
@@ -61,16 +62,8 @@ export function PostComposerPage() {
     setBusy(true);
     setError('');
     try {
-      const post = await create.mutateAsync({ body, audience: 'public' });
-      if (file) {
-        // The attachment goes to the post that now exists, so a failed upload
-        // never leaves an orphan file behind.
-        await apiUpload(
-          `/posts/${post.id}/attachment`,
-          file,
-          file.type || 'application/octet-stream',
-        );
-      }
+      requestKey.current ??= crypto.randomUUID();
+      await create.mutateAsync({ body, audience: 'public', image: file, clientId: requestKey.current });
       setClosingConfirmation(false);
       feedback(t('published'));
       navigate('/feed', { replace: true });
@@ -84,13 +77,13 @@ export function PostComposerPage() {
   };
 
   return (
-    <Screen header={<AppHeader title={t('writePost')} onBack={() => navigate('/feed')} leadingIcon="edit" />} bottomSpace>
+    <Screen header={<AppHeader title={t('writePost')} onBack={() => navigate('/feed')} leadingIcon="edit" />} bottomSpace reading>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')} /></div> : null}
 
       <div className="flex flex-col gap-3 pt-2">
         <textarea
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => { requestKey.current = undefined; setDraft(event.target.value); }}
           autoFocus
           placeholder={t('postPlaceholder')}
           aria-label={t('postPlaceholder')}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { type PulseStatus, usePulseFeed } from '../api';
 import { useCreateStatus } from '../mutations';
@@ -9,6 +9,7 @@ import { useFeedback } from '@/shared/ui/toast';
 import { useSession } from '@/app/session';
 import { type Person, usePeople } from '@/core/social/api';
 import { useT } from '@/shared/i18n';
+import { useNow } from '@/shared/useNow';
 
 const DURATIONS = [30, 60, 120] as const;
 
@@ -25,16 +26,11 @@ export function PulseHomePage() {
   const [minutes, setMinutes] = useState<number>(60);
   const [audience, setAudience] = useState<Person[]>([]);
   const [search, setSearch] = useState('');
-  const [now, setNow] = useState(Date.now);
+  const now = useNow();
   const [meeting, setMeeting] = useState<PulseStatus | null>(null);
   const submitting = useRef(false);
   const people = usePeople(ready && composing, search.trim());
   const active = feed.data?.filter((item) => !item.closed_at && Date.parse(item.expires_at) > now);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const toggleAudience = (person: Person) => {
     setAudience((current) => current.some((item) => item.id === person.id)

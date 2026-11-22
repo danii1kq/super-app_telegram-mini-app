@@ -6,6 +6,7 @@ import (
 
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/media"
 )
 
 type Handler struct {
@@ -21,6 +22,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/feed", h.auth.Middleware(http.HandlerFunc(h.feed)))
 	mux.Handle("POST /api/v1/posts", h.auth.Middleware(http.HandlerFunc(h.createPost)))
 	mux.Handle("GET /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.post)))
+	mux.Handle("PUT /api/v1/posts/{id}/save", h.auth.Middleware(http.HandlerFunc(h.savePost)))
+	mux.Handle("DELETE /api/v1/posts/{id}/save", h.auth.Middleware(http.HandlerFunc(h.savePost)))
+	mux.Handle("POST /api/v1/posts/{id}/share", h.auth.Middleware(http.HandlerFunc(h.sharePost)))
 	mux.Handle("POST /api/v1/posts/{id}/view", h.auth.Middleware(http.HandlerFunc(h.view)))
 	mux.Handle("GET /api/v1/posts/{id}/comments", h.auth.Middleware(http.HandlerFunc(h.comments)))
 	mux.Handle("POST /api/v1/posts/{id}/comments", h.auth.Middleware(http.HandlerFunc(h.createComment)))
@@ -50,6 +54,8 @@ type postDTO struct {
 	Comments    int    `json:"comments"`
 	LikedByMe   bool   `json:"liked_by_me"`
 	Views       int    `json:"views"`
+	Shares      int64  `json:"shares"`
+	Saved       bool   `json:"saved"`
 	// Attachment is metadata only: the bytes are fetched per card when it nears
 	// the viewport, so a feed page never carries image data.
 	Attachment *attachmentDTO `json:"attachment,omitempty"`
@@ -67,6 +73,12 @@ func toDTO(post Post) postDTO {
 		Comments:   post.Comments,
 		LikedByMe:  post.LikedByMe,
 		Views:      post.Views,
+		Shares:     post.Shares,
+		Saved:      post.Saved,
+	}
+	if post.Attachment != nil {
+		attachment := toAttachmentDTO(*post.Attachment)
+		dto.Attachment = &attachment
 	}
 	if post.CommunityID != nil {
 		dto.CommunityID = strconv.FormatInt(*post.CommunityID, 10)
@@ -91,7 +103,12 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 		limit = 20
 	}
 
-	posts, err := h.service.Feed(r.Context(), user.ID, before, limit+1)
+	mode := r.URL.Query().Get("mode")
+	if mode != "" && mode != "saved" {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_feed_mode", "Некорректный режим ленты"))
+		return
+	}
+	posts, err := h.service.posts(r.Context(), user.ID, 0, before, limit+1, mode == "saved")
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
@@ -142,13 +159,36 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	multipart := httpapi.IsMultipart(r)
+	key, err := httpapi.RequestKey(r, multipart)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	var body createPostRequest
-	if err := httpapi.DecodeJSON(w, r, &body, 32<<10); err != nil {
+	var image []byte
+	if multipart {
+		release, ok := media.TryAcquireUpload()
+		if !ok {
+			w.Header().Set("Retry-After", "5")
+			httpapi.WriteError(w, &httpapi.Error{Status: http.StatusTooManyRequests, Code: "image_busy", Message: "Попробуйте загрузить ещё раз через несколько секунд"})
+			return
+		}
+		defer release()
+		invalid := httpapi.BadRequest("invalid_post_form", "Проверьте текст и файл публикации")
+		fields, file, err := httpapi.ReadImageForm(w, r, maxAttachmentBytes, invalid, "body", "audience", "community_id")
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		body = createPostRequest{Body: fields["body"], Audience: fields["audience"], Community: fields["community_id"]}
+		image = file
+	} else if err := httpapi.DecodeJSON(w, r, &body, 32<<10); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
 
-	input := NewPost{Body: body.Body, Audience: body.Audience}
+	input := NewPost{Body: body.Body, Audience: body.Audience, image: image, requestKey: key}
 	if body.Community != "" {
 		id, err := strconv.ParseInt(body.Community, 10, 64)
 		if err != nil {
