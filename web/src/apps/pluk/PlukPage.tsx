@@ -33,7 +33,7 @@ const copy = {
     title: 'Плюк', back: 'Назад в SruGame', name: 'Искра', rename: 'Имя рыбки', save: 'Сохранить',
     young: 'Малёк', adult: 'Взрослая рыбка', tank: 'Мой аквариум', feed: 'Покормить', decor: 'Декор',
     day: 'День', night: 'Ночь', mute: 'Выключить звук', unmute: 'Включить звук', feeding: 'Рыбки плывут на корм…',
-    packet: 'Корм', tap: 'Перетащи пакетик к аквариуму и встряхни', bite: 'Корм пойман!', newFish: 'Новая рыбка в аквариуме!',
+    packet: 'Корм', tap: 'Тапни по воде, чтобы насыпать корм', bite: 'Корм пойман!', newFish: 'Новая рыбка в аквариуме!',
     grown: 'Рыбка подросла!', newDecor: 'Открылось новое украшение', next: 'До следующего открытия',
     done: 'Все рыбки выросли', portions: 'кормлений', fishCount: 'Рыбок',
     sand: 'Песчаное дно', reeds: 'Водоросли', stones: 'Речные камни', lantern: 'Лунный фонарь',
@@ -45,7 +45,7 @@ const copy = {
     title: 'Плюк', back: 'SruGame-ге қайту', name: 'Ұшқын', rename: 'Балықтың аты', save: 'Сақтау',
     young: 'Шабақ', adult: 'Ересек балық', tank: 'Менің аквариумым', feed: 'Жем беру', decor: 'Әшекейлер',
     day: 'Күндіз', night: 'Түн', mute: 'Дыбысты өшіру', unmute: 'Дыбысты қосу', feeding: 'Балықтар жемге жүзіп барады…',
-    packet: 'Жем', tap: 'Қалтаны аквариумға апарып, шайқа', bite: 'Жем ұсталды!', newFish: 'Аквариумға жаңа балық келді!',
+    packet: 'Жем', tap: 'Жем себу үшін суға түрт', bite: 'Жем ұсталды!', newFish: 'Аквариумға жаңа балық келді!',
     grown: 'Балық өсті!', newDecor: 'Жаңа әшекей ашылды', next: 'Келесі жаңалыққа дейін',
     done: 'Барлық балық өсті', portions: 'рет жем беру', fishCount: 'Балық саны',
     sand: 'Құмды түп', reeds: 'Балдырлар', stones: 'Өзен тастары', lantern: 'Ай шамы',
@@ -57,7 +57,7 @@ const copy = {
     title: 'Pluk', back: 'Back to SruGame', name: 'Ember', rename: 'Fish name', save: 'Save',
     young: 'Fry', adult: 'Adult fish', tank: 'My aquarium', feed: 'Feed', decor: 'Decor',
     day: 'Day', night: 'Night', mute: 'Mute sound', unmute: 'Enable sound', feeding: 'The fish are coming for food…',
-    packet: 'Food', tap: 'Drag the packet to the tank and shake it', bite: 'Food caught!', newFish: 'A new fish has arrived!',
+    packet: 'Food', tap: 'Tap the water to drop some food', bite: 'Food caught!', newFish: 'A new fish has arrived!',
     grown: 'A fish has grown!', newDecor: 'A new decoration is available', next: 'Until the next discovery',
     done: 'All fish are fully grown', portions: 'feedings', fishCount: 'Fish',
     sand: 'Sandy floor', reeds: 'Water plants', stones: 'River stones', lantern: 'Moon lantern',
@@ -190,7 +190,7 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
             </div>
             <AquariumWater ref={packet.water} fish={fish} onBite={onBite} />
             <div className="pluk-reflection" aria-hidden="true" />
-            <button className="pluk-hitbox" data-aim="water" type="button" aria-label={words.feed} {...packet.handlers} />
+            <button className="pluk-hitbox" type="button" aria-label={words.feed} {...packet.waterHandlers} />
           </div>
           <div className="pluk-hood" aria-hidden="true" />
         </div>
