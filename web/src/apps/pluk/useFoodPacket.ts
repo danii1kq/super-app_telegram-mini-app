@@ -26,7 +26,7 @@ const SHAKE_AMPLITUDE = 12;
 /** Pause between two pours, so one shake does not empty the packet at once. */
 const POUR_GAP = 220;
 /** Where the packet rests: on the desk, right of the tank. */
-const REST = { x: .84, y: .782 };
+const REST = { x: .84 };
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
@@ -43,24 +43,30 @@ export function useFoodPacket(onPour: (id: number) => void) {
   const grabOffset = useRef({ x: 0, y: 0 });
   const trail = useRef<{ x: number; t: number }[]>([]);
   const refillTimer = useRef<number | undefined>(undefined);
-  const current = useRef({ ...REST });
+  const current = useRef({ x: REST.x, lift: 0 });
 
   const [left, setLeft] = useState(PORTION);
   const [grab, setGrab] = useState(false);
   const [pouring, setPouring] = useState(false);
   const [away, setAway] = useState(false);
 
-  /** Move the packet, in fractions of the scene. */
-  function place(x: number, y: number) {
-    current.current = { x, y };
+  /**
+   * Move the packet.
+   *
+   * x is a fraction of the scene width; lift is how far the packet is raised
+   * above the desk, in pixels. There is no absolute y: the desk is the floor, so
+   * the packet cannot be left floating in the air by a stale variable.
+   */
+  function place(x: number, lift = 0) {
+    current.current = { x, lift };
     const el = scene.current;
     if (!el) return;
     el.style.setProperty('--packet-x', (x * 100).toFixed(2) + '%');
-    el.style.setProperty('--packet-y', (y * 100).toFixed(2) + '%');
+    el.style.setProperty('--packet-lift', Math.max(0, Math.round(lift)) + 'px');
   }
 
   // It starts life on the desk.
-  useEffect(() => { place(REST.x, REST.y); }, []);
+  useEffect(() => { place(REST.x, 0); }, []);
 
   /** Release the packet wherever the pointer ended up. */
   const release = useCallback(() => {
@@ -72,7 +78,7 @@ export function useFoodPacket(onPour: (id: number) => void) {
     if (!rect || !room) return;
     const x = clamp((rect.left + rect.width / 2 - room.left) / room.width, .08, .92);
     // It always settles back onto the desk, never floating in the air.
-    place(x, REST.y);
+    place(x, 0);
   }, []);
 
   const refill = useCallback(() => {
@@ -134,12 +140,31 @@ export function useFoodPacket(onPour: (id: number) => void) {
     return true;
   }
 
-  /** One pinch of food, if the packet is over the tank and not empty. */
-  function pour(x: number, y: number) {
+  /**
+   * Drop one pinch at a point in the tank.
+   *
+   * `aim` is a fraction of the tank width, so both gestures share one path: a
+   * tap on the water, and a shake of the packet over the rim.
+   */
+  function drop(aim: number) {
     if (pinches.current >= PORTION) return;
     const now = performance.now();
     if (now - lastPour.current < POUR_GAP) return;
 
+    lastPour.current = now;
+    const id = ++serial.current;
+    onPour(id);
+    water.current?.sprinkle(id, clamp(aim, .06, .94));
+    pinches.current += 1;
+    setLeft(PORTION - pinches.current);
+    setAway(false);
+    setPouring(true);
+    window.setTimeout(() => setPouring(false), 200);
+    if (pinches.current >= PORTION) scheduleRefill();
+  }
+
+  /** Pour from the packet's own position, if it is over the tank. */
+  function pour(x: number, lift: number) {
     const glass = tank.current?.getBoundingClientRect();
     const room = scene.current?.getBoundingClientRect();
     if (!glass || !room) return;
@@ -147,20 +172,22 @@ export function useFoodPacket(onPour: (id: number) => void) {
     // Food only goes in the tank: shaking the packet over the desk is a shake
     // with nothing under it, and the game says so instead of doing nothing.
     const packetX = room.left + x * room.width;
-    const overTank = packetX > glass.left - 14 && packetX < glass.right + 14 && y < .78;
+    const overTank = packetX > glass.left - 14 && packetX < glass.right + 14 && lift > 8;
     if (!overTank) { setAway(true); return; }
 
-    lastPour.current = now;
-    const aim = clamp((packetX - glass.left) / glass.width, .06, .94);
-    const id = ++serial.current;
-    onPour(id);
-    water.current?.sprinkle(id, aim);
-    pinches.current += 1;
-    setLeft(PORTION - pinches.current);
-    setAway(false);
-    setPouring(true);
-    window.setTimeout(() => setPouring(false), 220);
-    if (pinches.current >= PORTION) scheduleRefill();
+    drop((packetX - glass.left) / glass.width);
+  }
+
+  /**
+   * Tap the water to feed.
+   *
+   * The simplest gesture there is: point at the tank and tap. It pours where the
+   * finger landed, which is what a person expects from a fish tank game.
+   */
+  function tapWater(clientX: number) {
+    const glass = tank.current?.getBoundingClientRect();
+    if (!glass?.width) return;
+    drop((clientX - glass.left) / glass.width);
   }
 
   function begin(event: PointerEvent<HTMLButtonElement>) {
@@ -181,13 +208,30 @@ export function useFoodPacket(onPour: (id: number) => void) {
     const room = scene.current?.getBoundingClientRect();
     if (!room) return;
     const x = clamp((event.clientX - grabOffset.current.x - room.left) / room.width, .08, .92);
-    // It can be lifted to the tank rim but not up into the window: the packet
-    // lives on the desk, and food only goes in from above the water line.
-    const y = clamp((event.clientY - grabOffset.current.y - room.top) / room.height, .46, REST.y);
-    place(x, y);
+    // The desk line is 78% down the scene; the packet may rise from there to the
+    // tank rim, which is where the water starts.
+    const deskY = room.top + room.height * .78;
+    const rimY = room.top + room.height * .46;
+    const pointerY = event.clientY - grabOffset.current.y;
+    const lift = clamp(deskY - pointerY, 0, deskY - rimY);
+    place(x, lift);
     track(event.clientX);
-    if (shaken()) pour(x, y);
+    if (shaken()) pour(x, lift);
   }
+
+  /** Handlers for the water surface: a tap pours, a drag aims. */
+  const waterHandlers = {
+    onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+      if (event.button !== 0) return;
+      tapWater(event.clientX);
+    },
+    onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      const glass = tank.current?.getBoundingClientRect();
+      if (glass) drop(.5);
+    },
+  };
 
   const handlers = {
     onPointerDown(event: PointerEvent<HTMLButtonElement>) {
@@ -203,14 +247,14 @@ export function useFoodPacket(onPour: (id: number) => void) {
     onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      if (!event.repeat) pour(current.current.x, current.current.y);
+      if (!event.repeat) pour(current.current.x, current.current.lift);
     },
     onClick(event: MouseEvent<HTMLButtonElement>) {
       // Assistive technology activates a button without pointer or key events;
       // that counts as one shake so the game stays playable without a drag.
-      if (event.detail === 0) pour(current.current.x, current.current.y);
+      if (event.detail === 0) pour(current.current.x, current.current.lift);
     },
   };
 
-  return { scene, tank, water, packet, grab, pouring, away, left, portion: PORTION, handlers };
+  return { scene, tank, water, packet, grab, pouring, away, left, portion: PORTION, handlers, waterHandlers };
 }
