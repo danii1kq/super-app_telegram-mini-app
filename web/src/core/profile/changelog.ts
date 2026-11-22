@@ -22,6 +22,29 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.10',
+    date: '2026-11-22',
+    added: [
+      n('В Ленте можно переключаться на посты друзей и сохранять публикации в личные закладки.',
+        'Таспада достарыңның жазбаларына ауысып, жазбаларды жеке бетбелгілерге сақтауға болады.',
+        'Switch to friends’ posts or save feed posts to private bookmarks.'),
+      n('В «Активности» можно открыть непрочитанные события и отметить все события прочитанными.',
+        '«Белсенділік» бөлімінде оқылмаған оқиғаларды ашып, барлығын оқылған деп белгілеуге болады.',
+        'Filter unread events in Activity and mark all events as read.'),
+      n('Текст черновика поста восстанавливается при повторном открытии приложения на том же устройстве.',
+        'Қолданбаны сол құрылғыда қайта ашқанда жазба нобайының мәтіні қалпына келеді.',
+        'Post draft text is restored when you reopen the app on the same device.'),
+      n('Дедлайн из SruWork можно добавить в личный календарь SruDay и выбрать напоминание через бота.',
+        'SruWork мерзімін SruDay жеке күнтізбесіне қосып, бот арқылы еске салуды таңдауға болады.',
+        'Add a SruWork deadline to your personal SruDay calendar and choose a bot reminder.'),
+    ],
+    fixed: [
+      n('Кнопка «Поделиться» теперь выглядит как стрелка влево и оформлена в стиле лайка и комментариев.',
+        '«Бөлісу» батырмасы енді солға бағытталған жебемен көрсетіліп, пікір және ұнату батырмаларымен бір стильде.',
+        'The Share button now uses a left arrow styled like the Like and Comment buttons.'),
+    ],
+  },
+  {
     version: '0.3.9',
     date: '2026-11-21',
     added: [
