@@ -1,11 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCreatePost } from './mutations';
-import { setClosingConfirmation } from '@/shared/telegram/sdk';
+import { deviceStorage, setClosingConfirmation } from '@/shared/telegram/sdk';
 import { AppHeader, Banner, FieldError, Icon, PrimaryButton, Screen, SecondaryButton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
+
+function readDraft(key: string): { text: string; requestKey?: string } {
+  try {
+    const value = JSON.parse(deviceStorage.get(key) ?? 'null');
+    if (typeof value?.text === 'string') {
+      const requestKey = typeof value.requestKey === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value.requestKey)
+        ? value.requestKey : undefined;
+      return { text: value.text.slice(0, 4000), requestKey };
+    }
+  } catch { /* Ignore an invalid local draft. */ }
+  return { text: '' };
+}
 
 /**
  * Compose a post.
@@ -19,16 +31,18 @@ export function PostComposerPage() {
   const t = useT();
   const navigate = useNavigate();
   const feedback = useFeedback();
-  const { status } = useSession();
+  const { me, status } = useSession();
+  const storageKey = me ? 'srunal.feed.draft.' + me.id : '';
   const create = useCreatePost();
 
-  const [draft, setDraft] = useState('');
+  const [restored] = useState(() => storageKey ? readDraft(storageKey) : { text: '' });
+  const [draft, setDraft] = useState(restored.text);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const requestKey = useRef<string | undefined>(undefined);
+  const requestKey = useRef<string | undefined>(restored.requestKey);
 
   const dirty = draft.trim().length > 0 || file !== null;
 
@@ -49,10 +63,23 @@ export function PostComposerPage() {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  const storeDraft = (text: string, key?: string) => {
+    if (!storageKey) return;
+    if (text.trim()) deviceStorage.set(storageKey, JSON.stringify({ text, requestKey: key }));
+    else deviceStorage.remove(storageKey);
+  };
+
+  const changeDraft = (text: string) => {
+    requestKey.current = undefined;
+    setDraft(text);
+    storeDraft(text);
+  };
+
   const pick = (picked: File | null) => {
     setError('');
     requestKey.current = undefined;
     setFile(picked);
+    storeDraft(draft);
   };
 
   const publish = async () => {
@@ -63,7 +90,10 @@ export function PostComposerPage() {
     setError('');
     try {
       requestKey.current ??= crypto.randomUUID();
+      if (!file) storeDraft(draft, requestKey.current);
+      const snapshot = storageKey ? deviceStorage.get(storageKey) : null;
       await create.mutateAsync({ body, audience: 'public', image: file, clientId: requestKey.current });
+      if (storageKey && deviceStorage.get(storageKey) === snapshot) deviceStorage.remove(storageKey);
       setClosingConfirmation(false);
       feedback(t('published'));
       navigate('/feed', { replace: true });
@@ -83,7 +113,7 @@ export function PostComposerPage() {
       <div className="flex flex-col gap-3 pt-2">
         <textarea
           value={draft}
-          onChange={(event) => { requestKey.current = undefined; setDraft(event.target.value); }}
+          onChange={(event) => changeDraft(event.target.value)}
           autoFocus
           placeholder={t('postPlaceholder')}
           aria-label={t('postPlaceholder')}
@@ -124,6 +154,11 @@ export function PostComposerPage() {
         </div>
 
         <p className="px-1 text-caption text-ink-2">{t('publicPostHint')}</p>
+        {draft.trim() && <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
+          <span className="text-caption text-ink-2">{t('feedDraftDevice')}</span>
+          <button type="button" disabled={busy} className="min-h-11 text-body-secondary text-accent"
+            onClick={() => { setFile(null); setError(''); changeDraft(''); }}>{t('feedDraftClear')}</button>
+        </div>}
         {error ? <FieldError>{error}</FieldError> : null}
 
         <PrimaryButton
