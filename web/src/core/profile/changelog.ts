@@ -22,6 +22,23 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.3.11',
+    date: '2026-11-23',
+    added: [
+      n('В Ленте можно редактировать текст своих публикаций.',
+        'Таспада өз жазбаларыңыздың мәтінін өңдеуге болады.',
+        'Edit the text of your own feed posts.'),
+      n('Публичные публикации в Ленте можно искать по тексту или имени автора.',
+        'Таспадағы ашық жазбаларды мәтін немесе автордың аты бойынша іздеуге болады.',
+        'Find public feed posts by text or author name.'),
+    ],
+    fixed: [
+      n('У кнопки «Поделиться» в Ленте и SruArt теперь изогнутая стрелка вправо.',
+        'Таспа мен SruArt бөлімдеріндегі «Бөлісу» батырмасы оңға иілген жебемен көрсетіледі.',
+        'Share in the feed and SruArt now uses a curved right arrow.'),
+    ],
+  },
+  {
     version: '0.3.10',
     date: '2026-11-22',
     added: [
