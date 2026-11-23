@@ -8,6 +8,7 @@ import { AquariumWater } from './AquariumWater';
 import { PixelRoom } from './PixelRoom';
 import { useFoodPacket } from './useFoodPacket';
 import { createSound } from './sound';
+import { FishMark } from './FishMark';
 import {
   POOL, SPECIES_BY_ID, PITY, coinsForFlake, eggCost, feedBonus, hatch, nextFeedLevel, ownedFish,
 } from './fish';
@@ -69,6 +70,7 @@ const copy = {
     feedUpgraded: 'Корм стал лучше: монет за хлопье больше',
     common: 'Обычная', rare: 'Редкая', legendary: 'Легендарная',
     hatch: 'Вылупилась', collect: 'Собрать',
+    cooling: 'Пакетик отходит, секунду…',
   },
   kk: {
     title: 'Плюк', back: 'SruGame-ге қайту', name: 'Ұшқын', rename: 'Балықтың аты', save: 'Сақтау',
@@ -92,6 +94,7 @@ const copy = {
     feedUpgraded: 'Жем жақсарды: әр хлопьеге монета көбірек',
     common: 'Қарапайым', rare: 'Сирек', legendary: 'Аңыздық',
     hatch: 'Жарып шықты', collect: 'Жинау',
+    cooling: 'Қалта демалып жатыр, сәл күт…',
   },
   en: {
     title: 'Pluk', back: 'Back to SruGame', name: 'Ember', rename: 'Fish name', save: 'Save',
@@ -115,6 +118,7 @@ const copy = {
     feedUpgraded: 'Better food: more coins per flake',
     common: 'Common', rare: 'Rare', legendary: 'Legendary',
     hatch: 'Hatched', collect: 'Collect',
+    cooling: 'The packet is recovering…',
   },
 };
 
@@ -342,6 +346,8 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
           data-empty={packet.left === 0}
           data-grab={packet.grab}
           data-pour={packet.pouring}
+          data-cooling={packet.cooling}
+          style={{ '--cooldown': packet.cooldown + 'ms' } as React.CSSProperties}
           {...packet.handlers}
         >
           <span className="pluk-sachet" aria-hidden="true">
@@ -349,6 +355,9 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
             <b>{words.packet}</b>
             <span className="pluk-sachet-stripe" />
             <span className="pluk-sachet-left" aria-hidden="true">{packet.left}</span>
+            {/* The cooldown, drawn on the sachet itself: a bar that fills while
+                the packet recovers, so the wait reads as a rule and not a bug. */}
+            <span className="pluk-sachet-cool" />
           </span>
         </button>
       </div>
@@ -421,7 +430,7 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
                 const have = owned.has(item.id);
                 return (
                   <li key={item.id} data-owned={have} data-rarity={item.rarity}>
-                    <span className="pluk-species-mark" data-fish={item.kind} aria-hidden="true">{')'}</span>
+                    <FishMark kind={item.kind} size={26} />
                     <span>{have ? (item.kind === 'gold' ? state.name : words[item.kind]) : '???'}</span>
                     <small>{have
                       ? words[item.rarity]
@@ -503,7 +512,9 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
           ? words.away
           : packet.pouring
             ? words.pouring.replace('{n}', String(packet.left))
-            : message || (packet.left === 0 ? words.empty : packet.grab ? words.grabHint : words.tap)}
+            : message || (packet.left === 0 ? words.empty
+              : packet.cooling ? words.cooling
+              : packet.grab ? words.grabHint : words.tap)}
       </div>
     </main>
   );

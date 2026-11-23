@@ -569,17 +569,22 @@
 
 .pluk-menu-fish small { color: var(--pluk-muted); }
 
-.pluk-species-mark {
-  color: #6cffff;
-  font: 700 .9rem/1 monospace;
-  text-shadow: 0 0 4px currentColor;
+/**
+ * The fish in the collection list.
+ *
+ * It used to be a bracket character, which read as a typo. This is a drawn
+ * fish in the species' own colour, so the list and the tank agree.
+ */
+.pluk-fish-mark {
+  flex: none;
+  overflow: visible;
+  filter: drop-shadow(0 0 3px currentColor);
 }
 
-.pluk-species-mark[data-fish='pearl'] { color: #ebacf7; }
-.pluk-species-mark[data-fish='blue'] { color: #71bdff; }
-.pluk-species-mark[data-fish='school'] { color: #a9f895; }
-.pluk-species-mark[data-fish='bottom'] { color: #ffc384; }
-.pluk-species-mark[data-fish='curious'] { color: #f3a8bc; }
+.pluk-menu-fish li[data-owned='false'] .pluk-fish-mark {
+  filter: grayscale(1) brightness(.7);
+  opacity: .6;
+}
 
 .pluk-menu-progress {
   display: block;
