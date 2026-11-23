@@ -42,7 +42,7 @@ type CastleVisit = {
   until: number;
   opacity: number;
 };
-const palettes = {
+export const FISH_PALETTES = {
   gold: { body: '#6cffff', eye: '#dcffff', tail: 7, bars: 3, size: 1, height: 1, depth: .36, cruise: .25, tempo: 5.8, foodDepth: .04 },
   pearl: { body: '#ebacf7', eye: '#fff2ff', tail: 8, bars: 2, size: 1, height: 1.05, depth: .53, cruise: .19, tempo: 6.6, foodDepth: .04 },
   blue: { body: '#71bdff', eye: '#e2f4ff', tail: 5, bars: 4, size: 1, height: 1, depth: .67, cruise: .23, tempo: 7.5, foodDepth: .04 },
@@ -70,11 +70,11 @@ const CASTLE_DOOR = { x: .245, y: .83 };
 const CASTLE_APPROACH = { x: .405, y: .76 };
 const CASTLE_EXIT = { x: .44, y: .72 };
 const settledLifetime = (flake: Flake) => flake.pellet ? 6 : 1.35;
-const sizeOf = (f: Fish, width: number) => clamp(width / 150, 1.05, 2.1) * palettes[f.kind].size * (f.grown ? 1.2 : 1);
+const sizeOf = (f: Fish, width: number) => clamp(width / 150, 1.05, 2.1) * FISH_PALETTES[f.kind].size * (f.grown ? 1.2 : 1);
 
 function drawSwimmer(ctx: CanvasRenderingContext2D, f: Swimmer, w: number, h: number, time: number, opacity: number) {
   if (opacity === 0) return;
-  const p = palettes[f.kind];
+  const p = FISH_PALETTES[f.kind];
   const unit = sizeOf(f, w);
   const beat = Math.sin(f.phase);
   const tip = beat * 1.8;
@@ -210,7 +210,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
       swimmer.vy = dy * rate;
       if (Math.abs(dx) > .01) swimmer.heading = Math.sign(dx);
       swimmer.face += (swimmer.heading - swimmer.face) * (1 - Math.exp(-9 * dt));
-      swimmer.phase += dt * palettes[swimmer.kind].tempo * (reduced ? 1.05 : 1.35);
+      swimmer.phase += dt * FISH_PALETTES[swimmer.kind].tempo * (reduced ? 1.05 : 1.35);
       if (visit.phase === 'enter') visit.opacity = clamp((1 - progress) / .48, 0, 1);
       if (visit.phase === 'exit') visit.opacity = clamp(progress / .56, 0, 1);
       if (progress < 1) return;
@@ -228,7 +228,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
     }
 
     function patrol(swimmer: Swimmer) {
-      const { depth, cruise } = palettes[swimmer.kind];
+      const { depth, cruise } = FISH_PALETTES[swimmer.kind];
       const neighbor = swimmer.kind === 'school' ? fishList.reduce<Swimmer | undefined>((nearest, other) => {
         if (other === swimmer || other.kind === 'bottom' || castleVisit?.swimmer === other) return nearest;
         const distance = (fish: Swimmer) => Math.hypot(fish.x - swimmer.x, fish.y - swimmer.y);
@@ -294,7 +294,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
       moveCastleVisitor(dt, reduced);
       for (const swimmer of fishList) {
         if (castleVisit?.swimmer === swimmer) continue;
-        const species = palettes[swimmer.kind];
+        const species = FISH_PALETTES[swimmer.kind];
         const mouth = 11.8 * sizeOf(swimmer, w);
         if (swimmer.target && !flakes.includes(swimmer.target)) swimmer.target = undefined;
 
@@ -508,7 +508,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
       residents(list) {
         fishList = list.map((f, i) => {
           const previousFish = fishList.find(s => s.id === f.id);
-          const depth = palettes[f.kind].depth;
+          const depth = FISH_PALETTES[f.kind].depth;
           const x = .34 + (i % 3) * .17;
           const heading = x < .6 ? 1 : -1;
           return previousFish ? Object.assign(previousFish, f) : {

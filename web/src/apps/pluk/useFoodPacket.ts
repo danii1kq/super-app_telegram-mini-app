@@ -3,7 +3,20 @@ import type { WaterHandle } from './AquariumWater';
 
 const PORTION = 5;
 const REFILL_MS = 2600;
-const POUR_GAP = 180;
+
+/**
+ * How long the packet needs between shakes.
+ *
+ * Feeding used to be free and instant, which made coins worthless: a hundred
+ * taps in ten seconds bought the whole shop. A cooldown gives time a price.
+ *
+ * The number is chosen against the economy, not by feel. Five shakes take
+ * 5 x 1.4s, then the packet refills for 2.6s, so a full portion is about
+ * 9.6 seconds and pays roughly 1.3 coins a second. The first egg lands at
+ * about half a minute, the whole collection at about a quarter of an hour.
+ * Without it the same collection took four minutes.
+ */
+const FEED_COOLDOWN = 1400;
 const REST = .86;
 const REST_ANGLE = -3;
 const POUR_ANGLE = -24;
@@ -63,6 +76,8 @@ export function useFoodPacket(onPour: (id: number) => void) {
   const [grab, setGrab] = useState(false);
   const [pouring, setPouring] = useState(false);
   const [away, setAway] = useState(false);
+  const [cooling, setCooling] = useState(false);
+  const coolTimer = useRef<number | undefined>(undefined);
 
   const putOnDesk = useCallback(() => {
     const host = scene.current;
@@ -109,13 +124,14 @@ export function useFoodPacket(onPour: (id: number) => void) {
       window.cancelAnimationFrame(frame.current);
       window.clearTimeout(refillTimer.current);
       window.clearTimeout(pourTimer.current);
+      window.clearTimeout(coolTimer.current);
     };
   }, [putOnDesk, release]);
 
   function drop(aim: number): boolean {
     const engine = water.current;
     const now = performance.now();
-    if (!engine || pinches.current >= PORTION || now - lastPour.current < POUR_GAP) return false;
+    if (!engine || pinches.current >= PORTION || now - lastPour.current < FEED_COOLDOWN) return false;
 
     const id = ++serial.current;
     lastPour.current = now;
@@ -127,6 +143,12 @@ export function useFoodPacket(onPour: (id: number) => void) {
     setPouring(true);
     window.clearTimeout(pourTimer.current);
     pourTimer.current = window.setTimeout(() => setPouring(false), 200);
+
+    // The packet is spent for a moment after each shake. The bar on the sachet
+    // is driven by this same number, so the wait is visible rather than silent.
+    setCooling(true);
+    window.clearTimeout(coolTimer.current);
+    coolTimer.current = window.setTimeout(() => setCooling(false), FEED_COOLDOWN);
     if (pinches.current === PORTION) {
       refillTimer.current = window.setTimeout(() => {
         pinches.current = 0;
@@ -204,10 +226,8 @@ export function useFoodPacket(onPour: (id: number) => void) {
     // ended before this ran. The drag still works without it, so a failed
     // capture must not take the whole gesture down.
     try {
-      try {
       event.currentTarget.setPointerCapture(event.pointerId);
-    } catch { /* A tap that already ended needs no capture. */ }
-    } catch { /* The window listeners cover the gesture instead. */ }
+    } catch { /* The pointer is already gone; the window listeners cover it. */ }
     drag.current = {
       id: event.pointerId,
       point,
@@ -244,7 +264,9 @@ export function useFoodPacket(onPour: (id: number) => void) {
   const waterHandlers = {
     onPointerDown(event: PointerEvent<HTMLButtonElement>) {
       if (event.button !== 0 || drag.current || glassTouch.current) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch { /* A tap that already ended needs no capture. */ }
       glassTouch.current = { id: event.pointerId, point: { x: event.clientX, y: event.clientY }, at: performance.now() };
       inspectWater(event);
     },
@@ -278,5 +300,8 @@ export function useFoodPacket(onPour: (id: number) => void) {
     onClick: accessibleFeed,
   };
 
-  return { scene, tank, water, packet, grab, pouring, away, left, portion: PORTION, handlers, waterHandlers };
+  return {
+    scene, tank, water, packet, grab, pouring, away, left, cooling,
+    portion: PORTION, cooldown: FEED_COOLDOWN, handlers, waterHandlers,
+  };
 }
