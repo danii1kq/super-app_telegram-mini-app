@@ -22,6 +22,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/feed", h.auth.Middleware(http.HandlerFunc(h.feed)))
 	mux.Handle("POST /api/v1/posts", h.auth.Middleware(http.HandlerFunc(h.createPost)))
 	mux.Handle("GET /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.post)))
+	mux.Handle("PATCH /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.editPost)))
 	mux.Handle("PUT /api/v1/posts/{id}/save", h.auth.Middleware(http.HandlerFunc(h.savePost)))
 	mux.Handle("DELETE /api/v1/posts/{id}/save", h.auth.Middleware(http.HandlerFunc(h.savePost)))
 	mux.Handle("POST /api/v1/posts/{id}/share", h.auth.Middleware(http.HandlerFunc(h.sharePost)))
@@ -50,6 +51,7 @@ type postDTO struct {
 	Audience    string `json:"audience"`
 	CommunityID string `json:"community_id,omitempty"`
 	CreatedAt   string `json:"created_at"`
+	EditedAt    string `json:"edited_at,omitempty"`
 	Likes       int    `json:"likes"`
 	Comments    int    `json:"comments"`
 	LikedByMe   bool   `json:"liked_by_me"`
@@ -82,6 +84,9 @@ func toDTO(post Post) postDTO {
 	}
 	if post.CommunityID != nil {
 		dto.CommunityID = strconv.FormatInt(*post.CommunityID, 10)
+	}
+	if post.EditedAt != nil {
+		dto.EditedAt = editTimestamp(*post.EditedAt)
 	}
 	return dto
 }

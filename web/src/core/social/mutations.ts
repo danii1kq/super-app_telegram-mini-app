@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { api } from '@/shared/api/client';
+import { api, ApiError } from '@/shared/api/client';
 import { feedKeys, type Post } from './api';
 
 export function useCreatePost() {
@@ -31,6 +31,26 @@ export function useSavePost(postId: string) {
         cache.invalidateQueries({ queryKey: feedKeys.all }),
         cache.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' }),
       ]);
+    },
+  });
+}
+
+export function useEditPost(postId: string) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { body: string; edited_at: string }) =>
+      api<{ body: string; edited_at: string }>(`/posts/${postId}`, { method: 'PATCH', body }),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        void cache.invalidateQueries({ queryKey: feedKeys.post(postId) });
+        void cache.invalidateQueries({ queryKey: feedKeys.all, refetchType: 'none' });
+        void cache.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' });
+      }
+    },
+    onSuccess: (edit) => {
+      cache.setQueryData<Post>(feedKeys.post(postId), post => post ? { ...post, ...edit } : post);
+      void cache.invalidateQueries({ queryKey: feedKeys.all, refetchType: 'none' });
+      void cache.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' });
     },
   });
 }

@@ -34,6 +34,7 @@ type Post struct {
 	Audience    string
 	CommunityID *int64
 	CreatedAt   time.Time
+	EditedAt    *time.Time
 	Likes       int
 	Comments    int
 	LikedByMe   bool
@@ -58,7 +59,7 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 	rows, err := s.pool.Query(ctx,
 		`SELECT p.id, p.author_id, u.public_name,
 		        coalesce(p.body_public, ''), p.body_sealed, p.key_id,
-		        p.audience, p.community_id, p.created_at,
+		        p.audience, p.community_id, p.created_at, p.edited_at,
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id) AS likes,
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL) AS comments,
 		        EXISTS (SELECT 1 FROM social_reactions r2 WHERE r2.post_id = p.id AND r2.user_id = $1) AS liked,
@@ -89,7 +90,7 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		var keyID *string
 		if err := rows.Scan(&post.ID, &post.AuthorID, &post.AuthorName,
 			&post.Body, &sealed, &keyID, &post.Audience, &post.CommunityID,
-			&post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved,
+			&post.CreatedAt, &post.EditedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved,
 		); err != nil {
 			return nil, err
 		}
@@ -116,11 +117,8 @@ type NewPost struct {
 
 func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost) (Post, error) {
 	input.Body = strings.TrimSpace(input.Body)
-	if input.Body == "" && len(input.image) == 0 {
-		return Post{}, httpapi.Validation(map[string]string{"body": "Текст не может быть пустым"}, "Проверьте поля")
-	}
-	if len([]rune(input.Body)) > 4000 {
-		return Post{}, httpapi.Validation(map[string]string{"body": "Слишком длинный текст"}, "Проверьте поля")
+	if err := validatePostBody(input.Body, len(input.image) > 0); err != nil {
+		return Post{}, err
 	}
 	if input.Audience != "public" && input.Audience != "followers" && input.Audience != "community" {
 		return Post{}, httpapi.BadRequest("invalid_audience", "Выберите аудиторию публикации")
@@ -233,7 +231,7 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 	var keyID *string
 	err := s.pool.QueryRow(ctx,
 		`SELECT p.id, p.author_id, u.public_name, coalesce(p.body_public, ''),
-		        p.body_sealed, p.key_id, p.audience, p.community_id, p.created_at,
+		        p.body_sealed, p.key_id, p.audience, p.community_id, p.created_at, p.edited_at,
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id),
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL),
 		        EXISTS (SELECT 1 FROM social_reactions r WHERE r.post_id = p.id AND r.user_id = $1),
@@ -242,7 +240,7 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		   FROM social_posts p JOIN users u ON u.id = p.author_id
 		  WHERE `+visiblePostSQL+` AND p.id = $2`, viewerID, id,
 	).Scan(&post.ID, &post.AuthorID, &post.AuthorName, &post.Body, &sealed, &keyID,
-		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved)
+		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.EditedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Post{}, httpapi.NotFound("Публикация не найдена")
 	}

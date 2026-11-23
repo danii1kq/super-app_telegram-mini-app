@@ -10,6 +10,7 @@ export interface Post {
   audience: 'public' | 'followers' | 'community';
   community_id?: string;
   created_at: string;
+  edited_at?: string;
   likes: number;
   comments: number;
   liked_by_me: boolean;

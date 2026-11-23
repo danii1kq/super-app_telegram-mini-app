@@ -4,6 +4,7 @@ import type { Post } from './api';
 import { useDeletePost, useSavePost, useToggleReaction } from './mutations';
 import { usePostView } from './usePostView';
 import { PostAttachment } from './PostAttachment';
+import { PostEditForm } from './PostEditForm';
 import { ShareButton } from './ShareButton';
 import { useAvatar } from './useAvatar';
 
@@ -28,6 +29,8 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
   const save = useSavePost(post.id);
   const deletion = useDeletePost(() => { feedback(t('postDeleted')); onDeleted?.(); });
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const ownPost = detail && post.author_id === me?.id;
   const view = usePostView(post.id, me?.id ?? '', status === 'ready' && post.author_id !== me?.id);
   const avatar = useAvatar(post.author_id, status === 'ready');
 
@@ -53,20 +56,30 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
           <Avatar photoUrl={avatar} name={post.author_name} size={40} />
           <div className="flex min-w-0 flex-col">
             <span className="text-body-strong text-ink [overflow-wrap:anywhere]">{post.author_name}</span>
-            <time dateTime={post.created_at} className="text-caption text-ink-2">{formatDateTime(post.created_at, lang)}</time>
+            <span className="text-caption text-ink-2">
+              <time dateTime={post.created_at}>{formatDateTime(post.created_at, lang)}</time>
+              {post.edited_at ? <> · {t('postEdited')}</> : null}
+            </span>
           </div>
         </Link>
         <div className="ml-auto flex shrink-0 items-center">
-          {detail && post.author_id === me?.id ? <button type="button" onClick={() => void remove()}
-            disabled={confirming || deletion.isPending} aria-label={t('delete')}
+          {ownPost ? <>
+          <button type="button" onClick={() => setEditing(true)} disabled={editing || deletion.isPending}
+            aria-label={t('editPost')} className="relative z-10 grid size-11 place-items-center text-ink-2 disabled:opacity-50">
+            <Icon name="edit" size={20} />
+          </button>
+          <button type="button" onClick={() => void remove()}
+            disabled={editing || confirming || deletion.isPending} aria-label={t('delete')}
             className="relative z-10 -mr-2 flex size-11 items-center justify-center text-ink-2 disabled:opacity-50">
             <Icon name="delete_outline" size={20} />
-          </button> : detail ? (
+          </button></> : detail ? (
             <ReportButton kind="post" targetId={post.id} targetName={post.author_name} compact />
           ) : null}
         </div>
       </div>
-      <p className="whitespace-pre-wrap break-words pt-3 text-body-lg leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
+      {ownPost && editing ? <PostEditForm post={post} close={() => setEditing(false)} /> : post.body ? (
+        <p className="whitespace-pre-wrap break-words pt-3 text-body-lg leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
+      ) : null}
       {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`, { state: linkState })} /> : null}
       <div className="mt-3 -mb-1 flex flex-wrap items-center gap-1 border-t border-line/70 pt-2">
         <button type="button" disabled={reaction.isPending} aria-pressed={post.liked_by_me}
