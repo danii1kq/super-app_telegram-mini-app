@@ -4,8 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/jackc/pgx/v5"
 )
 
 func TestFeedSearchUsesPublicVisiblePostsAndFeedMode(t *testing.T) {
@@ -14,15 +12,7 @@ func TestFeedSearchUsesPublicVisiblePostsAndFeedMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		// The test schema may share a database that already has pg_trgm installed.
-		if _, err := tx.Exec(ctx, `SELECT set_config('search_path', concat_ws(', ', quote_ident(current_schema()),
-			(SELECT quote_ident(n.nspname) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='pg_trgm')), true)`); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, string(migration))
-		return err
-	}); err != nil {
+	if _, err := s.pool.Exec(ctx, string(migration)); err != nil {
 		t.Fatal(err)
 	}
 	users := attachmentIDs(t, s, ctx, "Viewer", "Сәуле", "Blocked", "Deleted author")
