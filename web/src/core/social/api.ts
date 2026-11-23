@@ -37,11 +37,15 @@ export const feedKeys = {
 
 export type FeedMode = '' | 'saved' | 'friends';
 
-export function useFeed(enabled = true, mode: FeedMode = '') {
+export function useFeed(enabled = true, mode: FeedMode = '', query = '') {
   return useInfiniteQuery({
-    queryKey: mode ? [...feedKeys.all, mode] : feedKeys.all,
+    queryKey: query ? [...feedKeys.all, mode, query] : mode ? [...feedKeys.all, mode] : feedKeys.all,
     initialPageParam: '',
-    queryFn: ({ pageParam, signal }) => api<{ posts: Post[]; next_before: string | null }>(`/feed?before=${pageParam}&mode=${mode}`, { signal }),
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ before: pageParam, mode });
+      if (query) params.set('q', query);
+      return api<{ posts: Post[]; next_before: string | null }>(`/feed?${params}`, { signal });
+    },
     getNextPageParam: (last) => last.next_before ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.posts),
     enabled,

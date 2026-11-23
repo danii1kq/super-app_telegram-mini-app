@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFeed, type FeedMode } from './api';
 import { PostCard } from './PostCard';
@@ -21,7 +22,23 @@ export function FeedPage() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view');
   const mode: FeedMode = view === 'saved' || view === 'friends' ? view : '';
-  const feed = useFeed(ready, mode);
+  const input = params.get('q') ?? '';
+  const query = input.trim();
+  const [settled, setSettled] = useState(query);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(query), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  const validQuery = !query || /[\p{L}\p{N}]{3}/u.test(query) && [...query].length <= 120;
+  const showResults = validQuery && (!query || query === settled);
+  const feed = useFeed(ready && showResults, mode, query ? settled : '');
+
+  function changeParam(name: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next, { replace: name === 'q' });
+  }
 
   return (<>
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
@@ -29,21 +46,31 @@ export function FeedPage() {
 
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
         {ready && <Segmented options={[{ value: '', label: t('feedAll') }, { value: 'friends', label: t('feedFriends') }, { value: 'saved', label: t('artSaved') }]}
-          value={mode} onChange={next => setParams(next ? { view: next } : {})} />}
-        {feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
-        {feed.isError && !feed.isFetchNextPageError ? (
+          value={mode} onChange={next => changeParam('view', next)} />}
+        {ready ? <div role="search" className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface pl-3 focus-within:border-accent">
+          <span className="text-ink-2"><Icon name="search" size={20} /></span>
+          <input type="search" aria-label={t('feedSearch')} placeholder={t('feedSearch')} value={input}
+            onChange={(event) => changeParam('q', [...event.target.value].slice(0, 120).join(''))}
+            className="min-w-0 flex-1 bg-transparent py-2.5 pr-2 text-body text-ink outline-none placeholder:text-hint [&::-webkit-search-cancel-button]:hidden" />
+          {input ? <button type="button" aria-label={t('feedSearchClear')} onClick={() => changeParam('q', '')}
+            className="grid size-11 shrink-0 place-items-center text-ink-2 focus-visible:text-accent"><Icon name="close" size={18} /></button> : null}
+        </div> : null}
+        {ready && !validQuery ? <p className="px-1 text-body-secondary text-ink-2">{t('feedSearchMinimum')}</p> : null}
+        {showResults && feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
+        {showResults && feed.isError && !feed.isFetchNextPageError ? (
           <Banner tone="danger" icon="error" title={t('error')} action={
             <button type="button" onClick={() => void feed.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>
           }>{t('retryConnection')}</Banner>
         ) : null}
-        {ready && feed.data?.length === 0 ? (
+        {ready && showResults && feed.data?.length === 0 ? (
           <div className="rounded-[22px] border border-line/70 bg-surface">
-            <EmptyState icon={mode === 'saved' ? 'bookmark' : 'dynamic_feed'} title={t('empty')} text={t(mode === 'saved' ? 'feedSavedEmpty' : mode === 'friends' ? 'feedFriendsEmpty' : 'feedEmpty')} />
+            <EmptyState icon={query ? 'search' : mode === 'saved' ? 'bookmark' : 'dynamic_feed'} title={t(query ? 'feedSearchEmpty' : 'empty')}
+              text={query ? undefined : t(mode === 'saved' ? 'feedSavedEmpty' : mode === 'friends' ? 'feedFriendsEmpty' : 'feedEmpty')} />
           </div>
         ) : null}
-        {feed.data?.map((post) => <PostCard key={post.id} post={post} />)}
-        {feed.isFetchNextPageError ? <p role="alert" className="text-body-secondary text-danger">{t('retryConnection')}</p> : null}
-        {feed.hasNextPage ? <PrimaryButton full onClick={() => void feed.fetchNextPage()}
+        {showResults ? feed.data?.map((post) => <PostCard key={post.id} post={post} />) : null}
+        {showResults && feed.isFetchNextPageError ? <p role="alert" className="text-body-secondary text-danger">{t('retryConnection')}</p> : null}
+        {showResults && feed.hasNextPage ? <PrimaryButton full onClick={() => void feed.fetchNextPage()}
           disabled={feed.isFetching} progress={feed.isFetchingNextPage}>{feed.isFetchNextPageError ? t('retry') : t('loadMore')}</PrimaryButton> : null}
       </div>
     </Screen>

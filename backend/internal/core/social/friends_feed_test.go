@@ -17,7 +17,7 @@ func TestFriendsFeedUsesAcceptedFriendships(t *testing.T) {
 	if _, err := s.pool.Exec(ctx, `INSERT INTO social_friends(user_low,user_high) VALUES($1,$2)`, viewer, friend); err != nil {
 		t.Fatal(err)
 	}
-	if posts, err := s.posts(ctx, viewer, 0, 0, 20, "friends"); err != nil || len(posts) != 1 || posts[0].AuthorID != friend {
+	if posts, err := s.posts(ctx, viewer, 0, 0, 20, "friends", ""); err != nil || len(posts) != 1 || posts[0].AuthorID != friend {
 		t.Fatal(posts, err)
 	}
 }

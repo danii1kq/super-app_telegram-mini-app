@@ -113,7 +113,12 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_feed_mode", "Некорректный режим ленты"))
 		return
 	}
-	posts, err := h.service.posts(r.Context(), user.ID, 0, before, limit+1, mode)
+	pattern, err := feedSearchPattern(r.URL.Query().Get("q"))
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	posts, err := h.service.posts(r.Context(), user.ID, 0, before, limit+1, mode, pattern)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

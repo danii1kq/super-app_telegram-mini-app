@@ -14,7 +14,10 @@ export function PostPage() {
   const navigate = useNavigate();
   const { hash, state } = useLocation();
   const view = state?.feedView;
-  const feedPath = view === 'saved' || view === 'friends' ? '/feed?view=' + view : '/feed';
+  const params = new URLSearchParams();
+  if (view === 'saved' || view === 'friends') params.set('view', view);
+  if (typeof state?.feedQuery === 'string' && state.feedQuery) params.set('q', state.feedQuery);
+  const feedPath = params.size ? `/feed?${params}` : '/feed';
   const { status } = useSession();
   const post = usePost(id, status === 'ready');
   const [viewer, setViewer] = useState(false);

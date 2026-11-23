@@ -23,7 +23,7 @@ func TestSavedFeedUsesViewerAndPostVisibility(t *testing.T) {
 		viewer int64
 		want   int
 	}{{viewer, 1}, {other, 0}, {author, 0}} {
-		items, err := s.posts(ctx, check.viewer, 0, 0, 20, "saved")
+		items, err := s.posts(ctx, check.viewer, 0, 0, 20, "saved", "")
 		if err != nil || len(items) != check.want || (check.want == 1 && !items[0].Saved) {
 			t.Fatalf("viewer %d: got %v, error %v", check.viewer, items, err)
 		}
@@ -31,7 +31,7 @@ func TestSavedFeedUsesViewerAndPostVisibility(t *testing.T) {
 	if err = s.Unfollow(ctx, viewer, author); err != nil {
 		t.Fatal(err)
 	}
-	items, err := s.posts(ctx, viewer, 0, 0, 20, "saved")
+	items, err := s.posts(ctx, viewer, 0, 0, 20, "saved", "")
 	if err != nil || len(items) != 0 {
 		t.Fatal(items, err)
 	}

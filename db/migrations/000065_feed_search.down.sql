@@ -1,0 +1,2 @@
+DROP INDEX users_public_name_trgm_idx;
+DROP INDEX social_posts_public_body_trgm_idx;

@@ -20,8 +20,8 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
-  const feedView = location.pathname === '/feed' ? new URLSearchParams(location.search).get('view') : location.state?.feedView;
-  const linkState = { feedView };
+  const feedParams = location.pathname === '/feed' ? new URLSearchParams(location.search) : null;
+  const linkState = feedParams ? { feedView: feedParams.get('view'), feedQuery: feedParams.get('q') } : location.state;
   const { lang } = useI18n();
   const { me, status } = useSession();
   const feedback = useFeedback();
