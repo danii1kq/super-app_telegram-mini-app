@@ -40,7 +40,10 @@ export function ShareButton({ payload, withLabel = false, className, shares, ico
     <button type="button" aria-haspopup="dialog" aria-label={count === undefined ? t('share') : `${t('share')} (${count})`}
       onClick={() => setOpen(true)}
       className={className ?? 'motion-tap relative z-10 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-body-secondary tabular-nums text-ink-2 hover:bg-neutral-soft/60 focus-visible:ring-2 focus-visible:ring-accent'}>
-      <Icon name="arrow_back" size={iconSize} />
+      <svg aria-hidden="true" width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M13 7.5V3.8L22 12l-9 8.2V16c-4.6 0-8.4 1.5-11 4.2C3.2 13.8 6.9 9.1 13 7.5Z" />
+      </svg>
       {withLabel ? t('share') : null}{count === undefined ? null : <span aria-hidden="true">{count}</span>}
     </button>
     {open ? <ShareDialog key={payload} payload={payload} close={() => setOpen(false)} onShare={() => void recordShare()} /> : null}
