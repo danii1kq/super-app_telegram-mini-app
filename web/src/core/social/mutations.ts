@@ -42,7 +42,7 @@ export function useEditPost(postId: string) {
       api<{ body: string; edited_at: string }>(`/posts/${postId}`, { method: 'PATCH', body }),
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
-        void cache.invalidateQueries({ queryKey: feedKeys.post(postId) });
+        void cache.invalidateQueries({ queryKey: feedKeys.post(postId), refetchType: 'none' });
         void cache.invalidateQueries({ queryKey: feedKeys.all, refetchType: 'none' });
         void cache.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' });
       }
