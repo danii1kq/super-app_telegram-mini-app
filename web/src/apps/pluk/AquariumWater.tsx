@@ -1,13 +1,15 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 
-type FishKind = 'gold' | 'blue' | 'pearl' | 'school' | 'bottom' | 'curious';
+export type FishKind =
+  | 'gold' | 'blue' | 'pearl' | 'school' | 'bottom' | 'curious'
+  | 'ember' | 'mint' | 'violet' | 'shadow' | 'koi' | 'ghost';
 export type Fish = { id: string; kind: FishKind; grown: boolean };
 type Decor = 'sand' | 'reeds' | 'stones' | 'lantern' | 'castle';
 export type WaterHandle = {
   sprinkle: (gestureId: number, x: number) => void;
   inspect: (x: number, y: number) => void;
 };
-type Props = { ref: Ref<WaterHandle>; fish: readonly Fish[]; decor?: Decor; onBite: (gestureId: number) => void };
+type Props = { ref: Ref<WaterHandle>; fish: readonly Fish[]; decor?: Decor; onBite: (gestureId: number, pellet: boolean) => void };
 
 type Flake = {
   batch: number; x: number; y: number; vx: number; fall: number;
@@ -47,6 +49,15 @@ const palettes = {
   school: { body: '#a9f895', eye: '#efffe1', tail: 7, bars: 3, size: .73, height: .88, depth: .43, cruise: .28, tempo: 9, foodDepth: .028 },
   bottom: { body: '#ffc384', eye: '#fff2cb', tail: 5, bars: 4, size: 1.08, height: .71, depth: .76, cruise: .19, tempo: 4.5, foodDepth: .7 },
   curious: { body: '#f3a8bc', eye: '#fff1f4', tail: 8, bars: 2, size: .86, height: 1.3, depth: .48, cruise: .21, tempo: 6.8, foodDepth: .04 },
+
+  // Egg fish. Each one is a palette plus a habit, so the pool can grow without
+  // a new sprite: the shape is shared, the colour and the behaviour are not.
+  ember: { body: '#ff9a5c', eye: '#ffe6cc', tail: 6, bars: 3, size: .92, height: 1.02, depth: .34, cruise: .27, tempo: 7.2, foodDepth: .04 },
+  mint: { body: '#8ff0d0', eye: '#e8fff8', tail: 7, bars: 2, size: .8, height: .94, depth: .58, cruise: .24, tempo: 8.4, foodDepth: .04 },
+  violet: { body: '#c39bff', eye: '#f3e8ff', tail: 9, bars: 3, size: 1.04, height: 1.12, depth: .44, cruise: .2, tempo: 5.4, foodDepth: .04 },
+  shadow: { body: '#8a93b8', eye: '#dfe4ff', tail: 6, bars: 5, size: 1.12, height: .86, depth: .8, cruise: .17, tempo: 4.2, foodDepth: .62 },
+  koi: { body: '#ffd9a0', eye: '#fff6e0', tail: 10, bars: 2, size: 1.22, height: 1.06, depth: .4, cruise: .22, tempo: 4.8, foodDepth: .04 },
+  ghost: { body: '#d8f4ff', eye: '#ffffff', tail: 11, bars: 1, size: 1.1, height: 1.24, depth: .5, cruise: .18, tempo: 3.8, foodDepth: .04 },
 };
 const starterDepths = [.26, .59, .38, .7] as const;
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
@@ -413,7 +424,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
               swimmer.glideUntil = time + .23;
               swimmer.hungryAt = swimmer.glideUntil + between(.06, .18);
               swimmer.wanderAt = swimmer.hungryAt;
-              eat.current(food.batch);
+              eat.current(food.batch, food.pellet);
             }
             swimmer.target = undefined;
           }

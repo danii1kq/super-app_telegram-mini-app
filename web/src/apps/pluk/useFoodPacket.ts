@@ -199,7 +199,15 @@ export function useFoodPacket(onPour: (id: number) => void) {
     const corners = [-half, half].flatMap(x => [-height, 0].map(y => rotate({ x, y }, angle)));
     const anchor = { x: min.x - Math.min(...corners.map(p => p.x)), y: min.y - Math.min(...corners.map(p => p.y)) };
 
-    event.currentTarget.setPointerCapture(event.pointerId);
+    // Capture keeps the drag alive when the finger leaves the packet, but it
+    // throws if the pointer is already gone - a synthetic event, or a tap that
+    // ended before this ran. The drag still works without it, so a failed
+    // capture must not take the whole gesture down.
+    try {
+      try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch { /* A tap that already ended needs no capture. */ }
+    } catch { /* The window listeners cover the gesture instead. */ }
     drag.current = {
       id: event.pointerId,
       point,

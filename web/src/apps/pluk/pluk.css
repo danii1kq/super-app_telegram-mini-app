@@ -661,6 +661,129 @@
 
 .pluk-name-form button { flex-shrink: 0; }
 
+
+/* --- The shop ------------------------------------------------------- */
+
+/**
+ * Coins, eggs and food.
+ *
+ * The shop sits inside the menu, after the progress bar, because that is where
+ * the eye already is: you fed, you saw the bar move, and the next thing you
+ * want is to spend what the feeding paid.
+ */
+.pluk-shop {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid var(--pluk-line);
+  border-radius: 13px;
+  background: #1b2a27;
+}
+
+.pluk-shop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #2f4642;
+  color: var(--pluk-muted);
+  font-size: .74rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.pluk-coins {
+  color: #f0d79a;
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pluk-shop-buy {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid #3d5751;
+  border-radius: 10px;
+  background: #22332f;
+  color: var(--pluk-ink);
+  cursor: pointer;
+  text-align: start;
+}
+
+.pluk-shop-buy:disabled { opacity: .45; cursor: default; }
+
+@media (hover: hover) {
+  .pluk-shop-buy:not(:disabled):hover { background: #2a3d38; }
+}
+
+.pluk-shop-buy[data-maxed='true'] { opacity: .7; }
+
+.pluk-shop-label { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
+.pluk-shop-label strong { font-size: .82rem; font-weight: 620; }
+.pluk-shop-label small { color: var(--pluk-muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+
+/* An egg, drawn rather than borrowed: a shell with a highlight and a seam. */
+.pluk-egg {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 26px;
+  border-radius: 50% 50% 48% 48% / 62% 62% 38% 38%;
+  background: linear-gradient(150deg, #fdf3e0, #e6d3b4 58%, #c9b190);
+  box-shadow: inset -2px -2px 4px #a98f6e66, 0 1px 3px #0a141288;
+}
+
+.pluk-egg::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 4px;
+  width: 5px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fffdf8cc;
+  transform: rotate(-18deg);
+}
+
+/* The food pip: one dot per level, so the upgrade is visible at a glance. */
+.pluk-feed-pip {
+  display: flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd79a, #c98a3e 70%, #8a5a24);
+  box-shadow: 0 1px 3px #0a141288;
+  color: #2a1a08;
+  font-size: .66rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pluk-feed-pip::after { content: attr(data-level); }
+
+.pluk-shop-pity {
+  margin: 0;
+  color: var(--pluk-muted);
+  font-size: .7rem;
+  text-align: end;
+}
+
+/* --- The collection, with rarity ------------------------------------ */
+
+.pluk-menu-fish li[data-owned='false'] { opacity: .55; }
+
+.pluk-menu-fish li[data-rarity='rare'] small { color: #8fc4d8; }
+.pluk-menu-fish li[data-rarity='legendary'] small { color: #f0d79a; }
+
 /**
  * Reduced motion, for a game.
  *
