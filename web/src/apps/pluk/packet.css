@@ -1,16 +1,3 @@
-/**
- * The food packet.
- *
- * It is an object on the desk. It rests on the table, you drag it with a finger,
- * and you shake it to pour. The position comes from --packet-x and --packet-y,
- * which the hook writes straight onto the scene while dragging, so the packet
- * follows the finger without a React render per pointer move.
- *
- * The sachet is drawn with gradients and pseudo-elements: paper body, crimped
- * top, printed fish, a stripe, and a stamp with the portions left. No image, so
- * it stays sharp at any density.
- */
-
 .pluk-packet {
   position: absolute;
   z-index: 5;
@@ -25,12 +12,9 @@
   background: none;
   cursor: grab;
   touch-action: none;
-  /* `bottom` already puts its bottom edge on the desk, so the transform only
-     centres it horizontally. Shifting by -100% here would lift it a full packet
-     height above the wood, which is exactly what made it look like it floated. */
-  transform: translateX(-50%) rotate(-3deg);
+  transform: translateX(-50%) rotate(var(--packet-angle, -3deg));
   transform-origin: 50% 100%;
-  transition: transform 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: left 190ms ease-out, bottom 190ms ease-out, transform 190ms ease-out;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -55,12 +39,10 @@
   pointer-events: none;
 }
 
-/* Lifted off the desk while held: it rises and tilts, and the shadow shrinks. */
 .pluk-packet[data-grab='true'] {
   z-index: 8;
   cursor: grabbing;
-  transform: translateX(-50%) translateY(-8px) rotate(2deg) scale(1.04);
-  transition-duration: 90ms;
+  transition: none;
 }
 
 .pluk-packet[data-grab='true']::after {
@@ -69,11 +51,22 @@
   opacity: .55;
 }
 
-/* A shake tips the packet over, so the gesture has a visible answer. */
-.pluk-packet[data-pour='true'] {
-  transform: translateX(-50%) translateY(-4px) rotate(22deg) scale(1.04);
-  transition-duration: 60ms;
+.pluk-packet[data-tilted='true'][data-pour='true']::before {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  z-index: 3;
+  width: 7px;
+  height: var(--packet-gap, 0px);
+  transform: rotate(calc(-1 * var(--packet-angle))) translateX(-3px);
+  transform-origin: top left;
+  background: radial-gradient(circle at 4px 3px, #ffdb83 1.1px, transparent 1.6px) 0 0 / 7px 9px repeat-y;
+  animation: pluk-falling-grains 180ms linear infinite;
+  content: '';
+  pointer-events: none;
 }
+
+@keyframes pluk-falling-grains { to { background-position-y: 9px; } }
 
 .pluk-packet:focus-visible {
   outline: 2px solid var(--pluk-mint);
@@ -96,6 +89,7 @@
   place-items: center;
   align-content: space-between;
   overflow: hidden;
+  clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%, 0 12px);
   border-radius: 4px 4px 7px 7px;
   background: linear-gradient(180deg, #f3e6c4 0 12%, #e8d5a8 12% 100%);
   box-shadow:
@@ -216,4 +210,5 @@
   .pluk-packet[data-pour='true'] {
     transition: none;
   }
+  .pluk-packet[data-pour='true']::before { animation: none; }
 }

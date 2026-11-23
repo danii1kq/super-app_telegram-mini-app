@@ -31,6 +31,8 @@ deploy/SSH.local.md
 tmp/
 scripts/__pycache__/
 web/dev.log
+web/dev-pluk.log
+web/dev-pluk.err.log
 api.log
 api.err.log
 backend/bin/
