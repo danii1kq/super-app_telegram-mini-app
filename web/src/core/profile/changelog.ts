@@ -22,6 +22,20 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.1',
+    date: '2026-11-25',
+    added: [
+      n('Обновили «Сегодня». События теперь легче просматривать по времени, а в свободный день можно сразу добавить событие.',
+        '«Бүгін» экраны жаңартылды. Оқиғаларды уақыты бойынша қарау ыңғайлы, ал бос күнге бірден оқиға қосуға болады.',
+        'Today has a clearer schedule and lets you add an event directly when the day is free.'),
+    ],
+    fixed: [
+      n('В каталоге приложений сократили отступ под карточкой «Поддержать проект».',
+        'Қолданбалар каталогында «Жобаны қолдау» карточкасының астындағы бос орын қысқарды.',
+        'Reduced the spacing below the Support the project card in the app catalogue.'),
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-11-25',
     added: [
