@@ -3,7 +3,7 @@ import { deviceStorage, tg, versionAtLeast } from '@/shared/telegram/sdk';
 /**
  * Interface theme: follow Telegram (default) or force light/dark.
  *
- * "auto"  - the palette comes from the Telegram theme variables;
+ * "auto"  - follows Telegram’s light or dark scheme;
  * "light" - fixed light palette even if Telegram is dark;
  * "dark"  - fixed dark palette.
  *
@@ -33,79 +33,13 @@ export function resolveScheme(mode: ThemeMode = loadThemeMode()): 'light' | 'dar
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-/** Telegram's own dark palette, used when Telegram is not driving the theme. */
-const TG_DARK = {
-  bg: '#0e1621',
-  surface: '#17212b',
-  surface2: '#17212b',
-  ink: '#ffffff',
-  ink2: '#8a9bb0',
-  hint: '#8a9bb0',
-  link: '#6ab3f3',
-  button: '#5288c1',
-  line: '#2a3743',
-};
-
-const TG_LIGHT = {
-  bg: '#efeff4',
-  surface: '#ffffff',
-  surface2: '#ffffff',
-  ink: '#000000',
-  ink2: '#8e8e93',
-  hint: '#8e8e93',
-  link: '#2481cc',
-  button: '#2481cc',
-  line: 'rgba(60, 60, 67, 0.2)',
-};
-
-/**
- * Writes the palette onto <html> as inline custom properties.
- *
- * Inside Telegram with "auto" the --tg-theme-* variables already carry the
- * client palette and the CSS falls back to them, so nothing is written. A forced
- * light/dark choice has to override them, which is what this does.
- */
-function applyPalette(mode: ThemeMode, scheme: 'light' | 'dark'): void {
-  const root = document.documentElement;
-  const followTelegram = mode === 'auto' && Boolean(tg?.themeParams);
-
-  if (followTelegram) {
-    for (const name of Object.keys(OVERRIDES)) root.style.removeProperty(name);
-    return;
-  }
-
-  const palette = scheme === 'dark' ? TG_DARK : TG_LIGHT;
-  root.style.setProperty('--app-bg', palette.bg);
-  root.style.setProperty('--app-surface', palette.surface);
-  root.style.setProperty('--app-surface-2', palette.surface2);
-  root.style.setProperty('--app-ink', palette.ink);
-  root.style.setProperty('--app-ink-2', palette.ink2);
-  root.style.setProperty('--app-hint', palette.hint);
-  root.style.setProperty('--app-link', palette.link);
-  root.style.setProperty('--app-btn', palette.button);
-  root.style.setProperty('--app-line', palette.line);
-}
-
-const OVERRIDES: Record<string, string> = {
-  '--app-bg': '',
-  '--app-surface': '',
-  '--app-surface-2': '',
-  '--app-ink': '',
-  '--app-ink-2': '',
-  '--app-hint': '',
-  '--app-link': '',
-  '--app-btn': '',
-  '--app-line': '',
-};
-
 export function applyThemeMode(mode: ThemeMode = loadThemeMode()): void {
   const scheme = resolveScheme(mode);
   document.documentElement.dataset.scheme = scheme;
   document.documentElement.dataset.themeMode = mode;
-  applyPalette(mode, scheme);
 
-  const telegramBackground = mode === 'auto' ? tg?.themeParams?.secondary_bg_color : undefined;
-  const background = telegramBackground ?? (scheme === 'dark' ? TG_DARK.bg : TG_LIGHT.bg);
+  const telegramBackground = mode === 'auto' && scheme === 'dark' ? tg?.themeParams?.secondary_bg_color : undefined;
+  const background = getComputedStyle(document.documentElement).getPropertyValue('--app-bg').trim();
   // The browser chrome follows the scheme even outside Telegram.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', background);

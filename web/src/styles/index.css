@@ -11,23 +11,26 @@
 @custom-variant dark (&:where([data-scheme='dark'], [data-scheme='dark'] *));
 
 :root {
-  --app-bg: var(--tg-theme-secondary-bg-color, #efeff4);
-  --app-surface: var(--tg-theme-section-bg-color, #ffffff);
-  --app-surface-2: var(--tg-theme-bg-color, #ffffff);
-  --app-ink: var(--tg-theme-text-color, #000000);
-  --app-ink-2: var(--tg-theme-subtitle-text-color, #8e8e93);
-  --app-hint: var(--tg-theme-hint-color, #8e8e93);
-  --app-link: var(--tg-theme-link-color, #2481cc);
-  --app-btn: var(--tg-theme-button-color, #2481cc);
-  --app-btn-text: var(--tg-theme-button-text-color, #ffffff);
-  --app-line: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.2));
+  color-scheme: light;
+  --app-bg: #e8ecf3;
+  --app-surface: #f3f5f8;
+  --app-surface-2: #edf0f5;
+  --app-ink: #192237;
+  --app-ink-2: #4f5b70;
+  --app-hint: #5d6980;
+  --app-link: #4c48bd;
+  --app-btn: #4c48bd;
+  --app-btn-text: #ffffff;
+  --app-line: #b8c2d2;
+  --app-control-line: #78869d;
+  --app-shadow-card: 0 1px 2px #1922370d, 0 7px 18px -13px #19223736;
 
-  --app-accent: #2481cc;
-  --app-accent-soft: #e8f1fb;
-  --app-outline: #707882;
-  --app-outline-variant: #c0c7d3;
-  --app-neutral: #6d6d72;
-  --app-neutral-soft: #ececef;
+  --app-accent: #4c48bd;
+  --app-accent-soft: #eeedff;
+  --app-outline: #667187;
+  --app-outline-variant: #aebacf;
+  --app-neutral: #59657a;
+  --app-neutral-soft: #e2e7f0;
   --app-success: #15803d;
   --app-success-soft: #e8f5ee;
   --app-warning: #b45309;
@@ -73,6 +76,9 @@
  * the Telegram dark palette is the fallback.
  */
 :root[data-scheme='dark'] {
+  color-scheme: dark;
+  --app-control-line: var(--app-outline-variant);
+  --app-shadow-card: none;
   --app-bg: var(--tg-theme-secondary-bg-color, #0e1621);
   --app-surface: var(--tg-theme-section-bg-color, #17212b);
   --app-surface-2: var(--tg-theme-bg-color, #17212b);
@@ -98,17 +104,10 @@
   --app-danger-soft: #3a161a;
 }
 
-:root[data-theme-mode='light'] {
-  --app-bg: #efeff4;
-  --app-surface: #ffffff;
-  --app-surface-2: #ffffff;
-  --app-ink: #000000;
-  --app-ink-2: #8e8e93;
-  --app-hint: #8e8e93;
-  --app-link: #2481cc;
-  --app-btn: #2481cc;
-  --app-btn-text: #ffffff;
-  --app-line: rgba(60, 60, 67, 0.2);
+:root[data-theme-mode='auto'][data-scheme='light'] {
+  --app-surface: color-mix(in srgb, var(--tg-theme-section-bg-color, #f3f5f8) 60%, #e5eaf2);
+  --app-surface-2: color-mix(in srgb, var(--tg-theme-bg-color, #edf0f5) 55%, #e2e7f0);
+  --app-line: color-mix(in srgb, var(--tg-theme-section-separator-color, #b8c2d2) 35%, #a5b1c5);
 }
 
 :root[data-theme-mode='dark'] {
@@ -135,6 +134,7 @@
   --color-btn: var(--app-btn);
   --color-btn-text: var(--app-btn-text);
   --color-line: var(--app-line);
+  --color-control-line: var(--app-control-line);
   --color-accent: var(--app-accent);
   --color-accent-soft: var(--app-accent-soft);
   --color-outline: var(--app-outline);

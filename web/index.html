@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#efeff4" />
+    <meta name="theme-color" content="#e8ecf3" />
     <title>SruNal</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
@@ -24,20 +24,20 @@
         align-items: center;
         justify-content: center;
         gap: 18px;
-        background: #efeff4;
+        background: var(--app-bg, #e8ecf3);
       }
       @media (prefers-color-scheme: dark) {
-        .boot { background: #0e1621; }
-        .boot-mark { background: #1c2e40; color: #6ab3f3; }
-        .boot-bar { background: #1c2e40; }
-        .boot-bar span { background: #6ab3f3; }
+        :root:not([data-scheme]) .boot { background: #0e1621; }
+        :root:not([data-scheme]) .boot-mark { background: #1c2e40; color: #6ab3f3; }
+        :root:not([data-scheme]) .boot-bar { background: #1c2e40; }
+        :root:not([data-scheme]) .boot-bar span { background: #6ab3f3; }
       }
       .boot-mark {
         width: 64px;
         height: 64px;
         border-radius: 20px;
-        background: #e8f1fb;
-        color: #2481cc;
+        background: var(--app-accent-soft, #eeedff);
+        color: var(--app-accent, #4c48bd);
         font: 600 30px/64px 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
         text-align: center;
         animation: boot-breathe 1.6s ease-in-out infinite;
@@ -46,7 +46,7 @@
         width: 96px;
         height: 3px;
         border-radius: 2px;
-        background: #e8f1fb;
+        background: var(--app-accent-soft, #eeedff);
         overflow: hidden;
       }
       .boot-bar span {
@@ -54,7 +54,7 @@
         width: 40%;
         height: 100%;
         border-radius: 2px;
-        background: #2481cc;
+        background: var(--app-accent, #4c48bd);
         animation: boot-slide 1.2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
       }
       @keyframes boot-breathe {
