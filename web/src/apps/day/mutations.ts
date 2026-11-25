@@ -6,7 +6,7 @@ export function useConnectDay() {
   const cache = useQueryClient();
   return useMutation({
     mutationFn: () => api<{ linked: boolean }>('/apps/day/connect', { method: 'POST' }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: dayKeys.all }),
+    onSuccess: () => Promise.all([cache.invalidateQueries({ queryKey: dayKeys.all }), cache.invalidateQueries({ queryKey: ['today'] })]),
   });
 }
 
@@ -29,7 +29,7 @@ export function useCreateDayEvent() {
   return useMutation({
     mutationFn: (input: EventInput) => api<DayEvent>('/day/events', { method: 'POST', body: input }),
     retry: false,
-    onSuccess: () => cache.invalidateQueries({ queryKey: dayKeys.all }),
+    onSuccess: () => Promise.all([cache.invalidateQueries({ queryKey: dayKeys.all }), cache.invalidateQueries({ queryKey: ['today'] })]),
   });
 }
 
@@ -38,7 +38,7 @@ export function useUpdateDayEvent() {
   return useMutation({
     mutationFn: ({ id, ...input }: EventInput & { id: string; version: number }) => api<DayEvent>(`/day/events/${id}`, { method: 'PATCH', body: input }),
     retry: false,
-    onSuccess: () => cache.invalidateQueries({ queryKey: dayKeys.all }),
+    onSuccess: () => Promise.all([cache.invalidateQueries({ queryKey: dayKeys.all }), cache.invalidateQueries({ queryKey: ['today'] })]),
   });
 }
 

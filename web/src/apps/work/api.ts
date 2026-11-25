@@ -118,6 +118,7 @@ function useRefresh(taskId: string) {
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: workKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ['today'] }),
       queryClient.invalidateQueries({ queryKey: workKeys.task(taskId) }),
       queryClient.invalidateQueries({ queryKey: workKeys.offers(taskId) }),
       queryClient.invalidateQueries({ queryKey: workKeys.files(taskId) }),
@@ -135,7 +136,7 @@ export function useCreateTask() {
       deadline?: string;
       budget_minor?: string;
     }) => api<Task>('/work/tasks', { method: 'POST', body: input }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: workKeys.all }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: workKeys.all }), queryClient.invalidateQueries({ queryKey: ['today'] })]),
   });
 }
 

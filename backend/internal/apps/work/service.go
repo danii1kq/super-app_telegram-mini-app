@@ -59,22 +59,22 @@ func NewService(pool *postgres.Pool, content *secure.Cipher) *Service {
 }
 
 type Task struct {
-	ID          int64
-	AuthorID    int64
-	AuthorName  string
-	Title       string
-	Category    string
-	Kind        string
-	Body        string
-	Deadline    *time.Time
-	BudgetMinor *int64
-	State       string
-	AssigneeID  *int64
+	ID           int64
+	AuthorID     int64
+	AuthorName   string
+	Title        string
+	Category     string
+	Kind         string
+	Body         string
+	Deadline     *time.Time
+	BudgetMinor  *int64
+	State        string
+	AssigneeID   *int64
 	AssigneeName *string
-	Version     int
-	CreatedAt   time.Time
-	Offers      int
-	Files       int
+	Version      int
+	CreatedAt    time.Time
+	Offers       int
+	Files        int
 	// Mine is true when the viewer posted it, Assigned is true when the viewer
 	// was chosen to do it.
 	Mine     bool
@@ -84,6 +84,27 @@ type Task struct {
 	// TelegramURL of the other side, for the "write in Telegram" button.
 	AuthorTelegram   *string
 	AssigneeTelegram *string
+}
+
+type Deadline struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Date  string `json:"date"`
+}
+
+func (s *Service) UpcomingDeadlines(ctx context.Context, userID int64, from, until string) ([]Deadline, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id::text, title, to_char(deadline, 'YYYY-MM-DD')
+	 FROM work_tasks WHERE deleted_at IS NULL AND state IN ('open','assigned','submitted')
+	 AND (author_id=$1 OR assignee_id=$1) AND deadline >= $2::text::date AND deadline < $3::text::date
+	 ORDER BY deadline,id LIMIT 5`, userID, from, until)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Deadline, error) {
+		var item Deadline
+		err := row.Scan(&item.ID, &item.Title, &item.Date)
+		return item, err
+	})
 }
 
 type NewTask struct {

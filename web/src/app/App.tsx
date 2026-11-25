@@ -15,6 +15,7 @@ import { FeedPage } from '@/core/social/FeedPage';
 import { sharedDestination } from '@/core/social/shareLinks';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
+const TodayPage = lazy(() => import('@/core/today/TodayPage').then(module => ({ default: module.TodayPage })));
 const PostComposerPage = lazy(() => import('@/core/social/PostComposerPage').then(module => ({ default: module.PostComposerPage })));
 const UserProfilePage = lazy(() => import('@/core/profile/UserProfilePage').then(module => ({ default: module.UserProfilePage })));
 const FriendsPage = lazy(() => import('@/core/social/FriendsPage').then(module => ({ default: module.FriendsPage })));
@@ -93,6 +94,7 @@ export function App() {
         <Route element={<AppShell />}>
           <Route index element={<Navigate to={destination ?? '/feed'} replace />} />
           <Route path="/feed" element={<FeedPage />} />
+          <Route path="/today" element={<TodayPage />} />
           <Route path="/feed/new" element={<PostComposerPage />} />
           <Route path="/posts/:id" element={<PostPage />} />
           <Route path="/people/:id" element={<UserProfilePage />} />

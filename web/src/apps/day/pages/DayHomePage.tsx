@@ -148,7 +148,8 @@ export function DayHomePage() {
   }
   const closeEvent = () => {
     setEditing(null);
-    if (linkedEvent) setParams({}, { replace: true });
+    if (linkedEvent && state?.fromToday) navigate('/today', { replace: true });
+    else if (linkedEvent) setParams({}, { replace: true });
   };
   const editId = editing || linkedEvent;
   if (editId) {
@@ -195,6 +196,7 @@ export function DayHomePage() {
         <AppHeader
           title="SruDay"
           leadingIcon="calendar_month"
+          onBack={state?.fromToday ? () => navigate('/today') : undefined}
           trailing={
             <>
               {weatherCity ? <Link to="/calendar/weather" aria-label={t('dayWeatherDetails')}><DayWeather date={selected} days={weather.data} loading={weather.isLoading} /></Link> : null}

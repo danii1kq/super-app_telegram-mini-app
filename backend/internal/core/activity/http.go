@@ -1,6 +1,7 @@
 package activity
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
@@ -9,6 +10,14 @@ import (
 	"github.com/danii1kq/srunal/internal/platform/postgres"
 	"github.com/jackc/pgx/v5"
 )
+
+const unreadCountSQL = `(SELECT count(*) FROM (SELECT 1 FROM user_activity WHERE user_id=$1 AND read_at IS NULL LIMIT 100) recent)`
+
+func UnreadCount(ctx context.Context, pool *postgres.Pool, userID int64) (int, error) {
+	var count int
+	err := pool.QueryRow(ctx, `SELECT `+unreadCountSQL, userID).Scan(&count)
+	return count, err
+}
 
 func Register(mux *http.ServeMux, session *auth.Service, pool *postgres.Pool) {
 	h := handler{pool: pool}
@@ -63,8 +72,7 @@ func (h handler) summary(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFrom(r.Context())
 	var unread int
 	var bot, activityBot bool
-	err := h.pool.QueryRow(r.Context(), `SELECT
-	 (SELECT count(*) FROM (SELECT 1 FROM user_activity WHERE user_id=$1 AND read_at IS NULL LIMIT 100) recent),
+	err := h.pool.QueryRow(r.Context(), `SELECT `+unreadCountSQL+`,
 	 coalesce(s.bot_notifications_opt_in,false),coalesce(s.activity_bot_notifications,false)
 	 FROM users u LEFT JOIN user_settings s ON u.id=s.user_id WHERE u.id=$1`, user.ID).Scan(&unread, &bot, &activityBot)
 	if err != nil {

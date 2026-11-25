@@ -139,6 +139,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	workService := work.NewService(pool, content)
 	workService.SetDelivery(delivery)
 	work.NewHandler(workService, authService).Register(mux)
+	registerToday(mux, authService, pool, dayService, workService)
 
 	splitService := split.NewService(pool, content, receiptReader(visionClient), delivery)
 	splitService.MiniAppURL = telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName)

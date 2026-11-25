@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   downloadWorkFile, useAssign, useCancelTask, useComplete, useCreateOffer, useFiles,
   useOffers, useRework, useSubmit, useTask, useUploadFile, useWithdrawOffer, type Offer,
@@ -24,6 +24,7 @@ export function WorkTaskPage() {
   const { id = '' } = useParams();
   const t = useT();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const feedback = useFeedback();
   const { status } = useSession();
   const ready = status === 'ready' && Boolean(id);
@@ -57,7 +58,7 @@ export function WorkTaskPage() {
   const deadline = formatDeadline(data?.deadline);
 
   return (
-    <Screen header={<AppHeader title={t('workTask')} onBack={() => navigate('/apps/work')} leadingIcon="work" />} bottomSpace>
+    <Screen header={<AppHeader title={t('workTask')} onBack={() => navigate(state?.fromToday ? '/today' : '/apps/work')} leadingIcon="work" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')} /></div> : null}
       {task.isLoading ? <Skeleton className="mt-3 h-40 w-full" /> : null}
       {task.isError ? <div className="pt-3"><Banner tone="danger" icon="error" title={t('error')} action={<button type="button" onClick={() => void task.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /></div> : null}

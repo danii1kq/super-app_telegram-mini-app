@@ -6,6 +6,7 @@ import { useViewport } from '@/shared/useViewport';
 
 const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
   { to: '/feed', label: 'feed', icon: 'dynamic_feed' },
+  { to: '/today', label: 'todayNav', icon: 'schedule' },
   { to: '/calendar', label: 'calendar', icon: 'calendar_month' },
   { to: '/apps', label: 'apps', icon: 'apps' },
   { to: '/profile', label: 'settings', icon: 'settings' },

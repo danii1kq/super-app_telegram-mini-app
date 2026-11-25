@@ -80,6 +80,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           cache.removeQueries({ queryKey: ['social'] });
           cache.removeQueries({ queryKey: ['moderation'] });
           cache.removeQueries({ queryKey: ['activity'] });
+          cache.removeQueries({ queryKey: ['today'] });
           setSessionToken(response.token);
           setMe(response.me);
           setStatus('ready');
@@ -102,6 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       cache.removeQueries({ queryKey: ['social'] });
       cache.removeQueries({ queryKey: ['moderation'] });
       cache.removeQueries({ queryKey: ['activity'] });
+      cache.removeQueries({ queryKey: ['today'] });
       setSessionToken(response.token);
       setMe(response.me);
       setStatus('ready');
@@ -110,6 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         clearSessionToken();
         cache.removeQueries({ queryKey: ['moderation'] });
         cache.removeQueries({ queryKey: ['activity'] });
+        cache.removeQueries({ queryKey: ['today'] });
         setMe(null);
         setStatus('blocked');
         return;
@@ -130,6 +133,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       cache.removeQueries({ queryKey: ['social'] });
       cache.removeQueries({ queryKey: ['moderation'] });
       cache.removeQueries({ queryKey: ['activity'] });
+      cache.removeQueries({ queryKey: ['today'] });
       setMe(null);
       setStatus('error');
       setError('sessionExpired');
@@ -144,6 +148,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     cache.removeQueries({ queryKey: ['social'] });
     cache.removeQueries({ queryKey: ['moderation'] });
     cache.removeQueries({ queryKey: ['activity'] });
+    cache.removeQueries({ queryKey: ['today'] });
     setMe(null);
     setStatus('outside');
   }, [cache]);

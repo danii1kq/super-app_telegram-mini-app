@@ -66,7 +66,7 @@ func (s *Service) Window(ctx context.Context, userID int64, initData string, fro
 		return nil, httpapi.BadRequest("invalid_range", "Выберите период до двух месяцев")
 	}
 	if s.Builtin() {
-		return s.nativeWindow(ctx, userID, from, to)
+		return s.nativeWindow(ctx, userID, from, to, 0)
 	}
 	linked, err := s.Linked(ctx, userID)
 	if err != nil {
@@ -76,6 +76,14 @@ func (s *Service) Window(ctx context.Context, userID int64, initData string, fro
 		return nil, httpapi.Conflict("not_linked", "Аккаунт SruDay ещё не привязан")
 	}
 	return s.client.ListEvents(ctx, initData, from, to)
+}
+
+// UpcomingLocal returns a short summary from the built-in calendar only.
+func (s *Service) UpcomingLocal(ctx context.Context, userID int64, from, to time.Time) ([]Event, error) {
+	if !s.Builtin() {
+		return []Event{}, nil
+	}
+	return s.nativeWindow(ctx, userID, from, to, 5)
 }
 
 // CreateDeadline creates an event from a SruDoc order.

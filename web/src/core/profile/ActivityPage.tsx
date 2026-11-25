@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { api } from '@/shared/api/client';
 import { useI18n } from '@/shared/i18n';
@@ -46,10 +46,12 @@ export function ActivityPage() {
   const { me } = useSession();
   const { t, lang } = useI18n();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const [params] = useSearchParams();
   const cache = useQueryClient();
   const feedback = useFeedback();
   const summary = useActivitySummary();
-  const [mode, setMode] = useState<'all' | 'unread'>('all');
+  const [mode, setMode] = useState<'all' | 'unread'>(() => params.get('unread') === '1' ? 'unread' : 'all');
   const history = useInfiniteQuery({
     queryKey: ['activity', me?.id, 'history', mode],
     queryFn: ({ pageParam, signal }) => api<Page>(`/me/activity?before=${pageParam}&unread=${mode === 'unread' ? 1 : 0}`, { signal }),
@@ -60,15 +62,15 @@ export function ActivityPage() {
   });
   const read = useMutation({
     mutationFn: (id: string) => api<void>(`/me/activity/${id}/read`, { method: 'POST' }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['activity', me?.id] }),
+    onSuccess: () => Promise.all([cache.invalidateQueries({ queryKey: ['activity', me?.id] }), cache.invalidateQueries({ queryKey: ['today'] })]),
   });
   const readAll = useMutation({
     mutationFn: () => api<void>('/me/activity/read-all', { method: 'POST' }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['activity', me?.id] }),
+    onSuccess: () => Promise.all([cache.invalidateQueries({ queryKey: ['activity', me?.id] }), cache.invalidateQueries({ queryKey: ['today'] })]),
     onError: () => feedback(t('saveFailed'), 'error'),
   });
   const items = history.data?.pages.flatMap(page => page.items ?? []) ?? [];
-  return <Screen header={<AppHeader title={t('activityTitle')} leadingIcon="notifications" onBack={() => navigate('/profile')} />} bottomSpace>
+  return <Screen header={<AppHeader title={t('activityTitle')} leadingIcon="notifications" onBack={() => navigate(state?.fromToday ? '/today' : '/profile')} />} bottomSpace>
     <section className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-4">
       <Segmented options={[{ value: 'all', label: t('feedAll') }, { value: 'unread', label: t('activityUnreadFilter') }]}
         value={mode} onChange={setMode} />
