@@ -135,7 +135,7 @@ func (h *Handler) avatar(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
 		return
 	}
-	content, mime, err := h.service.Avatar(r.Context(), viewer.ID, userID)
+	content, mime, err := h.service.Avatar(r.Context(), viewer.ID, userID, r.URL.Query().Get("size") == "preview")
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

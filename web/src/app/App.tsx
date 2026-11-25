@@ -4,18 +4,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { installPullToRefresh } from '../../../shared/miniapp';
 import { useT } from '@/shared/i18n';
 import { needsRules, useSession } from './session';
-import { RulesPage } from '@/core/profile/RulesPage';
 import { SessionGate } from './SessionGate';
 import { startParam } from '@/shared/telegram/sdk';
 import { BackButton } from '@/shared/telegram/hooks';
 import { AppShell } from './AppShell';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
-import { startWarmUp } from './warmup';
 import { FeedPage } from '@/core/social/FeedPage';
 import { sharedDestination } from '@/core/social/shareLinks';
+import { ScreenSkeleton } from '@/shared/ui';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
 const TodayPage = lazy(() => import('@/core/today/TodayPage').then(module => ({ default: module.TodayPage })));
+const RulesPage = lazy(() => import('@/core/profile/RulesPage').then(module => ({ default: module.RulesPage })));
 const PostComposerPage = lazy(() => import('@/core/social/PostComposerPage').then(module => ({ default: module.PostComposerPage })));
 const UserProfilePage = lazy(() => import('@/core/profile/UserProfilePage').then(module => ({ default: module.UserProfilePage })));
 const FriendsPage = lazy(() => import('@/core/social/FriendsPage').then(module => ({ default: module.FriendsPage })));
@@ -54,11 +54,6 @@ export function App() {
     await queryClient.invalidateQueries({ refetchType: 'active' }, { throwOnError: true });
   }, { pull: t('pullRefresh'), release: t('releaseRefresh'), loading: t('refreshing'), failed: t('retryConnection') }), [queryClient, status, retry, t]);
   useEffect(() => {
-    if (status !== 'ready') return;
-    // After the first useful paint, warm the other tabs one at a time.
-    return startWarmUp();
-  }, [status]);
-  useEffect(() => {
     if (status !== 'ready' || launched.current || needsRules(me, 'srunal')) return;
     launched.current = true;
     if (window.location.pathname !== '/' && window.location.pathname !== '/feed') return;
@@ -84,7 +79,7 @@ export function App() {
     return <Suspense fallback={null}><BlockedAppealsPage appealId={new URLSearchParams(query).get('appeal') ?? ''} /></Suspense>;
   }
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
-  if (needsRules(me, 'srunal')) return <RulesPage scope="srunal" required />;
+  if (needsRules(me, 'srunal')) return <Suspense fallback={<ScreenSkeleton />}><RulesPage scope="srunal" required /></Suspense>;
   return (
     <>
     <BackButton onClick={home} />

@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './app/App';
 import { SessionProvider } from './app/session';
-import { I18nProvider } from './shared/i18n';
+import { I18nProvider, preloadLanguage } from './shared/i18n';
 import { ToastProvider } from './shared/ui/toast';
 import { bootstrapTelegram, tg } from './shared/telegram/sdk';
 import { initTheme } from './app/theme';
@@ -19,6 +19,7 @@ tg?.expand();
 
 bootstrapTelegram();
 initTheme();
+preloadLanguage();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,15 +34,15 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
-        <ToastProvider>
-          <SessionProvider>
+      <SessionProvider>
+        <I18nProvider>
+          <ToastProvider>
             <BrowserRouter>
               <App />
             </BrowserRouter>
-          </SessionProvider>
-        </ToastProvider>
-      </I18nProvider>
+          </ToastProvider>
+        </I18nProvider>
+      </SessionProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

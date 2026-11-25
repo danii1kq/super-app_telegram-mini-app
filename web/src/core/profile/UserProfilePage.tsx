@@ -42,6 +42,7 @@ export function UserProfilePage() {
   const person = profile.data;
   const avatar = useAvatar(id, status === 'ready');
   const [avatarViewer, setAvatarViewer] = useState<string>();
+  const fullAvatar = useAvatar(id, status === 'ready' && avatarViewer === id, 'full');
   const friendship = relation.data?.state ?? 'none';
   const friendBusy = requestFriend.isPending || cancelRequest.isPending || respondRequest.isPending || removeFriend.isPending;
   const friendFailed = () => feedback(t('saveFailed'), 'error');
@@ -97,7 +98,7 @@ export function UserProfilePage() {
             onRemove={() => removeFriend.mutate(undefined, { onError: friendFailed })}
           />
         </Card>
-        {avatar && avatarViewer === person.id ? <PhotoViewer src={avatar}
+        {avatar && avatarViewer === person.id ? <PhotoViewer src={fullAvatar ?? avatar}
           label={`${t('postPhoto')}: ${person.public_name}`} onClose={() => setAvatarViewer(undefined)} /> : null}
 
         {posts.isLoading ? (

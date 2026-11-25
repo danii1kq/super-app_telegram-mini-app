@@ -1,16 +1,17 @@
 import { onAppActivityChange } from '../../../shared/miniapp';
 
 const loaders = [
+  () => import('@/core/today/TodayPage'),
   () => import('@/apps/CataloguePage'),
   () => import('@/core/profile/ProfilePage'),
 ];
+let next = 0;
 
 type Connection = EventTarget & { effectiveType?: string; saveData?: boolean };
 
 /** Downloads the next main tab only when the current screen can spare the bandwidth. */
 export function startWarmUp(): () => void {
   const connection = (navigator as Navigator & { connection?: Connection }).connection;
-  let next = 0;
   let active = false;
   let stopped = false;
   let running = false;

@@ -5,6 +5,7 @@ import { PostCard } from './PostCard';
 import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen, Segmented } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
+import { startWarmUp } from '@/app/warmup';
 
 /**
  * The feed.
@@ -32,6 +33,10 @@ export function FeedPage() {
   const validQuery = !query || /[\p{L}\p{N}]{3}/u.test(query) && [...query].length <= 120;
   const showResults = validQuery && (!query || query === settled);
   const feed = useFeed(ready && showResults, mode, query ? settled : '');
+  const hasFeed = ready && feed.isSuccess;
+  useEffect(() => {
+    if (hasFeed) return startWarmUp();
+  }, [hasFeed]);
 
   function changeParam(name: string, value: string) {
     const next = new URLSearchParams(params);

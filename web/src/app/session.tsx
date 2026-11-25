@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, clearSessionToken, setSessionToken, setUnauthorizedHandler } from '@/shared/api/client';
-import { initData, isMiniApp, telegramUser } from '@/shared/telegram/sdk';
+import { initData, isMiniApp, startParam, telegramUser } from '@/shared/telegram/sdk';
+import { feedOptions } from '@/core/social/api';
 
 /**
  * Session: one Telegram-verified login per Mini App launch. The token lives in
@@ -105,6 +106,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       cache.removeQueries({ queryKey: ['activity'] });
       cache.removeQueries({ queryKey: ['today'] });
       setSessionToken(response.token);
+      if (!needsRules(response.me, 'srunal') && !startParam() && !window.location.search &&
+        ['/', '/feed'].includes(window.location.pathname)) void cache.prefetchInfiniteQuery(feedOptions());
       setMe(response.me);
       setStatus('ready');
     } catch (err) {

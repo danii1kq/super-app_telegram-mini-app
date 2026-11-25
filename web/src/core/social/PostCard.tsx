@@ -6,7 +6,7 @@ import { usePostView } from './usePostView';
 import { PostAttachment } from './PostAttachment';
 import { PostEditForm } from './PostEditForm';
 import { ShareButton } from './ShareButton';
-import { useAvatar } from './useAvatar';
+import { useAvatar, useAvatarNearScreen } from './useAvatar';
 
 import { Avatar, Card, Icon } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
@@ -32,7 +32,8 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
   const [editing, setEditing] = useState(false);
   const ownPost = detail && post.author_id === me?.id;
   const view = usePostView(post.id, me?.id ?? '', status === 'ready' && post.author_id !== me?.id);
-  const avatar = useAvatar(post.author_id, status === 'ready');
+  const near = useAvatarNearScreen(view);
+  const avatar = useAvatar(post.author_id, status === 'ready' && (detail || near));
 
   const remove = async () => {
     if (confirming || deletion.isPending) return;

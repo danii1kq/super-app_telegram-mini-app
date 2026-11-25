@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import type { AttachmentMeta } from './useAttachment';
 
@@ -37,8 +37,8 @@ export const feedKeys = {
 
 export type FeedMode = '' | 'saved' | 'friends';
 
-export function useFeed(enabled = true, mode: FeedMode = '', query = '') {
-  return useInfiniteQuery({
+export function feedOptions(mode: FeedMode = '', query = '') {
+  return infiniteQueryOptions({
     queryKey: query ? [...feedKeys.all, mode, query] : mode ? [...feedKeys.all, mode] : feedKeys.all,
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) => {
@@ -48,8 +48,11 @@ export function useFeed(enabled = true, mode: FeedMode = '', query = '') {
     },
     getNextPageParam: (last) => last.next_before ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.posts),
-    enabled,
   });
+}
+
+export function useFeed(enabled = true, mode: FeedMode = '', query = '') {
+  return useInfiniteQuery({ ...feedOptions(mode, query), enabled });
 }
 
 export interface Comment {

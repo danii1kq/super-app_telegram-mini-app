@@ -78,8 +78,9 @@ export function ProfilePage() {
   };
 
   const changeLang = (next: Lang) => {
-    setLang(next);
-    void patch({ lang: next });
+    void setLang(next).then(applied => {
+      if (applied) void patch({ lang: next });
+    }, () => feedback(t('saveFailed'), 'error'));
   };
 
   const accountName = me?.public_name ?? t('guest');

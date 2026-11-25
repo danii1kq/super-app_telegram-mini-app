@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '@/app/session';
-import { apiBlob } from '@/shared/api/client';
+import { apiBlob, ApiError } from '@/shared/api/client';
 
 /**
  * A Telegram avatar for one account.
@@ -10,15 +10,15 @@ import { apiBlob } from '@/shared/api/client';
  * reaches the browser. A missing or blocked photo is not an error: the caller
  * shows initials instead, and the object URL is released when it is replaced.
  */
-export function useAvatar(userId?: string, enabled = true): string | undefined {
+export function useAvatar(userId?: string, enabled = true, size: 'preview' | 'full' = 'preview'): string | undefined {
   const viewerId = useSession().me?.id;
   const { data, isError } = useQuery({
-    queryKey: ['social', 'avatar', viewerId, userId],
-    queryFn: ({ signal }) => apiBlob(`/people/${userId}/avatar`, signal),
+    queryKey: ['social', 'avatar', viewerId, userId, size],
+    queryFn: ({ signal }) => apiBlob(`/people/${userId}/avatar${size === 'preview' ? '?size=preview' : ''}`, signal),
     enabled: enabled && Boolean(viewerId && userId),
     staleTime: 30_000,
     gcTime: 30_000,
-    retry: false,
+    retry: (failures, error) => size === 'preview' && failures < 2 && error instanceof ApiError && error.status === 429,
   });
   const [photo, setPhoto] = useState<{ blob: Blob; url: string }>();
 
@@ -33,4 +33,19 @@ export function useAvatar(userId?: string, enabled = true): string | undefined {
   }, [data, enabled, isError]);
 
   return enabled && !isError && photo?.blob === data ? photo?.url : undefined;
+}
+
+export function useAvatarNearScreen(ref: RefObject<HTMLElement | null>): boolean {
+  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (near || !ref.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      observer.disconnect();
+      setNear(true);
+    }, { rootMargin: '160px 0px' });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [near, ref]);
+  return near;
 }
