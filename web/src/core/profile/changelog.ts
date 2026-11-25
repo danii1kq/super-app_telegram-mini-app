@@ -22,6 +22,23 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.0',
+    date: '2026-11-25',
+    added: [
+      n('Вкладка «Сегодня» показывает планы SruDay, ближайшие дедлайны SruWork и непрочитанную активность.',
+        '«Бүгін» қойындысында SruDay жоспарлары, SruWork мерзімдері және оқылмаған оқиғалар көрсетіледі.',
+        'Today shows SruDay plans, upcoming SruWork deadlines and unread activity.'),
+      n('Обновили светлую тему, оформление каталога и экран загрузки.',
+        'Ашық тақырып, қолданбалар каталогы және жүктеу экраны жаңартылды.',
+        'Refreshed the light theme, app catalogue and loading screen.'),
+    ],
+    fixed: [
+      n('При запуске загружается только выбранный язык, а маленькие аватарки появляются по мере прокрутки Ленты.',
+        'Іске қосқанда тек таңдалған тіл жүктеледі, ал шағын аватарлар таспаны айналдырғанда көрінеді.',
+        'Startup loads the selected language, and smaller avatars load as you scroll the feed.'),
+    ],
+  },
+  {
     version: '0.3.11',
     date: '2026-11-23',
     added: [
