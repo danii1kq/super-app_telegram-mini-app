@@ -20,7 +20,7 @@ export function CataloguePage() {
   const t = useT();
 
   return (
-    <Screen header={<AppHeader title="SruNal" leadingIcon="apps" />} bottomSpace>
+    <Screen header={<AppHeader title="SruNal" leadingIcon="apps" />}>
       <section className="catalogue">
         <h2>{t('apps')}</h2>
         <ul className="catalogue-grid">
