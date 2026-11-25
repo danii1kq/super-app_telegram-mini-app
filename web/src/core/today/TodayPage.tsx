@@ -5,7 +5,7 @@ import { useSession } from '@/app/session';
 import { localDayKey } from '@/apps/day/calendar';
 import { api } from '@/shared/api/client';
 import { useI18n } from '@/shared/i18n';
-import { localeOf } from '@/shared/i18n/date';
+import { formatDayMonth, formatMonthDay, formatTime, localeOf } from '@/shared/i18n/date';
 import { AppHeader, Banner, Card, Icon, Screen, Skeleton } from '@/shared/ui';
 
 type Summary = {
@@ -17,12 +17,25 @@ type Summary = {
 };
 
 const labels = {
-  ru: { plans: 'Планы на сегодня', deadlines: 'Ближайшие дедлайны', day: 'Календарь', work: 'Мои задачи', noPlans: 'На сегодня больше нет событий.', noDeadlines: 'На ближайшие семь дней дедлайнов нет.', external: 'События внешнего календаря доступны в SruDay.' },
-  kk: { plans: 'Бүгінгі жоспарлар', deadlines: 'Жақындап қалған мерзімдер', day: 'Күнтізбе', work: 'Менің тапсырмаларым', noPlans: 'Бүгінге басқа оқиға жоқ.', noDeadlines: 'Алдағы жеті күнде тапсырма мерзімі жоқ.', external: 'Сыртқы күнтізбедегі оқиғаларды SruDay арқылы ашуға болады.' },
-  en: { plans: 'Today’s plans', deadlines: 'Upcoming deadlines', day: 'Calendar', work: 'My tasks', noPlans: 'No more events today.', noDeadlines: 'No deadlines in the next seven days.', external: 'Open SruDay to see events from your external calendar.' },
+  ru: {
+    plans: 'Планы', deadlines: 'Дедлайны', noPlans: 'На сегодня планов нет',
+    addEvent: 'Добавить событие', noDeadlines: 'Ближайших дедлайнов нет',
+    openCalendar: 'Открыть календарь', external: 'События во внешнем календаре', dueToday: 'Срок сегодня',
+  },
+  kk: {
+    plans: 'Жоспарлар', deadlines: 'Мерзімдер', noPlans: 'Бүгінге жоспар жоқ',
+    addEvent: 'Оқиға қосу', noDeadlines: 'Жақын арада мерзімі бітетін тапсырма жоқ',
+    openCalendar: 'Күнтізбені ашу', external: 'Сыртқы күнтізбедегі оқиғалар', dueToday: 'Мерзімі бүгін',
+  },
+  en: {
+    plans: 'Schedule', deadlines: 'Deadlines', noPlans: 'Nothing planned for today',
+    addEvent: 'Add an event', noDeadlines: 'No upcoming deadlines',
+    openCalendar: 'Open calendar', external: 'Events in your external calendar', dueToday: 'Due today',
+  },
 };
 const origin = { fromToday: true };
-const rowStyle = 'flex min-h-11 items-center justify-between gap-3 border-t border-line py-2.5 text-body-secondary-strong text-ink hover:text-accent focus-visible:text-accent';
+const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const textLink = `inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-body-secondary-strong text-accent ${focus}`;
 
 export function TodayPage() {
   const { lang, t } = useI18n();
@@ -48,49 +61,85 @@ export function TodayPage() {
     refetchOnWindowFocus: true,
   });
   const copy = labels[lang];
-  const locale = localeOf(lang);
-  const date = new Intl.DateTimeFormat(locale, { weekday: 'long', month: 'long', day: 'numeric' });
-  const shortDate = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
-  const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
   const data = summary.data;
+  const currentDay = data?.date ?? day;
+  const date = new Date(`${currentDay}T12:00:00`);
+  const weekday = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long' }).format(date);
 
-  return <Screen header={<AppHeader title={t('todayNav')} leadingIcon="schedule" />} bottomSpace>
-    <div className="mx-auto grid w-full max-w-[920px] gap-3 pt-3 md:grid-cols-2 md:pt-6">
-      <p className="text-headline-md font-bold text-ink first-letter:uppercase md:col-span-2">
-        {date.format(new Date(`${data?.date ?? day}T12:00:00`))}
-      </p>
-      {summary.isPending ? <><Skeleton className="h-32" /><Skeleton className="h-32" /></> : null}
+  return <Screen header={<AppHeader title={t('todayNav')} leadingIcon="schedule" />}>
+    <div className="mx-auto grid w-full max-w-[960px] items-start gap-4 pt-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5 md:pt-7">
+      <div className="px-1 pb-1 md:col-span-2">
+        <p className="text-body-secondary-strong text-ink-2 first-letter:uppercase">{weekday}</p>
+        <time dateTime={currentDay} className="mt-0.5 block text-[clamp(1.75rem,5vw,2.25rem)] font-bold leading-tight tracking-tight text-ink">
+          {formatMonthDay(date, lang)}
+        </time>
+      </div>
+      {summary.isPending ? <div role="status" aria-label={t('artLoading')} className="grid gap-4 md:col-span-2 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5">
+        <Skeleton className="h-44 rounded-[22px]" /><Skeleton className="h-18 rounded-[20px]" />
+      </div> : null}
       {summary.isError ? <div className="md:col-span-2"><Banner tone="danger" icon="error" title={t('error')}
-        action={<button type="button" className="min-h-11" onClick={() => void summary.refetch()}>{t('retry')}</button>} /></div> : null}
+        action={<button type="button" className="min-h-11" disabled={summary.isFetching} onClick={() => void summary.refetch()}>{t('retry')}</button>} /></div> : null}
       {data ? <>
-        <Card className="border border-line">
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-            <h2 className="text-body-strong">{copy.plans}</h2>
-            <Link to="/calendar" state={origin} className="inline-flex min-h-11 items-center text-body-secondary-strong text-accent">{copy.day}</Link>
-          </div>
-          {!data.builtin_calendar || !data.events.length ? <p className="text-body-secondary text-ink-2">{data.builtin_calendar ? copy.noPlans : copy.external}</p> : null}
-          {data.events.map(event => <Link key={event.id} to={`/calendar?event=${event.id}`} state={origin} className={rowStyle}>
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{event.title}</span>
-            <span className="shrink-0 text-caption text-ink-2">{event.all_day ? t('dayAllDay') : clock.format(new Date(event.starts_at))}</span>
-          </Link>)}
-        </Card>
-        <Card className="border border-line">
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-            <h2 className="text-body-strong">{copy.deadlines}</h2>
-            <Link to="/apps/work/mine" className="inline-flex min-h-11 items-center text-body-secondary-strong text-accent">{copy.work}</Link>
-          </div>
-          {!data.deadlines.length ? <p className="text-body-secondary text-ink-2">{copy.noDeadlines}</p> : null}
-          {data.deadlines.map(task => <Link key={task.id} to={`/apps/work/task/${task.id}`} state={origin} className={rowStyle}>
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{task.title}</span>
-            <time className="shrink-0 text-caption text-ink-2" dateTime={task.date}>{shortDate.format(new Date(`${task.date}T12:00:00`))}</time>
-          </Link>)}
-        </Card>
+        <section aria-labelledby="today-plans">
+          {data.events.length ? <Card className="rounded-[22px] border border-line px-4 py-2 md:px-5">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+              <h2 id="today-plans" className="text-headline-md font-semibold text-ink">{copy.plans}</h2>
+              <Link to="/calendar" state={origin} className={textLink}>{t('calendar')}<Icon name="chevron_right" size={18} /></Link>
+            </div>
+            <ul className="pb-1">
+              {data.events.map((event, index) => <li key={event.id} className={index > 1 ? 'border-t border-line' : undefined}>
+                <Link to={`/calendar?event=${event.id}`} state={origin}
+                  className={`grid min-h-12 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-2.5 py-2.5 text-ink hover:bg-neutral-soft/60 min-[360px]:grid-cols-[4.75rem_minmax(0,1fr)_auto] ${focus} ${index === 0 ? 'bg-accent-soft' : ''}`}>
+                  <span className={`text-caption font-semibold tabular-nums ${index === 0 ? 'text-accent' : 'text-ink-2'}`}>
+                    {event.all_day ? t('dayAllDay') : <time dateTime={event.starts_at}>{formatTime(event.starts_at, lang)}</time>}
+                  </span>
+                  <span className="text-body-secondary-strong [overflow-wrap:anywhere] min-[360px]:text-body-strong">{event.title}</span>
+                  <Icon name="chevron_right" size={16} className="text-ink-2" />
+                </Link>
+              </li>)}
+            </ul>
+          </Card> : <Card className="gap-5 rounded-[22px] border border-line p-5">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent"><Icon name="calendar_month" size={25} /></span>
+              <h2 id="today-plans" className="min-w-0 text-headline-md font-semibold text-ink">{data.builtin_calendar ? copy.noPlans : copy.external}</h2>
+            </div>
+            <Link to="/calendar" state={data.builtin_calendar ? { ...origin, createDayEvent: true } : origin}
+              className={`motion-tap inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-accent px-3.5 py-2 text-button text-page ${focus}`}>
+              <Icon name={data.builtin_calendar ? 'add' : 'calendar_month'} size={20} />
+              {data.builtin_calendar ? copy.addEvent : copy.openCalendar}
+            </Link>
+          </Card>}
+        </section>
+        <section aria-label={copy.deadlines}>
+          {data.deadlines.length ? <Card className="rounded-[20px] border border-line px-4 py-2 md:px-5">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+              <h2 className="text-body-strong text-ink">{copy.deadlines}</h2>
+              <Link to="/apps/work/mine" state={origin} className={textLink}>{t('workMine')}<Icon name="chevron_right" size={18} /></Link>
+            </div>
+            <ul>
+              {data.deadlines.map(task => <li key={task.id} className="border-t border-line">
+                <Link to={`/apps/work/task/${task.id}`} state={origin} className={`flex min-h-12 items-center justify-between gap-3 rounded-lg py-2 text-ink hover:text-accent ${focus}`}>
+                  <span className="min-w-0 text-body-secondary-strong [overflow-wrap:anywhere]">{task.title}</span>
+                  <time dateTime={task.date} className={`max-w-[42%] shrink-0 text-right text-caption ${task.date === currentDay ? 'rounded-lg bg-accent-soft px-2 py-1 font-semibold text-accent' : 'text-ink-2'}`}>
+                    {task.date === currentDay ? copy.dueToday : formatDayMonth(new Date(`${task.date}T12:00:00`), lang)}
+                  </time>
+                </Link>
+              </li>)}
+            </ul>
+          </Card> : <Link to="/apps/work/mine" state={origin} aria-label={`${copy.noDeadlines}. ${t('workMine')}`}
+            className={`flex min-h-16 items-center gap-3 rounded-[20px] border border-line bg-surface px-4 py-3 text-ink hover:text-accent ${focus}`}>
+            <Icon name="assignment" size={21} className="shrink-0 text-ink-2" />
+            <span className="min-w-0 flex-1 text-body-secondary-strong">{copy.noDeadlines}</span>
+            <Icon name="chevron_right" size={19} className="text-ink-2" />
+          </Link>}
+        </section>
         <Link to="/profile/activity?unread=1" state={origin}
-          className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 text-body-strong text-ink focus-visible:text-accent md:col-span-2">
-          <Icon name="notifications" className="text-accent" />{t('activityTitle')}
-          <span className="ms-auto rounded-full bg-accent-soft px-2.5 py-1 text-body-secondary-strong text-accent" aria-label={`${t('activityUnreadFilter')}: ${data.unread}`}>
-            {data.unread === 100 ? '100+' : data.unread}
-          </span>
+          className={`flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 text-body-strong text-ink hover:text-accent md:col-span-2 ${focus}`}>
+          <Icon name="notifications" size={21} className="text-ink-2" /><span className="min-w-0 flex-1">{t('activityTitle')}</span>
+          {data.unread > 0 ? <span className="rounded-full bg-accent-soft px-2.5 py-1 text-body-secondary-strong text-accent">
+            <span className="sr-only">{t('activityUnreadFilter')} </span>{data.unread === 100 ? '100+' : data.unread}
+          </span> : null}
+          <Icon name="chevron_right" size={19} className="text-ink-2" />
         </Link>
       </> : null}
     </div>

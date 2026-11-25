@@ -60,6 +60,7 @@ export function DayHomePage() {
   const requestedEvent = params.get('event') ?? '';
   const linkedEvent = validShareId(requestedEvent) ? requestedEvent : '';
   const workDraft = workEventDraft(state?.workDeadline);
+  const createFromToday = state?.fromToday === true && state?.createDayEvent === true;
   const connect = useConnectDay();
   const disconnect = useDisconnectDay();
 
@@ -164,10 +165,11 @@ export function DayHomePage() {
       </Screen>
     );
   }
-  if (composing || workDraft) {
+  if (composing || workDraft || createFromToday) {
     const cancel = () => {
       setComposing(false);
-      if (workDraft) navigate('/apps/work/task/' + workDraft.taskId, { replace: true });
+      if (createFromToday) navigate(-1);
+      else if (workDraft) navigate('/apps/work/task/' + workDraft.taskId, { replace: true });
     };
     return (
       <Screen header={<AppHeader title={t('dayCreate')} onBack={cancel} leadingIcon="event" />} bottomSpace reading>
@@ -182,7 +184,8 @@ export function DayHomePage() {
             onCancel={cancel}
             onCreated={(date) => {
               setComposing(false); setSelected(date); setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
-              if (workDraft) navigate('/calendar', { replace: true });
+              if (createFromToday) navigate(-1);
+              else if (workDraft) navigate('/calendar', { replace: true });
             }}
           />}
         </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useMyTasks } from '../api';
 import { TaskCard } from './WorkHomePage';
 import { useT } from '@/shared/i18n';
@@ -12,11 +12,12 @@ import { AppHeader, EmptyState, Screen, Segmented, Skeleton } from '@/shared/ui'
 export function WorkMinePage() {
   const t = useT();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [role, setRole] = useState<'author' | 'doer'>('author');
   const tasks = useMyTasks(role);
 
   return (
-    <Screen header={<AppHeader title={t('workMine')} onBack={() => navigate('/apps/work')} leadingIcon="assignment" />} bottomSpace>
+    <Screen header={<AppHeader title={t('workMine')} onBack={() => navigate(state?.fromToday ? '/today' : '/apps/work')} leadingIcon="assignment" />} bottomSpace>
       <div className="pt-2">
         <Segmented<'author' | 'doer'>
           value={role}
