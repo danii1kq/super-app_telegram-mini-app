@@ -22,7 +22,7 @@ export function useDisconnectDay() {
   });
 }
 
-type EventInput = { title: string; starts_at: string; ends_at: string; location: string; all_day?: boolean; reminder_minutes?: number; work_task_id?: string };
+type EventInput = { title: string; starts_at: string; ends_at: string; location: string; all_day?: boolean; reminder_minutes?: number; work_task_id?: string; forward_token?: string };
 
 export function useCreateDayEvent() {
   const cache = useQueryClient();

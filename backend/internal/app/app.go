@@ -193,6 +193,11 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		cfg.BotUsername,
 	)
 	botHandler.SetOperatorBinder(docClient)
+	if pool != nil && dayService.Builtin() {
+		botHandler.SetCalendarForward(func(ctx context.Context, telegramID, updateID int64, text, lang string) (string, string, error) {
+			return dayService.SaveForward(ctx, index, telegramID, updateID, text, lang)
+		})
+	}
 	botHandler.Register(mux)
 
 	integration.NewHandler(

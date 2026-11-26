@@ -40,9 +40,14 @@ type Handler struct {
 	// botName is used for the plain t.me link when appURL is empty.
 	botName string
 	binder  OperatorBinder
+	forward func(context.Context, int64, int64, string, string) (string, string, error)
 }
 
 func (h *Handler) SetOperatorBinder(binder OperatorBinder) { h.binder = binder }
+
+func (h *Handler) SetCalendarForward(forward func(context.Context, int64, int64, string, string) (string, string, error)) {
+	h.forward = forward
+}
 
 func NewHandler(bot Sender, secret, appURL, botName string) *Handler {
 	return &Handler{bot: bot, secret: secret, appURL: appURL, botName: botName}
@@ -73,8 +78,11 @@ type update struct {
 			ID        int64  `json:"id"`
 			FirstName string `json:"first_name"`
 			Username  string `json:"username"`
+			Language  string `json:"language_code"`
 		} `json:"from"`
-		Text string `json:"text"`
+		Text          string          `json:"text"`
+		Caption       string          `json:"caption"`
+		ForwardOrigin json.RawMessage `json:"forward_origin"`
 	} `json:"message"`
 }
 
@@ -97,6 +105,11 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 	if body.Message == nil || body.Message.Chat.Type != "private" {
 		// Groups and channels are not a supported surface for this bot.
+		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	if h.forward != nil && len(body.Message.ForwardOrigin) > 0 && string(body.Message.ForwardOrigin) != "null" {
+		h.calendarForward(r.Context(), body)
 		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
@@ -133,6 +146,7 @@ func (h *Handler) greet(ctx context.Context, chatID int64, from *struct {
 	ID        int64  `json:"id"`
 	FirstName string `json:"first_name"`
 	Username  string `json:"username"`
+	Language  string `json:"language_code"`
 }, launch ...string) {
 	name := "друг"
 	if from != nil && strings.TrimSpace(from.FirstName) != "" {
@@ -143,6 +157,42 @@ func (h *Handler) greet(ctx context.Context, chatID int64, from *struct {
 		"SruNal это супер-приложение: лента, календарь, заметки, расходы, игры и знакомства.\n\n" +
 		"Открой приложение кнопкой ниже."
 
+	h.openApp(ctx, chatID, text, "Открыть SruNal", launch...)
+}
+
+func (h *Handler) calendarForward(ctx context.Context, body update) {
+	message := body.Message
+	if message.From == nil || message.From.ID != message.Chat.ID {
+		return
+	}
+	text := strings.TrimSpace(message.Text)
+	if text == "" {
+		text = strings.TrimSpace(message.Caption)
+	}
+	lang, _, _ := strings.Cut(message.From.Language, "-")
+	if text == "" {
+		h.openApp(ctx, message.Chat.ID, "Перешлите текст или сообщение с подписью, чтобы открыть черновик события.", "Открыть SruNal")
+		return
+	}
+	launch, lang, err := h.forward(ctx, message.From.ID, body.UpdateID, text, lang)
+	if err != nil {
+		slog.Warn("bot: cannot save calendar draft", "err", err)
+		return
+	}
+	if launch == "" {
+		return
+	}
+	reply, button := "Проверьте черновик и сохраните событие в календаре.", "Открыть в календаре"
+	switch lang {
+	case "en":
+		reply, button = "Review the draft and save the event in your calendar.", "Open in calendar"
+	case "kk":
+		reply, button = "Нобайды тексеріп, оқиғаны күнтізбеге сақтаңыз.", "Күнтізбеде ашу"
+	}
+	h.openApp(ctx, message.Chat.ID, reply, button, launch)
+}
+
+func (h *Handler) openApp(ctx context.Context, chatID int64, text, label string, launch ...string) {
 	request := telegram.SendMessageRequest{ChatID: chatID, Text: text}
 
 	url := h.appURL
@@ -150,7 +200,7 @@ func (h *Handler) greet(ctx context.Context, chatID int64, from *struct {
 		url = telegram.MiniAppURL(h.botName, "")
 	}
 	if url != "" {
-		button := telegram.InlineButton{Text: "Открыть SruNal"}
+		button := telegram.InlineButton{Text: label}
 		if strings.HasPrefix(url, "https://t.me/") {
 			button.URL = url
 			if len(launch) > 0 && strings.Contains(strings.TrimPrefix(url, "https://t.me/"), "/") {

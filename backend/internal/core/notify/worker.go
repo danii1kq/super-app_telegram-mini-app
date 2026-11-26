@@ -51,11 +51,17 @@ func NewWorker(pool *postgres.Pool, bot Sender, delivery, identity *secure.Ciphe
 func (w *Worker) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	cleanup := time.NewTicker(time.Hour)
+	defer cleanup.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-cleanup.C:
+			if err := day.CleanExpiredForwards(ctx, w.pool); err != nil {
+				slog.Error("clean calendar drafts", "err", err)
+			}
 		case <-ticker.C:
 			if err := w.tick(ctx); err != nil {
 				slog.Error("notify tick", "err", err)

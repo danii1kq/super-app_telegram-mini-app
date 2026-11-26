@@ -67,6 +67,7 @@ type CreateEventInput struct {
 	Location        string `json:"location,omitempty"`
 	SourceRef       string `json:"source_ref,omitempty"`
 	ReminderMinutes *int   `json:"reminder_minutes,omitempty"`
+	ForwardToken    string `json:"-"`
 }
 
 // authenticate exchanges an already verified payload for the upstream's user session.

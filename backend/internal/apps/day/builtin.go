@@ -74,6 +74,25 @@ func (s *Service) nativeWindow(ctx context.Context, userID int64, from, to time.
 func (s *Service) nativeCreate(ctx context.Context, userID int64, input CreateEventInput) (Event, error) {
 	var event Event
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		var owner, hash string
+		if input.ForwardToken != "" {
+			var existing *int64
+			hash = secure.TokenHash(input.ForwardToken)
+			err := tx.QueryRow(ctx, `SELECT d.owner_lookup,d.event_id FROM day_forward_drafts d
+			 JOIN users u ON u.telegram_id_lookup=d.owner_lookup WHERE u.id=$1 AND d.token_hash=$2
+			 AND d.expires_at>now() AND (d.draft_sealed IS NOT NULL OR d.event_id IS NOT NULL) FOR UPDATE OF d`,
+				userID, hash).Scan(&owner, &existing)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return httpapi.NotFound("Черновик больше недоступен")
+			}
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				event, err = s.readNative(userID, tx.QueryRow(ctx, `SELECT `+nativeColumns+` FROM day_events WHERE id=$1 AND user_id=$2`, *existing, userID))
+				return err
+			}
+		}
 		var id int64
 		if err := tx.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('day_events','id'))`).Scan(&id); err != nil {
 			return err
@@ -85,6 +104,12 @@ func (s *Service) nativeCreate(ctx context.Context, userID int64, input CreateEv
 		event, err = s.readNative(userID, tx.QueryRow(ctx, `INSERT INTO day_events(id,user_id,details_sealed,key_id,starts_at,ends_at,all_day) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING `+nativeColumns, id, userID, sealed.Ciphertext, sealed.KeyID, input.StartsAt, input.EndsAt, input.AllDay))
 		if err != nil {
 			return err
+		}
+		if owner != "" {
+			if _, err := tx.Exec(ctx, `UPDATE day_forward_drafts SET event_id=$3,draft_sealed=NULL,key_id=NULL
+			 WHERE owner_lookup=$1 AND token_hash=$2`, owner, hash, id); err != nil {
+				return err
+			}
 		}
 		return s.queueReminder(ctx, tx, userID, event)
 	})

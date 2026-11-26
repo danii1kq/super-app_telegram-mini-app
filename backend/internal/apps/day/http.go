@@ -30,6 +30,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/apps/day/connect", h.auth.Middleware(http.HandlerFunc(h.connect)))
 	mux.Handle("DELETE /api/v1/apps/day/connect", h.auth.Middleware(http.HandlerFunc(h.disconnect)))
 	mux.Handle("POST /api/v1/day/events", h.auth.Middleware(http.HandlerFunc(h.create)))
+	mux.Handle("GET /api/v1/day/forward/{token}", h.auth.Middleware(http.HandlerFunc(h.forward)))
+	mux.Handle("DELETE /api/v1/day/forward/{token}", h.auth.Middleware(http.HandlerFunc(h.forward)))
 	mux.Handle("GET /api/v1/day/events/{id}", h.auth.Middleware(http.HandlerFunc(h.event)))
 	mux.Handle("PATCH /api/v1/day/events/{id}", h.auth.Middleware(http.HandlerFunc(h.update)))
 }
@@ -135,6 +137,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		AllDay          bool   `json:"all_day"`
 		Location        string `json:"location"`
 		WorkTaskID      string `json:"work_task_id"`
+		ForwardToken    string `json:"forward_token"`
 		ReminderMinutes *int   `json:"reminder_minutes"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 8<<10); err != nil {
@@ -147,6 +150,10 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var source string
+	if body.ForwardToken != "" && (!forwardToken.MatchString(body.ForwardToken) || body.WorkTaskID != "" || !h.service.Builtin()) {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_forward", "Черновик недоступен"))
+		return
+	}
 	if body.WorkTaskID != "" {
 		id, err := strconv.ParseInt(body.WorkTaskID, 10, 64)
 		if err != nil || id <= 0 || strconv.FormatInt(id, 10) != body.WorkTaskID {
@@ -159,7 +166,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		}
 		source = "work_task:" + body.WorkTaskID
 	}
-	event, err := h.service.Create(r.Context(), user.ID, initData, CreateEventInput{Title: body.Title, StartsAt: body.StartsAt, EndsAt: body.EndsAt, AllDay: body.AllDay, Location: body.Location, SourceRef: source, ReminderMinutes: body.ReminderMinutes})
+	event, err := h.service.Create(r.Context(), user.ID, initData, CreateEventInput{Title: body.Title, StartsAt: body.StartsAt, EndsAt: body.EndsAt, AllDay: body.AllDay, Location: body.Location, SourceRef: source, ReminderMinutes: body.ReminderMinutes, ForwardToken: body.ForwardToken})
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

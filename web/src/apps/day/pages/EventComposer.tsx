@@ -8,8 +8,11 @@ import { Banner, Card, PrimaryButton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useT } from '@/shared/i18n';
 
-export function EventComposer({ initial, workDraft, reminders = false, onCreated, onCancel }: {
-  initial?: DayEvent; workDraft?: WorkEventDraft; reminders?: boolean; onCreated: (start: Date) => void; onCancel: () => void;
+export type ForwardDraft = { title: string; date?: string; time?: string; starts_at?: string };
+
+export function EventComposer({ initial, workDraft, forward, reminders = false, dismissing = false, onCreated, onCancel }: {
+  initial?: DayEvent; workDraft?: WorkEventDraft; forward?: ForwardDraft & { token: string };
+  reminders?: boolean; dismissing?: boolean; onCreated: (start: Date, event: DayEvent) => void; onCancel: () => void;
 }) {
   const t = useT();
   const feedback = useFeedback();
@@ -17,31 +20,43 @@ export function EventComposer({ initial, workDraft, reminders = false, onCreated
   const update = useUpdateDayEvent();
   const original = useRef(initial);
   const sending = useRef(false);
-  const [title, setTitle] = useState(initial?.title ?? workDraft?.title ?? '');
+  const [title, setTitle] = useState(initial?.title ?? workDraft?.title ?? forward?.title ?? '');
   const [location, setLocation] = useState(initial?.location ?? '');
   const [allDay, setAllDay] = useState(initial?.all_day ?? false);
   const [reminder, setReminder] = useState(initial?.reminder_minutes ?? 0);
   const sourceTask = workDraft?.taskId ?? /^work_task:([1-9][0-9]{0,18})$/.exec(initial?.source_ref ?? '')?.[1];
-  const [startValue, setStartValue] = useState(() => workDraft?.start ?? localInput(initial ? new Date(initial.starts_at) : new Date()));
-  const [endValue, setEndValue] = useState(() => workDraft?.end ?? localInput(initial ? new Date(initial.ends_at) : new Date(Date.now() + 3_600_000)));
-  const pending = create.isPending || update.isPending;
+  const [startValue, setStartValue] = useState(() => forward
+    ? forward.starts_at ? localInput(new Date(forward.starts_at)) : `${forward.date ?? ''}T${forward.time ?? ''}`
+    : workDraft?.start ?? localInput(initial ? new Date(initial.starts_at) : new Date()));
+  const [endValue, setEndValue] = useState(() => forward
+    ? forward.starts_at ? localInput(new Date(Date.parse(forward.starts_at) + 3_600_000)) : ''
+    : workDraft?.end ?? localInput(initial ? new Date(initial.ends_at) : new Date(Date.now() + 3_600_000)));
+  const pending = create.isPending || update.isPending || dismissing;
   const failed = original.current ? update.error : create.error;
   const start = parseLocalInput(startValue);
   const end = parseLocalInput(endValue);
   const canRemind = Boolean(start && start.getTime() > Date.now());
   const validTimes = start && end && end.getTime() - start.getTime() >= 60_000 && end.getTime() - start.getTime() <= 30 * 86_400_000;
   const inputClass = 'h-12 min-w-0 w-full rounded-xl bg-neutral-soft/60 px-3 text-body-lg text-ink outline-none focus:ring-2 focus:ring-accent';
+  const [forwardDate = '', forwardClock = ''] = startValue.split('T');
+  const changeForwardStart = (date: string, clock: string) => {
+    const value = `${date}T${clock}`;
+    const start = parseLocalInput(value);
+    setStartValue(value);
+    if (start && !endValue) setEndValue(localInput(new Date(start.getTime() + 3_600_000)));
+  };
 
   const submit = () => {
-    if (!title.trim() || !start || !end || !validTimes || sending.current) return;
+    if (!title.trim() || !start || !end || !validTimes || pending || sending.current) return;
     sending.current = true;
     const body = {
       title: title.trim(), starts_at: start.toISOString(), ends_at: end.toISOString(), location: location.trim(), all_day: allDay,
       reminder_minutes: reminders ? canRemind ? reminder : 0 : undefined,
       work_task_id: workDraft?.taskId,
+      forward_token: forward?.token,
     };
     const options = {
-      onSuccess: () => { feedback(t(original.current ? 'dayEventUpdated' : 'dayEventCreated')); onCreated(start); },
+      onSuccess: (event: DayEvent) => { feedback(t(original.current ? 'dayEventUpdated' : 'dayEventCreated')); onCreated(start, event); },
       onSettled: () => { sending.current = false; },
     };
     if (original.current) update.mutate({ ...body, id: original.current.id, version: original.current.version ?? 0 }, options);
@@ -54,9 +69,15 @@ export function EventComposer({ initial, workDraft, reminders = false, onCreated
       <label className="flex min-w-0 flex-col gap-1 text-caption text-ink-2">{t('dayTitle')}
         <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} disabled={pending} className={inputClass} />
       </label>
-      <label className="flex min-w-0 flex-col gap-1 text-caption text-ink-2">{t('dayStarts')}
+      {forward ? <fieldset className="grid min-w-0 grid-cols-2 gap-2" disabled={pending}>
+        <legend className="pb-1 text-caption text-ink-2">{t('dayStarts')}</legend>
+        <input type="date" aria-label={t('dayForwardDate')} value={forwardDate} className={inputClass}
+          onChange={event => changeForwardStart(event.target.value, forwardClock)} />
+        <input type="time" aria-label={t('dayForwardTime')} value={forwardClock} className={inputClass}
+          onChange={event => changeForwardStart(forwardDate, event.target.value)} />
+      </fieldset> : <label className="flex min-w-0 flex-col gap-1 text-caption text-ink-2">{t('dayStarts')}
         <input type="datetime-local" value={startValue} onChange={(event) => setStartValue(event.target.value)} disabled={pending} className={inputClass} />
-      </label>
+      </label>}
       <label className="flex min-w-0 flex-col gap-1 text-caption text-ink-2">{t('dayEnds')}
         <input type="datetime-local" value={endValue} onChange={(event) => setEndValue(event.target.value)} disabled={pending} className={inputClass} />
       </label>
