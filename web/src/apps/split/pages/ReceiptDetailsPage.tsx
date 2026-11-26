@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '@/shared/api/client';
 import { useSession } from '@/app/session';
 import { AppHeader, Banner, Card, PrimaryButton, SecondaryButton, Screen } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useT, type DictKey } from '@/shared/i18n';
+import { clearResume, saveResume } from '@/core/today/resume';
 import { formatMinor } from '../api';
 import { newRequestId } from '../mutations';
 import { parseReceiptMinor, receiptPreview } from '../receiptPreview';
@@ -16,11 +17,27 @@ type Editable=ReceiptItem & {price:string;localKey:string};
 
 export function ReceiptDetailsPage(){
  const {groupId='',receiptId=''}=useParams();const navigate=useNavigate();const t=useT();const feedback=useFeedback();const {me}=useSession();
+ const {state}=useLocation();
  const query=useReceipt(receiptId),actions=useReceiptAction(receiptId,groupId),update=useUpdateReceipt(receiptId),people=useGroupPeople(groupId),members=useGroupMembers(groupId);
  const [edit,setEdit]=useState<{version:number;items:Editable[];total:string;discount:string;service:string}|null>(null);
  const [payer,setPayer]=useState(''),[question,setQuestion]=useState(''),[link,setLink]=useState(''),[linkBusy,setLinkBusy]=useState(false),[reviewed,setReviewed]=useState(false);
  const receipt=query.data;const busy=actions.isPending||update.isPending||linkBusy;
  const owner=receipt?.author_id===me?.id;
+ const userId=me?.id;
+ const myApproval=receipt?.approvals.find(a=>a.user_id===userId);
+ const canResume=Boolean(receipt&&(owner&&(receipt.status==='draft'||receipt.status==='collecting')
+  ||receipt.status==='review'&&(myApproval?.decision==='pending'||owner&&receipt.approvals.some(a=>a.decision==='question'))
+  ||receipt.status==='collecting'&&receipt.items.some(item=>item.parent_position==null
+    &&(item.allocation_mode==='shared'||Boolean(item.units[userId??''])||Object.values(item.units).reduce((a,b)=>a+b,0)<item.quantity))));
+ const unavailable=query.error instanceof ApiError&&(query.error.status===403||query.error.status===404);
+ const loaded=Boolean(receipt);
+ useEffect(()=>{
+  if(!userId||!groupId||!receiptId)return;
+  const resume={kind:'receipt' as const,groupId,receiptId};
+  if(unavailable||loaded&&!canResume)clearResume(userId,resume);
+  else if(canResume)saveResume(userId,resume);
+ },[userId,groupId,receiptId,loaded,canResume,unavailable]);
+ const leave=()=>edit?setEdit(null):navigate(state?.fromToday?'/today':`/apps/split/${groupId}`);
  const name=(id:string)=>id===me?.id?t('you'):people.data?.find(p=>p.id===id)?.public_name??`${t('member')} ${id}`;
  const payerId=payer||receipt?.payer_id||receipt?.author_id||'';
  const preview=useMemo(()=>receipt?receiptPreview(receipt.items.map(i=>({key:i.id,amount:Number(i.amount_minor),units:i.units})),Number(receipt.discount_minor),Number(receipt.service_minor),Number(receipt.total_minor),payerId):null,[receipt,payerId]);
@@ -35,10 +52,9 @@ export function ReceiptDetailsPage(){
   update.mutate({version:edit.version,totalMinor:String(amounts[0]),discountMinor:String(amounts[1]),serviceMinor:String(amounts[2]),items:edit.items.map(i=>({id:i.id||undefined,name:i.name,quantity:i.quantity,amountMinor:String(parseReceiptMinor(i.price)),unclear:false,units:i.units,allocationMode:i.allocation_mode,parentPosition:i.parent_position}))},{onSuccess:()=>setEdit(null),onError:failed});
  };
  const share=async()=>{setLinkBusy(true);try{const result=await api<{url:string}>(`/split/receipts/${receiptId}/invite`,{method:'POST',body:{}});if(!result.url){feedback(t('splitLinkUnavailable'),'error');return;}setLink(result.url);}catch(error){failed(error);}finally{setLinkBusy(false);}};
- if(!receipt)return <Screen header={<AppHeader title={t('receiptTitle')} onBack={()=>edit?setEdit(null):navigate(`/apps/split/${groupId}`)}/>}>{query.isError?<Banner icon="error" tone="danger" title={t('error')}>{t('retryConnection')}</Banner>:<p className="py-4 text-ink-2">{t('loading')}</p>}<SecondaryButton onClick={()=>void query.refetch()}>{t('refresh')}</SecondaryButton></Screen>;
+ if(!receipt)return <Screen header={<AppHeader title={t('receiptTitle')} onBack={leave}/>}>{query.isError?<Banner icon="error" tone="danger" title={t('error')}>{t('retryConnection')}</Banner>:<p className="py-4 text-ink-2">{t('loading')}</p>}<SecondaryButton onClick={()=>void query.refetch()}>{t('refresh')}</SecondaryButton></Screen>;
  const canEdit=owner&&(receipt.status==='draft'||receipt.status==='collecting');
- const myApproval=receipt.approvals.find(a=>a.user_id===me?.id);
- return <Screen header={<AppHeader title={t('receiptTitle')} onBack={()=>edit?setEdit(null):navigate(`/apps/split/${groupId}`)}/>} bottomSpace>
+ return <Screen header={<AppHeader title={t('receiptTitle')} onBack={leave}/>} bottomSpace>
   <Card className="mt-2 gap-2 p-4"><p className="text-body-strong text-ink">{t(statusKeys[receipt.status])}</p><p className="text-headline-md text-ink">{formatMinor(receipt.total_minor)} ₸</p>{receipt.image_state!=='none'?<p className="text-caption text-ink-2">{t('splitPhotoNotStored')}</p>:null}{receipt.ocr_error?<p className="text-caption text-warning">{t('receiptOcrFailed')}</p>:null}</Card>
   {canEdit&&!edit?<SecondaryButton disabled={busy} onClick={beginEdit}>{t('splitEditReceipt')}</SecondaryButton>:null}
   {edit?<fieldset disabled={busy} className="mt-2 flex flex-col gap-3">

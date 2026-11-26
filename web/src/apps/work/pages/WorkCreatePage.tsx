@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CATEGORIES, useCreateTask, type Category } from '../api';
 import { apiUpload } from '@/shared/api/client';
 import { CATEGORY_LABEL, docgenFits } from '../labels';
@@ -7,6 +7,36 @@ import { DocgenOffer } from '../DocgenPromo';
 import { useT } from '@/shared/i18n';
 import { AppHeader, Banner, Card, FieldError, Icon, PrimaryButton, Screen, SecondaryButton, Segmented } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
+import { useSession } from '@/app/session';
+import { deviceStorage } from '@/shared/telegram/sdk';
+import { clearResume, saveResume } from '@/core/today/resume';
+
+type WorkDraft = {
+  kind: 'help' | 'offer'; title: string; category: Category; body: string;
+  deadline: string; budget: string; negotiable: boolean;
+};
+const initialDraft: WorkDraft = {
+  kind: 'help', title: '', category: 'drawing', body: '', deadline: '', budget: '', negotiable: true,
+};
+const draftLifetime = 7 * 24 * 60 * 60 * 1000;
+
+function readDraft(key: string): WorkDraft {
+  try {
+    const value = JSON.parse(deviceStorage.get(key) ?? 'null');
+    if (typeof value?.at === 'number' && value.at <= Date.now() && Date.now() - value.at < draftLifetime) {
+      return {
+        kind: value.kind === 'offer' ? 'offer' : 'help',
+        category: CATEGORIES.includes(value.category) ? value.category : 'drawing',
+        title: typeof value.title === 'string' ? value.title.slice(0, 120) : '',
+        body: typeof value.body === 'string' ? value.body.slice(0, 4000) : '',
+        deadline: typeof value.deadline === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.deadline) ? value.deadline : '',
+        budget: typeof value.budget === 'string' ? value.budget.slice(0, 32) : '',
+        negotiable: value.negotiable !== false,
+      };
+    }
+  } catch { /* Ignore an invalid local draft. */ }
+  return initialDraft;
+}
 
 /**
  * Post a task.
@@ -16,21 +46,37 @@ import { useFeedback } from '@/shared/ui/toast';
  * the work, and publishing in SruWork stays available next to it.
  */
 export function WorkCreatePage() {
+  const { me } = useSession();
+  return <WorkComposer key={me?.id} userId={me?.id} />;
+}
+
+function WorkComposer({ userId }: { userId?: string }) {
   const t = useT();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const feedback = useFeedback();
   const create = useCreateTask();
-
-  const [kind, setKind] = useState<'help' | 'offer'>('help');
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<Category>('drawing');
-  const [body, setBody] = useState('');
-  const [deadline, setDeadline] = useState('');
-  const [budget, setBudget] = useState('');
-  const [negotiable, setNegotiable] = useState(true);
+  const draftKey = userId ? `srunal.work.draft.${userId}` : '';
+  const [draft, setDraft] = useState(() => readDraft(draftKey));
+  const { kind, title, category, body, deadline, budget, negotiable } = draft;
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const submitting = useRef(false);
+  const leave = () => navigate(state?.fromToday ? '/today' : '/apps/work');
+
+  const updateDraft = (patch: Partial<WorkDraft>) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    if (!userId) return;
+    if (Object.keys(next).some(key => next[key as keyof WorkDraft] !== initialDraft[key as keyof WorkDraft])) {
+      deviceStorage.set(draftKey, JSON.stringify({ ...next, at: Date.now() }));
+      saveResume(userId, { kind: 'work' });
+    } else {
+      deviceStorage.remove(draftKey);
+      clearResume(userId, { kind: 'work' });
+    }
+  };
 
   const pickFiles = (list: FileList | null) => {
     if (!list) return;
@@ -39,6 +85,7 @@ export function WorkCreatePage() {
   };
 
   const submit = async () => {
+    if (submitting.current) return;
     setError('');
     if (title.trim().length < 3) {
       setError(t('workTitleTooShort'));
@@ -48,6 +95,8 @@ export function WorkCreatePage() {
       setError(t('workBodyTooShort'));
       return;
     }
+    submitting.current = true;
+    const snapshot = draftKey ? deviceStorage.get(draftKey) : null;
     try {
       const task = await create.mutateAsync({
         title: title.trim(),
@@ -57,8 +106,12 @@ export function WorkCreatePage() {
         deadline: deadline || undefined,
         budget_minor: negotiable || !budget ? undefined : String(Math.round(Number(budget) * 100)),
       });
-      // Files go after the task exists: the server attaches them to a task id.
-      if (files.length > 0) {
+      if (userId && deviceStorage.get(draftKey) === snapshot) {
+        deviceStorage.remove(draftKey);
+        clearResume(userId, { kind: 'work' });
+      }
+      try {
+        // Attachments need the new task ID.
         setUploading(true);
         for (const file of files) {
           await apiUpload(
@@ -67,26 +120,32 @@ export function WorkCreatePage() {
             file.type || 'application/octet-stream',
           );
         }
+        feedback(t('workCreated'));
+      } catch (failure) {
+        feedback(failure instanceof Error ? failure.message : t('saveFailed'), 'error');
+      } finally {
         setUploading(false);
       }
-      feedback(t('workCreated'));
       navigate(`/apps/work/task/${task.id}`, { replace: true });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t('saveFailed'));
+    } finally {
+      submitting.current = false;
     }
   };
 
   const fits = docgenFits(category, title, body);
 
   return (
-    <Screen header={<AppHeader title={t('workCreate')} onBack={() => navigate('/apps/work')} leadingIcon="add_task" />} bottomSpace>
+    <Screen header={<AppHeader title={t('workCreate')} onBack={leave} leadingIcon="add_task" />} bottomSpace>
       <div className="flex flex-col gap-3 pt-2">
+        <fieldset disabled={create.isPending || uploading} className="min-w-0">
         <Card className="gap-2 p-3">
           <label className="text-caption text-ink-2" htmlFor="work-title">{t('workTitle')}</label>
           <input
             id="work-title"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => updateDraft({ title: event.target.value })}
             maxLength={120}
             placeholder={t('workTitlePlaceholder')}
             className="min-h-11 w-full rounded-xl bg-neutral-soft/60 px-3 text-body text-ink outline-none placeholder:text-ink-2"
@@ -95,7 +154,7 @@ export function WorkCreatePage() {
           <label className="pt-1 text-caption text-ink-2">{t('workKind')}</label>
           <Segmented<'help' | 'offer'>
             value={kind}
-            onChange={setKind}
+            onChange={kind => updateDraft({ kind })}
             options={[
               { value: 'help', label: t('workSectionHelp') },
               { value: 'offer', label: t('workSectionOffer') },
@@ -106,7 +165,7 @@ export function WorkCreatePage() {
           <select
             id="work-category"
             value={category}
-            onChange={(event) => setCategory(event.target.value as Category)}
+            onChange={(event) => updateDraft({ category: event.target.value as Category })}
             className="min-h-11 w-full rounded-xl bg-neutral-soft/60 px-3 text-body text-ink outline-none"
           >
             {CATEGORIES.map((value) => (
@@ -118,7 +177,7 @@ export function WorkCreatePage() {
           <textarea
             id="work-body"
             value={body}
-            onChange={(event) => setBody(event.target.value)}
+            onChange={(event) => updateDraft({ body: event.target.value })}
             maxLength={4000}
             rows={5}
             placeholder={t('workBodyPlaceholder')}
@@ -130,7 +189,7 @@ export function WorkCreatePage() {
             id="work-deadline"
             type="date"
             value={deadline}
-            onChange={(event) => setDeadline(event.target.value)}
+            onChange={(event) => updateDraft({ deadline: event.target.value })}
             className="min-h-11 w-full rounded-xl bg-neutral-soft/60 px-3 text-body text-ink outline-none"
           />
 
@@ -138,7 +197,7 @@ export function WorkCreatePage() {
             <label className="text-caption text-ink-2" htmlFor="work-budget">{t('workBudget')}</label>
             <button
               type="button"
-              onClick={() => setNegotiable((value) => !value)}
+              onClick={() => updateDraft({ negotiable: !negotiable })}
               className={`h-8 rounded-full px-3 text-caption font-semibold ${
                 negotiable ? 'bg-accent-soft text-accent' : 'bg-neutral-soft text-ink-2'
               }`}
@@ -153,7 +212,7 @@ export function WorkCreatePage() {
             min={0}
             disabled={negotiable}
             value={budget}
-            onChange={(event) => setBudget(event.target.value)}
+            onChange={(event) => updateDraft({ budget: event.target.value })}
             placeholder={negotiable ? t('workNegotiable') : '15000'}
             className="min-h-11 w-full rounded-xl bg-neutral-soft/60 px-3 text-body text-ink outline-none placeholder:text-ink-2 disabled:opacity-50"
           />
@@ -191,6 +250,7 @@ export function WorkCreatePage() {
             </div>
           ) : null}
         </Card>
+        </fieldset>
 
         {fits && kind === 'help' ? <DocgenOffer product="other" topic={title || t('workDocgenTopicFallback')} /> : null}
 
@@ -200,7 +260,7 @@ export function WorkCreatePage() {
         <PrimaryButton full onClick={() => void submit()} progress={create.isPending || uploading}>
           {t('workPublish')}
         </PrimaryButton>
-        <SecondaryButton full onClick={() => navigate('/apps/work')}>{t('cancel')}</SecondaryButton>
+        <SecondaryButton full onClick={leave}>{t('cancel')}</SecondaryButton>
       </div>
     </Screen>
   );

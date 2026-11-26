@@ -8,6 +8,7 @@ import { useI18n } from '@/shared/i18n';
 import { formatDayMonth, formatMonthDay, formatTime, localeOf } from '@/shared/i18n/date';
 import { AppHeader, Banner, Card, Icon, Screen, Skeleton } from '@/shared/ui';
 import { deviceStorage } from '@/shared/telegram/sdk';
+import { readResume } from './resume';
 
 type Summary = {
   date: string;
@@ -23,24 +24,27 @@ const labels = {
     addEvent: 'Добавить событие', noDeadlines: 'Ближайших дедлайнов нет',
     openCalendar: 'Открыть календарь', external: 'События во внешнем календаре', dueToday: 'Срок сегодня',
     customize: 'Настроить', done: 'Готово', reset: 'По умолчанию', up: 'Выше', down: 'Ниже',
+    resume: 'Продолжить', resumeWork: 'Черновик заявки', resumeReceipt: 'Незавершённый чек',
   },
   kk: {
     plans: 'Жоспарлар', deadlines: 'Мерзімдер', noPlans: 'Бүгінге жоспар жоқ',
     addEvent: 'Оқиға қосу', noDeadlines: 'Жақын арада мерзімі бітетін тапсырма жоқ',
     openCalendar: 'Күнтізбені ашу', external: 'Сыртқы күнтізбедегі оқиғалар', dueToday: 'Мерзімі бүгін',
     customize: 'Баптау', done: 'Дайын', reset: 'Әдепкі рет', up: 'Жоғары', down: 'Төмен',
+    resume: 'Жалғастыру', resumeWork: 'Өтінім нобайы', resumeReceipt: 'Аяқталмаған чек',
   },
   en: {
     plans: 'Schedule', deadlines: 'Deadlines', noPlans: 'Nothing planned for today',
     addEvent: 'Add an event', noDeadlines: 'No upcoming deadlines',
     openCalendar: 'Open calendar', external: 'Events in your external calendar', dueToday: 'Due today',
     customize: 'Customize', done: 'Done', reset: 'Reset to default', up: 'Move up', down: 'Move down',
+    resume: 'Continue', resumeWork: 'Task draft', resumeReceipt: 'Unfinished receipt',
   },
 };
 const origin = { fromToday: true };
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const textLink = `inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-body-secondary-strong text-accent ${focus}`;
-const defaultOrder = ['plans', 'deadlines', 'activity'] as const;
+const defaultOrder = ['plans', 'deadlines', 'activity', 'resume'] as const;
 type Block = typeof defaultOrder[number];
 type Layout = { order: Block[]; hidden: Block[] };
 
@@ -68,8 +72,9 @@ function TodayScreen({ userId }: { userId?: string }) {
   const storageKey = userId ? `srunal.today.layout.${userId}` : '';
   const [layout, setLayout] = useState(() => readLayout(storageKey));
   const [customizing, setCustomizing] = useState(false);
+  const resume = userId ? readResume(userId) : null;
   const visible = layout.order.filter(id => !layout.hidden.includes(id));
-  const fetchSummary = Boolean(userId && visible.length);
+  const fetchSummary = Boolean(userId && visible.some(id => id !== 'resume'));
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   useEffect(() => {
     const midnight = new Date();
@@ -94,7 +99,7 @@ function TodayScreen({ userId }: { userId?: string }) {
   const currentDay = data?.date ?? day;
   const date = new Date(`${currentDay}T12:00:00`);
   const weekday = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long' }).format(date);
-  const names = { plans: copy.plans, deadlines: copy.deadlines, activity: t('activityTitle') };
+  const names = { plans: copy.plans, deadlines: copy.deadlines, activity: t('activityTitle'), resume: copy.resume };
 
   const saveLayout = (next: Layout) => {
     setLayout(next);
@@ -109,8 +114,8 @@ function TodayScreen({ userId }: { userId?: string }) {
     order[index + by] = item;
     saveLayout({ ...layout, order });
   };
-  const blocks = data ? {
-    plans: <section aria-labelledby="today-plans">
+  const blocks = {
+    plans: data && <section aria-labelledby="today-plans">
           {data.events.length ? <Card className="rounded-[22px] border border-line px-4 py-2 md:px-5">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
               <h2 id="today-plans" className="text-headline-md font-semibold text-ink">{copy.plans}</h2>
@@ -140,7 +145,7 @@ function TodayScreen({ userId }: { userId?: string }) {
             </Link>
           </Card>}
         </section>,
-    deadlines: <section aria-label={copy.deadlines}>
+    deadlines: data && <section aria-label={copy.deadlines}>
           {data.deadlines.length ? <Card className="rounded-[20px] border border-line px-4 py-2 md:px-5">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
               <h2 className="text-body-strong text-ink">{copy.deadlines}</h2>
@@ -163,7 +168,7 @@ function TodayScreen({ userId }: { userId?: string }) {
             <Icon name="chevron_right" size={19} className="text-ink-2" />
           </Link>}
         </section>,
-    activity: <Link to="/profile/activity?unread=1" state={origin}
+    activity: data && <Link to="/profile/activity?unread=1" state={origin}
           className={`flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 text-body-strong text-ink hover:text-accent md:col-span-2 ${focus}`}>
           <Icon name="notifications" size={21} className="text-ink-2" /><span className="min-w-0 flex-1">{t('activityTitle')}</span>
           {data.unread > 0 ? <span className="rounded-full bg-accent-soft px-2.5 py-1 text-body-secondary-strong text-accent">
@@ -171,7 +176,18 @@ function TodayScreen({ userId }: { userId?: string }) {
           </span> : null}
           <Icon name="chevron_right" size={19} className="text-ink-2" />
         </Link>,
-  } : null;
+    resume: resume && <Link
+      to={resume.kind === 'work' ? '/apps/work/new' : `/apps/split/${resume.groupId}/receipts/${resume.receiptId}`}
+      state={origin}
+      className={`flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-ink hover:text-accent md:col-span-2 ${focus}`}>
+      <Icon name={resume.kind === 'work' ? 'assignment' : 'receipt_long'} className="text-accent" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-body-strong">{copy.resume}</span>
+        <span className="text-caption text-ink-2">{resume.kind === 'work' ? copy.resumeWork : copy.resumeReceipt}</span>
+      </span>
+      <Icon name="chevron_right" size={19} className="text-ink-2" />
+    </Link>,
+  };
 
   return <Screen header={<AppHeader title={t('todayNav')} leadingIcon="schedule" />}>
     <div className="mx-auto grid w-full max-w-[960px] items-start gap-4 pt-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5 md:pt-7">
@@ -217,7 +233,7 @@ function TodayScreen({ userId }: { userId?: string }) {
       </div> : null}
       {fetchSummary && summary.isError ? <div className="md:col-span-2"><Banner tone="danger" icon="error" title={t('error')}
         action={<button type="button" className="min-h-11" disabled={summary.isFetching} onClick={() => void summary.refetch()}>{t('retry')}</button>} /></div> : null}
-      {visible.map(id => <Fragment key={id}>{blocks?.[id]}</Fragment>)}
+      {visible.map(id => <Fragment key={id}>{blocks[id]}</Fragment>)}
     </div>
   </Screen>;
 }
