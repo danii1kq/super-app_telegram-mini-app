@@ -9,7 +9,8 @@ import { AppHeader, Banner, Card, EmptyState, Hairline, Row, Screen, SecondaryBu
 
 import { useFeedback } from '@/shared/ui/toast';
 
-type Summary = { unread: number; bot_enabled: boolean; activity_bot_enabled: boolean };
+export type QuietHours = { enabled: boolean; start: number | null; end: number | null; timezone: string };
+type Summary = { unread: number; bot_enabled: boolean; activity_bot_enabled: boolean; quiet_hours?: QuietHours };
 export function useActivitySummary() {
   const { me, status } = useSession();
   return useQuery({

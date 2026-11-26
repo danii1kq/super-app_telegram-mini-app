@@ -11,6 +11,7 @@ import { saveThemeMode, applyThemeMode, loadThemeMode, type ThemeMode } from '@/
 import { deviceStorage, openTelegramLink, requestBotWriteAccess, tg } from '@/shared/telegram/sdk';
 import { useAvatar } from '@/core/social/useAvatar';
 import { useActivitySummary } from './ActivityPage';
+import { QuietHoursFields, type QuietHoursInput } from './QuietHoursFields';
 
 /** The build the user is running. Shown in the profile, not hidden in a menu. */
 export const APP_VERSION = `v${__APP_VERSION__}`;
@@ -29,7 +30,7 @@ export function ProfilePage() {
   const summary = useActivitySummary();
   const cache = useQueryClient();
   const notificationSettings = useMutation({
-    mutationFn: async (body: { bot_notifications_opt_in?: boolean; activity_bot_notifications?: boolean }) => {
+    mutationFn: async (body: { bot_notifications_opt_in?: boolean; activity_bot_notifications?: boolean; quiet_hours?: QuietHoursInput }) => {
       if (body.bot_notifications_opt_in && tg?.requestWriteAccess && !await requestBotWriteAccess()) return false;
       await api('/me/settings', { method: 'PATCH', body });
       return true;
@@ -197,6 +198,10 @@ export function ProfilePage() {
             <Switch checked={summary.data.activity_bot_enabled} label={t('activityBotTitle')}
               onChange={next => { if (!notificationSettings.isPending) notificationSettings.mutate({ activity_bot_notifications: next }); }} />
           } />
+          {summary.data.activity_bot_enabled && summary.data.quiet_hours && <QuietHoursFields
+            key={`${summary.data.quiet_hours.start}-${summary.data.quiet_hours.end}`}
+            value={summary.data.quiet_hours} pending={notificationSettings.isPending}
+            save={quiet_hours => notificationSettings.mutate({ quiet_hours })} />}
         </>}
       </Card>
 

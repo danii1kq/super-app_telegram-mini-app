@@ -3,6 +3,7 @@ export function validShareId(id: string): boolean {
 }
 
 export function sharedDestination(payload: string): string | undefined {
+  if (payload === 'activity_replies') return '/profile/activity?unread=1';
   if (/^day_forward_[A-Za-z0-9_-]{32}$/.test(payload)) return '/calendar/forward/' + payload.slice(12);
   const [source, kind, id, comment, extra] = payload.split('_');
   if (extra !== undefined || !id || !validShareId(id)) return;

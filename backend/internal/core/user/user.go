@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -71,6 +72,11 @@ type SettingsPatch struct {
 	BotNotifications *bool     `json:"bot_notifications_opt_in"`
 	ActivityBot      *bool     `json:"activity_bot_notifications"`
 	FriendsVisible   *bool     `json:"friends_visible"`
+	QuietHours       *struct {
+		Enabled bool   `json:"enabled"`
+		Start   *int16 `json:"start"`
+		End     *int16 `json:"end"`
+	} `json:"quiet_hours"`
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch SettingsPatch) error {
@@ -88,8 +94,29 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		fields["theme"] = *patch.Theme
 	}
 
+	if patch.Timezone != nil {
+		if _, err := time.LoadLocation(*patch.Timezone); err != nil || *patch.Timezone == "" || *patch.Timezone == "Local" || len(*patch.Timezone) > 100 {
+			return httpapi.BadRequest("invalid_timezone", "Укажите действующий часовой пояс")
+		}
+	}
+	var quietStart, quietEnd *int16
+	if patch.QuietHours != nil && patch.QuietHours.Enabled {
+		quietStart, quietEnd = patch.QuietHours.Start, patch.QuietHours.End
+		if quietStart == nil || quietEnd == nil || *quietStart < 0 || *quietStart > 1439 || *quietEnd < 0 || *quietEnd > 1439 || *quietStart == *quietEnd {
+			return httpapi.BadRequest("invalid_quiet_hours", "Укажите разное время начала и окончания")
+		}
+		if patch.Timezone == nil {
+			var timezone string
+			if err := s.pool.QueryRow(ctx, `SELECT timezone FROM user_settings WHERE user_id=$1`, userID).Scan(&timezone); err != nil {
+				return err
+			}
+			if _, err := time.LoadLocation(timezone); err != nil || timezone == "" || timezone == "Local" {
+				return httpapi.BadRequest("invalid_timezone", "Укажите действующий часовой пояс")
+			}
+		}
+	}
 	_, err := s.pool.Exec(ctx,
-		`UPDATE user_settings SET
+		`WITH settings AS (UPDATE user_settings SET
 		     lang     = coalesce($2, lang),
 		     theme    = coalesce($3, theme),
 		     timezone = coalesce($4, timezone),
@@ -97,9 +124,15 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		     friends_visible = coalesce($6, friends_visible),
 		     bot_notifications_opt_in = coalesce($7, bot_notifications_opt_in),
 		     activity_bot_notifications = coalesce($8, activity_bot_notifications),
+		     activity_quiet_start = CASE WHEN $9 THEN $10 ELSE activity_quiet_start END,
+		     activity_quiet_end = CASE WHEN $9 THEN $11 ELSE activity_quiet_end END,
 		     updated_at = now()
-		   WHERE user_id = $1`,
+		   WHERE user_id = $1 RETURNING user_id)
+		 UPDATE notification_delivery d SET next_attempt_at=least(d.next_attempt_at,now())
+		  FROM settings s WHERE d.user_id=s.user_id AND d.kind='activity.reply_digest' AND d.state='pending'
+		    AND ($9 OR $4::text IS NOT NULL)`,
 		userID, patch.Lang, patch.Theme, patch.Timezone, patch.Pinned, patch.FriendsVisible, patch.BotNotifications, patch.ActivityBot,
+		patch.QuietHours != nil, quietStart, quietEnd,
 	)
 	return err
 }

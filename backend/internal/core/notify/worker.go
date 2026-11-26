@@ -149,9 +149,10 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		return
 	}
 	isActivity := item.kind == activity.DeliveryKind
+	isReplyDigest := item.kind == activity.DigestKind
 	isDay := item.kind == day.ReminderKind
 	isPostReminder := item.kind == postReminderKind
-	isSplit := !isActivity && !isDay && !isPostReminder && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")
+	isSplit := !isActivity && !isReplyDigest && !isDay && !isPostReminder && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")
 	if !allowed || (!enabled && isSplit) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
 		return
@@ -268,7 +269,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 
 	aad := noticeAAD(item.userID, item.dedupeKey)
-	if isActivity {
+	if isActivity || isReplyDigest {
 		aad = activity.DeliveryAAD(item.userID, item.dedupeKey)
 	} else if isDay {
 		aad = day.ReminderAAD(item.userID, item.dedupeKey)
@@ -287,8 +288,12 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		return
 	}
 	var body payload
-	if isActivity {
-		body, err = w.activityNotice(ctx, item, string(raw), lang)
+	if isActivity || isReplyDigest {
+		if isReplyDigest {
+			body, err = w.activityDigest(ctx, item, lang)
+		} else {
+			body, err = w.activityNotice(ctx, item, string(raw), lang)
+		}
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && body.Text == "") {
 			w.mark(ctx, item, "skipped", "activity unavailable")
 			return
@@ -365,7 +370,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			body.Text = "SruSplit: an update is available. Open the app for details."
 		}
 	}
-	if !isActivity && !isDay && !isPostReminder {
+	if !isActivity && !isReplyDigest && !isDay && !isPostReminder {
 		body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
 	}
 	request := telegram.SendMessageRequest{

@@ -72,14 +72,19 @@ func (h handler) summary(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFrom(r.Context())
 	var unread int
 	var bot, activityBot bool
+	var quietStart, quietEnd *int16
+	var zone string
 	err := h.pool.QueryRow(r.Context(), `SELECT `+unreadCountSQL+`,
-	 coalesce(s.bot_notifications_opt_in,false),coalesce(s.activity_bot_notifications,false)
-	 FROM users u LEFT JOIN user_settings s ON u.id=s.user_id WHERE u.id=$1`, user.ID).Scan(&unread, &bot, &activityBot)
+	 coalesce(s.bot_notifications_opt_in,false),coalesce(s.activity_bot_notifications,false),
+	 s.activity_quiet_start,s.activity_quiet_end,coalesce(s.timezone,'Asia/Almaty')
+	 FROM users u LEFT JOIN user_settings s ON u.id=s.user_id WHERE u.id=$1`, user.ID).Scan(&unread, &bot, &activityBot, &quietStart, &quietEnd, &zone)
 	if err != nil {
 		httpapi.WriteError(w, httpapi.Internal(err))
 		return
 	}
-	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"unread": unread, "bot_enabled": bot, "activity_bot_enabled": activityBot})
+	w.Header().Set("Cache-Control", "private, no-store")
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"unread": unread, "bot_enabled": bot, "activity_bot_enabled": activityBot,
+		"quiet_hours": map[string]any{"enabled": quietStart != nil && quietEnd != nil, "start": quietStart, "end": quietEnd, "timezone": zone}})
 }
 
 func (h handler) read(w http.ResponseWriter, r *http.Request) {

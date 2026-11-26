@@ -38,14 +38,30 @@ func Record(ctx context.Context, tx pgx.Tx, delivery *secure.Cipher, recipient i
 		return nil
 	}
 	var id int64
+	var created time.Time
 	err := tx.QueryRow(ctx, `INSERT INTO user_activity(user_id,kind,target_id,related_id)
-	 VALUES($1,$2,$3,$4) ON CONFLICT (user_id,kind,target_id,related_id) DO NOTHING RETURNING id`,
-		recipient, kind, target, related).Scan(&id)
+	 VALUES($1,$2,$3,$4) ON CONFLICT (user_id,kind,target_id,related_id) DO NOTHING RETURNING id,created_at`,
+		recipient, kind, target, related).Scan(&id, &created)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil || delivery == nil || kind == FriendRequest {
 		return err
+	}
+	if IsReply(kind) {
+		var zone string
+		var start, end *int16
+		err = tx.QueryRow(ctx, `SELECT timezone,activity_quiet_start,activity_quiet_end FROM user_settings
+		 WHERE user_id=$1 AND bot_notifications_opt_in AND activity_bot_notifications`, recipient).Scan(&zone, &start, &end)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if until := QuietEnd(created, zone, start, end); !until.IsZero() {
+			return QueueReplyDigest(ctx, tx, delivery, recipient, id, until)
+		}
 	}
 
 	key := "activity:" + strconv.FormatInt(id, 10)
