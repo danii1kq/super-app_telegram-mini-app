@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useSession } from '@/app/session';
@@ -7,6 +7,7 @@ import { api } from '@/shared/api/client';
 import { useI18n } from '@/shared/i18n';
 import { formatDayMonth, formatMonthDay, formatTime, localeOf } from '@/shared/i18n/date';
 import { AppHeader, Banner, Card, Icon, Screen, Skeleton } from '@/shared/ui';
+import { deviceStorage } from '@/shared/telegram/sdk';
 
 type Summary = {
   date: string;
@@ -21,26 +22,54 @@ const labels = {
     plans: 'Планы', deadlines: 'Дедлайны', noPlans: 'На сегодня планов нет',
     addEvent: 'Добавить событие', noDeadlines: 'Ближайших дедлайнов нет',
     openCalendar: 'Открыть календарь', external: 'События во внешнем календаре', dueToday: 'Срок сегодня',
+    customize: 'Настроить', done: 'Готово', reset: 'По умолчанию', up: 'Выше', down: 'Ниже',
   },
   kk: {
     plans: 'Жоспарлар', deadlines: 'Мерзімдер', noPlans: 'Бүгінге жоспар жоқ',
     addEvent: 'Оқиға қосу', noDeadlines: 'Жақын арада мерзімі бітетін тапсырма жоқ',
     openCalendar: 'Күнтізбені ашу', external: 'Сыртқы күнтізбедегі оқиғалар', dueToday: 'Мерзімі бүгін',
+    customize: 'Баптау', done: 'Дайын', reset: 'Әдепкі рет', up: 'Жоғары', down: 'Төмен',
   },
   en: {
     plans: 'Schedule', deadlines: 'Deadlines', noPlans: 'Nothing planned for today',
     addEvent: 'Add an event', noDeadlines: 'No upcoming deadlines',
     openCalendar: 'Open calendar', external: 'Events in your external calendar', dueToday: 'Due today',
+    customize: 'Customize', done: 'Done', reset: 'Reset to default', up: 'Move up', down: 'Move down',
   },
 };
 const origin = { fromToday: true };
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const textLink = `inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-body-secondary-strong text-accent ${focus}`;
+const defaultOrder = ['plans', 'deadlines', 'activity'] as const;
+type Block = typeof defaultOrder[number];
+type Layout = { order: Block[]; hidden: Block[] };
+
+function readLayout(key: string): Layout {
+  const defaults: Layout = { order: [...defaultOrder], hidden: [] };
+  try {
+    const value = JSON.parse(deviceStorage.get(key) ?? 'null');
+    if (!Array.isArray(value?.order) || !Array.isArray(value?.hidden)) return defaults;
+    const savedOrder = value.order.filter((id: Block) => defaultOrder.includes(id));
+    return { order: [...new Set<Block>([...savedOrder, ...defaultOrder])],
+      hidden: defaultOrder.filter(id => value.hidden.includes(id)) };
+  } catch {
+    return defaults;
+  }
+}
 
 export function TodayPage() {
-  const { lang, t } = useI18n();
   const { me } = useSession();
+  return <TodayScreen key={me?.id} userId={me?.id} />;
+}
+
+function TodayScreen({ userId }: { userId?: string }) {
+  const { lang, t } = useI18n();
   const [day, setDay] = useState(() => localDayKey(new Date()));
+  const storageKey = userId ? `srunal.today.layout.${userId}` : '';
+  const [layout, setLayout] = useState(() => readLayout(storageKey));
+  const [customizing, setCustomizing] = useState(false);
+  const visible = layout.order.filter(id => !layout.hidden.includes(id));
+  const fetchSummary = Boolean(userId && visible.length);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   useEffect(() => {
     const midnight = new Date();
@@ -55,9 +84,9 @@ export function TodayPage() {
   }, [day, timezone]);
 
   const summary = useQuery({
-    queryKey: ['today', me?.id, timezone, day],
+    queryKey: ['today', userId, timezone, day],
     queryFn: ({ signal }) => api<Summary>(`/me/today?${new URLSearchParams({ tz: timezone })}`, { signal }),
-    enabled: !!me,
+    enabled: fetchSummary,
     refetchOnWindowFocus: true,
   });
   const copy = labels[lang];
@@ -65,22 +94,23 @@ export function TodayPage() {
   const currentDay = data?.date ?? day;
   const date = new Date(`${currentDay}T12:00:00`);
   const weekday = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long' }).format(date);
+  const names = { plans: copy.plans, deadlines: copy.deadlines, activity: t('activityTitle') };
 
-  return <Screen header={<AppHeader title={t('todayNav')} leadingIcon="schedule" />}>
-    <div className="mx-auto grid w-full max-w-[960px] items-start gap-4 pt-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5 md:pt-7">
-      <div className="px-1 pb-1 md:col-span-2">
-        <p className="text-body-secondary-strong text-ink-2 first-letter:uppercase">{weekday}</p>
-        <time dateTime={currentDay} className="mt-0.5 block text-[clamp(1.75rem,5vw,2.25rem)] font-bold leading-tight tracking-tight text-ink">
-          {formatMonthDay(date, lang)}
-        </time>
-      </div>
-      {summary.isPending ? <div role="status" aria-label={t('artLoading')} className="grid gap-4 md:col-span-2 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5">
-        <Skeleton className="h-44 rounded-[22px]" /><Skeleton className="h-18 rounded-[20px]" />
-      </div> : null}
-      {summary.isError ? <div className="md:col-span-2"><Banner tone="danger" icon="error" title={t('error')}
-        action={<button type="button" className="min-h-11" disabled={summary.isFetching} onClick={() => void summary.refetch()}>{t('retry')}</button>} /></div> : null}
-      {data ? <>
-        <section aria-labelledby="today-plans">
+  const saveLayout = (next: Layout) => {
+    setLayout(next);
+    if (storageKey) deviceStorage.set(storageKey, JSON.stringify(next));
+  };
+  const move = (index: number, by: number) => {
+    const order = [...layout.order];
+    const item = order[index];
+    const neighbor = order[index + by];
+    if (!item || !neighbor) return;
+    order[index] = neighbor;
+    order[index + by] = item;
+    saveLayout({ ...layout, order });
+  };
+  const blocks = data ? {
+    plans: <section aria-labelledby="today-plans">
           {data.events.length ? <Card className="rounded-[22px] border border-line px-4 py-2 md:px-5">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
               <h2 id="today-plans" className="text-headline-md font-semibold text-ink">{copy.plans}</h2>
@@ -109,8 +139,8 @@ export function TodayPage() {
               {data.builtin_calendar ? copy.addEvent : copy.openCalendar}
             </Link>
           </Card>}
-        </section>
-        <section aria-label={copy.deadlines}>
+        </section>,
+    deadlines: <section aria-label={copy.deadlines}>
           {data.deadlines.length ? <Card className="rounded-[20px] border border-line px-4 py-2 md:px-5">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
               <h2 className="text-body-strong text-ink">{copy.deadlines}</h2>
@@ -132,16 +162,62 @@ export function TodayPage() {
             <span className="min-w-0 flex-1 text-body-secondary-strong">{copy.noDeadlines}</span>
             <Icon name="chevron_right" size={19} className="text-ink-2" />
           </Link>}
-        </section>
-        <Link to="/profile/activity?unread=1" state={origin}
+        </section>,
+    activity: <Link to="/profile/activity?unread=1" state={origin}
           className={`flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 text-body-strong text-ink hover:text-accent md:col-span-2 ${focus}`}>
           <Icon name="notifications" size={21} className="text-ink-2" /><span className="min-w-0 flex-1">{t('activityTitle')}</span>
           {data.unread > 0 ? <span className="rounded-full bg-accent-soft px-2.5 py-1 text-body-secondary-strong text-accent">
             <span className="sr-only">{t('activityUnreadFilter')} </span>{data.unread === 100 ? '100+' : data.unread}
           </span> : null}
           <Icon name="chevron_right" size={19} className="text-ink-2" />
-        </Link>
-      </> : null}
+        </Link>,
+  } : null;
+
+  return <Screen header={<AppHeader title={t('todayNav')} leadingIcon="schedule" />}>
+    <div className="mx-auto grid w-full max-w-[960px] items-start gap-4 pt-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5 md:pt-7">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 pb-1 md:col-span-2">
+        <div>
+          <p className="text-body-secondary-strong text-ink-2 first-letter:uppercase">{weekday}</p>
+          <time dateTime={currentDay} className="mt-0.5 block text-[clamp(1.75rem,5vw,2.25rem)] font-bold leading-tight tracking-tight text-ink">
+            {formatMonthDay(date, lang)}
+          </time>
+        </div>
+        {userId ? <button type="button" className={textLink} aria-expanded={customizing}
+          aria-controls={customizing ? 'today-layout' : undefined} onClick={() => setCustomizing(!customizing)}>
+          <Icon name="settings" size={19} />{customizing ? copy.done : copy.customize}
+        </button> : null}
+      </div>
+      {customizing ? <div className="md:col-span-2" id="today-layout">
+        <Card className="gap-1 rounded-[20px] border border-line p-3">
+          <ul className="divide-y divide-line">
+            {layout.order.map((id, index) => <li key={id} className="flex items-center gap-1">
+              <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1 text-body-secondary-strong">
+                <input type="checkbox" checked={!layout.hidden.includes(id)} className="size-5 shrink-0 accent-accent"
+                  onChange={event => saveLayout({ ...layout, hidden: event.target.checked
+                    ? layout.hidden.filter(hidden => hidden !== id) : [...layout.hidden, id] })} />
+                <span className="break-words">{names[id]}</span>
+              </label>
+              <button type="button" aria-label={`${names[id]} · ${copy.up}`} disabled={index === 0}
+                className={`grid size-11 shrink-0 place-items-center rounded-xl text-accent disabled:opacity-30 ${focus}`} onClick={() => move(index, -1)}>
+                <Icon name="keyboard_arrow_up" size={23} />
+              </button>
+              <button type="button" aria-label={`${names[id]} · ${copy.down}`} disabled={index === layout.order.length - 1}
+                className={`grid size-11 shrink-0 place-items-center rounded-xl text-accent disabled:opacity-30 ${focus}`} onClick={() => move(index, 1)}>
+                <Icon name="keyboard_arrow_down" size={23} />
+              </button>
+            </li>)}
+          </ul>
+          <button type="button" className={`${textLink} self-start`} onClick={() => saveLayout({ order: [...defaultOrder], hidden: [] })}>
+            {copy.reset}
+          </button>
+        </Card>
+      </div> : null}
+      {fetchSummary && summary.isPending ? <div role="status" aria-label={t('artLoading')} className="grid gap-4 md:col-span-2 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5">
+        <Skeleton className="h-44 rounded-[22px]" /><Skeleton className="h-18 rounded-[20px]" />
+      </div> : null}
+      {fetchSummary && summary.isError ? <div className="md:col-span-2"><Banner tone="danger" icon="error" title={t('error')}
+        action={<button type="button" className="min-h-11" disabled={summary.isFetching} onClick={() => void summary.refetch()}>{t('retry')}</button>} /></div> : null}
+      {visible.map(id => <Fragment key={id}>{blocks?.[id]}</Fragment>)}
     </div>
   </Screen>;
 }
