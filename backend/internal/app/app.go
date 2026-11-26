@@ -26,6 +26,7 @@ import (
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/core/bot"
 	"github.com/danii1kq/srunal/internal/core/moderation"
+	"github.com/danii1kq/srunal/internal/core/notify"
 	"github.com/danii1kq/srunal/internal/core/social"
 	"github.com/danii1kq/srunal/internal/core/user"
 	"github.com/danii1kq/srunal/internal/integration"
@@ -140,6 +141,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	workService.SetDelivery(delivery)
 	work.NewHandler(workService, authService).Register(mux)
 	registerToday(mux, authService, pool, dayService, workService)
+	notify.RegisterPostReminders(mux, authService, pool, delivery)
 
 	splitService := split.NewService(pool, content, receiptReader(visionClient), delivery)
 	splitService.MiniAppURL = telegram.MiniAppURL(cfg.BotUsername, cfg.MiniAppShortName)

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { Post } from './api';
 import { useDeletePost, useSavePost, useToggleReaction } from './mutations';
@@ -15,6 +15,8 @@ import { formatDateTime } from '@/shared/i18n/date';
 import { useSession } from '@/app/session';
 import { showConfirm } from '@/shared/telegram/sdk';
 import { ReportButton } from '@/core/moderation/ReportButton';
+
+const PostReminderButton = lazy(() => import('@/core/today/PostReminder').then(module => ({ default: module.PostReminderButton })));
 
 export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { post: Post; detail?: boolean; onDeleted?: () => void; onOpenPhoto?: () => void }) {
   const t = useT();
@@ -64,6 +66,7 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
           </div>
         </Link>
         <div className="ml-auto flex shrink-0 items-center">
+          {detail && me ? <Suspense fallback={null}><PostReminderButton source="feed" postId={post.id} /></Suspense> : null}
           {ownPost ? <>
           <button type="button" onClick={() => setEditing(true)} disabled={editing || deletion.isPending}
             aria-label={t('editPost')} className="relative z-10 grid size-11 place-items-center text-ink-2 disabled:opacity-50">

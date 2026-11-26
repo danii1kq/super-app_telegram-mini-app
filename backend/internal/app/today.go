@@ -8,6 +8,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/work"
 	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/auth"
+	"github.com/danii1kq/srunal/internal/core/notify"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
 )
@@ -51,13 +52,18 @@ func registerToday(mux *http.ServeMux, session *auth.Service, pool *postgres.Poo
 			httpapi.WriteError(w, err)
 			return
 		}
+		reminders, err := notify.TodayPostReminders(ctx, pool, user.ID, start, end)
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
 		plans := make([]todayEvent, 0, len(events))
 		for _, event := range events {
 			plans = append(plans, todayEvent{ID: event.ID, Title: event.Title, StartsAt: event.StartsAt, AllDay: event.AllDay})
 		}
 		httpapi.WriteJSON(w, http.StatusOK, map[string]any{
 			"date": start.Format(time.DateOnly), "events": plans, "deadlines": deadlines,
-			"unread": unread, "builtin_calendar": calendar.Builtin(),
+			"unread": unread, "builtin_calendar": calendar.Builtin(), "reminders": reminders,
 		})
 	})))
 }

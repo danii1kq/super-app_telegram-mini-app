@@ -10,10 +10,11 @@ import { ArtComments } from './ArtComments';
 import { ShareButton } from '@/core/social/ShareButton';
 import { ArtworkViewer } from './ArtworkViewer';
 import { ReportButton } from '@/core/moderation/ReportButton';
+import { PostReminderButton } from '@/core/today/PostReminder';
 
 const feedOffsets = new Map<string, number>();
 
-function ArtworkActions({ post, contest, ended = false }: { post: Post; contest?: string; ended?: boolean }) {
+function ArtworkActions({ post, contest, ended = false, detailed = false }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean }) {
   const t = useT();
   const { me } = useSession();
   const action = useArtAction();
@@ -24,6 +25,7 @@ function ArtworkActions({ post, contest, ended = false }: { post: Post; contest?
         disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/like`, body: { enabled: !post.liked } })}><Icon name="favorite" filled={post.liked} />{post.likes}</button>
       <Link to={commentsPath} aria-label={t('artComments')}><Icon name="chat_bubble" />{post.comments}</Link>
       <ShareButton payload={`art_post_${post.id}`} shares={post.shares ?? 0} iconSize={22} className="motion-tap tabular-nums focus-visible:ring-2 focus-visible:ring-accent" />
+      {detailed && me && <PostReminderButton source="art" postId={post.id} className="motion-tap focus-visible:ring-2 focus-visible:ring-accent" />}
       {contest && <button type="button" disabled={ended || action.isPending || post.author.id === me?.id}
         className={post.voted ? 'selected' : ''} aria-pressed={post.voted} onClick={() => action.mutate({ path: `/contests/${contest}/vote`, body: { post: post.id } })}>
         <Icon name="star" filled={post.voted} />{post.votes} {t(post.voted ? 'artVoted' : 'artVote')}</button>}
@@ -101,7 +103,7 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
     <div className="art-post-info"><div className="art-post-title">{post.title && <h2>{detailed ? title : <Link to={path}>{title}</Link>}</h2>}<span>{frame + 1}/{post.pictures.length}</span></div>
       {post.caption && (detailed ? <p className="art-caption">{post.caption}</p> : <Link to={`${artPath}/post/${post.id}`} className="art-caption">{post.caption}</Link>)}
       <div className="art-tags">{post.tags.map(tag => <Link key={tag} to={`${artPath}?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>
-      <ArtworkActions post={post} contest={contest} ended={ended} />
+      <ArtworkActions post={post} contest={contest} ended={ended} detailed={detailed} />
     </div>
     {manage && <Manage post={post} close={() => setManage(false)} onSensitiveChange={() => { setRevealed(false); setZoom(false); }} />}
     {zoom && !concealed && selectedPicture && <ArtworkViewer key={selectedPicture.id} picture={selectedPicture} title={title} close={() => setZoom(false)} />}

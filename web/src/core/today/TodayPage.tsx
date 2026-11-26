@@ -5,10 +5,11 @@ import { useSession } from '@/app/session';
 import { localDayKey } from '@/apps/day/calendar';
 import { api } from '@/shared/api/client';
 import { useI18n } from '@/shared/i18n';
-import { formatDayMonth, formatMonthDay, formatTime, localeOf } from '@/shared/i18n/date';
+import { formatDateTime, formatDayMonth, formatMonthDay, formatTime, localeOf } from '@/shared/i18n/date';
 import { AppHeader, Banner, Card, Icon, Screen, Skeleton } from '@/shared/ui';
 import { deviceStorage } from '@/shared/telegram/sdk';
 import { readResume } from './resume';
+import type { PostReminder } from './PostReminder';
 
 type Summary = {
   date: string;
@@ -16,6 +17,7 @@ type Summary = {
   deadlines: { id: string; title: string; date: string }[];
   unread: number;
   builtin_calendar: boolean;
+  reminders?: PostReminder[] | null;
 };
 
 const labels = {
@@ -25,6 +27,7 @@ const labels = {
     openCalendar: 'Открыть календарь', external: 'События во внешнем календаре', dueToday: 'Срок сегодня',
     customize: 'Настроить', done: 'Готово', reset: 'По умолчанию', up: 'Выше', down: 'Ниже',
     resume: 'Продолжить', resumeWork: 'Черновик заявки', resumeReceipt: 'Незавершённый чек',
+    reminders: 'Напоминания', feedPost: 'Публикация в Ленте', artPost: 'Работа в SruArt',
   },
   kk: {
     plans: 'Жоспарлар', deadlines: 'Мерзімдер', noPlans: 'Бүгінге жоспар жоқ',
@@ -32,6 +35,7 @@ const labels = {
     openCalendar: 'Күнтізбені ашу', external: 'Сыртқы күнтізбедегі оқиғалар', dueToday: 'Мерзімі бүгін',
     customize: 'Баптау', done: 'Дайын', reset: 'Әдепкі рет', up: 'Жоғары', down: 'Төмен',
     resume: 'Жалғастыру', resumeWork: 'Өтінім нобайы', resumeReceipt: 'Аяқталмаған чек',
+    reminders: 'Еске салулар', feedPost: 'Лентадағы жазба', artPost: 'SruArt-тағы жұмыс',
   },
   en: {
     plans: 'Schedule', deadlines: 'Deadlines', noPlans: 'Nothing planned for today',
@@ -39,12 +43,13 @@ const labels = {
     openCalendar: 'Open calendar', external: 'Events in your external calendar', dueToday: 'Due today',
     customize: 'Customize', done: 'Done', reset: 'Reset to default', up: 'Move up', down: 'Move down',
     resume: 'Continue', resumeWork: 'Task draft', resumeReceipt: 'Unfinished receipt',
+    reminders: 'Reminders', feedPost: 'Feed post', artPost: 'SruArt artwork',
   },
 };
 const origin = { fromToday: true };
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const textLink = `inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-body-secondary-strong text-accent ${focus}`;
-const defaultOrder = ['plans', 'deadlines', 'activity', 'resume'] as const;
+const defaultOrder = ['plans', 'deadlines', 'reminders', 'activity', 'resume'] as const;
 type Block = typeof defaultOrder[number];
 type Layout = { order: Block[]; hidden: Block[] };
 
@@ -99,7 +104,7 @@ function TodayScreen({ userId }: { userId?: string }) {
   const currentDay = data?.date ?? day;
   const date = new Date(`${currentDay}T12:00:00`);
   const weekday = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long' }).format(date);
-  const names = { plans: copy.plans, deadlines: copy.deadlines, activity: t('activityTitle'), resume: copy.resume };
+  const names = { plans: copy.plans, deadlines: copy.deadlines, reminders: copy.reminders, activity: t('activityTitle'), resume: copy.resume };
 
   const saveLayout = (next: Layout) => {
     setLayout(next);
@@ -168,6 +173,21 @@ function TodayScreen({ userId }: { userId?: string }) {
             <Icon name="chevron_right" size={19} className="text-ink-2" />
           </Link>}
         </section>,
+    reminders: !!data?.reminders?.length && <Card className="rounded-[20px] border border-line px-4 py-2">
+      <h2 className="flex min-h-11 items-center gap-2 text-body-strong text-ink">
+        <Icon name="notifications" className="text-accent" size={19} />{copy.reminders}
+      </h2>
+      <ul>{data.reminders.map(item => <li key={`${item.source}-${item.post_id}`} className="border-t border-line">
+        <Link to={item.source === 'art' ? `/apps/art/post/${item.post_id}` : `/posts/${item.post_id}`}
+          state={origin} className={`flex min-h-12 items-center gap-3 rounded-lg py-2 text-ink hover:text-accent ${focus}`}>
+          <span className="min-w-0 flex-1 text-body-secondary-strong">
+            {item.source === 'art' ? copy.artPost : copy.feedPost}
+            <time dateTime={item.due_at} className="block text-caption text-ink-2">{formatDateTime(item.due_at, lang)}</time>
+          </span>
+          <Icon name="chevron_right" className="text-ink-2" size={19} />
+        </Link>
+      </li>)}</ul>
+    </Card>,
     activity: data && <Link to="/profile/activity?unread=1" state={origin}
           className={`flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 text-body-strong text-ink hover:text-accent md:col-span-2 ${focus}`}>
           <Icon name="notifications" size={21} className="text-ink-2" /><span className="min-w-0 flex-1">{t('activityTitle')}</span>

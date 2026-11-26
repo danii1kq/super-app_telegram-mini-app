@@ -144,7 +144,8 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 	isActivity := item.kind == activity.DeliveryKind
 	isDay := item.kind == day.ReminderKind
-	isSplit := !isActivity && !isDay && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")
+	isPostReminder := item.kind == postReminderKind
+	isSplit := !isActivity && !isDay && !isPostReminder && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")
 	if !allowed || (!enabled && isSplit) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
 		return
@@ -265,6 +266,8 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		aad = activity.DeliveryAAD(item.userID, item.dedupeKey)
 	} else if isDay {
 		aad = day.ReminderAAD(item.userID, item.dedupeKey)
+	} else if isPostReminder {
+		aad = postReminderAAD(item.userID, item.dedupeKey)
 	} else if strings.HasPrefix(item.kind, "tinder.") {
 		aad = "tinder_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
 	} else if strings.HasPrefix(item.kind, "friend.") {
@@ -292,6 +295,16 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		body, err = w.dayReminder(ctx, item, string(raw), lang)
 		if err != nil {
 			w.fail(ctx, item, "day reminder lookup failed", time.Minute)
+			return
+		}
+	} else if isPostReminder {
+		body, err = w.postReminder(ctx, item, string(raw), lang)
+		if err != nil {
+			w.fail(ctx, item, "post reminder lookup failed", time.Minute)
+			return
+		}
+		if body.Text == "" {
+			w.mark(ctx, item, "skipped", "post reminder unavailable")
 			return
 		}
 		if body.Text == "" {
@@ -346,7 +359,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			body.Text = "SruSplit: an update is available. Open the app for details."
 		}
 	}
-	if !isActivity && !isDay {
+	if !isActivity && !isDay && !isPostReminder {
 		body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
 	}
 	request := telegram.SendMessageRequest{
