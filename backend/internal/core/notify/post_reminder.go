@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/danii1kq/srunal/internal/apps/art"
+	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/core/social"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
@@ -35,16 +36,18 @@ type PostReminder struct {
 	Bot    bool      `json:"bot"`
 }
 
-func TodayPostReminders(ctx context.Context, pool *postgres.Pool, userID int64, start, end time.Time) ([]PostReminder, error) {
-	rows, err := pool.Query(ctx, `SELECT r.source,r.post_id::text,r.due_at,r.bot FROM post_reminders r
-	 WHERE r.user_id=$1 AND r.due_at>=$2 AND r.due_at<$3 AND `+visibleReminder+`
-	 ORDER BY (r.due_at<$4), CASE WHEN r.due_at<$4 THEN -extract(epoch FROM r.due_at) ELSE extract(epoch FROM r.due_at) END,r.id
-	 LIMIT 3`, userID, start.Add(-postReminderAge), end, start)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[PostReminder])
+func TodayNotifications(ctx context.Context, pool *postgres.Pool, userID int64, start, end time.Time) (int, []PostReminder, error) {
+	var unread int
+	var reminders []PostReminder
+	err := pool.QueryRow(ctx, `SELECT `+activity.UnreadCountSQL+`, coalesce((
+	 SELECT jsonb_agg(jsonb_build_object('source',source,'post_id',post_id::text,'due_at',due_at,'bot',bot)
+	  ORDER BY overdue,position,id)
+	 FROM (SELECT r.*, r.due_at<$4 AS overdue,
+	   CASE WHEN r.due_at<$4 THEN -extract(epoch FROM r.due_at) ELSE extract(epoch FROM r.due_at) END AS position
+	   FROM post_reminders r WHERE r.user_id=$1 AND r.due_at>=$2 AND r.due_at<$3 AND `+visibleReminder+`
+	   ORDER BY overdue,position,r.id LIMIT 3) recent_reminders), '[]'::jsonb)`,
+		userID, start.Add(-postReminderAge), end, start).Scan(&unread, &reminders)
+	return unread, reminders, err
 }
 
 func RegisterPostReminders(mux *http.ServeMux, session *auth.Service, pool *postgres.Pool, delivery *secure.Cipher) {

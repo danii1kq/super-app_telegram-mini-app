@@ -6,7 +6,6 @@ import (
 
 	"github.com/danii1kq/srunal/internal/apps/day"
 	"github.com/danii1kq/srunal/internal/apps/work"
-	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/core/notify"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
@@ -47,12 +46,7 @@ func registerToday(mux *http.ServeMux, session *auth.Service, pool *postgres.Poo
 			httpapi.WriteError(w, err)
 			return
 		}
-		unread, err := activity.UnreadCount(ctx, pool, user.ID)
-		if err != nil {
-			httpapi.WriteError(w, err)
-			return
-		}
-		reminders, err := notify.TodayPostReminders(ctx, pool, user.ID, start, end)
+		unread, reminders, err := notify.TodayNotifications(ctx, pool, user.ID, start, end)
 		if err != nil {
 			httpapi.WriteError(w, err)
 			return

@@ -1,7 +1,6 @@
 package activity
 
 import (
-	"context"
 	"net/http"
 	"strconv"
 
@@ -11,13 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const unreadCountSQL = `(SELECT count(*) FROM (SELECT 1 FROM user_activity WHERE user_id=$1 AND read_at IS NULL LIMIT 100) recent)`
-
-func UnreadCount(ctx context.Context, pool *postgres.Pool, userID int64) (int, error) {
-	var count int
-	err := pool.QueryRow(ctx, `SELECT `+unreadCountSQL, userID).Scan(&count)
-	return count, err
-}
+// UnreadCountSQL counts at most 100 rows for the viewer in $1.
+const UnreadCountSQL = `(SELECT count(*) FROM (SELECT 1 FROM user_activity WHERE user_id=$1 AND read_at IS NULL LIMIT 100) recent)`
 
 func Register(mux *http.ServeMux, session *auth.Service, pool *postgres.Pool) {
 	h := handler{pool: pool}
@@ -74,7 +68,7 @@ func (h handler) summary(w http.ResponseWriter, r *http.Request) {
 	var bot, activityBot bool
 	var quietStart, quietEnd *int16
 	var zone string
-	err := h.pool.QueryRow(r.Context(), `SELECT `+unreadCountSQL+`,
+	err := h.pool.QueryRow(r.Context(), `SELECT `+UnreadCountSQL+`,
 	 coalesce(s.bot_notifications_opt_in,false),coalesce(s.activity_bot_notifications,false),
 	 s.activity_quiet_start,s.activity_quiet_end,coalesce(s.timezone,'Asia/Almaty')
 	 FROM users u LEFT JOIN user_settings s ON u.id=s.user_id WHERE u.id=$1`, user.ID).Scan(&unread, &bot, &activityBot, &quietStart, &quietEnd, &zone)

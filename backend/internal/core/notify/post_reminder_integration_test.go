@@ -35,7 +35,7 @@ func TestPostReminderVisibilityAndReplacement(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	items, err := TodayPostReminders(ctx, worker.pool, 1, now.Add(-time.Hour), now.Add(time.Hour))
+	_, items, err := TodayNotifications(ctx, worker.pool, 1, now.Add(-time.Hour), now.Add(time.Hour))
 	if err != nil || len(items) != 1 || items[0].PostID != "1" || !items[0].DueAt.Equal(now.Add(-time.Second)) {
 		t.Fatalf("reminders = %+v, err = %v", items, err)
 	}
@@ -54,7 +54,7 @@ func TestPostReminderVisibilityAndReplacement(t *testing.T) {
 	if _, err := worker.pool.Exec(ctx, `UPDATE social_posts SET hidden_at=now() WHERE id=1`); err != nil {
 		t.Fatal(err)
 	}
-	items, err = TodayPostReminders(ctx, worker.pool, 1, now.Add(-time.Hour), now.Add(time.Hour))
+	_, items, err = TodayNotifications(ctx, worker.pool, 1, now.Add(-time.Hour), now.Add(time.Hour))
 	if err != nil || len(items) != 0 {
 		t.Fatalf("hidden post visible: %+v, err = %v", items, err)
 	}

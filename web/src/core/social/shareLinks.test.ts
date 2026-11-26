@@ -20,3 +20,11 @@ test('sharing reaches the exact post, profile or nested comment in both feeds', 
   assert.equal(miniAppLaunchURL('https://t.me/srunal_bot', 'feed_post_1'), 'https://t.me/srunal_bot?start=feed_post_1');
   assert.equal(miniAppLaunchURL('https://t.me/srunal_bot/app', 'feed_post_1'), 'https://t.me/srunal_bot/app?startapp=feed_post_1');
 });
+
+test('bot notifications open the calendar draft or unread activity', () => {
+  const token = '_Test-Calendar_Draft_12345678901';
+  assert.equal(token.length, 32);
+  assert.equal(sharedDestination('day_forward_' + token), '/calendar/forward/' + token);
+  assert.equal(sharedDestination('day_forward_' + token + '/'), undefined);
+  assert.equal(sharedDestination('activity_replies'), '/profile/activity?unread=1');
+});

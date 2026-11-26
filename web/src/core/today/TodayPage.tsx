@@ -235,11 +235,11 @@ function TodayScreen({ userId }: { userId?: string }) {
               </label>
               <button type="button" aria-label={`${names[id]} · ${copy.up}`} disabled={index === 0}
                 className={`grid size-11 shrink-0 place-items-center rounded-xl text-accent disabled:opacity-30 ${focus}`} onClick={() => move(index, -1)}>
-                <Icon name="keyboard_arrow_up" size={23} />
+                <Icon name="expand_less" size={23} />
               </button>
               <button type="button" aria-label={`${names[id]} · ${copy.down}`} disabled={index === layout.order.length - 1}
                 className={`grid size-11 shrink-0 place-items-center rounded-xl text-accent disabled:opacity-30 ${focus}`} onClick={() => move(index, 1)}>
-                <Icon name="keyboard_arrow_down" size={23} />
+                <Icon name="expand_more" size={23} />
               </button>
             </li>)}
           </ul>
