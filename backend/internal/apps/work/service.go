@@ -52,10 +52,21 @@ type Service struct {
 	content *secure.Cipher
 	// delivery seals notification payloads; it is not the content key.
 	delivery *secure.Cipher
+
+	portfolioVisible func(context.Context, int64, int64, *int64) (bool, error)
 }
 
 func NewService(pool *postgres.Pool, content *secure.Cipher) *Service {
 	return &Service{pool: pool, content: content}
+}
+
+func (s *Service) SetPortfolioVisibility(check func(context.Context, int64, int64, *int64) (bool, error)) {
+	s.portfolioVisible = check
+}
+
+type Portfolio struct {
+	Kind   string
+	PostID *int64
 }
 
 type Task struct {
@@ -75,6 +86,7 @@ type Task struct {
 	CreatedAt    time.Time
 	Offers       int
 	Files        int
+	Portfolio    *Portfolio
 	// Mine is true when the viewer posted it, Assigned is true when the viewer
 	// was chosen to do it.
 	Mine     bool
@@ -115,6 +127,8 @@ type NewTask struct {
 	BudgetMinor *int64
 	// Kind is "help" (I need something done) or "offer" (I can do it).
 	Kind string
+
+	Portfolio *Portfolio
 }
 
 // Create posts a task. The author must have a Telegram username: without one the
@@ -143,6 +157,23 @@ func (s *Service) Create(ctx context.Context, authorID int64, input NewTask) (Ta
 	if input.Kind != KindHelp && input.Kind != KindOffer {
 		return Task{}, httpapi.Validation(map[string]string{"kind": "Выберите вид объявления"}, "Проверьте поля")
 	}
+	var portfolioKind *string
+	var portfolioPostID *int64
+	if p := input.Portfolio; p != nil {
+		gallery := p.Kind == "gallery" && p.PostID == nil
+		post := p.Kind == "post" && p.PostID != nil && *p.PostID > 0
+		if input.Kind != KindOffer || s.portfolioVisible == nil || (!gallery && !post) {
+			return Task{}, httpapi.BadRequest("invalid_portfolio", "Выберите свою работу или галерею SruArt")
+		}
+		visible, err := s.portfolioVisible(ctx, authorID, authorID, p.PostID)
+		if err != nil {
+			return Task{}, err
+		}
+		if !visible {
+			return Task{}, httpapi.BadRequest("invalid_portfolio", "Работа или галерея недоступна")
+		}
+		portfolioKind, portfolioPostID = &p.Kind, p.PostID
+	}
 
 	var id int64
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
@@ -150,9 +181,9 @@ func (s *Service) Create(ctx context.Context, authorID int64, input NewTask) (Ta
 			return err
 		}
 		if err := tx.QueryRow(ctx,
-			`INSERT INTO work_tasks (author_id, title, category, kind, body_sealed, key_id, deadline, budget_minor)
-			 VALUES ($1, $2, $3, $4, ''::bytea, 'pending', $5, $6) RETURNING id`,
-			authorID, input.Title, input.Category, input.Kind, input.Deadline, input.BudgetMinor,
+			`INSERT INTO work_tasks (author_id, title, category, kind, body_sealed, key_id, deadline, budget_minor, portfolio_kind, portfolio_post_id)
+			 VALUES ($1, $2, $3, $4, ''::bytea, 'pending', $5, $6, $7, $8) RETURNING id`,
+			authorID, input.Title, input.Category, input.Kind, input.Deadline, input.BudgetMinor, portfolioKind, portfolioPostID,
 		).Scan(&id); err != nil {
 			return err
 		}
@@ -200,6 +231,8 @@ func (s *Service) Task(ctx context.Context, viewerID, taskID int64) (Task, error
 	var sealed []byte
 	var keyID string
 	var authorUsername, assigneeUsername *string
+	var portfolioKind *string
+	var portfolioPostID *int64
 	err := s.pool.QueryRow(ctx,
 		`SELECT t.id, t.author_id, author.public_name, t.title, t.category, t.kind, t.body_sealed, t.key_id,
 		        t.deadline, t.budget_minor, t.state, t.assignee_id, assignee.public_name,
@@ -207,7 +240,8 @@ func (s *Service) Task(ctx context.Context, viewerID, taskID int64) (Task, error
 		        (SELECT count(*) FROM work_offers o WHERE o.task_id = t.id AND o.state = 'active'),
 		        (SELECT count(*) FROM work_files f WHERE f.task_id = t.id),
 		        author.username, assignee.username,
-		        (SELECT o.id FROM work_offers o WHERE o.task_id = t.id AND o.author_id = $1 AND o.state = 'active')
+		        (SELECT o.id FROM work_offers o WHERE o.task_id = t.id AND o.author_id = $1 AND o.state = 'active'),
+		        t.portfolio_kind, t.portfolio_post_id
 		   FROM work_tasks t
 		   JOIN users author ON author.id = t.author_id
 		   LEFT JOIN users assignee ON assignee.id = t.assignee_id
@@ -215,7 +249,7 @@ func (s *Service) Task(ctx context.Context, viewerID, taskID int64) (Task, error
 	).Scan(&task.ID, &task.AuthorID, &task.AuthorName, &task.Title, &task.Category, &task.Kind, &sealed, &keyID,
 		&task.Deadline, &task.BudgetMinor, &task.State, &task.AssigneeID, &task.AssigneeName,
 		&task.Version, &task.CreatedAt, &task.Offers, &task.Files,
-		&authorUsername, &assigneeUsername, &task.MyOfferID)
+		&authorUsername, &assigneeUsername, &task.MyOfferID, &portfolioKind, &portfolioPostID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Task{}, httpapi.NotFound("Задание не найдено")
 	}
@@ -231,6 +265,9 @@ func (s *Service) Task(ctx context.Context, viewerID, taskID int64) (Task, error
 	task.Assigned = task.AssigneeID != nil && *task.AssigneeID == viewerID
 	task.AuthorTelegram = telegramURL(authorUsername)
 	task.AssigneeTelegram = telegramURL(assigneeUsername)
+	if portfolioKind != nil {
+		task.Portfolio = &Portfolio{Kind: *portfolioKind, PostID: portfolioPostID}
+	}
 	return task, nil
 }
 

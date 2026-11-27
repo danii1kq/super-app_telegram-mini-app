@@ -5,6 +5,7 @@ export type TaskState = 'open' | 'assigned' | 'submitted' | 'completed' | 'cance
 
 export const CATEGORIES = ['drawing', 'scheme', 'modeling', 'calc', 'docs', 'slides', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
+export type WorkPortfolio = { kind: 'gallery' } | { kind: 'post'; post_id: string };
 
 export interface Task {
   id: string;
@@ -29,6 +30,7 @@ export interface Task {
   assigned: boolean;
   my_offer_id?: string;
   telegram_url?: string;
+  portfolio?: WorkPortfolio;
 }
 
 export interface Offer {
@@ -133,6 +135,7 @@ export function useCreateTask() {
       category: Category;
       kind: 'help' | 'offer';
       body: string;
+      portfolio?: WorkPortfolio;
       deadline?: string;
       budget_minor?: string;
     }) => api<Task>('/work/tasks', { method: 'POST', body: input }),

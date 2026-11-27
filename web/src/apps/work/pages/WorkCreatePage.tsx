@@ -1,19 +1,22 @@
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CATEGORIES, useCreateTask, type Category } from '../api';
-import { apiUpload } from '@/shared/api/client';
+import { CATEGORIES, useCreateTask, type Category, type WorkPortfolio } from '../api';
+import { ApiError, apiUpload } from '@/shared/api/client';
 import { CATEGORY_LABEL, docgenFits } from '../labels';
 import { DocgenOffer } from '../DocgenPromo';
-import { useT } from '@/shared/i18n';
+import { useI18n } from '@/shared/i18n';
 import { AppHeader, Banner, Card, FieldError, Icon, PrimaryButton, Screen, SecondaryButton, Segmented } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useSession } from '@/app/session';
 import { deviceStorage } from '@/shared/telegram/sdk';
 import { clearResume, saveResume } from '@/core/today/resume';
+import { validShareId } from '@/core/social/shareLinks';
+import { PortfolioField, portfolioLabels } from '../PortfolioField';
 
 type WorkDraft = {
   kind: 'help' | 'offer'; title: string; category: Category; body: string;
   deadline: string; budget: string; negotiable: boolean;
+  portfolio?: WorkPortfolio;
 };
 const initialDraft: WorkDraft = {
   kind: 'help', title: '', category: 'drawing', body: '', deadline: '', budget: '', negotiable: true,
@@ -32,6 +35,9 @@ function readDraft(key: string): WorkDraft {
         deadline: typeof value.deadline === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.deadline) ? value.deadline : '',
         budget: typeof value.budget === 'string' ? value.budget.slice(0, 32) : '',
         negotiable: value.negotiable !== false,
+        portfolio: value.portfolio?.kind === 'gallery' ? { kind: 'gallery' }
+          : value.portfolio?.kind === 'post' && typeof value.portfolio.post_id === 'string' && validShareId(value.portfolio.post_id)
+            ? { kind: 'post', post_id: value.portfolio.post_id } : undefined,
       };
     }
   } catch { /* Ignore an invalid local draft. */ }
@@ -51,7 +57,7 @@ export function WorkCreatePage() {
 }
 
 function WorkComposer({ userId }: { userId?: string }) {
-  const t = useT();
+  const { lang, t } = useI18n();
   const navigate = useNavigate();
   const { state } = useLocation();
   const feedback = useFeedback();
@@ -105,6 +111,7 @@ function WorkComposer({ userId }: { userId?: string }) {
         body: body.trim(),
         deadline: deadline || undefined,
         budget_minor: negotiable || !budget ? undefined : String(Math.round(Number(budget) * 100)),
+        portfolio: kind === 'offer' ? draft.portfolio : undefined,
       });
       if (userId && deviceStorage.get(draftKey) === snapshot) {
         deviceStorage.remove(draftKey);
@@ -128,7 +135,8 @@ function WorkComposer({ userId }: { userId?: string }) {
       }
       navigate(`/apps/work/task/${task.id}`, { replace: true });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : t('saveFailed'));
+      setError(failure instanceof ApiError && (failure.code === 'invalid_portfolio' || failure.code === 'rules_required' && kind === 'offer' && !!draft.portfolio)
+        ? portfolioLabels[lang].unavailable : failure instanceof Error ? failure.message : t('saveFailed'));
     } finally {
       submitting.current = false;
     }
@@ -154,7 +162,7 @@ function WorkComposer({ userId }: { userId?: string }) {
           <label className="pt-1 text-caption text-ink-2">{t('workKind')}</label>
           <Segmented<'help' | 'offer'>
             value={kind}
-            onChange={kind => updateDraft({ kind })}
+            onChange={kind => updateDraft({ kind, portfolio: kind === 'offer' ? draft.portfolio : undefined })}
             options={[
               { value: 'help', label: t('workSectionHelp') },
               { value: 'offer', label: t('workSectionOffer') },
@@ -250,6 +258,9 @@ function WorkComposer({ userId }: { userId?: string }) {
             </div>
           ) : null}
         </Card>
+        {kind === 'offer' && <div className="mt-3">
+          <PortfolioField value={draft.portfolio} onChange={portfolio => { setError(''); updateDraft({ portfolio }); }} />
+        </div>}
         </fieldset>
 
         {fits && kind === 'help' ? <DocgenOffer product="other" topic={title || t('workDocgenTopicFallback')} /> : null}

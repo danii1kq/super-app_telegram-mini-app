@@ -57,6 +57,24 @@ type taskDTO struct {
 	Assigned     bool    `json:"assigned"`
 	MyOfferID    *string `json:"my_offer_id,omitempty"`
 	TelegramURL  *string `json:"telegram_url,omitempty"`
+
+	Portfolio *portfolioDTO `json:"portfolio,omitempty"`
+}
+
+type portfolioDTO struct {
+	Kind   string `json:"kind"`
+	PostID string `json:"post_id,omitempty"`
+}
+
+func toPortfolioDTO(ref *Portfolio) *portfolioDTO {
+	if ref == nil {
+		return nil
+	}
+	result := &portfolioDTO{Kind: ref.Kind}
+	if ref.PostID != nil {
+		result.PostID = strconv.FormatInt(*ref.PostID, 10)
+	}
+	return result
 }
 
 func toTaskDTO(task Task, withBody bool) taskDTO {
@@ -176,6 +194,8 @@ type createTaskRequest struct {
 	Body     string  `json:"body"`
 	Deadline *string `json:"deadline"`
 	Budget   *string `json:"budget_minor"`
+
+	Portfolio *portfolioDTO `json:"portfolio"`
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -190,6 +210,22 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input := NewTask{Title: body.Title, Category: body.Category, Body: body.Body, Kind: body.Kind}
+	if body.Portfolio != nil {
+		if err := auth.CheckArtRules(user); err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		ref := &Portfolio{Kind: body.Portfolio.Kind}
+		if rawID := body.Portfolio.PostID; rawID != "" {
+			id, err := strconv.ParseInt(rawID, 10, 64)
+			if err != nil || id <= 0 || strconv.FormatInt(id, 10) != rawID {
+				httpapi.WriteError(w, httpapi.BadRequest("invalid_portfolio", "Некорректная ссылка на работу"))
+				return
+			}
+			ref.PostID = &id
+		}
+		input.Portfolio = ref
+	}
 	if body.Deadline != nil && *body.Deadline != "" {
 		value, err := time.Parse("2006-01-02", *body.Deadline)
 		if err != nil {
@@ -211,7 +247,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	httpapi.WriteJSON(w, http.StatusCreated, toTaskDTO(task, true))
+	dto := toTaskDTO(task, true)
+	dto.Portfolio = toPortfolioDTO(task.Portfolio)
+	httpapi.WriteJSON(w, http.StatusCreated, dto)
 }
 
 func (h *Handler) task(w http.ResponseWriter, r *http.Request) {
@@ -230,7 +268,18 @@ func (h *Handler) task(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	httpapi.WriteJSON(w, http.StatusOK, toTaskDTO(task, true))
+	dto := toTaskDTO(task, true)
+	if task.Portfolio != nil && h.service.portfolioVisible != nil && auth.CheckArtRules(user) == nil {
+		visible, err := h.service.portfolioVisible(r.Context(), user.ID, task.AuthorID, task.Portfolio.PostID)
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		if visible {
+			dto.Portfolio = toPortfolioDTO(task.Portfolio)
+		}
+	}
+	httpapi.WriteJSON(w, http.StatusOK, dto)
 }
 
 func (h *Handler) mine(w http.ResponseWriter, r *http.Request) {

@@ -152,6 +152,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 
 	pulse.NewHandler(pulse.NewService(pool, content), authService).Register(mux)
 	artService := art.NewService(pool, content)
+	workService.SetPortfolioVisibility(artService.WorkPortfolioVisible)
 	artService.SetDelivery(delivery)
 	artHandler := art.NewHandler(artService, authService)
 	artHandler.Register(mux)

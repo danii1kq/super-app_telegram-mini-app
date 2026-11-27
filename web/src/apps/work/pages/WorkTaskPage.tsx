@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   downloadWorkFile, useAssign, useCancelTask, useComplete, useCreateOffer, useFiles,
   useOffers, useRework, useSubmit, useTask, useUploadFile, useWithdrawOffer, type Offer,
@@ -7,12 +7,13 @@ import {
 import { CATEGORY_LABEL, docgenFits, docgenProduct, formatDeadline, formatTenge } from '../labels';
 import { DocgenOffer } from '../DocgenPromo';
 import { useSession } from '@/app/session';
-import { useT } from '@/shared/i18n';
+import { useI18n, useT } from '@/shared/i18n';
 import { openTelegramLink } from '@/shared/telegram/sdk';
 import {
   AppHeader, Avatar, Banner, Card, EmptyState, FieldError, Icon, PrimaryButton, Screen, SecondaryButton, Skeleton,
 } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
+import { portfolioLabels } from '../PortfolioField';
 
 /**
  * One task: the brief, the offers for the author, and the actions each side has.
@@ -22,7 +23,7 @@ import { useFeedback } from '@/shared/ui/toast';
  */
 export function WorkTaskPage() {
   const { id = '' } = useParams();
-  const t = useT();
+  const { lang, t } = useI18n();
   const navigate = useNavigate();
   const { state } = useLocation();
   const feedback = useFeedback();
@@ -81,6 +82,13 @@ export function WorkTaskPage() {
               <Icon name="calendar_month" size={18} />{t('workAddToCalendar')}
             </button>}
             <p className="whitespace-pre-wrap break-words text-body text-ink [overflow-wrap:anywhere]">{data.body}</p>
+            {data.portfolio && <Link to={data.portfolio.kind === 'post'
+              ? `/apps/art/post/${data.portfolio.post_id}` : `/apps/art/gallery/${data.author_id}`}
+              className="flex min-h-11 items-center gap-2 self-start rounded-xl bg-accent-soft px-3 text-body-secondary-strong text-accent">
+              <Icon name="palette" size={19} />
+              {portfolioLabels[lang][data.portfolio.kind === 'post' ? 'viewPost' : 'viewGallery']}
+              <Icon name="chevron_right" size={16} />
+            </Link>}
             <div className="flex items-center gap-2 pt-1">
               <Avatar name={data.author_name} size={32} />
               <button type="button" onClick={() => navigate(`/people/${data.author_id}`)} className="min-h-11 text-body-strong text-ink">
