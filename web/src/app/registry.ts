@@ -7,7 +7,7 @@
  * Titles are brand names and stay as they are. Taglines are copy, so they are
  * dictionary keys: an English interface must not show a Russian sentence.
  *
- * The catalogue uses the order of this list at every width.
+ * The catalogue uses this order for unpinned apps at every width.
  */
 
 import type { DictKey } from '@/shared/i18n';

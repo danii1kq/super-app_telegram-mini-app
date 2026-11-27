@@ -94,6 +94,9 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		fields["theme"] = *patch.Theme
 	}
 
+	if patch.Pinned != nil && len(auth.KnownPinnedApps(*patch.Pinned)) != len(*patch.Pinned) {
+		return httpapi.BadRequest("invalid_pinned_apps", "Выберите разные приложения из каталога")
+	}
 	if patch.Timezone != nil {
 		if _, err := time.LoadLocation(*patch.Timezone); err != nil || *patch.Timezone == "" || *patch.Timezone == "Local" || len(*patch.Timezone) > 100 {
 			return httpapi.BadRequest("invalid_timezone", "Укажите действующий часовой пояс")
@@ -198,7 +201,7 @@ func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 		"lang":            profile.Lang,
 		"theme":           profile.Theme,
 		"timezone":        profile.Timezone,
-		"pinned_apps":     profile.Pinned,
+		"pinned_apps":     auth.KnownPinnedApps(profile.Pinned),
 		"friends_visible": profile.FriendsVisible,
 		"role":            profile.Role,
 		"rules":           user.Rules,

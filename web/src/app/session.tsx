@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, clearSessionToken, setSessionToken, setUnauthorizedHandler } from '@/shared/api/client';
 import { initData, isMiniApp, startParam, telegramUser } from '@/shared/telegram/sdk';
 import { feedOptions } from '@/core/social/api';
+import type { AppId } from './registry';
 
 /**
  * Session: one Telegram-verified login per Mini App launch. The token lives in
@@ -19,6 +20,7 @@ export interface Me {
   lang: 'ru' | 'kk' | 'en';
   theme: 'auto' | 'light' | 'dark';
   timezone: string;
+  pinned_apps?: AppId[];
   rules?: RulesState;
 }
 
@@ -41,6 +43,7 @@ interface SessionValue {
   retry: () => void;
   logout: () => void;
   acceptRules: (scope: RulesScope, version: number) => Promise<void>;
+  savePinnedApps: (pinned_apps: AppId[]) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue>({
@@ -49,6 +52,7 @@ const SessionContext = createContext<SessionValue>({
   retry: () => {},
   logout: () => {},
   acceptRules: async () => {},
+  savePinnedApps: async () => {},
 });
 
 export function useSession(): SessionValue {
@@ -161,9 +165,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const rules = await api<RulesState>(`/me/rules/${scope}`, { method: 'PUT', body: { version } });
     setMe(current => current?.id === userId && current ? { ...current, rules } : current);
   }, [me?.id]);
+  const savePinnedApps = useCallback(async (pinned_apps: AppId[]) => {
+    if (!userId) return;
+    await api('/me/settings', { method: 'PATCH', body: { pinned_apps } });
+    setMe(current => current?.id === userId ? { ...current, pinned_apps } : current);
+  }, [userId]);
   const value = useMemo(
-    () => ({ me, status, error, retry, logout, acceptRules }),
-    [me, status, error, retry, logout, acceptRules],
+    () => ({ me, status, error, retry, logout, acceptRules, savePinnedApps }),
+    [me, status, error, retry, logout, acceptRules, savePinnedApps],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -77,6 +77,7 @@ func (h *DevHandler) login(w http.ResponseWriter, r *http.Request) {
 			Timezone:       settings.Timezone,
 			Role:           roleOrUser(user.Role),
 			FriendsVisible: settings.FriendsVisible,
+			PinnedApps:     settings.Pinned,
 			Rules:          rules,
 		},
 	})

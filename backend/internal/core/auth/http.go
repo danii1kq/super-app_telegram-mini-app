@@ -61,15 +61,16 @@ type loginResponse struct {
 }
 
 type meDTO struct {
-	ID             string `json:"id"`
-	PublicName     string `json:"public_name"`
-	Username       string `json:"username,omitempty"`
-	Lang           string `json:"lang"`
-	Theme          string `json:"theme"`
-	Timezone       string `json:"timezone"`
-	Role           string `json:"role"`
-	FriendsVisible bool   `json:"friends_visible"`
-	Rules          Rules  `json:"rules"`
+	ID             string   `json:"id"`
+	PublicName     string   `json:"public_name"`
+	Username       string   `json:"username,omitempty"`
+	Lang           string   `json:"lang"`
+	Theme          string   `json:"theme"`
+	Timezone       string   `json:"timezone"`
+	Role           string   `json:"role"`
+	FriendsVisible bool     `json:"friends_visible"`
+	PinnedApps     []string `json:"pinned_apps"`
+	Rules          Rules    `json:"rules"`
 }
 
 // roleOrUser keeps the JSON honest: an empty role is the lowest one, never a
@@ -126,6 +127,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 			Timezone:       settings.Timezone,
 			Role:           roleOrUser(user.Role),
 			FriendsVisible: settings.FriendsVisible,
+			PinnedApps:     settings.Pinned,
 			Rules:          rules,
 		},
 	})
