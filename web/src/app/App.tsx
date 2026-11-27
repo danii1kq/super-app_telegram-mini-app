@@ -23,6 +23,7 @@ const CataloguePage = lazy(() => import('@/apps/CataloguePage').then(module => (
 const SupportPage = lazy(() => import('@/apps/SupportPage').then(module => ({ default: module.SupportPage })));
 const ProfilePage = lazy(() => import('@/core/profile/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const ActivityPage = lazy(() => import('@/core/profile/ActivityPage').then(module => ({ default: module.ActivityPage })));
+const CollectionsPage = lazy(() => import('@/core/collections/CollectionsPage').then(module => ({ default: module.CollectionsPage })));
 const ChangelogPage = lazy(() => import('@/core/profile/ChangelogPage').then(module => ({ default: module.ChangelogPage })));
 const PersonFriendsPage = lazy(() => import('@/core/profile/PersonFriendsPage').then(module => ({ default: module.PersonFriendsPage })));
 const ModPage = lazy(() => import('@/core/moderation/ModPage').then(module => ({ default: module.ModPage })));
@@ -116,6 +117,7 @@ export function App() {
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/profile/activity" element={<ActivityPage />} />
+          <Route path="/profile/collections" element={<CollectionsPage />} />
           <Route path="/profile/rules" element={<RulesPage scope="srunal" />} />
           <Route path="/profile/moderation" element={<PersonalModerationPage />} />
           <Route path="/changelog" element={<ChangelogPage />} />

@@ -17,6 +17,7 @@ import { showConfirm } from '@/shared/telegram/sdk';
 import { ReportButton } from '@/core/moderation/ReportButton';
 
 const PostReminderButton = lazy(() => import('@/core/today/PostReminder').then(module => ({ default: module.PostReminderButton })));
+const CollectionAction = lazy(() => import('@/core/collections/CollectionAction').then(module => ({ default: module.CollectionAction })));
 
 export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { post: Post; detail?: boolean; onDeleted?: () => void; onOpenPhoto?: () => void }) {
   const t = useT();
@@ -102,6 +103,10 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
           className="relative z-10 flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-neutral-soft/60 aria-pressed:text-accent disabled:opacity-50">
           <Icon name="bookmark" size={20} filled={post.saved} />
         </button> : null}
+        {detail && me && <Suspense fallback={null}>
+          <CollectionAction owner={me.id} item={{ source: 'feed', id: post.id }} saved={post.saved}
+            disabled={save.isPending} onSave={() => save.mutateAsync(true)} />
+        </Suspense>}
         <span className="ml-auto flex items-center gap-1 text-caption tabular-nums text-ink-2" aria-label={`${t('postViews')}: ${post.views}`} title={t('postViews')}>
           <Icon name="visibility" size={17} />{post.views}
         </span>

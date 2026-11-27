@@ -20,6 +20,7 @@ func NewHandler(service *Service, authService *auth.Service) *Handler {
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/feed", h.auth.Middleware(http.HandlerFunc(h.feed)))
+	mux.Handle("GET /api/v1/feed/saved-items", h.auth.Middleware(http.HandlerFunc(h.savedItems)))
 	mux.Handle("POST /api/v1/posts", h.auth.Middleware(http.HandlerFunc(h.createPost)))
 	mux.Handle("GET /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.post)))
 	mux.Handle("PATCH /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.editPost)))

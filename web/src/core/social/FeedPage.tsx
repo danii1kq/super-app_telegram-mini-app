@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useFeed, type FeedMode } from './api';
 import { PostCard } from './PostCard';
 import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen, Segmented } from '@/shared/ui';
@@ -52,6 +52,12 @@ export function FeedPage() {
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
         {ready && <Segmented options={[{ value: '', label: t('feedAll') }, { value: 'friends', label: t('feedFriends') }, { value: 'saved', label: t('artSaved') }]}
           value={mode} onChange={next => changeParam('view', next)} />}
+        {ready && mode === 'saved' && <Link to="/profile/collections"
+          className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-body-strong text-accent focus-visible:ring-2 focus-visible:ring-accent">
+          <Icon name="collections" size={19} />
+          <span className="flex-1">{t('collectionsTitle')}</span>
+          <Icon name="chevron_right" size={18} />
+        </Link>}
         {ready ? <div role="search" className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface pl-3 focus-within:border-accent">
           <span className="text-ink-2"><Icon name="search" size={20} /></span>
           <input type="search" aria-label={t('feedSearch')} placeholder={t('feedSearch')} value={input}
