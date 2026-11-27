@@ -2,7 +2,9 @@
 
 [Русская версия](readme-ru.md)
 
-SruNal v0.4.1 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+SruNal v0.4.2 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+
+Schedule meetups from SruPulse and see confirmed meetups in Today or the calendar. Add a SruArt example to a SruWork offer, organize saved posts in folders on this device, and pin your favorite apps in the catalogue.
 
 **Today** shows upcoming calendar events, SruWork deadlines and unread activity in one private screen. On a free day, add a calendar event directly from Today. The feed is the starting tab. Settings let you choose the light theme, the dark theme or follow Telegram.
 

@@ -22,6 +22,24 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.2',
+    date: '2026-11-28',
+    added: [
+      n('В SruPulse можно назначить встречу для откликнувшихся. Подтверждённые встречи видны в «Сегодня», а по желанию и в календаре.',
+        'SruPulse-та жауап бергендерге кездесу белгілеуге болады. Расталған кездесулер «Бүгін» экранында, ал қалауыңыз бойынша күнтізбеде де көрінеді.',
+        'Schedule a SruPulse meetup for people who responded. Confirmed meetups appear in Today and can be added to the calendar.'),
+      n('К предложению услуги в SruWork можно прикрепить свою работу или галерею SruArt.',
+        'SruWork-тағы қызмет ұсынысына SruArt-тағы өз жұмысыңызды немесе галереяңызды тіркеуге болады.',
+        'Attach your SruArt work or gallery to an offer in SruWork.'),
+      n('Сохранённые посты Ленты и работы SruArt можно разложить по личным папкам на устройстве.',
+        'Таспада сақталған жазбалар мен SruArt жұмыстарын құрылғыдағы жеке қалталарға жинауға болады.',
+        'Organize saved feed posts and SruArt works into personal folders on this device.'),
+      n('Любимые приложения можно закрепить вверху каталога и выбрать их порядок.',
+        'Таңдаулы қолданбаларды каталогтың жоғарғы жағына бекітіп, ретін өзгертуге болады.',
+        'Pin your favorite apps to the top of the catalogue and arrange them in your preferred order.'),
+    ],
+  },
+  {
     version: '0.4.1',
     date: '2026-11-25',
     added: [
