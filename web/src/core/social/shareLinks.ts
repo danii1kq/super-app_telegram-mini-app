@@ -7,6 +7,7 @@ export function sharedDestination(payload: string): string | undefined {
   if (/^day_forward_[A-Za-z0-9_-]{32}$/.test(payload)) return '/calendar/forward/' + payload.slice(12);
   const [source, kind, id, comment, extra] = payload.split('_');
   if (extra !== undefined || !id || !validShareId(id)) return;
+  if (source === 'pulse' && kind === 'meeting' && comment === undefined) return '/apps/pulse/meetings/' + id;
   if (source === 'day' && kind === 'event' && comment === undefined) return '/calendar?event=' + id;
   if (source === 'moderation' && kind === 'appeal' && comment === undefined) return '/profile/moderation?appeal=' + id;
   if (source !== 'feed' && source !== 'art') return;

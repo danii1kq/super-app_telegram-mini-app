@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/danii1kq/srunal/internal/apps/art"
 	"github.com/danii1kq/srunal/internal/apps/aura"
@@ -127,12 +128,26 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	docService := doc.NewService(pool, docClient)
 	doc.NewHandler(docService, authService).Register(mux)
 
+	pulseService := pulse.NewService(pool, content)
+	pulse.NewHandler(pulseService, authService).Register(mux)
 	dayClient := day.NewClient(cfg.DayAPIURL, cfg.DayAPIToken)
 	dayService := day.NewService(pool, dayClient, content)
 	dayService.SetDelivery(delivery)
 	visionClient := vision.NewClient(cfg.DeepSeekBaseURL, cfg.DeepSeekAPIKey, cfg.DeepSeekModel)
 	dayVision := vision.NewClient(cfg.DeepSeekBaseURL, cfg.DayDeepSeekAPIKey, cfg.DeepSeekModel)
-	day.NewHandler(dayService, authService, dayVision, day.NewWeatherClient(cfg.WeatherAPIKey)).Register(mux)
+	dayHandler := day.NewHandler(dayService, authService, dayVision, day.NewWeatherClient(cfg.WeatherAPIKey))
+	dayHandler.SetMeetings(func(ctx context.Context, userID int64, from, to time.Time) ([]day.CalendarMeeting, error) {
+		meetings, err := pulseService.MeetingWindow(ctx, userID, from, to, true, 100)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]day.CalendarMeeting, 0, len(meetings))
+		for _, meeting := range meetings {
+			out = append(out, day.CalendarMeeting{ID: meeting.ID, Title: meeting.Title, StartsAt: meeting.StartsAt, EndsAt: meeting.EndsAt})
+		}
+		return out, nil
+	})
+	dayHandler.Register(mux)
 
 	notesService := notes.NewService(pool, content)
 	notes.NewHandler(notesService, authService).Register(mux)
@@ -140,7 +155,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	workService := work.NewService(pool, content)
 	workService.SetDelivery(delivery)
 	work.NewHandler(workService, authService).Register(mux)
-	registerToday(mux, authService, pool, dayService, workService)
+	registerToday(mux, authService, pool, dayService, workService, pulseService)
 	notify.RegisterPostReminders(mux, authService, pool, delivery)
 
 	splitService := split.NewService(pool, content, receiptReader(visionClient), delivery)
@@ -150,7 +165,6 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		go splitService.RunReminders(ctx)
 	}
 
-	pulse.NewHandler(pulse.NewService(pool, content), authService).Register(mux)
 	artService := art.NewService(pool, content)
 	workService.SetPortfolioVisibility(artService.WorkPortfolioVisible)
 	artService.SetDelivery(delivery)

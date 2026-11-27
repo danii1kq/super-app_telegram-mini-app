@@ -41,6 +41,7 @@ function EventRow({ event, onOpen }: { event: DayEvent; onOpen: () => void }) {
           <span className="min-w-0 flex-1 break-words text-body-strong text-ink [overflow-wrap:anywhere]">{event.title}</span>
           {running ? <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-chip font-semibold text-accent">{t('dayNow')}</span> : null}
         </span>
+        {event.pulse_meeting_id && <span className="block text-caption text-accent">SruPulse</span>}
         {event.location ? <span className="block break-words pt-0.5 text-caption text-ink-2 [overflow-wrap:anywhere]">{event.location}</span> : null}
       </span>
     </button>
@@ -278,7 +279,10 @@ export function DayHomePage() {
             {!events.isLoading && !events.isError ? (
               dayEvents.length > 0 ? (
                 <div className="flex flex-col gap-2">
-                  {dayEvents.map((event) => <EventRow key={`${event.id}:${event.starts_at}`} event={event} onOpen={() => setEditing(event.id)} />)}
+                  {dayEvents.map((event) => <EventRow key={`${event.id}:${event.starts_at}`} event={event}
+                    onOpen={() => event.pulse_meeting_id
+                      ? navigate(`/apps/pulse/meetings/${event.pulse_meeting_id}`, { state: { fromCalendar: true } })
+                      : setEditing(event.id)} />)}
                 </div>
               ) : (
                 <EmptyState

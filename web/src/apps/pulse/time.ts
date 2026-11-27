@@ -13,3 +13,13 @@ export function meetingInput(title: string, start: string, end: string) {
     || ends <= starts || ends - starts > 30 * 24 * 60 * 60_000) return null;
   return { title: title.trim(), starts_at: new Date(starts).toISOString(), ends_at: new Date(ends).toISOString(), all_day: false };
 }
+
+export function scheduledMeetingInput(title: string, start: string, end: string, now = Date.now()) {
+  const input = meetingInput(title, start, end);
+  if (!input) return null;
+  const starts = new Date(input.starts_at);
+  const ends = new Date(input.ends_at);
+  if (localDateTime(starts) !== start || localDateTime(ends) !== end || +starts <= now ||
+    +ends - +starts < 60_000 || +ends - +starts > 24 * 3_600_000) return null;
+  return { title: input.title, starts_at: input.starts_at, ends_at: input.ends_at };
+}

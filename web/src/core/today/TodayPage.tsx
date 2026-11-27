@@ -13,12 +13,14 @@ import type { PostReminder } from './PostReminder';
 
 type Summary = {
   date: string;
-  events: { id: string; title: string; starts_at: string; all_day: boolean }[];
+  events: TodayEvent[];
+  meetings?: TodayEvent[];
   deadlines: { id: string; title: string; date: string }[];
   unread: number;
   builtin_calendar: boolean;
   reminders?: PostReminder[] | null;
 };
+type TodayEvent = { id: string; title: string; starts_at: string; all_day: boolean; meeting?: boolean };
 
 const labels = {
   ru: {
@@ -101,6 +103,9 @@ function TodayScreen({ userId }: { userId?: string }) {
   });
   const copy = labels[lang];
   const data = summary.data;
+  const plans = data?.meetings?.length
+    ? [...data.events, ...data.meetings].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+    : data?.events ?? [];
   const currentDay = data?.date ?? day;
   const date = new Date(`${currentDay}T12:00:00`);
   const weekday = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long' }).format(date);
@@ -121,19 +126,21 @@ function TodayScreen({ userId }: { userId?: string }) {
   };
   const blocks = {
     plans: data && <section aria-labelledby="today-plans">
-          {data.events.length ? <Card className="rounded-[22px] border border-line px-4 py-2 md:px-5">
+          {plans.length ? <Card className="rounded-[22px] border border-line px-4 py-2 md:px-5">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
               <h2 id="today-plans" className="text-headline-md font-semibold text-ink">{copy.plans}</h2>
               <Link to="/calendar" state={origin} className={textLink}>{t('calendar')}<Icon name="chevron_right" size={18} /></Link>
             </div>
             <ul className="pb-1">
-              {data.events.map((event, index) => <li key={event.id} className={index > 1 ? 'border-t border-line' : undefined}>
-                <Link to={`/calendar?event=${event.id}`} state={origin}
+              {plans.map((event, index) => <li key={`${event.meeting ? 'pulse' : 'day'}:${event.id}`} className={index > 1 ? 'border-t border-line' : undefined}>
+                <Link to={event.meeting ? `/apps/pulse/meetings/${event.id}` : `/calendar?event=${event.id}`} state={origin}
                   className={`grid min-h-12 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-2.5 py-2.5 text-ink hover:bg-neutral-soft/60 min-[360px]:grid-cols-[4.75rem_minmax(0,1fr)_auto] ${focus} ${index === 0 ? 'bg-accent-soft' : ''}`}>
                   <span className={`text-caption font-semibold tabular-nums ${index === 0 ? 'text-accent' : 'text-ink-2'}`}>
                     {event.all_day ? t('dayAllDay') : <time dateTime={event.starts_at}>{formatTime(event.starts_at, lang)}</time>}
                   </span>
-                  <span className="text-body-secondary-strong [overflow-wrap:anywhere] min-[360px]:text-body-strong">{event.title}</span>
+                  <span className="text-body-secondary-strong [overflow-wrap:anywhere] min-[360px]:text-body-strong">{event.title}
+                    {event.meeting && <span className="block text-caption text-accent">SruPulse</span>}
+                  </span>
                   <Icon name="chevron_right" size={16} className="text-ink-2" />
                 </Link>
               </li>)}

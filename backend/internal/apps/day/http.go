@@ -1,6 +1,7 @@
 package day
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"time"
@@ -16,6 +17,18 @@ type Handler struct {
 	weather     *WeatherClient
 	vision      *vision.Client
 	importSlots chan struct{}
+	meetings    func(context.Context, int64, time.Time, time.Time) ([]CalendarMeeting, error)
+}
+
+type CalendarMeeting struct {
+	ID       int64     `json:"id,string"`
+	Title    string    `json:"title"`
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
+}
+
+func (h *Handler) SetMeetings(list func(context.Context, int64, time.Time, time.Time) ([]CalendarMeeting, error)) {
+	h.meetings = list
 }
 
 func NewHandler(service *Service, authService *auth.Service, imageReader *vision.Client, weather *WeatherClient) *Handler {
@@ -87,7 +100,17 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"events": events})
+	result := map[string]any{"events": events}
+	if h.meetings != nil {
+		meetings, err := h.meetings(r.Context(), user.ID, from, to)
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		result["meetings"] = meetings
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	httpapi.WriteJSON(w, http.StatusOK, result)
 }
 
 func (h *Handler) connect(w http.ResponseWriter, r *http.Request) {

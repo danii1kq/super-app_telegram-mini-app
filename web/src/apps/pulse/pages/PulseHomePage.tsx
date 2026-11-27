@@ -4,17 +4,21 @@ import { type PulseStatus, usePulseFeed } from '../api';
 import { useCreateStatus } from '../mutations';
 import { PulseCard } from './PulseCard';
 import { PulseMeetingForm } from './PulseMeetingForm';
+import { PulseMeetingLink } from './PulseMeetingPage';
+import { ScheduleMeetingForm } from './ScheduleMeetingForm';
 import { AppHeader, Avatar, Banner, Card, EmptyState, Icon, PrimaryButton, Screen, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useSession } from '@/app/session';
 import { type Person, usePeople } from '@/core/social/api';
-import { useT } from '@/shared/i18n';
+import { useI18n } from '@/shared/i18n';
 import { useNow } from '@/shared/useNow';
+import { meetingCopy } from '../meetingCopy';
 
 const DURATIONS = [30, 60, 120] as const;
 
 export function PulseHomePage() {
-  const t = useT();
+  const { lang, t } = useI18n();
+  const copy = meetingCopy[lang];
   const navigate = useNavigate();
   const feedback = useFeedback();
   const { status } = useSession();
@@ -28,9 +32,11 @@ export function PulseHomePage() {
   const [search, setSearch] = useState('');
   const now = useNow();
   const [meeting, setMeeting] = useState<PulseStatus | null>(null);
+  const [scheduling, setScheduling] = useState<PulseStatus | null>(null);
   const submitting = useRef(false);
   const people = usePeople(ready && composing, search.trim());
-  const active = feed.data?.filter((item) => !item.closed_at && Date.parse(item.expires_at) > now);
+  const active = feed.data?.statuses.filter((item) => !item.closed_at && Date.parse(item.expires_at) > now);
+  const meetings = feed.data?.meetings?.filter((item) => Date.parse(item.ends_at) > now) ?? [];
 
   const toggleAudience = (person: Person) => {
     setAudience((current) => current.some((item) => item.id === person.id)
@@ -55,6 +61,12 @@ export function PulseHomePage() {
   if (meeting) {
     return <Screen header={<AppHeader title="SruDay" onBack={() => setMeeting(null)} leadingIcon="event" />}>
       <Card className="mt-2 p-4"><PulseMeetingForm key={meeting.id} status={meeting} onClose={() => setMeeting(null)} /></Card>
+    </Screen>;
+  }
+  if (scheduling) {
+    return <Screen header={<AppHeader title={copy.schedule} onBack={() => setScheduling(null)} leadingIcon="event" />} reading>
+      <div className="pt-3"><ScheduleMeetingForm key={scheduling.id} status={scheduling} onClose={() => setScheduling(null)}
+        onCreated={id => { setScheduling(null); navigate(`/apps/pulse/meetings/${id}`); }} /></div>
     </Screen>;
   }
 
@@ -111,8 +123,14 @@ export function PulseHomePage() {
       <div className="flex flex-col gap-3 pt-3">
         {feed.isLoading ? <Skeleton className="h-28 w-full" /> : null}
         {feed.isError ? <Banner tone="danger" icon="error" title={t('error')} action={<button type="button" onClick={() => void feed.refetch()} className="min-h-11">{t('retry')}</button>}>{t('retryConnection')}</Banner> : null}
-        {ready && active?.length === 0 ? <EmptyState icon="bolt" title={t('empty')} text={t('pulseEmpty')} /> : null}
-        {active?.map((item) => <PulseCard key={item.id} status={item} now={now} onCalendar={setMeeting} />)}
+        {meetings.length > 0 && <section aria-labelledby="pulse-meetings">
+          <h2 id="pulse-meetings" className="px-1 pb-2 text-body-strong text-ink">{copy.meetings}</h2>
+          <Card className="divide-y divide-line px-2">
+            {meetings.map(item => <PulseMeetingLink key={item.id} meeting={item} />)}
+          </Card>
+        </section>}
+        {ready && active?.length === 0 && meetings.length === 0 ? <EmptyState icon="bolt" title={t('empty')} text={t('pulseEmpty')} /> : null}
+        {active?.map((item) => <PulseCard key={item.id} status={item} now={now} onCalendar={setMeeting} onSchedule={setScheduling} />)}
       </div>
       <p className="px-1 pt-4 text-caption text-ink-2">{t('pulseNote')}</p>
     </Screen>

@@ -25,19 +25,25 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/pulse/{id}/responses", h.auth.Middleware(http.HandlerFunc(h.responders)))
 	mux.Handle("DELETE /api/v1/pulse/{id}/responses", h.auth.Middleware(http.HandlerFunc(h.cancelResponse)))
 	mux.Handle("POST /api/v1/pulse/{id}/close", h.auth.Middleware(http.HandlerFunc(h.close)))
+	mux.Handle("POST /api/v1/pulse/{id}/meeting", h.auth.Middleware(http.HandlerFunc(h.scheduleMeeting)))
+	mux.Handle("GET /api/v1/pulse-meetings/{id}", h.auth.Middleware(http.HandlerFunc(h.viewMeeting)))
+	mux.Handle("PUT /api/v1/pulse-meetings/{id}/attendance", h.auth.Middleware(http.HandlerFunc(h.setAttendance)))
+	mux.Handle("PUT /api/v1/pulse-meetings/{id}/calendar", h.auth.Middleware(http.HandlerFunc(h.setCalendar)))
+	mux.Handle("DELETE /api/v1/pulse-meetings/{id}", h.auth.Middleware(http.HandlerFunc(h.cancelMeeting)))
 }
 
 func statusJSON(status Status) map[string]any {
 	out := map[string]any{
-		"id":          strconv.FormatInt(status.ID, 10),
-		"author_id":   strconv.FormatInt(status.AuthorID, 10),
-		"author_name": status.AuthorName,
-		"text":        status.Text,
-		"expires_at":  status.ExpiresAt.UTC().Format(time.RFC3339),
-		"created_at":  status.CreatedAt.UTC().Format(time.RFC3339),
-		"responses":   status.Responses,
-		"mine":        status.Mine,
-		"responded":   status.Responded,
+		"id":                strconv.FormatInt(status.ID, 10),
+		"author_id":         strconv.FormatInt(status.AuthorID, 10),
+		"author_name":       status.AuthorName,
+		"text":              status.Text,
+		"expires_at":        status.ExpiresAt.UTC().Format(time.RFC3339),
+		"created_at":        status.CreatedAt.UTC().Format(time.RFC3339),
+		"responses":         status.Responses,
+		"mine":              status.Mine,
+		"responded":         status.Responded,
+		"meeting_scheduled": status.MeetingScheduled,
 	}
 	if status.ClosedAt != nil {
 		out["closed_at"] = status.ClosedAt.UTC().Format(time.RFC3339)
@@ -56,11 +62,17 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
+	meetings, err := h.service.UpcomingMeetings(r.Context(), user.ID)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	out := make([]map[string]any, 0, len(statuses))
 	for _, status := range statuses {
 		out = append(out, statusJSON(status))
 	}
-	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"statuses": out})
+	w.Header().Set("Cache-Control", "private, no-store")
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"statuses": out, "meetings": meetings})
 }
 
 type createRequest struct {

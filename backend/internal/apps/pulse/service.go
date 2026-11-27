@@ -27,16 +27,17 @@ func NewService(pool *postgres.Pool, content *secure.Cipher) *Service {
 }
 
 type Status struct {
-	ID         int64
-	AuthorID   int64
-	AuthorName string
-	Text       string
-	ExpiresAt  time.Time
-	ClosedAt   *time.Time
-	CreatedAt  time.Time
-	Responses  int
-	Mine       bool
-	Responded  bool
+	ID               int64
+	AuthorID         int64
+	AuthorName       string
+	Text             string
+	ExpiresAt        time.Time
+	ClosedAt         *time.Time
+	CreatedAt        time.Time
+	Responses        int
+	Mine             bool
+	Responded        bool
+	MeetingScheduled bool
 }
 
 // Audience selects who sees the status.
@@ -144,7 +145,8 @@ func (s *Service) Feed(ctx context.Context, viewerID int64) ([]Status, error) {
 		        p.expires_at, p.closed_at, p.created_at,
 		        (SELECT count(*) FROM pulse_responses r WHERE r.status_id = p.id) AS responses,
 		        p.author_id = $1 AS mine,
-		        EXISTS (SELECT 1 FROM pulse_responses r2 WHERE r2.status_id = p.id AND r2.user_id = $1) AS responded
+		        EXISTS (SELECT 1 FROM pulse_responses r2 WHERE r2.status_id = p.id AND r2.user_id = $1) AS responded,
+		        EXISTS (SELECT 1 FROM pulse_meetings m WHERE m.status_id = p.id) AS meeting_scheduled
 		   FROM pulse_statuses p
 		   JOIN users u ON u.id = p.author_id
 		  WHERE p.closed_at IS NULL
@@ -164,7 +166,7 @@ func (s *Service) Feed(ctx context.Context, viewerID int64) ([]Status, error) {
 		var keyID string
 		if err := rows.Scan(&status.ID, &status.AuthorID, &status.AuthorName, &sealed, &keyID,
 			&status.ExpiresAt, &status.ClosedAt, &status.CreatedAt,
-			&status.Responses, &status.Mine, &status.Responded,
+			&status.Responses, &status.Mine, &status.Responded, &status.MeetingScheduled,
 		); err != nil {
 			return nil, err
 		}

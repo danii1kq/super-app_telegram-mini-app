@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useSession } from '@/app/session';
 import { api } from '@/shared/api/client';
 
 export interface DayEvent {
@@ -13,6 +14,15 @@ export interface DayEvent {
   recurring?: boolean;
   editable?: boolean;
   version?: number;
+  pulse_meeting_id?: string;
+}
+
+type CalendarMeeting = Pick<DayEvent, 'id' | 'title' | 'starts_at' | 'ends_at'>;
+function calendarEvents(result: { events: DayEvent[]; meetings?: CalendarMeeting[] }): DayEvent[] {
+  if (!result.meetings?.length) return result.events;
+  return [...result.events, ...result.meetings.map(meeting => ({
+    ...meeting, id: 'pulse:' + meeting.id, pulse_meeting_id: meeting.id, all_day: false,
+  }))];
 }
 
 export const dayKeys = {
@@ -30,10 +40,11 @@ export function useDayStatus(enabled = true) {
 }
 
 export function useDayEvents(from: string, to: string, enabled: boolean) {
+  const { me } = useSession();
   return useQuery({
-    queryKey: dayKeys.events(from, to),
-    queryFn: ({ signal }) => api<{ events: DayEvent[] }>(`/apps/day/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal }),
-    select: (data) => data.events,
+    queryKey: [...dayKeys.events(from, to), me?.id],
+    queryFn: ({ signal }) => api<{ events: DayEvent[]; meetings?: CalendarMeeting[] }>(`/apps/day/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal }),
+    select: calendarEvents,
     enabled,
     refetchOnWindowFocus: 'always',
   });

@@ -5,11 +5,15 @@ import { useCancelResponse, useCloseStatus, useRespond } from '../mutations';
 import { minutesLeft } from '../time';
 import { Avatar, Banner, Card, Chip, Icon, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
-import { useT } from '@/shared/i18n';
+import { useI18n } from '@/shared/i18n';
 import { showConfirm } from '@/shared/telegram/sdk';
+import { meetingCopy } from '../meetingCopy';
 
-export function PulseCard({ status, now, onCalendar }: { status: PulseStatus; now: number; onCalendar: (status: PulseStatus) => void }) {
-  const t = useT();
+export function PulseCard({ status, now, onCalendar, onSchedule }: {
+  status: PulseStatus; now: number; onCalendar: (status: PulseStatus) => void; onSchedule: (status: PulseStatus) => void;
+}) {
+  const { lang, t } = useI18n();
+  const copy = meetingCopy[lang];
   const feedback = useFeedback();
   const respond = useRespond();
   const withdraw = useCancelResponse();
@@ -63,6 +67,10 @@ export function PulseCard({ status, now, onCalendar }: { status: PulseStatus; no
       <div className="flex flex-wrap gap-2 border-t border-line pt-2">
         {!status.mine ? <Link to={`/people/${status.author_id}`} className="flex min-h-11 items-center gap-1 px-2 text-body-secondary text-accent"><Icon name="person" size={18} />{t('profile')}</Link> : null}
         <button type="button" onClick={() => onCalendar(status)} className="flex min-h-11 items-center gap-1 px-2 text-body-secondary text-accent"><Icon name="event" size={18} />{t('pulseCalendar')}</button>
+        {status.mine && status.responses > 0 && !status.meeting_scheduled && <button type="button" onClick={() => onSchedule(status)}
+          className="flex min-h-11 items-center gap-1 rounded-xl bg-accent-soft px-3 text-body-secondary-strong text-accent">
+          <Icon name="group" size={18} />{copy.schedule}
+        </button>}
       </div>
       {status.mine && showPeople ? (
         <section aria-label={t('pulseResponses')} className="border-t border-line pt-3">

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useSession } from '@/app/session';
 import { api } from '@/shared/api/client';
 
 export interface PulseStatus {
@@ -12,20 +13,34 @@ export interface PulseStatus {
   responses: number;
   mine: boolean;
   responded: boolean;
+  meeting_scheduled?: boolean;
 }
+
+export type Attendance = 'invited' | 'going' | 'declined';
+export type PulseMeeting = {
+  id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  cancelled_at?: string;
+  mine: boolean;
+  attendance: Attendance;
+  in_calendar: boolean;
+  going: number;
+  members?: (PulseResponder & { attendance: Attendance })[];
+};
 
 export const pulseKeys = {
   feed: ['pulse', 'feed'] as const,
   responses: (id: string) => ['pulse', 'responses', id] as const,
+  meeting: (id: string) => ['pulse', 'meeting', id] as const,
 };
 
 export function usePulseFeed(enabled = true) {
+  const { me } = useSession();
   return useQuery({
-    queryKey: pulseKeys.feed,
-    queryFn: () => api<{ statuses: PulseStatus[] }>('/pulse'),
-    select: (data) => data.statuses,
-    // Statuses expire on their own: refresh while the screen is open.
-    refetchInterval: 30_000,
+    queryKey: [...pulseKeys.feed, me?.id],
+    queryFn: ({ signal }) => api<{ statuses: PulseStatus[]; meetings?: PulseMeeting[] }>('/pulse', { signal }),
     refetchOnWindowFocus: 'always',
     enabled,
   });
@@ -37,12 +52,23 @@ export interface PulseResponder {
 }
 
 export function usePulseResponders(id: string, enabled: boolean) {
+  const { me } = useSession();
   return useQuery({
-    queryKey: pulseKeys.responses(id),
+    queryKey: [...pulseKeys.responses(id), me?.id],
     queryFn: ({ signal }) => api<{ people: PulseResponder[] }>(`/pulse/${id}/responses`, { signal }),
     select: (data) => data.people,
     enabled,
     staleTime: 0,
-    refetchInterval: 10_000,
+  });
+}
+
+export function usePulseMeeting(id: string, enabled: boolean) {
+  const { me } = useSession();
+  return useQuery({
+    queryKey: [...pulseKeys.meeting(id), me?.id],
+    queryFn: ({ signal }) => api<PulseMeeting>(`/pulse-meetings/${id}`, { signal }),
+    enabled,
+    retry: false,
+    refetchOnWindowFocus: 'always',
   });
 }
