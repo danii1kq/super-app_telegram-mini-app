@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useFeed, type FeedMode } from './api';
 import { PostCard } from './PostCard';
+import { PlukLaunchCard } from './PlukLaunchCard';
 import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen, Segmented } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
@@ -15,10 +16,10 @@ import { startWarmUp } from '@/app/warmup';
  * comes from --tabbar-space, so a taller bar or a bigger safe area never covers
  * the last card.
  */
-export function FeedPage() {
+export function FeedPage({ plukLaunchEligible = false }: { plukLaunchEligible?: boolean }) {
   const t = useT();
   const navigate = useNavigate();
-  const { status } = useSession();
+  const { me, status } = useSession();
   const ready = status === 'ready';
   const [params, setParams] = useSearchParams();
   const view = params.get('view');
@@ -50,6 +51,7 @@ export function FeedPage() {
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
+        {ready && plukLaunchEligible && me?.pluk_launch ? <PlukLaunchCard /> : null}
         {ready && <Segmented options={[{ value: '', label: t('feedAll') }, { value: 'friends', label: t('feedFriends') }, { value: 'saved', label: t('artSaved') }]}
           value={mode} onChange={next => changeParam('view', next)} />}
         {ready && mode === 'saved' && <Link to="/profile/collections"

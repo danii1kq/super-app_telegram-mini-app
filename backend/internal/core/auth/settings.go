@@ -15,6 +15,7 @@ type Settings struct {
 	Timezone       string
 	Pinned         []string
 	FriendsVisible bool
+	PlukSeen       bool
 }
 
 // KnownPinnedApps keeps supported catalogue IDs in their requested order.
@@ -36,8 +37,8 @@ func KnownPinnedApps(input []string) []string {
 func (s *Service) Settings(ctx context.Context, userID int64) (Settings, error) {
 	var out Settings
 	err := s.pool.QueryRow(ctx,
-		`SELECT lang, theme, timezone, pinned_apps, friends_visible FROM user_settings WHERE user_id = $1`, userID,
-	).Scan(&out.Lang, &out.Theme, &out.Timezone, &out.Pinned, &out.FriendsVisible)
+		`SELECT lang, theme, timezone, pinned_apps, friends_visible, pluk_announcement_seen FROM user_settings WHERE user_id = $1`, userID,
+	).Scan(&out.Lang, &out.Theme, &out.Timezone, &out.Pinned, &out.FriendsVisible, &out.PlukSeen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Settings{Lang: "ru", Theme: "auto", Timezone: "Asia/Almaty", Pinned: []string{}, FriendsVisible: true}, nil
 	}
