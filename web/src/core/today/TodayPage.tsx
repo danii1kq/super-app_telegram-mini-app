@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
+import { useSplitGroups } from '@/apps/split/api';
+import { BackButton } from '@/shared/telegram/hooks';
 import { localDayKey } from '@/apps/day/calendar';
 import { api } from '@/shared/api/client';
 import { useI18n } from '@/shared/i18n';
@@ -30,6 +32,7 @@ const labels = {
     customize: 'Настроить', done: 'Готово', reset: 'По умолчанию', up: 'Выше', down: 'Ниже',
     resume: 'Продолжить', resumeWork: 'Черновик заявки', resumeReceipt: 'Незавершённый чек',
     reminders: 'Напоминания', feedPost: 'Публикация в Ленте', artPost: 'Работа в SruArt',
+    quick: 'Быстрые действия', uploadReceipt: 'Загрузить чек', createTask: 'Создать заявку', needHelp: 'Нужна помощь', canDo: 'Могу сделать', chooseGroup: 'Выберите группу', newGroup: 'Создать группу', close: 'Закрыть',
   },
   kk: {
     plans: 'Жоспарлар', deadlines: 'Мерзімдер', noPlans: 'Бүгінге жоспар жоқ',
@@ -38,6 +41,7 @@ const labels = {
     customize: 'Баптау', done: 'Дайын', reset: 'Әдепкі рет', up: 'Жоғары', down: 'Төмен',
     resume: 'Жалғастыру', resumeWork: 'Өтінім нобайы', resumeReceipt: 'Аяқталмаған чек',
     reminders: 'Еске салулар', feedPost: 'Лентадағы жазба', artPost: 'SruArt-тағы жұмыс',
+    quick: 'Жылдам әрекеттер', uploadReceipt: 'Чекті жүктеу', createTask: 'Өтінім жасау', needHelp: 'Көмек керек', canDo: 'Орындай аламын', chooseGroup: 'Топты таңдаңыз', newGroup: 'Топ құру', close: 'Жабу',
   },
   en: {
     plans: 'Schedule', deadlines: 'Deadlines', noPlans: 'Nothing planned for today',
@@ -46,6 +50,7 @@ const labels = {
     customize: 'Customize', done: 'Done', reset: 'Reset to default', up: 'Move up', down: 'Move down',
     resume: 'Continue', resumeWork: 'Task draft', resumeReceipt: 'Unfinished receipt',
     reminders: 'Reminders', feedPost: 'Feed post', artPost: 'SruArt artwork',
+    quick: 'Quick actions', uploadReceipt: 'Upload receipt', createTask: 'Create a task', needHelp: 'Need help', canDo: 'I can do it', chooseGroup: 'Choose a group', newGroup: 'Create a group', close: 'Close',
   },
 };
 const origin = { fromToday: true };
@@ -79,6 +84,10 @@ function TodayScreen({ userId }: { userId?: string }) {
   const storageKey = userId ? `srunal.today.layout.${userId}` : '';
   const [layout, setLayout] = useState(() => readLayout(storageKey));
   const [customizing, setCustomizing] = useState(false);
+  const [quick, setQuick] = useState<'closed' | 'menu' | 'receipt' | 'work'>('closed');
+  const navigate = useNavigate();
+  const scrollPosition = useRef(0);
+  const groups = useSplitGroups(quick === 'receipt');
   const resume = userId ? readResume(userId) : null;
   const visible = layout.order.filter(id => !layout.hidden.includes(id));
   const fetchSummary = Boolean(userId && visible.some(id => id !== 'resume'));
@@ -102,6 +111,19 @@ function TodayScreen({ userId }: { userId?: string }) {
     refetchOnWindowFocus: true,
   });
   const copy = labels[lang];
+  const closeQuick = () => setQuick('closed');
+  const openQuick = (target: string, state: Record<string, unknown> = {}) => {
+    scrollPosition.current = window.scrollY;
+    sessionStorage.setItem('srunal.today.scroll', String(scrollPosition.current));
+    setQuick('closed');
+    navigate(target, { state: { ...origin, ...state } });
+  };
+  useEffect(() => {
+    const saved = Number(sessionStorage.getItem('srunal.today.scroll'));
+    if (!Number.isFinite(saved) || saved <= 0) return;
+    sessionStorage.removeItem('srunal.today.scroll');
+    requestAnimationFrame(() => window.scrollTo({ top: saved }));
+  }, []);
   const data = summary.data;
   const plans = data?.meetings?.length
     ? [...data.events, ...data.meetings].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
@@ -225,11 +247,35 @@ function TodayScreen({ userId }: { userId?: string }) {
             {formatMonthDay(date, lang)}
           </time>
         </div>
-        {userId ? <button type="button" className={textLink} aria-expanded={customizing}
-          aria-controls={customizing ? 'today-layout' : undefined} onClick={() => setCustomizing(!customizing)}>
-          <Icon name="settings" size={19} />{customizing ? copy.done : copy.customize}
-        </button> : null}
+        <div className="flex items-center gap-2">
+          {userId ? <button type="button" aria-label={copy.quick} aria-expanded={quick !== 'closed'} onClick={() => setQuick(quick === 'closed' ? 'menu' : 'closed')}
+            className={`grid size-11 place-items-center rounded-xl bg-accent text-page shadow-sm ${focus}`}><Icon name={quick === 'closed' ? 'add' : 'close'} size={23} /></button> : null}
+          {userId ? <button type="button" className={textLink} aria-expanded={customizing}
+            aria-controls={customizing ? 'today-layout' : undefined} onClick={() => setCustomizing(!customizing)}>
+            <Icon name="settings" size={19} />{customizing ? copy.done : copy.customize}
+          </button> : null}
+        </div>
       </div>
+      {quick !== 'closed' ? <Card className="gap-2 rounded-[20px] border border-line p-3 md:col-span-2" aria-label={copy.quick}>
+        <BackButton onClick={closeQuick} />
+        {quick === 'menu' ? <>
+          <button type="button" className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-body-strong text-ink ${focus}`} onClick={() => openQuick('/calendar', { createDayEvent: true })}><Icon name="event" className="text-accent" />{copy.addEvent}</button>
+          <button type="button" className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-body-strong text-ink ${focus}`} onClick={() => setQuick('receipt')}><Icon name="receipt_long" className="text-accent" />{copy.uploadReceipt}</button>
+          <button type="button" className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-body-strong text-ink ${focus}`} onClick={() => setQuick('work')}><Icon name="assignment" className="text-accent" />{copy.createTask}</button>
+        </> : null}
+        {quick === 'receipt' ? <>
+          <h2 className="px-2 text-body-strong text-ink">{copy.chooseGroup}</h2>
+          {groups.isPending ? <Skeleton className="h-12" /> : null}
+          {groups.isError ? <Banner tone="danger" icon="error" title={t('error')} action={<button type="button" onClick={() => void groups.refetch()}>{t('retry')}</button>} /> : null}
+          {groups.data?.map(group => <button type="button" key={group.id} className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-body-strong text-ink ${focus}`} onClick={() => openQuick(`/apps/split/${group.id}/receipt`)}><Icon name="receipt_long" className="text-accent" />{group.title}</button>)}
+          {groups.data && !groups.data.length ? <button type="button" className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-body-strong text-accent ${focus}`} onClick={() => openQuick('/apps/split', { createGroup: true })}><Icon name="group_add" />{copy.newGroup}</button> : null}
+        </> : null}
+        {quick === 'work' ? <>
+          <button type="button" className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-body-strong text-ink ${focus}`} onClick={() => openQuick('/apps/work/new', { workKind: 'help' })}><Icon name="help" className="text-accent" />{copy.needHelp}</button>
+          <button type="button" className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-body-strong text-ink ${focus}`} onClick={() => openQuick('/apps/work/new', { workKind: 'offer' })}><Icon name="handyman" className="text-accent" />{copy.canDo}</button>
+        </> : null}
+        <button type="button" className={`${textLink} self-start`} onClick={closeQuick}><Icon name="close" size={18} />{copy.close}</button>
+      </Card> : null}
       {customizing ? <div className="md:col-span-2" id="today-layout">
         <Card className="gap-1 rounded-[20px] border border-line p-3">
           <ul className="divide-y divide-line">

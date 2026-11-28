@@ -54,8 +54,16 @@ func (s *Service) sealNative(userID, id int64, input CreateEventInput) (secure.S
 }
 
 func (s *Service) nativeWindow(ctx context.Context, userID int64, from, to time.Time, limit int) ([]Event, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+nativeColumns+` FROM day_events WHERE user_id=$1 AND starts_at>=$2::timestamptz-interval '30 days' AND starts_at<$3 AND ends_at>$2
-	 ORDER BY starts_at,id LIMIT nullif($4::int,0)`, userID, from, to, limit)
+	var hasExceptions bool
+	if err := s.pool.QueryRow(ctx, `SELECT to_regclass('day_event_exceptions') IS NOT NULL`).Scan(&hasExceptions); err != nil {
+		return nil, err
+	}
+	exceptionFilter := ""
+	if hasExceptions {
+		exceptionFilter = " AND NOT EXISTS (SELECT 1 FROM day_event_exceptions x WHERE x.event_id=e.id)"
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+nativeColumns+` FROM day_events e WHERE e.user_id=$1 AND e.starts_at>=$2::timestamptz-interval '30 days' AND e.starts_at<$3 AND e.ends_at>$2`+exceptionFilter+`
+	 ORDER BY e.starts_at,e.id LIMIT nullif($4::int,0)`, userID, from, to, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +76,21 @@ func (s *Service) nativeWindow(ctx context.Context, userID int64, from, to time.
 		}
 		events = append(events, event)
 	}
-	return events, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var hasSeries bool
+	if err := s.pool.QueryRow(ctx, `SELECT to_regclass('day_event_series') IS NOT NULL`).Scan(&hasSeries); err != nil {
+		return nil, err
+	}
+	if hasSeries {
+		series, err := s.nativeSeriesWindow(ctx, userID, from, to)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, series...)
+	}
+	return sortNativeEvents(events, limit), nil
 }
 
 func (s *Service) nativeCreate(ctx context.Context, userID int64, input CreateEventInput) (Event, error) {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSplitGroups } from '../api';
 import { useCreateGroup } from '../mutations';
 import { MemberPicker } from '../MemberPicker';
@@ -25,10 +25,11 @@ export function SplitHomePage() {
   const t = useT();
   const { lang } = useI18n();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const feedback = useFeedback();
   const groups = useSplitGroups();
   const createGroup = useCreateGroup();
-  const [composing, setComposing] = useState(false);
+  const [composing, setComposing] = useState(state?.fromToday === true && state?.createGroup === true);
   const [title, setTitle] = useState('');
   const [members, setMembers] = useState<string[]>([]);
 
@@ -57,7 +58,7 @@ export function SplitHomePage() {
   };
 
   return (
-    <Screen header={<AppHeader title="SruSplit" onBack={() => composing ? setComposing(false) : navigate('/apps')} leadingIcon="receipt_long" />}>
+    <Screen header={<AppHeader title="SruSplit" onBack={() => state?.fromToday ? navigate('/today') : composing ? setComposing(false) : navigate('/apps')} leadingIcon="receipt_long" />}>
       {composing ? (
         <Card className="mt-2 p-3">
           <input

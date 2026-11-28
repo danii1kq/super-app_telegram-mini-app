@@ -15,6 +15,12 @@ export interface DayEvent {
   editable?: boolean;
   version?: number;
   pulse_meeting_id?: string;
+  series_id?: string;
+  occurrence_date?: string;
+  series_version?: number;
+  timezone?: string;
+  first_date?: string;
+  last_date?: string;
 }
 
 type CalendarMeeting = Pick<DayEvent, 'id' | 'title' | 'starts_at' | 'ends_at'>;

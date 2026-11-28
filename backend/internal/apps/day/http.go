@@ -38,6 +38,7 @@ func NewHandler(service *Service, authService *auth.Service, imageReader *vision
 func (h *Handler) Register(mux *http.ServeMux) {
 	h.registerWeather(mux)
 	mux.Handle("POST /api/v1/day/import/preview", h.auth.Middleware(http.HandlerFunc(h.importTimetable)))
+	mux.Handle("POST /api/v1/day/import/confirm", h.auth.Middleware(http.HandlerFunc(h.confirmTimetable)))
 	mux.Handle("GET /api/v1/apps/day/status", h.auth.Middleware(http.HandlerFunc(h.status)))
 	mux.Handle("GET /api/v1/apps/day/events", h.auth.Middleware(http.HandlerFunc(h.events)))
 	mux.Handle("POST /api/v1/apps/day/connect", h.auth.Middleware(http.HandlerFunc(h.connect)))
@@ -47,6 +48,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/v1/day/forward/{token}", h.auth.Middleware(http.HandlerFunc(h.forward)))
 	mux.Handle("GET /api/v1/day/events/{id}", h.auth.Middleware(http.HandlerFunc(h.event)))
 	mux.Handle("PATCH /api/v1/day/events/{id}", h.auth.Middleware(http.HandlerFunc(h.update)))
+	mux.Handle("DELETE /api/v1/day/events/{id}", h.auth.Middleware(http.HandlerFunc(h.cancel)))
 }
 
 func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
@@ -145,6 +147,25 @@ func (h *Handler) disconnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"linked": false})
+}
+
+func (h *Handler) confirmTimetable(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	var body timetableConfirmInput
+	if err := httpapi.DecodeJSON(w, r, &body, 64<<10); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	result, err := h.service.ConfirmTimetable(r.Context(), user.ID, body)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusCreated, map[string]any{"series": result})
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {

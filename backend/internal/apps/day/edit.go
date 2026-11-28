@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danii1kq/srunal/internal/core/auth"
@@ -84,6 +85,24 @@ func (c *Client) UpdateEvent(ctx context.Context, initData string, eventID int64
 	return updated.event(session.User.ID), nil
 }
 
+func (s *Service) EventByID(ctx context.Context, userID int64, initData, rawID string) (Event, error) {
+	if strings.HasPrefix(rawID, seriesPrefix) {
+		if !s.Builtin() {
+			return Event{}, httpapi.NotFound("Событие не найдено")
+		}
+		seriesID, date, err := parseSeriesEventID(rawID)
+		if err != nil {
+			return Event{}, err
+		}
+		return s.nativeSeriesEvent(ctx, userID, seriesID, date)
+	}
+	id, err := strconv.ParseInt(rawID, 10, 64)
+	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != rawID {
+		return Event{}, httpapi.BadRequest("invalid_id", "Некорректное событие")
+	}
+	return s.Event(ctx, userID, initData, id)
+}
+
 func (s *Service) Event(ctx context.Context, userID int64, initData string, eventID int64) (Event, error) {
 	if s.Builtin() {
 		return s.nativeEvent(ctx, userID, eventID)
@@ -96,6 +115,41 @@ func (s *Service) Event(ctx context.Context, userID int64, initData string, even
 		return Event{}, httpapi.Conflict("not_linked", "Подключите свой календарь SruDay")
 	}
 	return s.client.GetEvent(ctx, initData, eventID)
+}
+
+func (s *Service) UpdateByID(ctx context.Context, userID int64, initData, rawID string, version int, input CreateEventInput) (Event, error) {
+	if strings.HasPrefix(rawID, seriesPrefix) {
+		if !s.Builtin() {
+			return Event{}, httpapi.NotFound("Событие не найдено")
+		}
+		seriesID, date, err := parseSeriesEventID(rawID)
+		if err != nil {
+			return Event{}, err
+		}
+		if version <= 0 {
+			return Event{}, httpapi.BadRequest("invalid_version", "Обновите событие перед сохранением")
+		}
+		if err := validateEvent(&input); err != nil {
+			return Event{}, err
+		}
+		return s.nativeUpdateSeriesOccurrence(ctx, userID, seriesID, date, version, input)
+	}
+	id, err := strconv.ParseInt(rawID, 10, 64)
+	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != rawID {
+		return Event{}, httpapi.BadRequest("invalid_id", "Некорректное событие")
+	}
+	return s.Update(ctx, userID, initData, id, version, input)
+}
+
+func (s *Service) CancelByID(ctx context.Context, userID int64, rawID string, version int) error {
+	if !strings.HasPrefix(rawID, seriesPrefix) || !s.Builtin() {
+		return httpapi.BadRequest("invalid_id", "Отменить можно только одну пару из расписания")
+	}
+	seriesID, date, err := parseSeriesEventID(rawID)
+	if err != nil || version <= 0 {
+		return httpapi.BadRequest("invalid_version", "Обновите событие перед отменой")
+	}
+	return s.nativeCancelSeriesOccurrence(ctx, userID, seriesID, date, version)
 }
 
 func (s *Service) Update(ctx context.Context, userID int64, initData string, eventID int64, version int, input CreateEventInput) (Event, error) {
@@ -136,17 +190,13 @@ func (h *Handler) event(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
 		return
 	}
-	id, err := eventID(r)
-	if err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
+	rawID := r.PathValue("id")
 	initData, err := h.auth.InitDataFor(r.Context(), user.ID, auth.BearerToken(r))
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
-	event, err := h.service.Event(r.Context(), user.ID, initData, id)
+	event, err := h.service.EventByID(r.Context(), user.ID, initData, rawID)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
@@ -160,11 +210,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
 		return
 	}
-	id, err := eventID(r)
-	if err != nil {
-		httpapi.WriteError(w, err)
-		return
-	}
+	rawID := r.PathValue("id")
 	var body struct {
 		Title           string `json:"title"`
 		StartsAt        string `json:"starts_at"`
@@ -183,10 +229,30 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	event, err := h.service.Update(r.Context(), user.ID, initData, id, body.Version, CreateEventInput{Title: body.Title, StartsAt: body.StartsAt, EndsAt: body.EndsAt, Location: body.Location, AllDay: body.AllDay, ReminderMinutes: body.ReminderMinutes})
+	event, err := h.service.UpdateByID(r.Context(), user.ID, initData, rawID, body.Version, CreateEventInput{Title: body.Title, StartsAt: body.StartsAt, EndsAt: body.EndsAt, Location: body.Location, AllDay: body.AllDay, ReminderMinutes: body.ReminderMinutes})
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, event)
+}
+
+func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	var body struct {
+		Version int `json:"version"`
+	}
+	if err := httpapi.DecodeJSON(w, r, &body, 2<<10); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	if err := h.service.CancelByID(r.Context(), user.ID, r.PathValue("id"), body.Version); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

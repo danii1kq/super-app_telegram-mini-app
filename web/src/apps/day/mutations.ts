@@ -43,6 +43,26 @@ export function useUpdateDayEvent() {
 }
 
 export interface TimetableItem { title: string; starts_at: string; ends_at: string; location: string; uncertain: boolean }
+export interface TimetableSeries { id: string; title: string; first_date: string; last_date: string; timezone: string; occurrences: number }
+
+export function useConfirmTimetable() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { client_id: string; timezone: string; repeat: boolean; last_date: string; items: Omit<TimetableItem, 'uncertain'>[] }) =>
+      api<{ series: TimetableSeries[] }>('/day/import/confirm', { method: 'POST', body: input }),
+    retry: false,
+    onSuccess: () => Promise.all([cache.invalidateQueries({ queryKey: dayKeys.all }), cache.invalidateQueries({ queryKey: ['today'] })]),
+  });
+}
+
+export function useCancelSeriesOccurrence() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version }: { id: string; version: number }) => api<{ ok: boolean }>(`/day/events/${id}`, { method: 'DELETE', body: { version } }),
+    retry: false,
+    onSuccess: () => Promise.all([cache.invalidateQueries({ queryKey: dayKeys.all }), cache.invalidateQueries({ queryKey: ['today'] })]),
+  });
+}
 
 export function useReadTimetable() {
   return useMutation({

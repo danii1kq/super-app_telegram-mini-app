@@ -63,7 +63,10 @@ function WorkComposer({ userId }: { userId?: string }) {
   const feedback = useFeedback();
   const create = useCreateTask();
   const draftKey = userId ? `srunal.work.draft.${userId}` : '';
-  const [draft, setDraft] = useState(() => readDraft(draftKey));
+  const [draft, setDraft] = useState(() => {
+    const saved = readDraft(draftKey);
+    return state?.fromToday && (state?.workKind === 'help' || state?.workKind === 'offer') ? { ...saved, kind: state.workKind } : saved;
+  });
   const { kind, title, category, body, deadline, budget, negotiable } = draft;
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');

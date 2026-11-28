@@ -57,6 +57,12 @@ type Event struct {
 	Editable        bool      `json:"editable"`
 	Version         int       `json:"version,omitempty"`
 	ReminderMinutes int       `json:"reminder_minutes,omitempty"`
+	SeriesID        string    `json:"series_id,omitempty"`
+	OccurrenceDate  string    `json:"occurrence_date,omitempty"`
+	SeriesVersion   int       `json:"series_version,omitempty"`
+	Timezone        string    `json:"timezone,omitempty"`
+	FirstDate       string    `json:"first_date,omitempty"`
+	LastDate        string    `json:"last_date,omitempty"`
 }
 
 type CreateEventInput struct {
