@@ -506,15 +506,5 @@
       ],
       "todayScreenRequests": 1
     }
-  },
-  "pluk": {
-    "frameP95Ms": 7.899999999999864,
-    "frameMedianMs": 7.7999999999999545,
-    "taskDurationOver120FramesMs": 158.892,
-    "heapUsedBytes": 4388020,
-    "hidden": {
-      "pending": 0,
-      "active": "false"
-    }
   }
 }

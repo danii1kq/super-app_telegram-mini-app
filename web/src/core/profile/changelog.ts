@@ -24,18 +24,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.4.3',
     date: '2026-11-28',
-    added: [
-      n('В SruGame открылся аквариум Pluk. Кормите и выращивайте рыб, открывайте декор, покупайте яйца и собирайте коллекцию. Прогресс сохраняется на устройстве отдельно для каждого аккаунта.',
-        'SruGame-де Pluk аквариумы ашылды. Балықтарды азықтандырып, өсіріп, әшекейлер ашып, жұмыртқа сатып алып, топтама жинаңыз. Прогресс әр аккаунтқа бөлек осы құрылғыда сақталады.',
-        'The Pluk aquarium is now in SruGame. Feed and grow fish, unlock decor, buy eggs and complete your collection. Progress is stored on this device separately for each account.'),
-      n('После обычного входа в Ленту один раз появится карточка Pluk. Её можно закрыть или сразу открыть игру; выбор сохранится для других устройств.',
-        'Таспаға әдеттегідей кіргенде Pluk карточкасы бір рет шығады. Оны жабуға немесе бірден ойынды ашуға болады; таңдау басқа құрылғыларда да сақталады.',
-        'A Pluk card appears once after an ordinary feed entry. Dismiss it or open the game; your choice is saved across devices.'),
-    ],
     fixed: [
-      n('Pluk останавливает анимацию и звук, когда приложение свёрнуто. В режиме уменьшенного движения декоративные эффекты отключены, а кормление остаётся доступным.',
-        'Pluk қолданба жабылғанда анимация мен дыбысты тоқтатады. Қозғалысты азайту режимінде безендіру эффектілері өшірулі, ал жем беру қолжетімді.',
-        'Pluk pauses animation and sound when the app is minimized. Reduced motion disables decorative effects while feeding remains available.'),
       n('Лента использует общие наблюдатели карточек, а календарь и «Сегодня» не просматривают старую историю событий.',
         'Таспа карточкалар үшін ортақ бақылаушыларды қолданады, ал күнтізбе бен «Бүгін» ескі оқиғалар тарихын қарамайды.',
         'The feed shares card observers, and the calendar and Today no longer scan old event history.'),

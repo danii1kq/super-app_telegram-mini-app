@@ -39,7 +39,6 @@ const SplitApp = lazy(() => import('@/apps/split/routes'));
 const GameApp = lazy(() => import('@/apps/game/routes'));
 const FarmApp = lazy(() => import('@/apps/farm/routes'));
 const AuraApp = lazy(() => import('@/apps/aura/routes'));
-const PlukPage = lazy(() => import('@/apps/pluk/PlukPage').then(module => ({ default: module.PlukPage })));
 const TinderApp = lazy(() => import('@/apps/tinder/routes'));
 const SkidApp = lazy(() => import('@/apps/skid/routes'));
 const ArtApp = lazy(() => import('@/apps/art/routes'));
@@ -47,9 +46,6 @@ const ArtApp = lazy(() => import('@/apps/art/routes'));
 export function App() {
   const {me, status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
   const [launchParam] = useState(startParam);
-  // A deep link keeps its destination. The announcement waits for a later
-  // ordinary launch instead of appearing when the person merely returns to Feed.
-  const [plukLaunchEntry] = useState(() => !launchParam && !window.location.search && ['/', '/feed'].includes(window.location.pathname));
   const destination = sharedDestination(launchParam);
   const queryClient = useQueryClient();
   const t = useT();
@@ -93,7 +89,7 @@ export function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Navigate to={destination ?? '/feed'} replace />} />
-          <Route path="/feed" element={<FeedPage plukLaunchEligible={plukLaunchEntry} />} />
+          <Route path="/feed" element={<FeedPage />} />
           <Route path="/today" element={<TodayPage />} />
           <Route path="/feed/new" element={<PostComposerPage />} />
           <Route path="/posts/:id" element={<PostPage />} />
@@ -113,7 +109,6 @@ export function App() {
           <Route path="/apps/game/*" element={<GameApp />} />
           <Route path="/apps/game/farm/*" element={<FarmApp />} />
           <Route path="/apps/game/aura/*" element={<AuraApp />} />
-          <Route path="/apps/game/pluk" element={<PlukPage />} />
           <Route path="/apps/game/tinder/*" element={<TinderApp />} />
           <Route path="/apps/tinder/*" element={<TinderApp />} />
           <Route path="/apps/skid/*" element={<SkidApp />} />

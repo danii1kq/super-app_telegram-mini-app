@@ -9,7 +9,7 @@ const root = resolve(__dirname, '../..');
 const currentDist = resolve(root, 'web/dist');
 const baselineDist = resolve(root, '../srunal-v042-benchmark/web/dist');
 const output = resolve(root, 'docs/performance-v0.4.3.json');
-const me = { id: '42', public_name: 'Benchmark', lang: 'ru', theme: 'light', timezone: 'Asia/Almaty', friends_visible: true, role: 'user', pinned_apps: [], pluk_launch: false, rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 } };
+const me = { id: '42', public_name: 'Benchmark', lang: 'ru', theme: 'light', timezone: 'Asia/Almaty', friends_visible: true, role: 'user', pinned_apps: [], rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 } };
 const posts = Array.from({ length: 20 }, (_, i) => ({ id: String(i + 1), author_id: '99', author_name: 'Author', body: 'Same benchmark post ' + (i + 1), audience: 'public', created_at: '2026-11-28T08:00:00Z', likes: 0, comments: 0, liked_by_me: false, views: 0, shares: 0, saved: false }));
 const events = [{ id: '1', title: 'Benchmark event', starts_at: '2026-11-28T12:00:00+05:00', ends_at: '2026-11-28T13:00:00+05:00', all_day: false, editable: true, version: 1 }];
 
@@ -36,7 +36,7 @@ async function main() {
   const baseline = await serve(baselineDist);
   const current = await serve(currentDist);
   const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
-  const report = { environment: { browser: await browser.version(), viewport: { width: 390, height: 844 }, network: { latencyMs: 40, downloadKbps: 1600, uploadKbps: 750 }, runsPerVersion: 25, posts: posts.length }, versions: {}, pluk: {} };
+  const report = { environment: { browser: await browser.version(), viewport: { width: 390, height: 844 }, network: { latencyMs: 40, downloadKbps: 1600, uploadKbps: 750 }, runsPerVersion: 25, posts: posts.length }, versions: {} };
   try {
     for (const [name, target] of [['v0.4.2', baseline], ['v0.4.3-working', current]]) {
       const runs = [];
@@ -126,50 +126,9 @@ async function main() {
       await context.close();
     }
 
-    // Pluk lifecycle and frame cost on the current build only.
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    await context.addInitScript(() => {
-      window.__raf = { requested: 0, cancelled: 0, pending: new Set() };
-      const request = window.requestAnimationFrame.bind(window);
-      const cancel = window.cancelAnimationFrame.bind(window);
-      window.requestAnimationFrame = callback => { const id = request(time => { window.__raf.pending.delete(id); callback(time); }); window.__raf.requested++; window.__raf.pending.add(id); return id; };
-      window.cancelAnimationFrame = id => { window.__raf.cancelled++; window.__raf.pending.delete(id); return cancel(id); };
-      const events = new Map();
-      window.__setActive = active => { window.Telegram.WebApp.isActive = active; events.get(active ? 'activated' : 'deactivated')?.forEach(fn => fn()); };
-      window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent(name, fn) { if (!events.has(name)) events.set(name, new Set()); events.get(name).add(fn); }, offEvent(name, fn) { events.get(name)?.delete(fn); }, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } };
-    });
-    const page = await context.newPage();
-    await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
-    await page.route('**/api/v1/**', route => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'benchmark', me } });
-      if (path === '/api/v1/feed') return route.fulfill({ json: { posts: [], next_before: null } });
-      return route.fulfill({ json: {} });
-    });
-    await page.goto(current.base + '/apps/game/pluk');
-    await page.locator('canvas').waitFor();
-    await page.waitForTimeout(500);
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Performance.enable');
-    const before = await cdp.send('Performance.getMetrics');
-    const frame = await page.evaluate(() => new Promise(resolve => {
-      const deltas = [];
-      let previous;
-      function tick(now) { if (previous) deltas.push(now - previous); previous = now; if (deltas.length < 120) requestAnimationFrame(tick); else resolve(deltas); }
-      requestAnimationFrame(tick);
-    }));
-    const after = await cdp.send('Performance.getMetrics');
-    const metric = (metrics, name) => metrics.metrics.find(item => item.name === name)?.value || 0;
-    await page.evaluate(() => window.__setActive(false));
-    await page.waitForTimeout(100);
-    const hidden = await page.evaluate(() => ({ pending: window.__raf.pending.size, active: document.querySelector('.pluk-page')?.dataset.active }));
-    report.pluk = { frameP95Ms: percentile(frame, .95), frameMedianMs: percentile(frame, .5), taskDurationOver120FramesMs: (metric(after, 'TaskDuration') - metric(before, 'TaskDuration')) * 1000, heapUsedBytes: metric(after, 'JSHeapUsedSize'), hidden };
-    assert.equal(hidden.pending, 0, 'Pluk must leave no RAF after Telegram deactivation');
-    await context.close();
-
     mkdirSync(resolve(root, 'docs'), { recursive: true });
     writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
-    console.log(JSON.stringify({ versions: Object.fromEntries(Object.entries(report.versions).map(([key, value]) => [key, { ...value, runs: undefined }])), pluk: report.pluk, output }, null, 2));
+    console.log(JSON.stringify({ versions: Object.fromEntries(Object.entries(report.versions).map(([key, value]) => [key, { ...value, runs: undefined }])), output }, null, 2));
   } finally {
     await browser.close();
     await Promise.all([baseline.server, current.server].map(server => new Promise(resolve => server.close(resolve))));

@@ -25,7 +25,6 @@ export interface Me {
   theme: 'auto' | 'light' | 'dark';
   timezone: string;
   pinned_apps?: AppId[];
-  pluk_launch?: boolean;
   rules?: RulesState;
 }
 
@@ -47,7 +46,6 @@ interface SessionValue {
   error?: string;
   retry: () => void;
   logout: () => void;
-  dismissPlukLaunch: () => void;
   acceptRules: (scope: RulesScope, version: number) => Promise<void>;
   savePinnedApps: (pinned_apps: AppId[]) => Promise<void>;
 }
@@ -57,7 +55,6 @@ const SessionContext = createContext<SessionValue>({
   status: 'loading',
   retry: () => {},
   logout: () => {},
-  dismissPlukLaunch: () => {},
   acceptRules: async () => {},
   savePinnedApps: async () => {},
 });
@@ -73,12 +70,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
   const lifecycle = useRef(new SessionGeneration());
-  const plukTask = useRef(0);
   const userId = me?.id;
 
   const resetSession = useCallback(() => {
     lifecycle.current.next();
-    plukTask.current += 1;
     advanceSessionGeneration();
     clearSessionToken();
     clearPrivateQueries(cache);
@@ -168,41 +163,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setError(undefined);
   }, [resetSession]);
 
-  const dismissPlukLaunch = useCallback(() => {
-    if (!lifecycle.current.isCurrent(lifecycle.current.current)) return;
-    const generation = lifecycle.current.current;
-    const task = ++plukTask.current;
-    setMe(current => current ? { ...current, pluk_launch: false } : current);
-    const persist = async () => {
-      // A transient server/network failure gets a bounded background retry. Both
-      // the wait and every attempt are tied to this account's AbortSignal.
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        if (!lifecycle.current.isCurrent(generation) || plukTask.current !== task) return;
-        try {
-          await api('/me/settings', { method: 'PATCH', body: { pluk_announcement_seen: true } });
-          return;
-        } catch {
-          if (!lifecycle.current.isCurrent(generation) || plukTask.current !== task) return;
-          if (attempt === 3) return;
-          await new Promise<void>((resolve) => {
-            const signal = lifecycle.current.signal;
-            let timer: ReturnType<typeof setTimeout>;
-            const cancel = () => {
-              clearTimeout(timer);
-              resolve();
-            };
-            timer = setTimeout(() => {
-              signal.removeEventListener('abort', cancel);
-              resolve();
-            }, 1000 * 2 ** attempt);
-            signal.addEventListener('abort', cancel, { once: true });
-          });
-        }
-      }
-    };
-    void persist();
-  }, []);
-
   const acceptRules = useCallback(async (scope: RulesScope, version: number) => {
     const generation = lifecycle.current.current;
     const userId = me?.id;
@@ -218,8 +178,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setMe(current => current?.id === userId ? { ...current, pinned_apps } : current);
   }, [userId]);
   const value = useMemo(
-    () => ({ me, status, error, retry, logout, dismissPlukLaunch, acceptRules, savePinnedApps }),
-    [me, status, error, retry, logout, dismissPlukLaunch, acceptRules, savePinnedApps],
+    () => ({ me, status, error, retry, logout, acceptRules, savePinnedApps }),
+    [me, status, error, retry, logout, acceptRules, savePinnedApps],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

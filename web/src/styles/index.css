@@ -238,20 +238,6 @@
      * content, and freezing it leaves a dead picture instead of a calm one, so
      * the scene keeps its own timing.
      */
-    .pluk-stage .pluk-lamp { animation-duration: 7s !important; }
-    .pluk-stage .pluk-motes i { animation-duration: 14s !important; }
-    .pluk-stage .pluk-city i { animation-duration: 5.5s !important; }
-    .pluk-stage .pluk-aquascape i { animation-duration: 3.6s !important; }
-    .pluk-stage .pluk-aquascape--lantern i:first-child { animation-duration: 4.2s !important; }
-    .pluk-stage .pluk-aquascape--stones i { animation-duration: 9s !important; }
-    .pluk-stage .pluk-waterbox::before { animation-duration: 5.5s !important; }
-    .pluk-stage .pluk-waterbox::after { animation-duration: 9s !important; }
-    .pluk-stage .pluk-lamp,
-    .pluk-stage .pluk-motes i,
-    .pluk-stage .pluk-city i,
-    .pluk-stage .pluk-aquascape i,
-    .pluk-stage .pluk-waterbox::before,
-    .pluk-stage .pluk-waterbox::after { animation-iteration-count: infinite !important; }
   }
 }
 

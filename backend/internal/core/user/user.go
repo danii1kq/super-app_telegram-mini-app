@@ -72,7 +72,6 @@ type SettingsPatch struct {
 	BotNotifications *bool     `json:"bot_notifications_opt_in"`
 	ActivityBot      *bool     `json:"activity_bot_notifications"`
 	FriendsVisible   *bool     `json:"friends_visible"`
-	PlukSeen         *bool     `json:"pluk_announcement_seen"`
 	QuietHours       *struct {
 		Enabled bool   `json:"enabled"`
 		Start   *int16 `json:"start"`
@@ -130,14 +129,13 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		     activity_bot_notifications = coalesce($8, activity_bot_notifications),
 		     activity_quiet_start = CASE WHEN $9 THEN $10 ELSE activity_quiet_start END,
 		     activity_quiet_end = CASE WHEN $9 THEN $11 ELSE activity_quiet_end END,
-		     pluk_announcement_seen = coalesce($12, pluk_announcement_seen),
 		     updated_at = now()
 		   WHERE user_id = $1 RETURNING user_id)
 		 UPDATE notification_delivery d SET next_attempt_at=least(d.next_attempt_at,now())
 		  FROM settings s WHERE d.user_id=s.user_id AND d.kind='activity.reply_digest' AND d.state='pending'
 		    AND ($9 OR $4::text IS NOT NULL)`,
 		userID, patch.Lang, patch.Theme, patch.Timezone, patch.Pinned, patch.FriendsVisible, patch.BotNotifications, patch.ActivityBot,
-		patch.QuietHours != nil, quietStart, quietEnd, patch.PlukSeen,
+		patch.QuietHours != nil, quietStart, quietEnd,
 	)
 	return err
 }
