@@ -2,6 +2,7 @@ package pulse
 
 import (
 	"context"
+	"time"
 
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 	"github.com/jackc/pgx/v5"
@@ -47,10 +48,24 @@ func (s *Service) Responders(ctx context.Context, authorID, statusID int64) ([]R
 
 func (s *Service) CancelResponse(ctx context.Context, viewerID, statusID int64) error {
 	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		if _, _, _, err := lockVisibleStatus(ctx, tx, viewerID, statusID); err != nil {
+		authorID, expiresAt, closedAt, err := lockVisibleStatus(ctx, tx, viewerID, statusID)
+		if err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM pulse_responses WHERE status_id = $1 AND user_id = $2`, statusID, viewerID)
+		if authorID == viewerID {
+			return httpapi.BadRequest("own_status", "Нельзя изменить отклик на свой статус")
+		}
+		if closedAt != nil || !expiresAt.After(time.Now()) {
+			return httpapi.Conflict("status_closed", "Статус уже завершён")
+		}
+		var slotted bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pulse_time_slots WHERE status_id=$1)`, statusID).Scan(&slotted); err != nil {
+			return err
+		}
+		if slotted {
+			return httpapi.Conflict("time_vote_required", "Измените выбранные времена")
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM pulse_responses WHERE status_id = $1 AND user_id = $2`, statusID, viewerID)
 		return err
 	})
 }

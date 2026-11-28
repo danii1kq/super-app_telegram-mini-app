@@ -38,6 +38,9 @@ type Status struct {
 	Mine             bool
 	Responded        bool
 	MeetingScheduled bool
+	Slotted          bool
+	Slots            []TimeSlot
+	FinalSlotID      *int64
 }
 
 // Audience selects who sees the status.
@@ -50,6 +53,12 @@ type Audience struct {
 // Create publishes a status. The author confirms the audience before sending;
 // the server stores exactly that list.
 func (s *Service) Create(ctx context.Context, authorID int64, text string, expiresAt time.Time, audience Audience) (Status, error) {
+	return s.CreateWithTimeSlots(ctx, authorID, text, expiresAt, audience, nil)
+}
+
+// CreateWithTimeSlots preserves Create for legacy callers and adds optional
+// time voting without changing the status text or audience semantics.
+func (s *Service) CreateWithTimeSlots(ctx context.Context, authorID int64, text string, expiresAt time.Time, audience Audience, slotInputs []TimeSlotInput) (Status, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return Status{}, httpapi.Validation(map[string]string{"text": "Добавьте текст статуса"}, "Проверьте поля")
@@ -61,6 +70,10 @@ func (s *Service) Create(ctx context.Context, authorID int64, text string, expir
 	now := time.Now()
 	if !expiresAt.After(now.Add(time.Minute)) || expiresAt.After(now.Add(24*time.Hour)) {
 		return Status{}, httpapi.Validation(map[string]string{"expires_at": "Выберите время от минуты до 24 часов в будущем"}, "Проверьте поля")
+	}
+	slotInputs, err := normalizeTimeSlots(slotInputs, now)
+	if err != nil {
+		return Status{}, err
 	}
 	if len(audience.Users) > 100 || (audience.Community != nil && *audience.Community <= 0) {
 		return Status{}, httpapi.Validation(map[string]string{"audience": "Выберите до 100 получателей"}, "Проверьте поля")
@@ -82,7 +95,7 @@ func (s *Service) Create(ctx context.Context, authorID int64, text string, expir
 	}
 
 	var status Status
-	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
+	err = s.pool.InTx(ctx, func(tx pgx.Tx) error {
 		if err := validateAudience(ctx, tx, authorID, audience); err != nil {
 			return err
 		}
@@ -124,7 +137,9 @@ func (s *Service) Create(ctx context.Context, authorID int64, text string, expir
 				return err
 			}
 		}
-		return nil
+		status.Slots, err = s.insertTimeSlots(ctx, tx, status.ID, slotInputs)
+		status.Slotted = len(status.Slots) > 0
+		return err
 	})
 	if err != nil {
 		return Status{}, err
@@ -146,11 +161,14 @@ func (s *Service) Feed(ctx context.Context, viewerID int64) ([]Status, error) {
 		        (SELECT count(*) FROM pulse_responses r WHERE r.status_id = p.id) AS responses,
 		        p.author_id = $1 AS mine,
 		        EXISTS (SELECT 1 FROM pulse_responses r2 WHERE r2.status_id = p.id AND r2.user_id = $1) AS responded,
-		        EXISTS (SELECT 1 FROM pulse_meetings m WHERE m.status_id = p.id) AS meeting_scheduled
+		        EXISTS (SELECT 1 FROM pulse_meetings m WHERE m.status_id = p.id) AS meeting_scheduled,
+		        EXISTS (SELECT 1 FROM pulse_time_slots slot WHERE slot.status_id = p.id) AS slotted,
+		        p.final_slot_id
 		   FROM pulse_statuses p
 		   JOIN users u ON u.id = p.author_id
-		  WHERE p.closed_at IS NULL
-		    AND p.expires_at > now()
+		  WHERE ((p.closed_at IS NULL AND p.expires_at > now())
+		    OR (p.author_id = $1 AND p.expires_at > now() AND EXISTS (
+		      SELECT 1 FROM pulse_time_slots slot WHERE slot.status_id = p.id)))
 		    AND `+visibleStatusSQL+`
 		  ORDER BY p.expires_at, p.id
 		  LIMIT 100`, viewerID)
@@ -167,6 +185,7 @@ func (s *Service) Feed(ctx context.Context, viewerID int64) ([]Status, error) {
 		if err := rows.Scan(&status.ID, &status.AuthorID, &status.AuthorName, &sealed, &keyID,
 			&status.ExpiresAt, &status.ClosedAt, &status.CreatedAt,
 			&status.Responses, &status.Mine, &status.Responded, &status.MeetingScheduled,
+			&status.Slotted, &status.FinalSlotID,
 		); err != nil {
 			return nil, err
 		}
@@ -177,7 +196,16 @@ func (s *Service) Feed(ctx context.Context, viewerID int64) ([]Status, error) {
 		status.Text = text
 		out = append(out, status)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range out {
+		if err := s.loadTimeSlots(ctx, viewerID, &out[i]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // Respond records the viewer's response once. A closed or expired status
@@ -194,6 +222,13 @@ func (s *Service) Respond(ctx context.Context, viewerID, statusID int64) error {
 		if closedAt != nil || !expiresAt.After(time.Now()) {
 			return httpapi.Conflict("status_closed", "Статус уже завершён")
 		}
+		var slotted bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pulse_time_slots WHERE status_id=$1)`, statusID).Scan(&slotted); err != nil {
+			return err
+		}
+		if slotted {
+			return httpapi.Conflict("time_vote_required", "Выберите удобные времена")
+		}
 		_, err = tx.Exec(ctx,
 			`INSERT INTO pulse_responses (status_id, user_id) VALUES ($1, $2)
 			 ON CONFLICT DO NOTHING`, statusID, viewerID)
@@ -203,16 +238,21 @@ func (s *Service) Respond(ctx context.Context, viewerID, statusID int64) error {
 
 // Close ends the author's own status early.
 func (s *Service) Close(ctx context.Context, authorID, statusID int64) error {
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE pulse_statuses SET closed_at = now()
-		  WHERE id = $1 AND author_id = $2 AND closed_at IS NULL`, statusID, authorID)
-	if err != nil {
+	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
+		author, expires, _, err := lockVisibleStatus(ctx, tx, authorID, statusID)
+		if err != nil {
+			return err
+		}
+		if author != authorID {
+			return httpapi.NotFound("Статус не найден")
+		}
+		if !expires.After(time.Now()) {
+			return httpapi.Conflict("status_closed", "Статус уже завершён")
+		}
+		_, err = tx.Exec(ctx, `UPDATE pulse_statuses SET closed_at=now()
+		 WHERE id=$1 AND author_id=$2 AND closed_at IS NULL`, statusID, authorID)
 		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return httpapi.NotFound("Статус не найден")
-	}
-	return nil
+	})
 }
 
 func statusAAD(statusID, authorID int64) string {

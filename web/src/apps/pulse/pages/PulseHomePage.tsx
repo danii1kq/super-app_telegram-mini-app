@@ -13,12 +13,16 @@ import { type Person, usePeople } from '@/core/social/api';
 import { useI18n } from '@/shared/i18n';
 import { useNow } from '@/shared/useNow';
 import { meetingCopy } from '../meetingCopy';
+import { timeVoteCopy } from '../timeVoteCopy';
+import { emptySlot, TimeSlotEditor, type SlotDraft } from './TimeSlotEditor';
+import { scheduledMeetingInput } from '../time';
 
 const DURATIONS = [30, 60, 120] as const;
 
 export function PulseHomePage() {
   const { lang, t } = useI18n();
   const copy = meetingCopy[lang];
+  const voteCopy = timeVoteCopy[lang];
   const navigate = useNavigate();
   const feedback = useFeedback();
   const { status } = useSession();
@@ -30,12 +34,18 @@ export function PulseHomePage() {
   const [minutes, setMinutes] = useState<number>(60);
   const [audience, setAudience] = useState<Person[]>([]);
   const [search, setSearch] = useState('');
+  const [withTimes, setWithTimes] = useState(false);
+  const [slotDrafts, setSlotDrafts] = useState<SlotDraft[]>(() => [emptySlot(2), emptySlot(4)]);
   const now = useNow();
   const [meeting, setMeeting] = useState<PulseStatus | null>(null);
   const [scheduling, setScheduling] = useState<PulseStatus | null>(null);
   const submitting = useRef(false);
   const people = usePeople(ready && composing, search.trim());
-  const active = feed.data?.statuses.filter((item) => !item.closed_at && Date.parse(item.expires_at) > now);
+  const active = feed.data?.statuses.filter((item) => Date.parse(item.expires_at) > now &&
+    (!item.closed_at || item.mine && Boolean(item.time_slots?.length)));
+  const timeSlots = withTimes ? slotDrafts.map(slot => scheduledMeetingInput('Pulse', slot.start, slot.end)) : [];
+  const validTimeSlots = !withTimes || timeSlots.length >= 2 && timeSlots.length <= 3 && timeSlots.every(Boolean) &&
+    new Set(timeSlots.map(slot => slot?.starts_at)).size === timeSlots.length;
   const meetings = feed.data?.meetings?.filter((item) => Date.parse(item.ends_at) > now) ?? [];
 
   const toggleAudience = (person: Person) => {
@@ -45,14 +55,18 @@ export function PulseHomePage() {
 
   const submit = () => {
     const value = text.trim();
-    if (!value || !ready || audience.length === 0 || submitting.current) return;
+    if (!value || !ready || audience.length === 0 || submitting.current || !validTimeSlots) return;
     submitting.current = true;
     createStatus.mutate({
       text: value,
       expiresAt: new Date(Date.now() + minutes * 60_000).toISOString(),
       audience: audience.map((person) => person.id),
+      timeSlots: withTimes ? timeSlots.map(slot => ({ starts_at: slot!.starts_at, ends_at: slot!.ends_at })) : undefined,
     }, {
-      onSuccess: () => { setText(''); setAudience([]); setComposing(false); setSearch(''); feedback(t('pulsePublished')); },
+      onSuccess: () => {
+        setText(''); setAudience([]); setComposing(false); setSearch(''); setWithTimes(false);
+        setSlotDrafts([emptySlot(2), emptySlot(4)]); feedback(t('pulsePublished'));
+      },
       onError: () => feedback(t('pulseFailed'), 'error'),
       onSettled: () => { submitting.current = false; },
     });
@@ -87,6 +101,12 @@ export function PulseHomePage() {
               {duration} {t('minutesShort')}
             </button>)}
           </div>
+          <button type="button" role="switch" aria-checked={withTimes} disabled={createStatus.isPending}
+            onClick={() => setWithTimes(value => !value)} className="flex min-h-11 items-center gap-2 text-left text-body-secondary-strong text-accent disabled:opacity-50">
+            <Icon name={withTimes ? 'check_box' : 'check_box_outline_blank'} size={22} />{voteCopy.propose}
+          </button>
+          {withTimes && <TimeSlotEditor slots={slotDrafts} onChange={setSlotDrafts} disabled={createStatus.isPending} />}
+          {withTimes && !validTimeSlots && <p role="alert" className="text-caption text-danger">{voteCopy.invalidSlots}</p>}
           <p className="text-caption text-ink-2">{t('pulseAudienceHint')}</p>
           <span className="text-body-secondary-strong text-ink">{t('pulseRecipientsSelected')}: {audience.length}/100</span>
           {audience.length ? <div className="flex flex-wrap gap-2">{audience.map((person) =>
@@ -112,7 +132,7 @@ export function PulseHomePage() {
           <div className="flex items-center justify-between gap-2">
             <button type="button" disabled={createStatus.isPending} onClick={() => setComposing(false)} className="min-h-11 px-2 text-body-secondary text-ink-2 disabled:opacity-50">{t('cancel')}</button>
             <span className="text-caption tabular-nums text-ink-2">{text.length}/280</span>
-            <PrimaryButton onClick={submit} disabled={!text.trim() || !audience.length || !ready} progress={createStatus.isPending}>{t('send')}</PrimaryButton>
+            <PrimaryButton onClick={submit} disabled={!text.trim() || !audience.length || !ready || !validTimeSlots} progress={createStatus.isPending}>{t('send')}</PrimaryButton>
           </div>
         </Card>
       ) : (
@@ -130,7 +150,7 @@ export function PulseHomePage() {
           </Card>
         </section>}
         {ready && active?.length === 0 && meetings.length === 0 ? <EmptyState icon="bolt" title={t('empty')} text={t('pulseEmpty')} /> : null}
-        {active?.map((item) => <PulseCard key={item.id} status={item} now={now} onCalendar={setMeeting} onSchedule={setScheduling} />)}
+        {active?.map((item) => <PulseCard key={item.id} status={item} now={now} onCalendar={setMeeting} onSchedule={setScheduling} onRefresh={() => feed.refetch()} refreshing={feed.isFetching} />)}
       </div>
       <p className="px-1 pt-4 text-caption text-ink-2">{t('pulseNote')}</p>
     </Screen>

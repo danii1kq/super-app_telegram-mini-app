@@ -14,6 +14,16 @@ export interface PulseStatus {
   mine: boolean;
   responded: boolean;
   meeting_scheduled?: boolean;
+  time_slots?: PulseTimeSlot[];
+  final_slot_id?: string;
+}
+
+export interface PulseTimeSlot {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  votes: number;
+  voted: boolean;
 }
 
 export type Attendance = 'invited' | 'going' | 'declined';

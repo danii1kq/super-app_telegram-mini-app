@@ -74,7 +74,13 @@ func validMeetingPlan(plan MeetingPlan, now time.Time) bool {
 
 // ScheduleMeeting freezes the eligible responders at the instant of scheduling.
 func (s *Service) ScheduleMeeting(ctx context.Context, authorID, statusID int64, plan MeetingPlan) (Meeting, error) {
-	plan = normalizeMeetingPlan(plan)
+	return s.scheduleMeeting(ctx, authorID, statusID, plan, nil)
+}
+
+func (s *Service) scheduleMeeting(ctx context.Context, authorID, statusID int64, plan MeetingPlan, finalSlotID *int64) (Meeting, error) {
+	if finalSlotID == nil {
+		plan = normalizeMeetingPlan(plan)
+	}
 	var meeting Meeting
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
 		author, expires, closed, err := lockVisibleStatus(ctx, tx, authorID, statusID)
@@ -84,7 +90,39 @@ func (s *Service) ScheduleMeeting(ctx context.Context, authorID, statusID int64,
 		if author != authorID {
 			return httpapi.NotFound("Статус не найден")
 		}
+		if finalSlotID == nil {
+			var slotted bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pulse_time_slots WHERE status_id=$1)`, statusID).Scan(&slotted); err != nil {
+				return err
+			}
+			if slotted {
+				return httpapi.Conflict("final_slot_required", "Выберите итоговое время из предложенных вариантов")
+			}
+		}
+		now := time.Now()
+		if finalSlotID != nil {
+			plan, err = s.finalSlotPlan(ctx, tx, statusID, *finalSlotID)
+			if err != nil {
+				return err
+			}
+			var selected *int64
+			if err := tx.QueryRow(ctx, `SELECT final_slot_id FROM pulse_statuses WHERE id=$1`, statusID).Scan(&selected); err != nil {
+				return err
+			}
+			if selected != nil && *selected != *finalSlotID {
+				return httpapi.Conflict("meeting_exists", "Другое время уже выбрано")
+			}
+		}
 		existing, err := s.readMeeting(tx.QueryRow(ctx, meetingViewSQL+` AND m.status_id=$2`, authorID, statusID))
+		if finalSlotID != nil && errors.Is(err, pgx.ErrNoRows) {
+			var exists bool
+			if checkErr := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pulse_meetings WHERE status_id=$1)`, statusID).Scan(&exists); checkErr != nil {
+				return checkErr
+			}
+			if exists {
+				return httpapi.NotFound("Встреча не найдена")
+			}
+		}
 		if err == nil {
 			if existing.Title == plan.Title && existing.StartsAt.Equal(plan.StartsAt) && existing.EndsAt.Equal(plan.EndsAt) {
 				meeting = existing
@@ -95,8 +133,7 @@ func (s *Service) ScheduleMeeting(ctx context.Context, authorID, statusID int64,
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		now := time.Now()
-		if closed != nil || !expires.After(now) {
+		if (closed != nil && finalSlotID == nil) || !expires.After(now) {
 			return httpapi.Conflict("status_closed", "Статус уже завершён")
 		}
 		if !validMeetingPlan(plan, now) {
@@ -110,10 +147,17 @@ func (s *Service) ScheduleMeeting(ctx context.Context, authorID, statusID int64,
 		 VALUES ($1,$2,$3,$4,$5)`, statusID, sealed.Ciphertext, sealed.KeyID, plan.StartsAt, plan.EndsAt); err != nil {
 			return err
 		}
-		invite, err := tx.Exec(ctx, `INSERT INTO pulse_meeting_members(meeting_id,user_id)
+		inviteQuery := `INSERT INTO pulse_meeting_members(meeting_id,user_id)
 		 SELECT p.id,r.user_id FROM pulse_statuses p JOIN pulse_responses r ON r.status_id=p.id
-		 JOIN users u ON u.id=r.user_id WHERE p.id=$1 AND u.status='active' AND `+meetingMemberVisible+`
-		 ORDER BY r.created_at,r.user_id LIMIT 101`, statusID)
+		 JOIN users u ON u.id=r.user_id WHERE p.id=$1 AND u.status='active' AND ` + meetingMemberVisible
+		inviteArgs := []any{statusID}
+		if finalSlotID != nil {
+			inviteQuery += ` AND EXISTS(SELECT 1 FROM pulse_time_votes vote
+			 WHERE vote.slot_id=$2 AND vote.user_id=r.user_id)`
+			inviteArgs = append(inviteArgs, *finalSlotID)
+		}
+		inviteQuery += ` ORDER BY r.created_at,r.user_id LIMIT 101`
+		invite, err := tx.Exec(ctx, inviteQuery, inviteArgs...)
 		if err != nil {
 			return err
 		}
@@ -125,6 +169,11 @@ func (s *Service) ScheduleMeeting(ctx context.Context, authorID, statusID int64,
 		}
 		if _, err = tx.Exec(ctx, `INSERT INTO pulse_meeting_members(meeting_id,user_id,attendance) VALUES ($1,$2,'going')`, statusID, authorID); err != nil {
 			return err
+		}
+		if finalSlotID != nil {
+			if _, err = tx.Exec(ctx, `UPDATE pulse_statuses SET final_slot_id=$2 WHERE id=$1 AND final_slot_id IS NULL`, statusID, *finalSlotID); err != nil {
+				return err
+			}
 		}
 		meeting = Meeting{ID: statusID, Title: plan.Title, StartsAt: plan.StartsAt, EndsAt: plan.EndsAt, Mine: true, Attendance: "going", Going: 1}
 		return nil

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { type PulseStatus, usePulseResponders } from '../api';
 import { useCancelResponse, useCloseStatus, useRespond } from '../mutations';
@@ -8,9 +8,11 @@ import { useFeedback } from '@/shared/ui/toast';
 import { useI18n } from '@/shared/i18n';
 import { showConfirm } from '@/shared/telegram/sdk';
 import { meetingCopy } from '../meetingCopy';
+import { PulseTimeVoting } from './PulseTimeVoting';
 
-export function PulseCard({ status, now, onCalendar, onSchedule }: {
+export function PulseCard({ status, now, onCalendar, onSchedule, onRefresh, refreshing = false }: {
   status: PulseStatus; now: number; onCalendar: (status: PulseStatus) => void; onSchedule: (status: PulseStatus) => void;
+  onRefresh: () => Promise<unknown>; refreshing?: boolean;
 }) {
   const { lang, t } = useI18n();
   const copy = meetingCopy[lang];
@@ -23,6 +25,11 @@ export function PulseCard({ status, now, onCalendar, onSchedule }: {
   const people = usePulseResponders(status.id, status.mine && showPeople);
   const left = minutesLeft(status.expires_at, now);
   const busy = respond.isPending || withdraw.isPending;
+  const slotted = Boolean(status.time_slots?.length);
+
+  useEffect(() => {
+    if (slotted) void onRefresh();
+  }, [status.id, slotted]);
 
   const finish = async () => {
     if (confirming || close.isPending) return;
@@ -51,8 +58,8 @@ export function PulseCard({ status, now, onCalendar, onSchedule }: {
             className="flex min-h-11 items-center gap-1 text-body-secondary text-accent"><Icon name="how_to_reg" size={18} />{t('pulseResponses')} · {status.responses}</button>
         ) : <span className="flex items-center gap-1 text-body-secondary text-ink-2"><Icon name="how_to_reg" size={18} />{status.responses}</span>}
         {status.mine ? (
-          <button type="button" disabled={confirming || close.isPending} onClick={() => void finish()} className="min-h-11 px-2 text-body-secondary text-danger disabled:opacity-50">{t('pulseFinish')}</button>
-        ) : (
+          !status.closed_at && !status.final_slot_id && <button type="button" disabled={confirming || close.isPending} onClick={() => void finish()} className="min-h-11 px-2 text-body-secondary text-danger disabled:opacity-50">{t('pulseFinish')}</button>
+        ) : !slotted ? (
           <button type="button" disabled={busy || left === 0} onClick={() => {
             const mutation = status.responded ? withdraw : respond;
             mutation.mutate(status.id, {
@@ -62,16 +69,17 @@ export function PulseCard({ status, now, onCalendar, onSchedule }: {
           }} className="min-h-11 rounded-xl bg-accent-soft px-4 text-body-secondary-strong text-accent disabled:opacity-50">
             {t(busy ? 'loading' : status.responded ? 'pulseWithdraw' : 'pulseRespond')}
           </button>
-        )}
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-2 border-t border-line pt-2">
         {!status.mine ? <Link to={`/people/${status.author_id}`} className="flex min-h-11 items-center gap-1 px-2 text-body-secondary text-accent"><Icon name="person" size={18} />{t('profile')}</Link> : null}
         <button type="button" onClick={() => onCalendar(status)} className="flex min-h-11 items-center gap-1 px-2 text-body-secondary text-accent"><Icon name="event" size={18} />{t('pulseCalendar')}</button>
-        {status.mine && status.responses > 0 && !status.meeting_scheduled && <button type="button" onClick={() => onSchedule(status)}
+        {status.mine && !slotted && status.responses > 0 && !status.meeting_scheduled && <button type="button" onClick={() => onSchedule(status)}
           className="flex min-h-11 items-center gap-1 rounded-xl bg-accent-soft px-3 text-body-secondary-strong text-accent">
           <Icon name="group" size={18} />{copy.schedule}
         </button>}
       </div>
+      {slotted && <PulseTimeVoting status={status} onRefresh={onRefresh} refreshing={refreshing} />}
       {status.mine && showPeople ? (
         <section aria-label={t('pulseResponses')} className="border-t border-line pt-3">
           <p className="pb-2 text-caption text-ink-2">{t('pulseResponsesPrivate')}</p>

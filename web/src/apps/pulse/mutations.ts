@@ -5,10 +5,10 @@ import { pulseKeys, type Attendance, type PulseMeeting, type PulseStatus } from 
 export function useCreateStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { text: string; expiresAt: string; audience: string[] }) =>
+    mutationFn: (input: { text: string; expiresAt: string; audience: string[]; timeSlots?: { starts_at: string; ends_at: string }[] }) =>
       api<PulseStatus>('/pulse', {
         method: 'POST',
-        body: { text: input.text, expires_at: input.expiresAt, audience: input.audience },
+        body: { text: input.text, expires_at: input.expiresAt, audience: input.audience, time_slots: input.timeSlots },
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
   });
@@ -20,6 +20,33 @@ export function useRespond() {
     mutationFn: (statusId: string) =>
       api<{ ok: boolean }>(`/pulse/${statusId}/responses`, { method: 'POST' }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
+  });
+}
+
+export function useTimeVotes(statusId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (slotIds: string[]) => api<{ ok: boolean }>(`/pulse/${statusId}/time-votes`, {
+      method: 'PUT', body: { slot_ids: slotIds },
+    }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
+  });
+}
+
+export function useSelectFinalSlot(statusId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (slotId: string) => api<PulseMeeting>(`/pulse/${statusId}/final-slot`, {
+      method: 'POST', body: { slot_id: slotId },
+    }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
+        queryClient.invalidateQueries({ queryKey: pulseKeys.meeting(statusId) }),
+        queryClient.invalidateQueries({ queryKey: ['today'] }),
+        queryClient.invalidateQueries({ queryKey: ['day'] }),
+      ]);
+    },
   });
 }
 

@@ -26,6 +26,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/v1/pulse/{id}/responses", h.auth.Middleware(http.HandlerFunc(h.cancelResponse)))
 	mux.Handle("POST /api/v1/pulse/{id}/close", h.auth.Middleware(http.HandlerFunc(h.close)))
 	mux.Handle("POST /api/v1/pulse/{id}/meeting", h.auth.Middleware(http.HandlerFunc(h.scheduleMeeting)))
+	mux.Handle("PUT /api/v1/pulse/{id}/time-votes", h.auth.Middleware(http.HandlerFunc(h.replaceTimeVotes)))
+	mux.Handle("POST /api/v1/pulse/{id}/final-slot", h.auth.Middleware(http.HandlerFunc(h.selectFinalSlot)))
 	mux.Handle("GET /api/v1/pulse-meetings/{id}", h.auth.Middleware(http.HandlerFunc(h.viewMeeting)))
 	mux.Handle("PUT /api/v1/pulse-meetings/{id}/attendance", h.auth.Middleware(http.HandlerFunc(h.setAttendance)))
 	mux.Handle("PUT /api/v1/pulse-meetings/{id}/calendar", h.auth.Middleware(http.HandlerFunc(h.setCalendar)))
@@ -47,6 +49,19 @@ func statusJSON(status Status) map[string]any {
 	}
 	if status.ClosedAt != nil {
 		out["closed_at"] = status.ClosedAt.UTC().Format(time.RFC3339)
+	}
+	if status.Slotted {
+		slots := make([]map[string]any, 0, len(status.Slots))
+		for _, slot := range status.Slots {
+			slots = append(slots, map[string]any{
+				"id": strconv.FormatInt(slot.ID, 10), "starts_at": slot.StartsAt.UTC().Format(time.RFC3339),
+				"ends_at": slot.EndsAt.UTC().Format(time.RFC3339), "votes": slot.Votes, "voted": slot.Voted,
+			})
+		}
+		out["time_slots"] = slots
+		if status.FinalSlotID != nil {
+			out["final_slot_id"] = strconv.FormatInt(*status.FinalSlotID, 10)
+		}
 	}
 	return out
 }
@@ -76,10 +91,11 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 }
 
 type createRequest struct {
-	Text        string   `json:"text"`
-	ExpiresAt   string   `json:"expires_at"`
-	Audience    []string `json:"audience"`
-	CommunityID string   `json:"community_id"`
+	Text        string          `json:"text"`
+	ExpiresAt   string          `json:"expires_at"`
+	Audience    []string        `json:"audience"`
+	CommunityID string          `json:"community_id"`
+	TimeSlots   []TimeSlotInput `json:"time_slots"`
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +135,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		audience.Community = &id
 	}
 
-	status, err := h.service.Create(r.Context(), user.ID, body.Text, expiresAt, audience)
+	status, err := h.service.CreateWithTimeSlots(r.Context(), user.ID, body.Text, expiresAt, audience, body.TimeSlots)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
