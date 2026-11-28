@@ -93,17 +93,17 @@ export const debtKeys = {
  * A receipt or an expense may only involve people of this group, so pickers use
  * this list and never the app-wide directory.
  */
-export function useGroupMembers(groupId: string) {
+export function useGroupMembers(groupId: string, enabled = true) {
   return useQuery({
     queryKey: debtKeys.members(groupId),
     queryFn: () => api<{ members: string[] }>(`/split/groups/${groupId}/members`),
     select: (data) => data.members,
-    enabled: Boolean(groupId),
+    enabled: Boolean(groupId) && enabled,
   });
 }
 
-export function useGroupPeople(groupId: string) {
-  return useQuery({queryKey:debtKeys.members(groupId),queryFn:()=>api<{members:string[];people:{id:string;public_name:string}[]}>(`/split/groups/${groupId}/members`),select:r=>r.people,enabled:Boolean(groupId),refetchInterval:15000,refetchIntervalInBackground:false});
+export function useGroupPeople(groupId: string, enabled = true) {
+  return useQuery({queryKey:debtKeys.members(groupId),queryFn:()=>api<{members:string[];people:{id:string;public_name:string}[]}>(`/split/groups/${groupId}/members`),select:r=>r.people,enabled:Boolean(groupId)&&enabled,refetchInterval:15000,refetchIntervalInBackground:false});
 }
 
 export function useReceipt(id: string) {

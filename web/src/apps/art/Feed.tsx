@@ -11,6 +11,7 @@ import { ShareButton } from '@/core/social/ShareButton';
 import { ArtworkViewer } from './ArtworkViewer';
 import { ReportButton } from '@/core/moderation/ReportButton';
 import { PostReminderButton } from '@/core/today/PostReminder';
+import { useArtLabels } from './labels';
 
 const feedOffsets = new Map<string, number>();
 const CollectionAction = lazy(() => import('@/core/collections/CollectionAction').then(module => ({ default: module.CollectionAction })));
@@ -67,8 +68,9 @@ function FeedArtwork({ post }: { post: Post }) {
 }
 
 export function Artwork({ post, contest, ended = false, detailed = false, initialFrame = 0 }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean; initialFrame?: number }) {
-  const t = useT(); const { me } = useSession(); const track = useRef<HTMLDivElement>(null);
+  const t = useT(); const local = useArtLabels(); const { me } = useSession(); const track = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState(initialFrame); const [zoom, setZoom] = useState(false); const [manage, setManage] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const concealed = post.nsfw && !revealed;
   const title = post.title || t('artUntitled');
@@ -98,8 +100,11 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
         })}
       </div>
       {(post.pictures.length > 1 || post.feedback_question || (post.nsfw && revealed)) && <div className="art-viewer-badges">
-        {post.nsfw && revealed && <button type="button" className="art-sketch" title={t('artHideSensitive')} aria-label={t('artHideSensitive')} onClick={() => setRevealed(false)}><Icon name="visibility_off" size={18} /></button>}
+        {post.nsfw && revealed && <button type="button" className="art-sketch" title={t('artHideSensitive')} aria-label={t('artHideSensitive')} onClick={() => { setRevealed(false); setComparing(false); }}><Icon name="visibility_off" size={18} /></button>}
         {post.pictures.length > 1 && <button type="button" className="art-sketch" title={t('artHasSketch')} aria-label={t('artHasSketch')} onClick={() => show(frame === 0 ? 1 : 0)}>✏️</button>}
+        {post.pictures.length > 1 && !concealed && <button type="button" className="art-sketch art-compare-trigger"
+          title={local('compareWithSketch')} aria-label={local('compareWithSketch')}
+          onClick={() => { setZoom(false); setComparing(true); }}><Icon name="compare_arrows" size={20} /></button>}
         {post.feedback_question && <Link to={commentsPath} className="art-sketch" title={t('artWantsFeedback')} aria-label={t('artWantsFeedback')}>💬</Link>}
       </div>}
       {post.pictures.length > 1 && <>
@@ -111,8 +116,9 @@ export function Artwork({ post, contest, ended = false, detailed = false, initia
       <div className="art-tags">{post.tags.map(tag => <Link key={tag} to={`${artPath}?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>
       <ArtworkActions post={post} contest={contest} ended={ended} detailed={detailed} />
     </div>
-    {manage && <Manage post={post} close={() => setManage(false)} onSensitiveChange={() => { setRevealed(false); setZoom(false); }} />}
+    {manage && <Manage post={post} close={() => setManage(false)} onSensitiveChange={() => { setRevealed(false); setZoom(false); setComparing(false); }} />}
     {zoom && !concealed && selectedPicture && <ArtworkViewer key={selectedPicture.id} picture={selectedPicture} title={title} close={() => setZoom(false)} />}
+    {comparing && !concealed && post.pictures[0] && <ArtworkViewer picture={post.pictures[0]} pictures={post.pictures} title={title} close={() => setComparing(false)} />}
   </article>;
 }
 

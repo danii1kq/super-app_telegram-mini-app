@@ -17,6 +17,7 @@ export function useAddExpense(groupId: string) {
     mutationFn: (input: {
       clientRequestId: string;
       description: string;
+      category: 'groceries' | 'cafe' | 'transport' | 'home' | 'fun' | 'other';
       amountMinor: number;
       payerId: string;
       participants: string[];
@@ -26,6 +27,7 @@ export function useAddExpense(groupId: string) {
         body: {
           client_request_id: input.clientRequestId,
           description: input.description,
+          category: input.category,
           amount_minor: String(input.amountMinor),
           payer_id: input.payerId,
           participants: input.participants,

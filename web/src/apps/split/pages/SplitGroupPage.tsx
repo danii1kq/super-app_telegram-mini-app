@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { formatMinor, parseMinor, useSplitBalances, useSplitExpenses } from '../api';
-import { newRequestId, useAddExpense } from '../mutations';
+import { formatMinor, useSplitBalances, useSplitExpenses } from '../api';
+import { ExpenseComposer } from '../ExpenseComposer';
 import { useReceipts } from '../receipts';
 import { usePeople } from '@/core/social/api';
 import {
@@ -12,14 +11,12 @@ import {
   EmptyState,
   Hairline,
   Icon,
-  PrimaryButton,
   Row,
   Screen,
   SecondaryButton,
   SectionLabel,
   Skeleton,
 } from '@/shared/ui';
-import { useFeedback } from '@/shared/ui/toast';
 import { useSession } from '@/app/session';
 import { useT, useI18n } from '@/shared/i18n';
 import { formatDayMonth } from '@/shared/i18n/date';
@@ -30,20 +27,12 @@ export function SplitGroupPage() {
   const t = useT();
   const { lang } = useI18n();
   const navigate = useNavigate();
-  const feedback = useFeedback();
-  const { me } = useSession();
-  const { status } = useSession();
+  const { me, status } = useSession();
   const ready = status === 'ready';
   const expenses = useSplitExpenses(groupId, ready);
   const balances = useSplitBalances(groupId, ready);
   const receipts = useReceipts(groupId);
-  const addExpense = useAddExpense(groupId);
   const people = usePeople(Boolean(groupId) && ready);
-
-  const [composing, setComposing] = useState(false);
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
-  const [participants, setParticipants] = useState<string[]>([]);
 
   const nameOf = (userId: string): string => {
     if (userId === me?.id) return t('you');
@@ -51,44 +40,8 @@ export function SplitGroupPage() {
     return person?.public_name ?? `${t('member')} ${userId}`;
   };
 
-  const toggleParticipant = (userId: string) => {
-    setParticipants((current) =>
-      current.includes(userId) ? current.filter((value) => value !== userId) : [...current, userId],
-    );
-  };
-
-  const submit = () => {
-    const minor = parseMinor(amount);
-    if (!description.trim() || minor === null || !me) {
-      feedback(t('checkAmount'), 'error');
-      return;
-    }
-    // The payer takes part by default: a share nobody carries would break the
-    // zero-sum invariant the server checks.
-    const chosen = participants.length > 0 ? participants : [me.id];
-    addExpense.mutate(
-      {
-        clientRequestId: newRequestId(),
-        description: description.trim(),
-        amountMinor: minor,
-        payerId: me.id,
-        participants: chosen.includes(me.id) ? chosen : [me.id, ...chosen],
-      },
-      {
-        onSuccess: () => {
-          setDescription('');
-          setAmount('');
-          setParticipants([]);
-          setComposing(false);
-          feedback(t('expenseAdded'));
-        },
-        onError: () => feedback(t('expenseFailed'), 'error'),
-      },
-    );
-  };
-
   return (
-    <Screen header={<AppHeader title={t('splitGroup')} onBack={() => composing ? setComposing(false) : navigate('/apps/split')} />}>
+    <Screen header={<AppHeader title={t('splitGroup')} onBack={() => navigate('/apps/split')} />}>
       <div className="flex gap-2 pt-2">
         <SecondaryButton onClick={() => navigate(`/apps/split/${groupId}/receipt`)} full>
           <Icon name="photo_camera" size={18} />
@@ -139,63 +92,7 @@ export function SplitGroupPage() {
       </Card>
 
       <SectionLabel>{t('expenses')}</SectionLabel>
-      {composing ? (
-        <Card className="p-3">
-          <input
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder={t('expenseWhat')}
-            maxLength={200}
-            className="w-full rounded-lg bg-neutral-soft/60 px-3 py-2 text-body-lg text-ink outline-none placeholder:text-hint"
-          />
-          <input
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            placeholder={t('expenseAmount')}
-            inputMode="decimal"
-            className="mt-2 w-full rounded-lg bg-neutral-soft/60 px-3 py-2 text-body-lg text-ink outline-none placeholder:text-hint"
-          />
-
-          <div className="pt-3 text-caption text-ink-2">{t('addMembers')}</div>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {people.data?.map((person) => {
-              const picked = participants.includes(person.id);
-              return (
-                <button
-                  key={person.id}
-                  type="button"
-                  onClick={() => toggleParticipant(person.id)}
-                  className={
-                    picked
-                      ? 'h-8 rounded-full bg-accent-soft px-3 text-caption font-semibold text-accent'
-                      : 'h-8 rounded-full bg-neutral-soft px-3 text-caption text-ink-2'
-                  }
-                >
-                  {person.public_name}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center justify-between pt-3">
-            <button type="button" onClick={() => setComposing(false)} className="text-body-secondary text-ink-2">
-              {t('cancel')}
-            </button>
-            <PrimaryButton onClick={submit} progress={addExpense.isPending}>
-              {t('save')}
-            </PrimaryButton>
-          </div>
-        </Card>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setComposing(true)}
-          className="flex w-full items-center gap-2 rounded-[14px] bg-surface px-4 py-3 text-left text-body-lg text-hint"
-        >
-          <Icon name="add_circle" size={20} className="text-accent" />
-          {t('addExpense')}
-        </button>
-      )}
+      <ExpenseComposer groupId={groupId} ready={ready} />
 
       <div className="pt-2">
         {expenses.isLoading ? <Skeleton className="h-16 w-full" /> : null}
