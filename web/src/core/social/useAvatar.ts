@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '@/app/session';
 import { apiBlob, ApiError } from '@/shared/api/client';
+import { observeFeedIntersection } from './feedObservers';
 
 /**
  * A Telegram avatar for one account.
@@ -39,13 +40,13 @@ export function useAvatarNearScreen(ref: RefObject<HTMLElement | null>): boolean
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
   useEffect(() => {
     if (near || !ref.current) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
-      observer.disconnect();
+    let stop = () => {};
+    stop = observeFeedIntersection(ref.current, (entry) => {
+      if (!entry.isIntersecting) return;
+      stop();
       setNear(true);
     }, { rootMargin: '160px 0px' });
-    observer.observe(ref.current);
-    return () => observer.disconnect();
+    return stop;
   }, [near, ref]);
   return near;
 }

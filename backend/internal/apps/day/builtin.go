@@ -54,7 +54,7 @@ func (s *Service) sealNative(userID, id int64, input CreateEventInput) (secure.S
 }
 
 func (s *Service) nativeWindow(ctx context.Context, userID int64, from, to time.Time, limit int) ([]Event, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+nativeColumns+` FROM day_events WHERE user_id=$1 AND starts_at<$3 AND ends_at>$2
+	rows, err := s.pool.Query(ctx, `SELECT `+nativeColumns+` FROM day_events WHERE user_id=$1 AND starts_at>=$2::timestamptz-interval '30 days' AND starts_at<$3 AND ends_at>$2
 	 ORDER BY starts_at,id LIMIT nullif($4::int,0)`, userID, from, to, limit)
 	if err != nil {
 		return nil, err

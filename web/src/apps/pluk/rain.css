@@ -95,21 +95,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pluk-rain-near, .pluk-rain-distant {
-    --rain-wind: -4px;
-    animation-delay: calc(var(--streak-delay) * 1.75);
+  .pluk-window-rain .pluk-rain-near,
+  .pluk-window-rain .pluk-rain-distant,
+  .pluk-window-rain .pluk-rain-bead {
+    animation: none !important;
   }
+  .pluk-window-rain { display: none; }
 }
-
-@layer base {
-  @media (prefers-reduced-motion: reduce) {
-    /* Match the base layer's reduced-motion reset and slow the rain instead of freezing it. */
-    .pluk-window-rain .pluk-rain-near,
-    .pluk-window-rain .pluk-rain-distant {
-      animation-duration: calc(var(--streak-duration) * 1.75) !important;
-    }
-
-    .pluk-window-rain .pluk-rain-bead { animation-duration: 9s !important; }
-  }
-}
-

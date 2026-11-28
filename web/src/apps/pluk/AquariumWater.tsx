@@ -1,4 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { onAppActivityChange } from '../../../../shared/miniapp';
+import { shouldRunCanvas } from './lifecycle.ts';
 
 export type FishKind =
   | 'gold' | 'blue' | 'pearl' | 'school' | 'bottom' | 'curious'
@@ -151,9 +153,22 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
     let nextCastleVisit = 0;
     let w = 1, h = 1;
     let time = 0, previous = 0, frameId = 0, nextBubble = .2;
+    let active = true;
+    let disposed = false;
+    let painted = false;
 
+    function running() {
+      // One static paint is needed after resize/residents changes in reduced
+      // motion; it does not start an ambient animation loop.
+      return active && (!painted || shouldRunCanvas(active, motion.matches, flakes.length > 0));
+    }
+    function cancelFrame() {
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = 0;
+      previous = 0;
+    }
     function schedule() {
-      if (!frameId && !document.hidden) frameId = requestAnimationFrame(frame);
+      if (!frameId && running()) frameId = requestAnimationFrame(frame);
     }
     function bubble(x: number, y: number, small = false) {
       if (bubbles.length >= 24) return;
@@ -175,6 +190,11 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
     }
 
     function moveCastleVisitor(dt: number, reduced: boolean) {
+      if (reduced) {
+        if (castleVisit) finishCastleVisit();
+        nextCastleVisit = 0;
+        return;
+      }
       if (scenery.current !== 'castle') {
         finishCastleVisit();
         nextCastleVisit = 0;
@@ -192,7 +212,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
       const visit = castleVisit;
       if (!visit) return;
 
-      const pace = reduced ? 1.18 : 1;
+      const pace = 1;
       const swimmer = visit.swimmer;
       if (visit.phase === 'hidden') {
         if (time >= visit.until) castleLeg(swimmer, 'exit', CASTLE_EXIT, 1.05 * pace, 0);
@@ -210,7 +230,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
       swimmer.vy = dy * rate;
       if (Math.abs(dx) > .01) swimmer.heading = Math.sign(dx);
       swimmer.face += (swimmer.heading - swimmer.face) * (1 - Math.exp(-9 * dt));
-      swimmer.phase += dt * FISH_PALETTES[swimmer.kind].tempo * (reduced ? 1.05 : 1.35);
+      swimmer.phase += dt * FISH_PALETTES[swimmer.kind].tempo * 1.35;
       if (visit.phase === 'enter') visit.opacity = clamp((1 - progress) / .48, 0, 1);
       if (visit.phase === 'exit') visit.opacity = clamp(progress / .56, 0, 1);
       if (progress < 1) return;
@@ -271,9 +291,11 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
 
     function frame(now: number) {
       frameId = 0;
+      if (disposed || !running()) { previous = 0; return; }
       const dt = previous ? clamp((now - previous) / 1000, 0, .05) : .016;
       previous = now;
       time += dt;
+      painted = true;
       const reduced = motion.matches;
       ctx!.clearRect(0, 0, w, h);
 
@@ -326,8 +348,8 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
         }
 
         const food = swimmer.target;
-        const point = swimmer.checkGlass;
-        const coasting = !food && time < swimmer.glideUntil;
+        const point = reduced ? undefined : swimmer.checkGlass;
+        const coasting = !reduced && !food && time < swimmer.glideUntil;
         if (food) {
           const delta = (food.x - swimmer.x) * w;
           // Keep the mouth facing food as the fish brakes. Flipping to match
@@ -350,7 +372,12 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
             swimmer.checkGlass = undefined;
             swimmer.wanderAt = time;
           }
-        } else if (coasting || (time < swimmer.dashUntil && !reduced)) {
+        } else if (reduced) {
+          // No ambient wandering under reduced motion. A target above still
+          // makes the fish swim to food, so feeding remains fully functional.
+          swimmer.goalX = swimmer.x;
+          swimmer.goalY = swimmer.y;
+        } else if (coasting || time < swimmer.dashUntil) {
           // Hold direction during the impulse and let momentum carry it at the end.
         } else if (time < swimmer.hoverUntil) {
           swimmer.goalX = swimmer.x + Math.sin(time * .7 + swimmer.phase) * .004;
@@ -380,9 +407,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
         const turning = !!food && time < swimmer.turnUntil;
         const chaseSpeed = swimmer.kind === 'school' ? 1 : .81;
         const speedLimit = food ? (darting ? chaseSpeed : .52) : point ? .5 : darting ? .62 : species.cruise;
-        // Reduced motion softens swimming without stopping the fish.
-        const motionScale = reduced ? .78 : 1;
-        const speed = turning || glide ? 0 : Math.min(distance * (food ? 5.9 : 2.3), w * speedLimit * motionScale);
+        const speed = turning || glide ? 0 : Math.min(distance * (food ? 5.9 : 2.3), w * speedLimit);
         const turn = 1 - Math.exp(-dt * (turning ? 14 : glide ? 3 : food ? 10 : darting ? 7 : 2.8));
         swimmer.vx += (aimX / distance * speed / w - swimmer.vx) * turn;
         swimmer.vy += (aimY / distance * speed / h - swimmer.vy) * turn;
@@ -408,7 +433,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
 
         // --- Tail beat follows effort: idle is slow, a dart is a flick.
         const effort = Math.hypot(swimmer.vx, swimmer.vy) / species.cruise;
-        const tailTempo = reduced ? .65 + Math.min(1, effort) * .55 : .55 + Math.min(2.6, effort) * 1.5;
+        const tailTempo = .55 + Math.min(2.6, effort) * 1.5;
         swimmer.phase += dt * species.tempo * tailTempo;
 
         if (food) {
@@ -486,7 +511,9 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
         ctx!.restore();
       }
       ctx!.globalAlpha = 1;
-      if (fishList.length || flakes.length || bubbles.length || !reduced) schedule();
+      // Reduced motion leaves a still, usable tank. Only functional food
+      // animation runs; ambient fish, bubbles and castle visits stay frozen.
+      if (running()) schedule();
       else previous = 0;
     }
 
@@ -497,9 +524,12 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       el!.width = Math.round(w * dpr); el!.height = Math.round(h * dpr);
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      painted = false;
       schedule();
     }
-    function visibility() {
+    function activityChanged(isActive: boolean) {
+      active = isActive;
+      if (!active) cancelFrame();
       previous = 0;
       schedule();
     }
@@ -521,10 +551,11 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
             inspectingUntil: 0, inspectAgainAt: 0,
           };
         });
+        painted = false;
         schedule();
       },
       inspect(x, y) {
-        if (!Number.isFinite(x) || !Number.isFinite(y) || document.hidden || motion.matches) return;
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !active || motion.matches) return;
         const swimmer = fishList.find(item => item.kind === 'curious' && !item.target
           && !item.checkGlass && time >= item.inspectAgainAt && time >= item.inspectingUntil);
         if (!swimmer) return;
@@ -532,7 +563,7 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
         schedule();
       },
       sprinkle(id, x) {
-        if (document.hidden || !Number.isFinite(x)) return;
+        if (!active || !Number.isFinite(x)) return;
         const hasBottomFeeder = fishList.some(f => f.kind === 'bottom');
         const count = Math.min(MAX_FLAKES - flakes.length, (Math.random() < .35 ? 2 : 3) + Number(hasBottomFeeder));
         if (count && castleVisit?.phase === 'approach') finishCastleVisit();
@@ -552,19 +583,23 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
     const observer = new ResizeObserver(size);
     observer.observe(el);
     size();
-    document.addEventListener('visibilitychange', visibility);
+    const stopActivity = onAppActivityChange(activityChanged);
     function preferenceChanged() {
       if (motion.matches) {
         for (const swimmer of fishList) swimmer.checkGlass = undefined;
+        bubbles.length = 0;
+        painted = false;
+        cancelFrame();
       }
       schedule();
     }
     motion.addEventListener('change', preferenceChanged);
     return () => {
+      disposed = true;
+      stopActivity();
       engine.current = null;
-      cancelAnimationFrame(frameId);
+      cancelFrame();
       observer.disconnect();
-      document.removeEventListener('visibilitychange', visibility);
       motion.removeEventListener('change', preferenceChanged);
     };
   }, []);
@@ -573,4 +608,3 @@ export function AquariumWater({ ref, fish, decor = 'sand', onBite }: Props) {
   return <canvas ref={canvas} className="pluk-water" aria-hidden="true"
     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />;
 }
-

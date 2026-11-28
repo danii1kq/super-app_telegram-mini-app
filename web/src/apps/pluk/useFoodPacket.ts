@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { onAppActivityChange } from '../../../../shared/miniapp';
 import type { WaterHandle } from './AquariumWater';
+import { remainingDelay, resumedDeadline } from './lifecycle.ts';
 
 const PORTION = 5;
 const REFILL_MS = 2600;
@@ -63,13 +65,17 @@ export function useFoodPacket(onPour: (id: number) => void) {
 
   const serial = useRef(0);
   const pinches = useRef(0);
-  const lastPour = useRef(-Infinity);
   const drag = useRef<Grab | null>(null);
   const glassTouch = useRef<{ id: number; point: Point; at: number } | null>(null);
   const frame = useRef(0);
   const refillTimer = useRef<number | undefined>(undefined);
   const pourTimer = useRef<number | undefined>(undefined);
   const notify = useRef(onPour);
+  const active = useRef(true);
+  // Null means no pending timer; zero is a real remaining delay after a pause.
+  const pourDue = useRef<number | null>(null);
+  const refillDue = useRef<number | null>(null);
+  const coolDue = useRef<number | null>(null);
   useEffect(() => { notify.current = onPour; }, [onPour]);
 
   const [left, setLeft] = useState(PORTION);
@@ -77,6 +83,7 @@ export function useFoodPacket(onPour: (id: number) => void) {
   const [pouring, setPouring] = useState(false);
   const [away, setAway] = useState(false);
   const [cooling, setCooling] = useState(false);
+  const [isActive, setIsActive] = useState(true);
   const coolTimer = useRef<number | undefined>(undefined);
 
   const putOnDesk = useCallback(() => {
@@ -92,9 +99,10 @@ export function useFoodPacket(onPour: (id: number) => void) {
   }, []);
 
   const release = useCallback(() => {
-    if (!drag.current) return;
     drag.current = null;
+    glassTouch.current = null;
     window.cancelAnimationFrame(frame.current);
+    frame.current = 0;
     setGrab(false);
     setAway(false);
     scene.current?.style.removeProperty('--packet-gap');
@@ -107,72 +115,113 @@ export function useFoodPacket(onPour: (id: number) => void) {
     putOnDesk();
     const observer = new ResizeObserver(() => { if (!drag.current) putOnDesk(); });
     observer.observe(host);
-    const onVisibility = () => { if (document.hidden) release(); };
     const onEnd = (event: globalThis.PointerEvent) => {
       if (drag.current?.id === event.pointerId) release();
     };
+    const stopActivity = onAppActivityChange(nextActive => {
+      active.current = nextActive;
+      setIsActive(nextActive);
+      if (nextActive) {
+        const now = performance.now();
+        if (pourDue.current !== null) schedulePour(resumedDeadline(pourDue.current, now));
+        if (refillDue.current !== null) scheduleRefill(resumedDeadline(refillDue.current, now));
+        if (coolDue.current !== null) scheduleCool(resumedDeadline(coolDue.current, now));
+      } else {
+        release();
+        pauseTimers();
+      }
+    });
     window.addEventListener('blur', release);
     window.addEventListener('pointerup', onEnd);
     window.addEventListener('pointercancel', onEnd);
-    document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      stopActivity();
       observer.disconnect();
       window.removeEventListener('blur', release);
       window.removeEventListener('pointerup', onEnd);
       window.removeEventListener('pointercancel', onEnd);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.cancelAnimationFrame(frame.current);
-      window.clearTimeout(refillTimer.current);
-      window.clearTimeout(pourTimer.current);
-      window.clearTimeout(coolTimer.current);
+      release();
+      pauseTimers();
     };
   }, [putOnDesk, release]);
+
+  function schedulePour(deadline: number) {
+    pourDue.current = deadline;
+    window.clearTimeout(pourTimer.current);
+    pourTimer.current = window.setTimeout(() => {
+      pourDue.current = null;
+      setPouring(false);
+    }, remainingDelay(deadline, performance.now()));
+  }
+
+  function scheduleRefill(deadline: number) {
+    refillDue.current = deadline;
+    window.clearTimeout(refillTimer.current);
+    refillTimer.current = window.setTimeout(() => {
+      refillDue.current = null;
+      pinches.current = 0;
+      setLeft(PORTION);
+    }, remainingDelay(deadline, performance.now()));
+  }
+
+  function scheduleCool(deadline: number) {
+    coolDue.current = deadline;
+    window.clearTimeout(coolTimer.current);
+    coolTimer.current = window.setTimeout(() => {
+      coolDue.current = null;
+      setCooling(false);
+    }, remainingDelay(deadline, performance.now()));
+  }
+
+  function pauseTimers() {
+    const now = performance.now();
+    if (pourDue.current !== null) pourDue.current = remainingDelay(pourDue.current, now);
+    if (refillDue.current !== null) refillDue.current = remainingDelay(refillDue.current, now);
+    if (coolDue.current !== null) coolDue.current = remainingDelay(coolDue.current, now);
+    window.clearTimeout(pourTimer.current);
+    window.clearTimeout(refillTimer.current);
+    window.clearTimeout(coolTimer.current);
+  }
 
   function drop(aim: number): boolean {
     const engine = water.current;
     const now = performance.now();
-    if (!engine || pinches.current >= PORTION || now - lastPour.current < FEED_COOLDOWN) return false;
+    if (!active.current || !engine || pinches.current >= PORTION || coolDue.current !== null) return false;
 
     const id = ++serial.current;
-    lastPour.current = now;
     notify.current(id);
     engine.sprinkle(id, clamp(aim, .045, .955));
     pinches.current += 1;
     setLeft(PORTION - pinches.current);
     setAway(false);
     setPouring(true);
-    window.clearTimeout(pourTimer.current);
-    pourTimer.current = window.setTimeout(() => setPouring(false), 200);
+    schedulePour(now + 200);
 
     // The packet is spent for a moment after each shake. The bar on the sachet
     // is driven by this same number, so the wait is visible rather than silent.
     setCooling(true);
-    window.clearTimeout(coolTimer.current);
-    coolTimer.current = window.setTimeout(() => setCooling(false), FEED_COOLDOWN);
-    if (pinches.current === PORTION) {
-      refillTimer.current = window.setTimeout(() => {
-        pinches.current = 0;
-        setLeft(PORTION);
-      }, REFILL_MS);
-    }
+    scheduleCool(now + FEED_COOLDOWN);
+    if (pinches.current === PORTION) scheduleRefill(now + REFILL_MS);
     return true;
   }
 
   function movePacket() {
-    const active = drag.current;
+    frame.current = 0;
+    const gesture = drag.current;
+    if (!active.current || !gesture) return;
     const host = scene.current;
     const glass = tank.current?.getBoundingClientRect();
     const sachet = packet.current;
-    if (!active || !host || !glass || !sachet) return;
+    if (!host || !glass || !sachet) return;
 
     const room = layout(host);
-    const pointer = room.local(active.point);
+    const pointer = room.local(gesture.point);
     const lip = room.local({ x: glass.left, y: glass.top + glass.height * .03 });
     const right = room.local({ x: glass.right, y: glass.top }).x;
     const width = sachet.offsetWidth;
     const height = sachet.offsetHeight;
     const pose = (angle: number) => {
-      const grip = rotate(active.grip, angle);
+      const grip = rotate(gesture.grip, angle);
       const base = {
         x: clamp(pointer.x - grip.x, Math.max(room.left, width * .4), Math.min(room.left + room.span, room.width - width * .4)),
         y: clamp(pointer.y - grip.y, height * .88, room.desk),
@@ -193,14 +242,14 @@ export function useFoodPacket(onPour: (id: number) => void) {
     style.setProperty('--packet-gap', Math.max(0, gap).toFixed(2) + 'px');
     sachet.dataset.tilted = String(ready);
 
-    const distance = Math.hypot(active.point.x - active.lastDrop.x, active.point.y - active.lastDrop.y);
-    if (ready && active.moved && (!active.ready || distance >= 9)) {
-      if (drop((angled.tip.x - lip.x) / (right - lip.x))) active.lastDrop = active.point;
-    } else if (!ready && active.moved && distance > 25) {
+    const distance = Math.hypot(gesture.point.x - gesture.lastDrop.x, gesture.point.y - gesture.lastDrop.y);
+    if (ready && gesture.moved && (!gesture.ready || distance >= 9)) {
+      if (drop((angled.tip.x - lip.x) / (right - lip.x))) gesture.lastDrop = gesture.point;
+    } else if (!ready && gesture.moved && distance > 25) {
       setAway(true);
     }
-    active.ready = ready;
-    active.moved = false;
+    gesture.ready = ready;
+    gesture.moved = false;
     // Reevaluate coordinates during the zoom even if the finger is stationary.
     frame.current = window.requestAnimationFrame(movePacket);
   }
@@ -208,7 +257,7 @@ export function useFoodPacket(onPour: (id: number) => void) {
   function begin(event: PointerEvent<HTMLButtonElement>) {
     const host = scene.current;
     const button = packet.current;
-    if (event.button !== 0 || drag.current || !button || !host) return;
+    if (!active.current || event.button !== 0 || drag.current || !button || !host) return;
     const room = layout(host);
     const point = { x: event.clientX, y: event.clientY };
     const pointer = room.local(point);
@@ -301,7 +350,7 @@ export function useFoodPacket(onPour: (id: number) => void) {
   };
 
   return {
-    scene, tank, water, packet, grab, pouring, away, left, cooling,
+    scene, tank, water, packet, grab, pouring, away, left, cooling, isActive,
     portion: PORTION, cooldown: FEED_COOLDOWN, handlers, waterHandlers,
   };
 }

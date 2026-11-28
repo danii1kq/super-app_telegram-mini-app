@@ -251,4 +251,5 @@
     transition: none;
   }
   .pluk-packet[data-pour='true']::before { animation: none; }
+  .pluk-packet[data-cooling='true'] .pluk-sachet-cool { animation: none; }
 }

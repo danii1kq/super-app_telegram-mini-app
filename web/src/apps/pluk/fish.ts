@@ -63,6 +63,7 @@ const COIN_PELLET_BONUS = 1;
 /** The first egg, and how much each one after it adds. */
 const EGG_BASE_COST = 40;
 const EGG_COST_STEP = 15;
+const MAX_EGG_COST = Number.MAX_SAFE_INTEGER;
 
 /**
  * Eggs opened without a new fish before the next one is guaranteed to be new.
@@ -91,7 +92,7 @@ export const FEED_LEVELS = [
 ] as const;
 
 export function eggCost(opened: number): number {
-  return EGG_BASE_COST + EGG_COST_STEP * opened;
+  return Math.min(MAX_EGG_COST, EGG_BASE_COST + EGG_COST_STEP * opened);
 }
 
 export function feedBonus(level: number): number {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { onAppActivityChange } from '../../../../shared/miniapp';
 import { useSession } from '@/app/session';
 import { BackButton } from '@/shared/telegram/hooks';
 import { hasNativeBackButton } from '@/shared/telegram/sdk';
@@ -10,41 +11,12 @@ import { useFoodPacket } from './useFoodPacket';
 import { createSound } from './sound';
 import { FishMark } from './FishMark';
 import {
-  POOL, SPECIES_BY_ID, PITY, coinsForFlake, eggCost, feedBonus, hatch, nextFeedLevel, ownedFish,
+  POOL, PITY, coinsForFlake, eggCost, feedBonus, hatch, nextFeedLevel, ownedFish,
 } from './fish';
+import { DECOR, readSave, saveKey } from './save.ts';
 import './pluk.css';
 import './packet.css';
 import './castle.css';
-
-const DECOR = [
-  { id: 'sand', opensAt: 0, icon: 'water' },
-  { id: 'reeds', opensAt: 2, icon: 'potted_plant' },
-  { id: 'stones', opensAt: 5, icon: 'image' },
-  { id: 'lantern', opensAt: 9, icon: 'light' },
-  { id: 'castle', opensAt: 11, icon: 'fort' },
-] as const;
-
-type Decor = typeof DECOR[number]['id'];
-
-/**
- * What a save holds.
- *
- * `meals` is experience and `coins` is money: feeding pays both, and the two
- * are spent differently. `hatched` is the fish that came out of eggs, kept as
- * ids so a save survives a change to the pool.
- */
-type Save = {
-  name: string;
-  meals: number;
-  coins: number;
-  hatched: string[];
-  eggs: number;
-  pity: number;
-  feed: number;
-  decor: Decor;
-  day: boolean;
-  sound: boolean;
-};
 type Language = 'ru' | 'kk' | 'en';
 
 const copy = {
@@ -131,41 +103,6 @@ function feedingCount(count: number, lang: Language): string {
   return count + ' ' + label;
 }
 
-const whole = (value: unknown, fallback = 0) =>
-  Number.isSafeInteger(value) ? Math.max(0, Number(value)) : fallback;
-
-function readSave(key: string, name: string): Save {
-  const initial: Save = {
-    name, meals: 0, coins: 0, hatched: [], eggs: 0, pity: 0, feed: 0,
-    decor: 'sand', day: false, sound: false,
-  };
-  try {
-    const stored = localStorage.getItem(key);
-    if (!stored) return initial;
-    const value = JSON.parse(stored) as Partial<Save> | null;
-    if (!value || typeof value !== 'object') return initial;
-    const meals = whole(value.meals);
-    return {
-      name: typeof value.name === 'string' ? value.name.trim().slice(0, 24) || name : name,
-      meals,
-      // A save from before coins existed starts with the coins its feedings
-      // would have paid, so an old player is not poorer than a new one.
-      coins: whole(value.coins, meals),
-      hatched: Array.isArray(value.hatched)
-        ? value.hatched.filter((id): id is string => typeof id === 'string' && SPECIES_BY_ID.has(id))
-        : [],
-      eggs: whole(value.eggs),
-      pity: whole(value.pity),
-      feed: whole(value.feed),
-      decor: DECOR.find(item => item.id === value.decor && item.opensAt <= meals)?.id ?? 'sand',
-      day: typeof value.day === 'boolean' ? value.day : initial.day,
-      sound: value.sound === true,
-    };
-  } catch {
-    return initial;
-  }
-}
-
 const milestones = [...new Set([
   ...DECOR.map(item => item.opensAt),
   ...POOL.flatMap(item => item.opensAt === undefined ? [item.growsAt] : [item.opensAt, item.growsAt]),
@@ -174,7 +111,7 @@ const milestones = [...new Set([
 function Aquarium({ account, lang }: { account: string; lang: Language }) {
   const words = copy[lang];
   const navigate = useNavigate();
-  const key = 'srunal:pluk:1:' + account;
+  const key = saveKey(account);
   const [state, setState] = useState(() => readSave(key, words.name));
   const [message, setMessage] = useState('');
   const [menu, setMenu] = useState(false);
@@ -196,6 +133,10 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
   useEffect(() => {
     try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* Storage may be disabled. */ }
   }, [key, state]);
+  useEffect(() => onAppActivityChange(active => {
+    if (active) sound.current.resume();
+    else sound.current.suspend();
+  }), []);
   useEffect(() => () => sound.current.close(), []);
   useEffect(() => {
     if (menu) closeButton.current?.focus();
@@ -209,7 +150,7 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
   }
 
   function resumeSound() {
-    sound.current.resume();
+    sound.current.unlock();
   }
 
   /**
@@ -265,6 +206,10 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
   });
 
   useEffect(() => {
+    if (!packet.isActive) {
+      setCloseUp(false);
+      return;
+    }
     if (packet.grab) {
       setCloseUp(true);
       return;
@@ -272,13 +217,13 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
     if (!closeUp) return;
     const timer = window.setTimeout(() => setCloseUp(false), 2100);
     return () => window.clearTimeout(timer);
-  }, [packet.grab, closeUp]);
+  }, [packet.grab, closeUp, packet.isActive]);
 
   useEffect(() => {
-    if (!message || packet.pouring) return;
+    if (!message || packet.pouring || !packet.isActive) return;
     const timeout = window.setTimeout(() => setMessage(''), 3000);
     return () => window.clearTimeout(timeout);
-  }, [message, packet.pouring]);
+  }, [message, packet.pouring, packet.isActive]);
 
   const onBite = useCallback((id: number, pellet: boolean) => {
     // A flake can only be eaten once: the id is removed when it is taken.
@@ -315,7 +260,7 @@ function Aquarium({ account, lang }: { account: string; lang: Language }) {
   const progress = next ? (state.meals - previous) / (next - previous) : 1;
 
   return (
-    <main className="pluk-page">
+    <main className="pluk-page" data-active={packet.isActive}>
       <BackButton onClick={() => navigate('/apps/game')} />
 
       <div className="pluk-stage" ref={packet.scene} data-day={state.day} data-pouring={packet.pouring}

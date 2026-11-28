@@ -789,16 +789,24 @@
 .pluk-menu-fish li[data-rarity='rare'] small { color: #8fc4d8; }
 .pluk-menu-fish li[data-rarity='legendary'] small { color: #f0d79a; }
 
-/**
- * Reduced motion, for a game.
- *
- * A system-wide "reduce motion" setting exists to stop decorative movement from
- * making an interface hard to use. In Pluk the movement IS the content: a still
- * tank with still water and a dead lamp is not a calmer version of the game, it
- * is a broken one. So the ambient life of the room keeps running, and only the
- * interface transitions are switched off.
- */
+/* Telegram can deactivate a visible WebView, so visibility media queries alone
+   are not enough. Remove decorative animation work while this route is inactive. */
+.pluk-page[data-active='false'] .pluk-stage *,
+.pluk-page[data-active='false'] .pluk-stage *::before,
+.pluk-page[data-active='false'] .pluk-stage *::after {
+  animation-play-state: paused !important;
+}
+
+/* Reduced motion removes decoration, not the functional falling-food animation. */
 @media (prefers-reduced-motion: reduce) {
   .pluk-stage { transition: none; }
   .pluk-menu { animation: none; }
+  .pluk-lamp,
+  .pluk-motes i,
+  .pluk-waterbox::before,
+  .pluk-waterbox::after,
+  .pluk-aquascape i {
+    animation: none !important;
+  }
+  .pluk-motes { display: none; }
 }

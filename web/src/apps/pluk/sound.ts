@@ -14,6 +14,8 @@
 
 export type Sound = {
   /** Must be called from a user gesture before anything can play. */
+  unlock: () => void;
+  /** Resume an existing unlocked context after Telegram activation. */
   resume: () => void;
   /** Food hitting the surface. */
   splash: () => void;
@@ -21,6 +23,8 @@ export type Sound = {
   plop: () => void;
   /** Something new unlocked. */
   chime: () => void;
+  /** Stop all current voices and suspend audio while the app is inactive. */
+  suspend: () => void;
   /** Release the audio context. */
   close: () => void;
 };
@@ -31,9 +35,18 @@ export function createSound(): Sound {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
+  let suspended = false;
+  const voices = new Set<AudioScheduledSourceNode>();
+
+  function voice<T extends AudioScheduledSourceNode>(source: T, stopAt: number): T {
+    voices.add(source);
+    source.onended = () => { voices.delete(source); };
+    source.stop(stopAt);
+    return source;
+  }
 
   function ensure(): AudioContext | null {
-    if (typeof window === 'undefined' || !window.AudioContext) return null;
+    if (suspended || typeof window === 'undefined' || !window.AudioContext) return null;
     if (!ctx) {
       ctx = new AudioContext();
       master = ctx.createGain();
@@ -57,8 +70,16 @@ export function createSound(): Sound {
   }
 
   return {
-    resume() {
+    unlock() {
+      suspended = false;
       ensure();
+    },
+
+    resume() {
+      suspended = false;
+      // Activation is not a user gesture: only reuse a context that feeding or
+      // the sound toggle already unlocked, never allocate one in the background.
+      if (ctx?.state === 'suspended') void ctx.resume().catch(() => {});
     },
 
     /**
@@ -83,7 +104,7 @@ export function createSound(): Sound {
 
       source.connect(band).connect(body).connect(master);
       source.start(at);
-      source.stop(at + 0.26);
+      voice(source, at + 0.26);
 
       const thump = audio.createOscillator();
       thump.type = 'sine';
@@ -93,7 +114,7 @@ export function createSound(): Sound {
       envelope(thumpGain, at, 0.22, 0.004, 0.14);
       thump.connect(thumpGain).connect(master);
       thump.start(at);
-      thump.stop(at + 0.2);
+      voice(thump, at + 0.2);
     },
 
     /**
@@ -114,7 +135,7 @@ export function createSound(): Sound {
       envelope(toneGain, at, 0.3, 0.004, 0.11);
       tone.connect(toneGain).connect(master);
       tone.start(at);
-      tone.stop(at + 0.16);
+      voice(tone, at + 0.16);
 
       // A second, quieter voice an octave up gives the plop a wet edge.
       const sparkle = audio.createOscillator();
@@ -124,7 +145,7 @@ export function createSound(): Sound {
       envelope(sparkleGain, at, 0.09, 0.002, 0.05);
       sparkle.connect(sparkleGain).connect(master);
       sparkle.start(at);
-      sparkle.stop(at + 0.08);
+      voice(sparkle, at + 0.08);
     },
 
     /**
@@ -145,11 +166,25 @@ export function createSound(): Sound {
         envelope(gain, at + index * 0.09, index === 0 ? 0.26 : 0.2, 0.01, 0.55);
         bell.connect(gain).connect(master);
         bell.start(at + index * 0.09);
-        bell.stop(at + index * 0.09 + 0.66);
+        voice(bell, at + index * 0.09 + 0.66);
       }
     },
 
+    suspend() {
+      suspended = true;
+      for (const source of voices) {
+        try { source.stop(); } catch { /* The voice may already have ended. */ }
+      }
+      voices.clear();
+      if (ctx?.state === 'running') void ctx.suspend().catch(() => {});
+    },
+
     close() {
+      suspended = true;
+      for (const source of voices) {
+        try { source.stop(); } catch { /* The voice may already have ended. */ }
+      }
+      voices.clear();
       void ctx?.close().catch(() => {});
       ctx = null;
       master = null;
