@@ -1,0 +1,804 @@
+.pluk-page {
+  /* The room is cool green with one warm lamp, so the chrome is pale on deep
+     green: light ink, muted sage, and the lamp's amber as the accent. */
+  --pluk-ink: #eaf2ec;
+  --pluk-muted: #9db3aa;
+  --pluk-line: #3f5751;
+  --pluk-mint: #8fc4a8;
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  min-height: 100dvh;
+  flex-direction: column;
+  color: var(--pluk-ink);
+  background: #2b3d3a;
+}
+
+/* Day is the same room with the window lit: slightly lighter, same hues. */
+.pluk-page:has(.pluk-stage[data-day='true']) {
+  --pluk-ink: #f2f7f2;
+  --pluk-muted: #b8c9c0;
+  --pluk-line: #4a6360;
+  background: #334744;
+}
+
+/* --- The scene ------------------------------------------------------- */
+
+.pluk-stage {
+  --glass-edge: #91ada9;
+  --glass-lamp: #c39866;
+  --plant-pixel: #70b68a;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: #2b3d3a;
+  transform-origin: calc(var(--tank-left, 39%) + var(--tank-width, 36%) / 2) 68%;
+  transition: transform 460ms cubic-bezier(.22, .7, .3, 1);
+}
+
+.pluk-stage[data-feeding='true'] { transform: scale(1.55); }
+
+@media (max-aspect-ratio: 9/20) {
+  .pluk-stage[data-feeding='true'] { transform: scale(1.42); }
+}
+
+.pluk-stage[data-day='true'] {
+  --glass-edge: #a5bdb5;
+  --glass-lamp: #dcba83;
+  --plant-pixel: #79c893;
+}
+
+/* A vignette keeps the eye on the tank without flattening the room. */
+/* A light vignette only, so the corners settle without darkening the room. */
+.pluk-stage::after {
+  content: '';
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 44%, transparent 58%, #0a141240 100%);
+  pointer-events: none;
+}
+
+/**
+ * The lamp's pool of light, breathing.
+ *
+ * The room is a still painting, so the motion that sells it is light: a warm
+ * glow that swells and fades as if the bulb were alive, laid over the canvas
+ * with screen blending so it lights the wood instead of covering it.
+ */
+.pluk-lamp {
+  position: absolute;
+  z-index: 1;
+  /* The room publishes the lamp's position, so the breathing light sits on the
+     lamp it drew instead of somewhere near it. */
+  left: var(--lamp-left, 8%);
+  top: var(--lamp-top, 30%);
+  width: var(--lamp-size, 240px);
+  height: var(--lamp-size, 240px);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 50% 50%, #ffd79a4d, #ffbe6a1f 38%, transparent 68%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: pluk-lamp-breathe 7s ease-in-out infinite;
+}
+
+@keyframes pluk-lamp-breathe {
+  0%, 100% { opacity: .72; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+}
+
+/* Dust drifting through the light. Each mote gets its own drift and delay. */
+.pluk-motes {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pluk-motes i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #ffe9bd;
+  opacity: 0;
+  animation: pluk-mote 14s linear infinite;
+}
+
+.pluk-motes i:nth-child(1) { left: 22%; top: 46%; animation-delay: 0s; }
+.pluk-motes i:nth-child(2) { left: 34%; top: 58%; animation-delay: -2.4s; }
+.pluk-motes i:nth-child(3) { left: 46%; top: 38%; animation-delay: -5.1s; }
+.pluk-motes i:nth-child(4) { left: 58%; top: 62%; animation-delay: -7.6s; }
+.pluk-motes i:nth-child(5) { left: 30%; top: 68%; animation-delay: -9.8s; }
+.pluk-motes i:nth-child(6) { left: 52%; top: 50%; animation-delay: -12.2s; }
+
+@keyframes pluk-mote {
+  0% { opacity: 0; transform: translate(0, 0); }
+  12% { opacity: .5; }
+  70% { opacity: .32; }
+  100% { opacity: 0; transform: translate(14px, -46px); }
+}
+
+/* --- The tank -------------------------------------------------------- */
+
+/**
+ * The glass.
+ *
+ * A real tank is mostly air and water you can see through: the room behind it
+ * stays visible, tinted blue-green and slightly blurred. The border is the
+ * sheet edge, the highlight down the left is the reflection of the lamp.
+ */
+.pluk-glass {
+  position: absolute;
+  z-index: 3;
+  /* The room publishes where it drew the tank, in viewport percentages, so the
+     glass stands exactly on the wood instead of near it. */
+  top: var(--tank-top, 50%);
+  height: var(--tank-height, 30%);
+  left: var(--tank-left, 44%);
+  width: var(--tank-width, 38%);
+  border: 1px solid #151e1c;
+  border-radius: 3px 3px 1px 1px;
+  border-bottom: 0;
+  background: linear-gradient(90deg, #192b2a, #172321 26%, #282924 77%, #685445);
+  box-shadow: 0 4px 12px #100c09a6;
+}
+
+.pluk-glass::before {
+  position: absolute;
+  z-index: 2;
+  inset: auto -4px 0;
+  height: 9px;
+  border: 1px solid #121615;
+  border-top-color: #897159;
+  border-radius: 1px;
+  background:
+    linear-gradient(0deg, #171918 0 20%, transparent 20%),
+    linear-gradient(110deg, #242c2c 0%, #303432 44%, #51443a 90%);
+  box-shadow: inset 0 1px #ba9d7040, inset 0 -2px #171b18;
+  content: '';
+  pointer-events: none;
+}
+
+.pluk-glass::after {
+  position: absolute;
+  inset: auto -7% -8px;
+  height: 9px;
+  background: radial-gradient(ellipse at center, #16110ddb 21%, #18141055 48%, transparent 74%);
+  content: '';
+  pointer-events: none;
+}
+
+/* The tank's own light strip under the hood. */
+.pluk-hood {
+  position: absolute;
+  inset: 0 -2px auto -2px;
+  height: 3px;
+  background: linear-gradient(to right, #657f82, #334c4b 45%, var(--glass-lamp) 100%);
+  box-shadow: 0 1px #151e1cbb;
+  pointer-events: none;
+}
+
+.pluk-hood::before {
+  position: absolute;
+  inset: -6px 0 auto;
+  height: 6px;
+  background: linear-gradient(90deg, #61839488, #31534b44 52%, #c6975680);
+  clip-path: polygon(0 100%, 4% 0, 98% 0, 100% 100%, 99% 100%, 97% 23%, 5% 23%, 1% 100%);
+  content: '';
+}
+
+/**
+ * Water.
+ *
+ * Translucent, so the room shows through: the wall, the window, the lamp, all
+ * tinted and softened. The bottom darkens where the gravel blocks the light.
+ */
+.pluk-waterbox {
+  position: absolute;
+  inset: 3px 3px 8px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 96% 8%, #c99c5f1a, transparent 58%),
+    linear-gradient(180deg, #24484a 0%, #17363a 58%, #182c2c 100%);
+}
+
+/* The water line: a bright surface that breathes. */
+.pluk-waterbox::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  background: linear-gradient(180deg, #8fb8af87 0 1px, #8ebbd52f 1px 3px, transparent 3px);
+  animation: pluk-surface 5.5s ease-in-out infinite;
+}
+
+@keyframes pluk-surface {
+  0%, 100% { transform: translateY(0) scaleY(1); opacity: .82; }
+  50% { transform: translateY(1.6px) scaleY(1.4); opacity: 1; }
+}
+
+/* Soft reflected light reaches the water from the two sides of the room. */
+.pluk-waterbox::after {
+  content: '';
+  position: absolute;
+  inset: -12% 0;
+  background:
+    radial-gradient(ellipse at 20% 12%, #a4dbee18, transparent 51%),
+    radial-gradient(ellipse at 90% 28%, #f6b96919, transparent 47%);
+  pointer-events: none;
+  animation: pluk-caustic 9s ease-in-out infinite alternate;
+}
+
+@keyframes pluk-caustic {
+  from { transform: translateX(-2.5%) skewX(-1.5deg); opacity: .78; }
+  to { transform: translateX(2.5%) skewX(1.5deg); opacity: 1; }
+}
+
+.pluk-waterlight {
+  position: absolute;
+  inset: 4px 2px auto;
+  height: 1px;
+  background: linear-gradient(90deg, #dbf5cf63, #d4ebca0d 42%, #e8ffdb39 92%, #cef4dd79);
+  pointer-events: none;
+}
+
+.pluk-gravel {
+  position: absolute;
+  inset: auto 0 0;
+  height: 13px;
+  background:
+    radial-gradient(ellipse at 18% 30%, #ad8f6d 0 9%, transparent 11%) 0 0 / 13px 6px,
+    radial-gradient(ellipse at 56% 52%, #97866b 0 12%, transparent 14%) 1px 2px / 17px 8px,
+    radial-gradient(ellipse at 70% 38%, #272f29 0 15%, transparent 17%) 0 0 / 14px 9px,
+    linear-gradient(#786d56, #4b4a39);
+  clip-path: polygon(0 23%, 12% 23%, 12% 34%, 28% 34%, 28% 48%, 48% 48%, 48% 38%, 66% 38%, 66% 22%, 82% 22%, 82% 34%, 100% 34%, 100% 100%, 0 100%);
+}
+
+.pluk-aquascape { position: absolute; inset: 0; pointer-events: none; }
+.pluk-aquascape i { position: absolute; display: block; }
+
+.pluk-aquascape--sand i:nth-child(-n+4), .pluk-aquascape--reeds i {
+  --height: 12%;
+  bottom: 7px;
+  left: 17%;
+  width: 6%;
+  height: var(--height);
+  background: linear-gradient(90deg, #365f48, var(--plant-pixel) 64%, #50896a);
+  opacity: .88;
+  clip-path: polygon(25% 100%, 25% 70%, 45% 70%, 45% 45%, 24% 45%, 24% 17%, 43% 17%, 43% 0, 66% 0, 66% 19%, 52% 19%, 52% 40%, 76% 40%, 76% 69%, 55% 69%, 55% 100%);
+  transform-origin: bottom center;
+  animation: pluk-sway 3.6s ease-in-out infinite;
+}
+
+.pluk-aquascape--sand i:nth-child(2) { left: 78%; --height: 9%; animation-delay: -1.3s; }
+.pluk-aquascape--sand i:nth-child(3) { left: 14%; --height: 7%; animation-delay: -1.1s; }
+.pluk-aquascape--sand i:nth-child(4) { left: 75%; --height: 6%; animation-delay: -2.6s; }
+.pluk-aquascape--reeds i { --height: 24%; }
+.pluk-aquascape--reeds i:nth-child(2) { left: 22%; --height: 16%; animation-delay: -1.7s; }
+.pluk-aquascape--reeds i:nth-child(3) { left: 71%; --height: 19%; animation-delay: -1s; }
+.pluk-aquascape--reeds i:nth-child(4) { left: 76%; --height: 25%; animation-delay: -2.3s; }
+.pluk-aquascape--reeds i:nth-child(5) { left: 81%; --height: 13%; animation-delay: -.6s; }
+
+.pluk-aquascape--stones i {
+  bottom: 7px;
+  left: 15%;
+  width: 13%;
+  height: 9%;
+  background: linear-gradient(140deg, #adbda1 0 40%, #789c88 40% 63%, #55786c 63%);
+  clip-path: polygon(0 95%, 0 62%, 20% 62%, 20% 35%, 42% 35%, 42% 10%, 72% 10%, 72% 25%, 85% 25%, 85% 46%, 100% 46%, 100% 95%);
+}
+
+.pluk-aquascape--stones i:nth-child(2) { left: 72%; height: 11%; }
+.pluk-aquascape--stones i:nth-child(3) { left: 22%; height: 6%; }
+.pluk-aquascape--stones i:nth-child(4) { left: 65%; height: 5%; }
+.pluk-aquascape--stones i:nth-child(5) { left: 40%; width: 5%; height: 3%; }
+
+.pluk-aquascape--lantern i:first-child {
+  bottom: 7px;
+  right: 18%;
+  width: 10%;
+  height: 16%;
+  border: 2px solid #748a83;
+  border-block: 3px solid #aebaaa;
+  background: repeating-linear-gradient(90deg, #f8cf94 0 3px, #e6ab74 3px 4px);
+  box-shadow: 0 0 13px #f0d49c77;
+  transform-origin: bottom center;
+  animation: pluk-lantern-glow 4.2s ease-in-out infinite;
+}
+
+/**
+ * The lantern breathes.
+ *
+ * A lamp underwater flickers as the surface moves above it. A slow swell of the
+ * glow, plus a small tilt, is enough to read as a live flame rather than a
+ * painted rectangle.
+ */
+@keyframes pluk-lantern-glow {
+  0%, 100% { box-shadow: 0 0 10px #f0d49c66; transform: rotate(-1.2deg) scaleY(1); }
+  40%      { box-shadow: 0 0 20px #ffd9a0cc; transform: rotate(1deg) scaleY(1.03); }
+  70%      { box-shadow: 0 0 14px #f0d49c99; transform: rotate(.4deg) scaleY(.99); }
+}
+
+/* Stones settle in the current: a tiny drift, not a slide. */
+.pluk-aquascape--stones i {
+  animation: pluk-stone-drift 9s ease-in-out infinite;
+}
+
+@keyframes pluk-stone-drift {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(1.5px); }
+}
+
+/**
+ * Water plants bend, they do not lean.
+ *
+ * A fixed skew reads as a tilted picture. A plant in moving water bends at the
+ * stem, stretches a little, and comes back, and each blade is on its own clock
+ * so the clump never moves as one block.
+ */
+@keyframes pluk-sway {
+  0%   { transform: skewX(-4deg) scaleY(1); }
+  35%  { transform: skewX(5deg) scaleY(1.03); }
+  65%  { transform: skewX(2deg) scaleY(.985); }
+  100% { transform: skewX(-4deg) scaleY(1); }
+}
+
+/* The thin blue edge faces the window and the warm edge catches the lamp. */
+.pluk-reflection {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #b5daea18 0 2px, transparent 2px calc(100% - 2px), #e0bb7e28 calc(100% - 2px));
+  box-shadow: inset 1px 0 var(--glass-edge), inset -1px 0 var(--glass-lamp), inset 0 -1px #87877580;
+  pointer-events: none;
+}
+
+.pluk-hitbox {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.pluk-hitbox:focus-visible { outline-offset: -4px !important; }
+
+/* --- The bar --------------------------------------------------------- */
+
+.pluk-bar {
+  position: relative;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  padding: calc(10px + var(--safe-top)) 14px 0;
+}
+
+.pluk-bar h1 {
+  margin: 0;
+  color: #f4f8f2;
+  font: 500 clamp(1.9rem, 7.5vw, 2.5rem)/1.05 Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.05em;
+  text-align: center;
+  text-shadow: 0 2px 10px #0e1a18aa;
+}
+
+
+
+.pluk-round {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #5c7a72;
+  border-radius: 13px;
+  background: #24332fd9;
+  color: #e8f2ea;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px -4px #0a1412aa;
+}
+
+
+
+.pluk-round:disabled { opacity: .5; cursor: default; }
+
+@media (hover: hover) {
+  .pluk-round:hover { background: #2f4340; }
+}
+
+.pluk-page button, .pluk-page a { -webkit-tap-highlight-color: transparent; }
+
+.pluk-page button:focus-visible,
+.pluk-page a:focus-visible,
+.pluk-page input:focus-visible {
+  outline: 2px solid var(--pluk-mint);
+  outline-offset: 3px;
+}
+
+/**
+ * The menu control.
+ *
+ * The icon subset has no more_vert, so the three dots are drawn here rather
+ * than borrowed from the font: three 4px dots read as a menu at any size.
+ */
+.pluk-dots {
+  position: relative;
+  display: block;
+  width: 4px;
+  height: 18px;
+}
+
+.pluk-dots::before,
+.pluk-dots::after,
+.pluk-dots > span {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pluk-dots::before { top: 0; }
+.pluk-dots > span { top: 7px; }
+.pluk-dots::after { top: 14px; }
+
+.pluk-status {
+  position: relative;
+  z-index: 5;
+  margin-top: auto;
+  padding: 10px 16px calc(14px + var(--safe-bottom));
+  color: #cfdcd4;
+  font-size: .8rem;
+  text-align: center;
+  text-shadow: 0 1px 8px #0e1a18cc;
+  background: linear-gradient(transparent, #0b1012b3);
+  pointer-events: none;
+}
+
+
+
+/* --- The menu -------------------------------------------------------- */
+
+.pluk-scrim {
+  position: fixed;
+  z-index: 9;
+  inset: 0;
+  border: 0;
+  background: #0a141255;
+  cursor: default;
+  backdrop-filter: blur(2px);
+}
+
+.pluk-menu {
+  position: fixed;
+  z-index: 10;
+  top: calc(10px + var(--safe-top));
+  right: 12px;
+  display: flex;
+  width: min(88vw, 300px);
+  max-height: calc(100dvh - 20px - var(--safe-top) - var(--safe-bottom));
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid #4a6360;
+  border-radius: 18px;
+  background: #22322ff2;
+  box-shadow: 0 18px 44px #0a1412aa;
+  backdrop-filter: blur(14px);
+  animation: pluk-menu-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes pluk-menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.pluk-menu-head {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #3f5751;
+}
+
+.pluk-menu-head strong { min-width: 0; overflow: hidden; font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
+.pluk-menu-head span { flex: none; color: var(--pluk-muted); font-size: .78rem; white-space: nowrap; }
+
+.pluk-menu-close {
+  display: grid;
+  min-width: 36px;
+  min-height: 36px;
+  place-items: center;
+  border-radius: 9px;
+  background: #304741;
+  color: var(--pluk-ink);
+  cursor: pointer;
+}
+
+.pluk-menu-row {
+  display: flex;
+  min-width: 0;
+  min-height: 40px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  color: var(--pluk-muted);
+  font-size: .8rem;
+  text-align: start;
+}
+
+.pluk-menu-row > span { flex: none; }
+.pluk-menu-row > strong {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--pluk-ink);
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+
+.pluk-menu-row .icon { color: #8fae9c; }
+
+.pluk-menu-fish {
+  margin: -4px 0 0;
+  padding: 2px 9px;
+  border-radius: 9px;
+  background: #14252166;
+}
+
+.pluk-menu-fish li {
+  display: grid;
+  min-height: 31px;
+  grid-template-columns: 11px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: .74rem;
+}
+
+.pluk-menu-fish li + li { border-top: 1px solid #67877b3b; }
+
+.pluk-menu-fish small { color: var(--pluk-muted); }
+
+/**
+ * The fish in the collection list.
+ *
+ * It used to be a bracket character, which read as a typo. This is a drawn
+ * fish in the species' own colour, so the list and the tank agree.
+ */
+.pluk-fish-mark {
+  flex: none;
+  overflow: visible;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+
+.pluk-menu-fish li[data-owned='false'] .pluk-fish-mark {
+  filter: grayscale(1) brightness(.7);
+  opacity: .6;
+}
+
+.pluk-menu-progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: -2px;
+  appearance: none;
+  border-radius: 5px;
+  background: #3f5751;
+  overflow: hidden;
+}
+
+.pluk-menu-progress::-webkit-progress-bar { background: #2e4743; }
+.pluk-menu-progress::-webkit-progress-value { border-radius: 5px; background: var(--pluk-mint); }
+.pluk-menu-progress::-moz-progress-bar { border-radius: 5px; background: var(--pluk-mint); }
+
+.pluk-menu-toggles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.pluk-menu-toggles button {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--pluk-line);
+  border-radius: 11px;
+  background: #2b3d3a;
+  color: #e8f2ea;
+  cursor: pointer;
+  font-size: .78rem;
+  font-weight: 620;
+}
+
+.pluk-menu-toggles button[aria-pressed='true'] { border-color: #84b49e; color: var(--pluk-mint); }
+
+.pluk-menu-decor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pluk-menu-decor button {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--pluk-line);
+  border-radius: 9px;
+  background: #16302f;
+  color: var(--pluk-ink);
+  cursor: pointer;
+  font-size: .74rem;
+  text-align: start;
+}
+
+.pluk-menu-decor button .icon { flex-shrink: 0; }
+.pluk-menu-decor button[data-decor='castle'] { grid-column: 1 / -1; }
+.pluk-menu-decor button[aria-pressed='true'] { border-color: #95c3a4; color: var(--pluk-mint); }
+.pluk-menu-decor button:disabled { color: var(--pluk-muted); cursor: default; }
+.pluk-menu-decor small { display: block; font-size: .66rem; }
+
+.pluk-name-form { display: flex; align-items: center; gap: 6px; }
+
+.pluk-name-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #5c7a72;
+  border-radius: 8px;
+  background: #1d2b28;
+  color: var(--pluk-ink);
+  font-size: 16px;
+}
+
+.pluk-name-form button { flex-shrink: 0; }
+
+
+/* --- The shop ------------------------------------------------------- */
+
+/**
+ * Coins, eggs and food.
+ *
+ * The shop sits inside the menu, after the progress bar, because that is where
+ * the eye already is: you fed, you saw the bar move, and the next thing you
+ * want is to spend what the feeding paid.
+ */
+.pluk-shop {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid var(--pluk-line);
+  border-radius: 13px;
+  background: #1b2a27;
+}
+
+.pluk-shop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #2f4642;
+  color: var(--pluk-muted);
+  font-size: .74rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.pluk-coins {
+  color: #f0d79a;
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pluk-shop-buy {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid #3d5751;
+  border-radius: 10px;
+  background: #22332f;
+  color: var(--pluk-ink);
+  cursor: pointer;
+  text-align: start;
+}
+
+.pluk-shop-buy:disabled { opacity: .45; cursor: default; }
+
+@media (hover: hover) {
+  .pluk-shop-buy:not(:disabled):hover { background: #2a3d38; }
+}
+
+.pluk-shop-buy[data-maxed='true'] { opacity: .7; }
+
+.pluk-shop-label { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
+.pluk-shop-label strong { font-size: .82rem; font-weight: 620; }
+.pluk-shop-label small { color: var(--pluk-muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+
+/* An egg, drawn rather than borrowed: a shell with a highlight and a seam. */
+.pluk-egg {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 26px;
+  border-radius: 50% 50% 48% 48% / 62% 62% 38% 38%;
+  background: linear-gradient(150deg, #fdf3e0, #e6d3b4 58%, #c9b190);
+  box-shadow: inset -2px -2px 4px #a98f6e66, 0 1px 3px #0a141288;
+}
+
+.pluk-egg::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 4px;
+  width: 5px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fffdf8cc;
+  transform: rotate(-18deg);
+}
+
+/* The food pip: one dot per level, so the upgrade is visible at a glance. */
+.pluk-feed-pip {
+  display: flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd79a, #c98a3e 70%, #8a5a24);
+  box-shadow: 0 1px 3px #0a141288;
+  color: #2a1a08;
+  font-size: .66rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pluk-feed-pip::after { content: attr(data-level); }
+
+.pluk-shop-pity {
+  margin: 0;
+  color: var(--pluk-muted);
+  font-size: .7rem;
+  text-align: end;
+}
+
+/* --- The collection, with rarity ------------------------------------ */
+
+.pluk-menu-fish li[data-owned='false'] { opacity: .55; }
+
+.pluk-menu-fish li[data-rarity='rare'] small { color: #8fc4d8; }
+.pluk-menu-fish li[data-rarity='legendary'] small { color: #f0d79a; }
+
+/**
+ * Reduced motion, for a game.
+ *
+ * A system-wide "reduce motion" setting exists to stop decorative movement from
+ * making an interface hard to use. In Pluk the movement IS the content: a still
+ * tank with still water and a dead lamp is not a calmer version of the game, it
+ * is a broken one. So the ambient life of the room keeps running, and only the
+ * interface transitions are switched off.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .pluk-stage { transition: none; }
+  .pluk-menu { animation: none; }
+}

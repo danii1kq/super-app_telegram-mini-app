@@ -263,6 +263,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   appGameTagline: 'Ферма және зындандар',
   gameHint: 'Ойындар жұмыс қосымшаларынан бөлек тұрады.',
   appFarmTagline: 'Өсір, сирек өсімдіктерді тап және жарыс',
+  appPlukTagline: 'Тірі балықтары бар кішкентай аквариум',
   splitPhotoNotStored: "Фото серверде сақталмай өңделді.",
   splitBotNotifications: "Бот хабарландырулары",
   splitAllowBot: "Ботқа жеке хабарламаға рұқсат беру",

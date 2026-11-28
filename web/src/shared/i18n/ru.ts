@@ -278,6 +278,7 @@ const dictionary = {
   appGameTagline: 'Ферма и подземелья',
   gameHint: 'Игры живут отдельно от рабочих приложений.',
   appFarmTagline: 'Выращивай, находи редкости и соревнуйся',
+  appPlukTagline: 'Маленький аквариум с живыми рыбками',
   splitPhotoNotStored: "Фото обработано без сохранения на сервере.",
   splitBotNotifications: "Уведомления бота",
   splitAllowBot: "Разрешить боту писать в личку",

@@ -263,6 +263,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   appGameTagline: 'Farming and dungeons',
   gameHint: 'Games live apart from the work apps.',
   appFarmTagline: 'Grow plants, discover rarities and compete',
+  appPlukTagline: 'A little aquarium with living fish',
   splitPhotoNotStored: "The photo was processed without storing it on the server.",
   splitBotNotifications: "Bot notifications",
   splitAllowBot: "Allow private bot messages",

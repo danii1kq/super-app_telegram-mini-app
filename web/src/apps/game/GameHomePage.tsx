@@ -1,6 +1,7 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AppHeader, Icon, Screen } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
+import './pluk-card.css';
 
 /**
  * SruGame is the hub for the games, the way SruNal groups its apps.
@@ -48,6 +49,16 @@ export function GameHomePage() {
             <span className="text-caption text-ink-2">{t(game.tagline)}</span>
           </button>
         ))}
+        <Link to="/apps/game/pluk" className="pluk-card col-span-2">
+          <span className="pluk-card-icon">
+            <Icon name="water" size={23} />
+          </span>
+          <span className="pluk-card-copy">
+            <strong className="text-body-strong">Pluk</strong>
+            <span className="text-caption">{t('appPlukTagline')}</span>
+          </span>
+          <Icon name="arrow_outward" size={18} className="pluk-card-arrow" />
+        </Link>
       </div>
 
       <div className="flex items-start gap-2 px-1 pt-4 text-caption text-ink-2">

@@ -1,0 +1,254 @@
+.pluk-packet {
+  position: absolute;
+  z-index: 5;
+  /* The packet's bottom edge sits on the wood surface the room draws, which it
+     publishes as --desk-line. Dragging lifts it by --packet-lift and nothing
+     else, so with no drag it is always on the desk. */
+  bottom: calc(var(--desk-line, 20.2%) + var(--packet-lift, 0px));
+  left: var(--packet-x, 84%);
+  top: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  transform: translateX(-50%) rotate(var(--packet-angle, -3deg));
+  transform-origin: 50% 100%;
+  transition: left 190ms ease-out, bottom 190ms ease-out, transform 190ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/**
+ * The contact shadow.
+ *
+ * Without it the packet reads as floating above the desk no matter where it is
+ * anchored. A soft ellipse under the bottom edge, slightly wider than the
+ * packet, is what makes it sit on the wood.
+ */
+.pluk-packet::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: -5px;
+  width: 78px;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, #04100fbb 0%, #04100f66 45%, transparent 72%);
+  pointer-events: none;
+}
+
+.pluk-packet[data-grab='true'] {
+  z-index: 8;
+  cursor: grabbing;
+  transition: none;
+}
+
+.pluk-packet[data-grab='true']::after {
+  width: 58px;
+  height: 9px;
+  opacity: .55;
+}
+
+.pluk-packet[data-tilted='true'][data-pour='true']::before {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  z-index: 3;
+  width: 7px;
+  height: var(--packet-gap, 0px);
+  transform: rotate(calc(-1 * var(--packet-angle))) translateX(-3px);
+  transform-origin: top left;
+  background: radial-gradient(circle at 4px 3px, #ffdb83 1.1px, transparent 1.6px) 0 0 / 7px 9px repeat-y;
+  animation: pluk-falling-grains 180ms linear infinite;
+  content: '';
+  pointer-events: none;
+}
+
+@keyframes pluk-falling-grains { to { background-position-y: 9px; } }
+
+.pluk-packet:focus-visible {
+  outline: 2px solid var(--pluk-mint);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+/**
+ * The sachet.
+ *
+ * Warm paper against the dark room, so it reads as a physical object on the
+ * desk rather than as another piece of UI.
+ */
+.pluk-sachet {
+  position: relative;
+  display: grid;
+  width: 62px;
+  height: 78px;
+  padding: 7px 6px 8px;
+  place-items: center;
+  align-content: space-between;
+  overflow: hidden;
+  clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%, 0 12px);
+  border-radius: 4px 4px 7px 7px;
+  background: linear-gradient(180deg, #f3e6c4 0 12%, #e8d5a8 12% 100%);
+  box-shadow:
+    0 8px 16px -6px #04100fbb,
+    inset 0 -2px 0 #c9b183,
+    inset 0 1px 0 #fff8;
+  color: #4a3a1c;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+/* The crimped top edge of a real sachet. */
+.pluk-sachet::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 9px;
+  background: repeating-linear-gradient(90deg, #cdb488 0 2px, #e2d0a6 2px 4px);
+  box-shadow: 0 1px 0 #b9a075;
+}
+
+/* A soft highlight down the left side so the paper reads as curved. */
+.pluk-sachet::after {
+  content: '';
+  position: absolute;
+  inset: 9px auto 0 0;
+  width: 12px;
+  background: linear-gradient(90deg, #fff6, transparent);
+  pointer-events: none;
+}
+
+.pluk-sachet b {
+  position: relative;
+  z-index: 1;
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* The printed fish: a tail and bubbles, readable at this size. */
+.pluk-sachet-fish {
+  position: relative;
+  z-index: 1;
+  display: block;
+  color: #2f6f63;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  transform: rotate(-4deg);
+}
+
+.pluk-sachet-stripe {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(135deg, #3f7f70 0 3px, #2f6f63 3px 6px);
+  opacity: 0.85;
+}
+
+/**
+ * The portion stamp.
+ *
+ * A pour ends after five shakes, and without a number that reads as the packet
+ * breaking. The count sits in the corner like a stamp, so the end of a portion
+ * is something you can see coming.
+ */
+.pluk-sachet-left {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 2;
+  display: grid;
+  min-width: 13px;
+  height: 13px;
+  place-items: center;
+  border-radius: 4px;
+  background: #2f6f63;
+  color: #f4ffe9;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An empty packet fades and stops inviting the gesture. */
+.pluk-packet[data-empty='true'] .pluk-sachet {
+  opacity: .55;
+  filter: saturate(.5);
+}
+
+.pluk-packet[data-empty='true'] .pluk-sachet-left {
+  background: #7a6a4a;
+}
+
+
+/**
+ * The cooldown, drawn on the packet.
+ *
+ * A wait with no feedback reads as a broken button. This is a bar along the
+ * bottom of the sachet that fills while the packet recovers: it starts empty
+ * on the shake and reaches full when the packet is ready again, so the wait is
+ * something you can watch rather than something you have to guess.
+ *
+ * The duration comes from the hook as --cooldown, so the bar and the rule that
+ * enforces it can never disagree.
+ */
+.pluk-sachet-cool {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  height: 3px;
+  border-radius: 0 0 7px 7px;
+  background: #2f6f63;
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pluk-packet[data-cooling='true'] .pluk-sachet-cool {
+  opacity: .9;
+  animation: pluk-cool var(--cooldown, 1400ms) linear forwards;
+}
+
+@keyframes pluk-cool {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* While the packet is recovering it should not look like it is inviting a tap. */
+.pluk-packet[data-cooling='true'] .pluk-sachet {
+  filter: saturate(.82) brightness(.94);
+}
+
+/* A phone in landscape has less vertical room, so the packet shrinks rather
+   than covering the tank. */
+@media (max-height: 620px) {
+  .pluk-sachet {
+    width: 52px;
+    height: 66px;
+    font-size: 8px;
+  }
+
+  .pluk-sachet b {
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pluk-packet,
+  .pluk-packet[data-grab='true'],
+  .pluk-packet[data-pour='true'] {
+    transition: none;
+  }
+  .pluk-packet[data-pour='true']::before { animation: none; }
+}
