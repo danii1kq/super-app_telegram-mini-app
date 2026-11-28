@@ -63,7 +63,7 @@ func leaseFixture(t *testing.T) (*Worker, *leasedBot, func(string) int64) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	for _, name := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000004_session_initdata.up.sql", "000006_split.up.sql", "000009_split_receipts_debts.up.sql", "000010_split_report_media_notify.up.sql", "000018_split_payment_confirmation.up.sql", "000020_split_reminders.up.sql", "000030_tinder_notifications.up.sql", "000042_roles_and_moderation.up.sql", "000044_skid_subscriptions.up.sql", "000034_friends.up.sql", "000041_friends_visible.up.sql", "000060_user_activity.up.sql", "000069_activity_quiet_hours.up.sql", "000033_day_builtin.up.sql"} {
+	for _, name := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000004_session_initdata.up.sql", "000006_split.up.sql", "000009_split_receipts_debts.up.sql", "000010_split_report_media_notify.up.sql", "000018_split_payment_confirmation.up.sql", "000020_split_reminders.up.sql", "000030_tinder_notifications.up.sql", "000042_roles_and_moderation.up.sql", "000044_skid_subscriptions.up.sql", "000034_friends.up.sql", "000041_friends_visible.up.sql", "000060_user_activity.up.sql", "000069_activity_quiet_hours.up.sql", "000033_day_builtin.up.sql", "000072_pluk_announcement.up.sql"} {
 		raw, err := os.ReadFile("../../../../db/migrations/" + name)
 		if err != nil {
 			t.Fatal(err)

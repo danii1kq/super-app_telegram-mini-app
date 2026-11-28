@@ -1,8 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, clearSessionToken, setSessionToken, setUnauthorizedHandler } from '@/shared/api/client';
+import {
+  advanceSessionGeneration, api, ApiError, clearSessionToken, getSessionGeneration,
+  setSessionToken, setUnauthorizedHandler,
+} from '@/shared/api/client';
 import { initData, isMiniApp, startParam, telegramUser } from '@/shared/telegram/sdk';
 import { feedOptions } from '@/core/social/api';
+import { clearPrivateQueries, SessionGeneration } from './sessionLifecycle';
 import type { AppId } from './registry';
 
 /**
@@ -21,6 +25,7 @@ export interface Me {
   theme: 'auto' | 'light' | 'dark';
   timezone: string;
   pinned_apps?: AppId[];
+  pluk_launch?: boolean;
   rules?: RulesState;
 }
 
@@ -42,6 +47,7 @@ interface SessionValue {
   error?: string;
   retry: () => void;
   logout: () => void;
+  dismissPlukLaunch: () => void;
   acceptRules: (scope: RulesScope, version: number) => Promise<void>;
   savePinnedApps: (pinned_apps: AppId[]) => Promise<void>;
 }
@@ -51,6 +57,7 @@ const SessionContext = createContext<SessionValue>({
   status: 'loading',
   retry: () => {},
   logout: () => {},
+  dismissPlukLaunch: () => {},
   acceptRules: async () => {},
   savePinnedApps: async () => {},
 });
@@ -65,13 +72,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SessionValue['status']>('loading');
   const [error, setError] = useState<string | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
+  const lifecycle = useRef(new SessionGeneration());
+  const plukTask = useRef(0);
   const userId = me?.id;
 
-  useEffect(() => {
-    if (userId) return () => cache.removeQueries({ queryKey: ['art-images', userId] });
-  }, [cache, userId]);
+  const resetSession = useCallback(() => {
+    lifecycle.current.next();
+    plukTask.current += 1;
+    advanceSessionGeneration();
+    clearSessionToken();
+    clearPrivateQueries(cache);
+  }, [cache]);
 
   const login = useCallback(async () => {
+    resetSession();
+    const generation = lifecycle.current.current;
+    setMe(null);
+    setStatus('loading');
+    setError(undefined);
     const signed = initData();
     if (!signed) {
       // Outside Telegram (browser preview) the dev login keeps the app usable.
@@ -82,52 +100,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             method: 'POST',
             body: { name: 'Разработчик' },
           });
-          cache.removeQueries({ queryKey: ['social'] });
-          cache.removeQueries({ queryKey: ['moderation'] });
-          cache.removeQueries({ queryKey: ['activity'] });
-          cache.removeQueries({ queryKey: ['today'] });
-          setSessionToken(response.token);
+          if (!lifecycle.current.isCurrent(generation) || !setSessionToken(response.token, generation)) return;
           setMe(response.me);
           setStatus('ready');
           return;
         } catch {
-          setStatus('outside');
+          if (lifecycle.current.isCurrent(generation)) setStatus('outside');
           return;
         }
       }
-      setStatus('outside');
+      if (lifecycle.current.isCurrent(generation)) setStatus('outside');
       return;
     }
-    setStatus('loading');
-    setError(undefined);
     try {
       const response = await api<{ token: string; me: Me }>('/auth/telegram', {
         method: 'POST',
         body: { init_data: signed },
       });
-      cache.removeQueries({ queryKey: ['social'] });
-      cache.removeQueries({ queryKey: ['moderation'] });
-      cache.removeQueries({ queryKey: ['activity'] });
-      cache.removeQueries({ queryKey: ['today'] });
-      setSessionToken(response.token);
+      if (!lifecycle.current.isCurrent(generation) || !setSessionToken(response.token, generation)) return;
       if (!needsRules(response.me, 'srunal') && !startParam() && !window.location.search &&
-        ['/', '/feed'].includes(window.location.pathname)) void cache.prefetchInfiniteQuery(feedOptions());
+        ['/', '/feed'].includes(window.location.pathname)) {
+        void cache.prefetchInfiniteQuery(feedOptions()).catch(() => {});
+      }
       setMe(response.me);
       setStatus('ready');
     } catch (err) {
+      if (!lifecycle.current.isCurrent(generation)) return;
       if (err instanceof ApiError && err.code === 'account_blocked') {
-        clearSessionToken();
-        cache.removeQueries({ queryKey: ['moderation'] });
-        cache.removeQueries({ queryKey: ['activity'] });
-        cache.removeQueries({ queryKey: ['today'] });
+        resetSession();
         setMe(null);
         setStatus('blocked');
+        setError(undefined);
         return;
       }
       setError(err instanceof ApiError ? err.message : 'loginFailed');
       setStatus('error');
     }
-  }, [cache]);
+  }, [cache, resetSession]);
 
   useEffect(() => {
     void login();
@@ -136,43 +145,81 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // No dependency on t: the handler only needs to clear the session, and a
     // changing t would re-register it on every render and drop the state.
-    setUnauthorizedHandler(() => {
-      cache.removeQueries({ queryKey: ['social'] });
-      cache.removeQueries({ queryKey: ['moderation'] });
-      cache.removeQueries({ queryKey: ['activity'] });
-      cache.removeQueries({ queryKey: ['today'] });
+    setUnauthorizedHandler((generation) => {
+      if (generation !== getSessionGeneration() || !lifecycle.current.isCurrent(lifecycle.current.current)) return;
+      resetSession();
       setMe(null);
       setStatus('error');
       setError('sessionExpired');
     });
     return () => setUnauthorizedHandler(undefined);
-  }, [cache]);
+  }, [resetSession]);
+
+  useEffect(() => () => {
+    resetSession();
+  }, [resetSession]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   const logout = useCallback(() => {
-    clearSessionToken();
-    cache.removeQueries({ queryKey: ['social'] });
-    cache.removeQueries({ queryKey: ['moderation'] });
-    cache.removeQueries({ queryKey: ['activity'] });
-    cache.removeQueries({ queryKey: ['today'] });
+    resetSession();
     setMe(null);
     setStatus('outside');
-  }, [cache]);
+    setError(undefined);
+  }, [resetSession]);
+
+  const dismissPlukLaunch = useCallback(() => {
+    if (!lifecycle.current.isCurrent(lifecycle.current.current)) return;
+    const generation = lifecycle.current.current;
+    const task = ++plukTask.current;
+    setMe(current => current ? { ...current, pluk_launch: false } : current);
+    const persist = async () => {
+      // A transient server/network failure gets a bounded background retry. Both
+      // the wait and every attempt are tied to this account's AbortSignal.
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        if (!lifecycle.current.isCurrent(generation) || plukTask.current !== task) return;
+        try {
+          await api('/me/settings', { method: 'PATCH', body: { pluk_announcement_seen: true } });
+          return;
+        } catch {
+          if (!lifecycle.current.isCurrent(generation) || plukTask.current !== task) return;
+          if (attempt === 3) return;
+          await new Promise<void>((resolve) => {
+            const signal = lifecycle.current.signal;
+            let timer: ReturnType<typeof setTimeout>;
+            const cancel = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+            timer = setTimeout(() => {
+              signal.removeEventListener('abort', cancel);
+              resolve();
+            }, 1000 * 2 ** attempt);
+            signal.addEventListener('abort', cancel, { once: true });
+          });
+        }
+      }
+    };
+    void persist();
+  }, []);
 
   const acceptRules = useCallback(async (scope: RulesScope, version: number) => {
+    const generation = lifecycle.current.current;
     const userId = me?.id;
     const rules = await api<RulesState>(`/me/rules/${scope}`, { method: 'PUT', body: { version } });
+    if (!lifecycle.current.isCurrent(generation)) return;
     setMe(current => current?.id === userId && current ? { ...current, rules } : current);
   }, [me?.id]);
   const savePinnedApps = useCallback(async (pinned_apps: AppId[]) => {
     if (!userId) return;
+    const generation = lifecycle.current.current;
     await api('/me/settings', { method: 'PATCH', body: { pinned_apps } });
+    if (!lifecycle.current.isCurrent(generation)) return;
     setMe(current => current?.id === userId ? { ...current, pinned_apps } : current);
   }, [userId]);
   const value = useMemo(
-    () => ({ me, status, error, retry, logout, acceptRules, savePinnedApps }),
-    [me, status, error, retry, logout, acceptRules, savePinnedApps],
+    () => ({ me, status, error, retry, logout, dismissPlukLaunch, acceptRules, savePinnedApps }),
+    [me, status, error, retry, logout, dismissPlukLaunch, acceptRules, savePinnedApps],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

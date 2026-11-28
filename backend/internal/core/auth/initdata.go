@@ -26,6 +26,8 @@ var (
 	ErrMissingBotID     = errors.New("auth: initData belongs to another bot")
 )
 
+const maxFutureSkew = 2 * time.Minute
+
 // InitData is the verified subset of the Mini App payload.
 type InitData struct {
 	TelegramID int64
@@ -57,6 +59,13 @@ func (v *Verifier) Verify(raw string) (InitData, error) {
 	values, err := url.ParseQuery(raw)
 	if err != nil {
 		return InitData{}, ErrInvalidSignature
+	}
+	// Values.Get silently picks the first value. Reject every repeated key,
+	// including hash, so no downstream parser can verify a different payload.
+	for _, entries := range values {
+		if len(entries) != 1 {
+			return InitData{}, ErrInvalidSignature
+		}
 	}
 
 	hash := values.Get("hash")
@@ -97,7 +106,11 @@ func (v *Verifier) Verify(raw string) (InitData, error) {
 		return InitData{}, ErrInvalidSignature
 	}
 	authDate := time.Unix(authUnix, 0).UTC()
-	if v.maxAge > 0 && v.now().Sub(authDate) > v.maxAge {
+	now := v.now()
+	if authDate.Sub(now) > maxFutureSkew {
+		return InitData{}, ErrInvalidSignature
+	}
+	if v.maxAge > 0 && now.Sub(authDate) > v.maxAge {
 		return InitData{}, ErrStaleAuth
 	}
 

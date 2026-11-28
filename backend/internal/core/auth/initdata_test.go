@@ -116,6 +116,49 @@ func TestVerifyRejectsStaleAuthDate(t *testing.T) {
 	}
 }
 
+func TestVerifyRejectsDuplicateFields(t *testing.T) {
+	for _, key := range []string{"auth_date", "query_id", "user", "hash"} {
+		t.Run(key, func(t *testing.T) {
+			verifier := NewVerifier(testBotToken, 0, time.Hour)
+			raw := sign(t, testBotToken, freshFields())
+			values, err := url.ParseQuery(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Keep the original value first: a parser using Values.Get would
+			// otherwise still accept this correctly signed payload.
+			values[key] = append([]string{values.Get(key)}, values[key]...)
+			if _, err := verifier.Verify(values.Encode()); err != ErrInvalidSignature {
+				t.Fatalf("duplicate %s must be rejected, got %v", key, err)
+			}
+		})
+	}
+}
+
+func TestVerifyAuthDateFutureBoundary(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0).UTC()
+	verifier := NewVerifier(testBotToken, 0, time.Hour)
+	verifier.now = func() time.Time { return now }
+
+	for _, testCase := range []struct {
+		name     string
+		authDate time.Time
+		wantErr  error
+	}{
+		{name: "exactly two minutes is allowed", authDate: now.Add(2 * time.Minute)},
+		{name: "one second beyond two minutes is rejected", authDate: now.Add(2*time.Minute + time.Second), wantErr: ErrInvalidSignature},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			fields := freshFields()
+			fields["auth_date"] = strconv.FormatInt(testCase.authDate.Unix(), 10)
+			_, err := verifier.Verify(sign(t, testBotToken, fields))
+			if err != testCase.wantErr {
+				t.Fatalf("Verify error = %v, want %v", err, testCase.wantErr)
+			}
+		})
+	}
+}
+
 func TestVerifyRejectsMissingHash(t *testing.T) {
 	verifier := NewVerifier(testBotToken, 0, time.Hour)
 	values := url.Values{}
