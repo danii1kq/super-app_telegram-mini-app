@@ -2,9 +2,9 @@
 
 [Русская версия](readme-ru.md)
 
-SruNal v0.4.2 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+SruNal v0.4.3 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
-Schedule meetups from SruPulse and see confirmed meetups in Today or the calendar. Add a SruArt example to a SruWork offer, organize saved posts in folders on this device, and pin your favorite apps in the catalogue.
+Pluk is a small aquarium in SruGame: feed and grow fish, unlock decor and complete a collection. Progress stays on this device separately for each account. A one-time feed card opens the game after an ordinary entry; dismissing it is synchronized across devices without a bot message.
 
 **Today** shows upcoming calendar events, SruWork deadlines and unread activity in one private screen. On a free day, add a calendar event directly from Today. The feed is the starting tab. Settings let you choose the light theme, the dark theme or follow Telegram.
 
@@ -20,7 +20,7 @@ Share posts, comments and profiles from the SruNal feed and SruArt. Comment link
 | SruSplit | Shared receipts, expenses, debts and settlements |
 | SruPulse | Availability updates for making plans with friends |
 | SruTinder | Profiles, likes and matches |
-| SruGame | SruFarm and SruAura |
+| SruGame | SruFarm, SruAura and the Pluk aquarium |
 | SruSkid | Almaty grocery offers, price comparison and history, shopping lists and price alerts |
 | SruArt | Responsive artwork feed, customizable galleries, process images and artist contests |
 
