@@ -1,4 +1,4 @@
-// Compare production v0.4.2 and the working v0.4.3 build on identical fixtures.
+// Compare production v0.4.3 and the working v0.4.4 build on identical fixtures.
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } = require('node:fs');
@@ -7,8 +7,8 @@ const { chromium } = require('playwright');
 
 const root = resolve(__dirname, '../..');
 const currentDist = resolve(root, 'web/dist');
-const baselineDist = resolve(root, '../srunal-v042-benchmark/web/dist');
-const output = resolve(root, 'docs/performance-v0.4.3.json');
+const baselineDist = resolve(root, '../srunal-v043-benchmark/web/dist');
+const output = resolve(root, 'docs/performance-v0.4.4.json');
 const me = { id: '42', public_name: 'Benchmark', lang: 'ru', theme: 'light', timezone: 'Asia/Almaty', friends_visible: true, role: 'user', pinned_apps: [], rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 } };
 const posts = Array.from({ length: 20 }, (_, i) => ({ id: String(i + 1), author_id: '99', author_name: 'Author', body: 'Same benchmark post ' + (i + 1), audience: 'public', created_at: '2026-11-28T08:00:00Z', likes: 0, comments: 0, liked_by_me: false, views: 0, shares: 0, saved: false }));
 const events = [{ id: '1', title: 'Benchmark event', starts_at: '2026-11-28T12:00:00+05:00', ends_at: '2026-11-28T13:00:00+05:00', all_day: false, editable: true, version: 1 }];
@@ -38,7 +38,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
   const report = { environment: { browser: await browser.version(), viewport: { width: 390, height: 844 }, network: { latencyMs: 40, downloadKbps: 1600, uploadKbps: 750 }, runsPerVersion: 25, posts: posts.length }, versions: {} };
   try {
-    for (const [name, target] of [['v0.4.2', baseline], ['v0.4.3-working', current]]) {
+    for (const [name, target] of [['v0.4.3', baseline], ['v0.4.4-working', current]]) {
       const runs = [];
       let observerCounts;
       for (let run = 0; run < 25; run++) {
@@ -105,7 +105,7 @@ async function main() {
     }
 
     // Today uses one screen request in both builds.
-    for (const [name, target] of [['v0.4.2', baseline], ['v0.4.3-working', current]]) {
+    for (const [name, target] of [['v0.4.3', baseline], ['v0.4.4-working', current]]) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       await context.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} } } }; });
       const page = await context.newPage();
@@ -134,4 +134,4 @@ async function main() {
     await Promise.all([baseline.server, current.server].map(server => new Promise(resolve => server.close(resolve))));
   }
 }
-main().catch(error => { console.error(error); process.exitCode = 1; });
+main().then(() => process.exit(0)).catch(error => { console.error(error); process.exit(1); });

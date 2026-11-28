@@ -22,6 +22,24 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.4',
+    date: '2026-11-29',
+    added: [
+      n('Расписание SruDay можно повторять еженедельно до выбранного конца семестра. Перед сохранением видны дата и число занятий, а отдельную пару можно перенести, изменить или отменить.',
+        'Импортталған кестені апта сайын таңдаған семестр соңына дейін қайталауға болады. Жеке сабақтарды өзгертуге немесе болдырмауға болады.',
+        'Imported SruDay timetables can repeat weekly until a chosen semester end. Individual classes can be moved, edited or cancelled.'),
+      n('Кнопка «+» в «Сегодня» открывает создание события, загрузку чека и заявку SruWork.',
+        '«Бүгін» экранындағы «+» оқиға қосуды, чек жүктеуді және SruWork өтінімін ашады.',
+        'The + button in Today opens event creation, receipt upload and SruWork requests.'),
+      n('В SruPulse участники голосуют за удобные варианты времени, а организатор выбирает итоговое.',
+        'SruPulse-та қатысушылар ыңғайлы уақыттарға дауыс береді, ал ұйымдастырушы қорытынды уақытты таңдайды.',
+        'SruPulse participants vote for convenient times, and the organizer chooses the final one.'),
+      n('В SruArt можно сравнить готовую работу с эскизом, а в SruSplit сохранять шаблоны расходов на устройстве.',
+        'SruArt-та дайын жұмысты эскизбен салыстыруға, ал SruSplit-та шығын үлгілерін құрылғыда сақтауға болады.',
+        'SruArt compares finished work with a sketch, and SruSplit saves expense templates on the device.'),
+    ],
+  },
+  {
     version: '0.4.3',
     date: '2026-11-28',
     fixed: [
