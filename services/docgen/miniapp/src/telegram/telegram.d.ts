@@ -80,9 +80,9 @@ interface TelegramCloudStorage {
 }
 
 interface TelegramDeviceStorage {
-  setItem(key: string, value: string): void;
-  getItem(key: string): string | undefined;
-  removeItem(key: string): void;
+  setItem(key: string, value: string, callback?: (error: string | null, ok?: boolean) => void): void;
+  getItem(key: string, callback: (error: string | null, value?: string) => void): void;
+  removeItem(key: string, callback?: (error: string | null, ok?: boolean) => void): void;
   clear(): void;
 }
 

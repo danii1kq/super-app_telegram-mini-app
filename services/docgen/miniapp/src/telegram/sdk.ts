@@ -241,15 +241,43 @@ export const deviceStorage = {
     } catch {
       /* ignore */
     }
-    if (deviceStorageAvailable()) {
-      try {
-        const value = tg?.DeviceStorage?.getItem(key);
-        if (value !== undefined && value !== null && value !== '') return value;
-      } catch {
-        /* ignore */
-      }
-    }
     return null;
+  },
+  /** Restore values written on another device before the first app render. */
+  async restoreKeys(keys: string[]): Promise<void> {
+    if (!deviceStorageAvailable()) return;
+    await Promise.all(keys.map(key => new Promise<void>(resolve => {
+      try {
+        if (window.localStorage.getItem(key)) {
+          resolve();
+          return;
+        }
+      } catch {
+        /* continue with Telegram storage */
+      }
+      let settled = false;
+      const finish = (value?: string) => {
+        if (settled) return;
+        settled = true;
+        if (value) {
+          try { window.localStorage.setItem(key, value); } catch { /* ignore */ }
+        }
+        resolve();
+      };
+      const timer = window.setTimeout(() => finish(), 1500);
+      try {
+        tg?.DeviceStorage?.getItem(key, (_error, value) => {
+          window.clearTimeout(timer);
+          finish(value);
+        });
+      } catch {
+        window.clearTimeout(timer);
+        finish();
+      }
+    })));
+  },
+  restore(): Promise<void> {
+    return this.restoreKeys(['srunal.mini.draft', 'srunal.mini.presets', 'srunal.mini.theme', 'srunal.mini.lang']);
   },
   set(key: string, value: string): void {
     try {

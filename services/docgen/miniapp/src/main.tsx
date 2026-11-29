@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { applyThemeMode } from './app/theme';
+import { deviceStorage } from './telegram/sdk';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toast';
 import { I18nProvider } from './i18n';
@@ -11,11 +12,11 @@ import { installPreloadRecovery } from '../../../../shared/miniapp';
 
 installPreloadRecovery();
 
-// Applied before the first paint: a stored light/dark choice must not flash the
-// Telegram scheme first (the provider then keeps format/labels in sync).
-applyThemeMode();
-
-createRoot(document.getElementById('root')!).render(
+// Restore callback-based Telegram storage before reading the theme, language or
+// wizard draft. localStorage remains the synchronous fast path.
+void deviceStorage.restore().finally(() => {
+  applyThemeMode();
+  createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <I18nProvider>
@@ -27,4 +28,5 @@ createRoot(document.getElementById('root')!).render(
       </I18nProvider>
     </ErrorBoundary>
   </StrictMode>,
-);
+  );
+});
