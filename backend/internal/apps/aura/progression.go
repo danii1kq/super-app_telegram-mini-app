@@ -93,6 +93,9 @@ func (s *Service) RelicUpgrade(ctx context.Context, userID int64, key string) (R
 		if err != nil {
 			return err
 		}
+		if data.Session != nil && s.now().Before(data.Session.ExpiresAt) {
+			return bad("Пробуждение доступно между походами")
+		}
 		relic, ok := relicByKey(key)
 		if !ok {
 			return bad("Такой реликвии нет")
@@ -135,6 +138,9 @@ func (s *Service) RelicCraft(ctx context.Context, userID int64, key string) (Res
 		data, err := s.locked(ctx, tx, userID)
 		if err != nil {
 			return err
+		}
+		if data.Session != nil && s.now().Before(data.Session.ExpiresAt) {
+			return bad("Изготовление доступно между походами")
 		}
 		relic, ok := relicByKey(key)
 		if !ok {

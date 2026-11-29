@@ -121,12 +121,12 @@ export function almatyDay(now = Date.now()): string {
 }
 export function activeOffer(offer: Offer, now = Date.now()): boolean {
   const today = almatyDay(now);
-  if (offer.source === 'arzan' && (!offer.verifiedAt || now - Date.parse(offer.verifiedAt) > 48 * 60 * 60_000)) return false;
+  if (offer.source === 'arzan' && (!offer.verifiedAt || Date.parse(offer.verifiedAt) - now > 5 * 60_000 || now - Date.parse(offer.verifiedAt) > 48 * 60 * 60_000)) return false;
   return (!offer.endsAt || offer.endsAt >= today) && (!offer.startsAt || offer.startsAt <= today);
 }
 export function archivedOffer(offer: Offer, now = Date.now()): boolean { return !!offer.endsAt && offer.endsAt < almatyDay(now); }
 export function staleStore(store: Store, now = Date.now()): boolean {
-  return !store.updatedAt || !Number.isFinite(Date.parse(store.updatedAt)) || now - Date.parse(store.updatedAt) > 48 * 60 * 60_000;
+  return !store.updatedAt || !Number.isFinite(Date.parse(store.updatedAt)) || Date.parse(store.updatedAt) - now > 5 * 60_000 || now - Date.parse(store.updatedAt) > 48 * 60 * 60_000;
 }
 export function discount(offer: Offer): number {
   return offer.price && offer.oldPrice && offer.oldPrice > offer.price ? Math.floor((1 - offer.price / offer.oldPrice) * 100) : 0;

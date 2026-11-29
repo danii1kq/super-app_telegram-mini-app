@@ -78,7 +78,7 @@ export default function FarmRoutes() {
   const markSeen = () => { try { window.localStorage.setItem('srufarm-tutorial', '1'); } catch { /* private mode */ } };
   const queryKey = ['farm', session.me?.id];
   const boardKey = ['farm-leaderboard', session.me?.id];
-  const farm = useQuery({ queryKey, queryFn: getFarm, enabled: session.status === 'ready', refetchOnWindowFocus: true, refetchInterval: (query) => tab === 'games' && gameMode === 'crash' && query.state.data?.state.crash?.status === 'running' ? 350 : tab === 'games' ? 10_000 : 30_000 });
+  const farm = useQuery({ queryKey, queryFn: getFarm, enabled: session.status === 'ready', refetchOnWindowFocus: true, refetchInterval: (query) => tab === 'games' && gameMode === 'crash' && query.state.data?.state.crash?.status === 'running' ? 1_000 : tab === 'games' ? 10_000 : 30_000 });
   const leaderboard = useQuery({ queryKey: boardKey, queryFn: getLeaderboard, enabled: session.status === 'ready' && tab === 'top', refetchInterval: 60_000 });
   const mutation = useMutation({
     mutationFn: actOnFarm,

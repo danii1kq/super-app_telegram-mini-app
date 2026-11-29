@@ -21,6 +21,7 @@ test('a promotion lasts through its final Almaty day, independent of device time
   assert.equal(activeOffer(sample, Date.parse('2026-11-18T19:00:00Z')), false);
   assert.equal(activeOffer(sample, Date.parse('2026-11-11T18:59:59Z')), false);
   assert.equal(staleStore(parseCatalog(snapshot).stores[0]!, Date.parse(snapshot.stores[0].updatedAt) + 49 * 3_600_000), true);
+  assert.equal(staleStore({ ...parseCatalog(snapshot).stores[0]!, updatedAt: new Date(now + 6 * 60_000).toISOString() }, now), true);
 });
 
 test('price sorting and limits never treat a bonus as a free product', () => {
@@ -59,6 +60,7 @@ test('Arzan offers use local cards and keep per-offer verification without an in
   assert.equal(parsed.endsAt, null);
   assert.equal(activeOffer(parsed, now), true);
   assert.equal(activeOffer(parsed, now + 49 * 3_600_000), false);
+  assert.equal(activeOffer({ ...parsed, verifiedAt: new Date(now + 6 * 60_000).toISOString() }, now), false);
   for (const changes of [{ verifiedAt: 'broken' }, { priceFrom: 'yes' }, { channel: 'unknown' }]) {
     assert.throws(() => parseCatalog({ ...snapshot, offers: [{ ...offer, ...changes }] }));
   }

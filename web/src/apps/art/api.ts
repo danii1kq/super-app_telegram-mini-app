@@ -21,7 +21,8 @@ export function useArtAction() {
         const changed = result as Post;
         cache.setQueryData<Post>(['art', me?.id, `/posts/${changed.id}`], old => old ? updateReaction([old], changed)[0] : old);
         for (const [key, data] of cache.getQueriesData<InfiniteData<Page<Post>>>({ queryKey: ['art', me?.id, 'pages'] })) {
-          const path = String(key.at(-1)); if (!path.startsWith('/feed') || !data) continue;
+          const path = String(key.at(-1));
+          if (!data || !data.pages.every(page => page.items.every(item => item && typeof item === 'object' && 'likes' in item && 'liked' in item && 'saved' in item))) continue;
           cache.setQueryData(key, { ...data, pages: data.pages.map(page => ({ ...page, items: updateReaction(page.items, changed, path.includes('mode=saved')) })) });
         }
         if (variables.path.endsWith('/save')) {

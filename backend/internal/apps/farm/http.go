@@ -167,7 +167,7 @@ func (h *Handler) leaderboard(w http.ResponseWriter, r *http.Request) {
 	// Include the current player even when they are outside the first 50 places.
 	rows, err := h.pool.Query(r.Context(), `WITH ranked AS (
 	 SELECT s.user_id,u.public_name,s.revenue,row_number() OVER (ORDER BY s.revenue DESC,s.user_id) AS rank
-	 FROM farm_weekly_sales s JOIN users u ON u.id=s.user_id WHERE s.week=$1
+	 FROM farm_weekly_sales s JOIN users u ON u.id=s.user_id WHERE s.week=$1 AND u.status='active'
 	) SELECT user_id,public_name,revenue,rank FROM ranked WHERE rank<=50 OR user_id=$2 ORDER BY rank`, week, user.ID)
 	if err != nil {
 		httpapi.WriteError(w, err)

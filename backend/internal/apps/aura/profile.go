@@ -52,6 +52,12 @@ func (s *Service) ChooseClass(ctx context.Context, userID int64, class HeroClass
 		if err != nil {
 			return err
 		}
+		if data.Session != nil && s.now().Before(data.Session.ExpiresAt) {
+			return httpapi.BadRequest("aura", "Путь меняется между походами")
+		}
+		if data.HeroClass == class {
+			return nil
+		}
 		if data.HeroClass != "" {
 			if data.Aura < ClassRerollCost {
 				return httpapi.BadRequest("aura", "Для смены пути нужно 300 ауры")
@@ -81,8 +87,12 @@ func (s *Service) Equip(ctx context.Context, userID int64, key string, slot Slot
 		return httpapi.BadRequest("aura", "Эта реликвия не подходит для этого слота")
 	}
 	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		if _, err := s.locked(ctx, tx, userID); err != nil {
+		data, err := s.locked(ctx, tx, userID)
+		if err != nil {
 			return err
+		}
+		if data.Session != nil && s.now().Before(data.Session.ExpiresAt) {
+			return httpapi.BadRequest("aura", "Реликвии меняются между походами")
 		}
 		var owned bool
 		if err := tx.QueryRow(ctx,
@@ -106,7 +116,7 @@ func (s *Service) Equip(ctx context.Context, userID int64, key string, slot Slot
 			userID, slot); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx,
+		_, err = tx.Exec(ctx,
 			`UPDATE aura_relics SET slot = $3 WHERE user_id = $1 AND relic_key = $2`,
 			userID, key, slot)
 		return err
@@ -120,6 +130,9 @@ func (s *Service) SpendStat(ctx context.Context, userID int64, stat string) (Pla
 		data, err := s.locked(ctx, tx, userID)
 		if err != nil {
 			return err
+		}
+		if data.Session != nil && s.now().Before(data.Session.ExpiresAt) {
+			return httpapi.BadRequest("aura", "Параметры меняются между походами")
 		}
 		if data.StatPoints <= 0 {
 			return httpapi.BadRequest("aura", "Нет свободных очков")

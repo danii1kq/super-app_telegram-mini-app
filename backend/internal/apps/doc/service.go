@@ -2,8 +2,10 @@ package doc
 
 import (
 	"context"
+	"errors"
 
 	"github.com/danii1kq/srunal/internal/platform/postgres"
+	"github.com/jackc/pgx/v5"
 )
 
 // Service resolves the SruNal account to its DocGen account and asks the client
@@ -23,10 +25,13 @@ func (s *Service) externalID(ctx context.Context, userID int64) (string, error) 
 	err := s.pool.QueryRow(ctx,
 		`SELECT external_id FROM app_links WHERE user_id = $1 AND app_id = 'doc'`, userID,
 	).Scan(&externalID)
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		// No link yet is a normal state, not a failure: the app screen offers
 		// to connect the account.
 		return "", nil
+	}
+	if err != nil {
+		return "", err
 	}
 	return externalID, nil
 }

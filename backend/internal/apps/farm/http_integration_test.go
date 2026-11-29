@@ -187,6 +187,26 @@ func TestFarmHTTPPersistenceAndConcurrentSales(t *testing.T) {
 	if board.Code != 200 || len(rankingResponse.Entries) != 1 || rankingResponse.Entries[0].Revenue != int64(expected) || !rankingResponse.Entries[0].Mine {
 		t.Fatalf("wrong leaderboard: %s", board.Body)
 	}
+	if _, err := pool.Exec(ctx, `INSERT INTO farm_weekly_sales(week,user_id,revenue) VALUES($1,2,999999)`, weekStart(time.Now().UTC())); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET status='blocked' WHERE id=2`); err != nil {
+		t.Fatal(err)
+	}
+	board = request("GET", "/api/v1/farm/leaderboard", "", 1)
+	rankingResponse.Entries = nil
+	if err := json.Unmarshal(board.Body.Bytes(), &rankingResponse); err != nil {
+		t.Fatal(err)
+	}
+	if board.Code != 200 || len(rankingResponse.Entries) != 1 || rankingResponse.Entries[0].ID != "1" {
+		t.Fatalf("blocked account remained in leaderboard: %s", board.Body)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET status='active' WHERE id=2`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM farm_weekly_sales WHERE week=$1 AND user_id=2`, weekStart(time.Now().UTC())); err != nil {
+		t.Fatal(err)
+	}
 	planted := readState(request("POST", "/api/v1/farm/actions", `{"kind":"plant","slot":0,"seed":"carrot","care":"water"}`, 1))
 	if planted.Plots[0] == nil || planted.Plots[0].ReadyAt.Sub(planted.Plots[0].PlantedAt) != GrowTime {
 		t.Fatal("planting duration corrupted")
