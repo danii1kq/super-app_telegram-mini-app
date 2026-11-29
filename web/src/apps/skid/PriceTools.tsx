@@ -6,7 +6,7 @@ import { Icon } from '@/shared/ui';
 import { useToast } from '@/shared/ui/toast';
 import { useNow } from '@/shared/useNow';
 import { usePriceHistory, usePriceWatches, useSetPriceWatch } from './api';
-import { activeOffer, buildBundle, compareBasket, inputMoney, type BundleKind, type Catalog, type ListItem, type Offer, type SourceFilter } from './model';
+import { activeOffer, buildBundle, compareBasket, inputMoney, staleStore, type BundleKind, type Catalog, type ListItem, type Offer, type SourceFilter, type Store } from './model';
 
 type Money = (minor: number) => string;
 
@@ -49,12 +49,13 @@ export function WatchedProducts({ userId, money, onOpen }: { userId?: string; mo
   </div></details>;
 }
 
-export function PriceTools({ offer, userId, money }: { offer: Offer; userId?: string; money: Money }) {
+export function PriceTools({ offer, userId, money, store }: { offer: Offer; userId?: string; money: Money; store?: Store }) {
   const t = useT();
   const { lang } = useI18n();
   const { show } = useToast();
   const now = useNow(30_000);
-  const available = activeOffer(offer, now) && (!offer.verifiedAt || now - Date.parse(offer.verifiedAt) <= 48 * 3_600_000);
+  const available = activeOffer(offer, now) && (!offer.verifiedAt || now - Date.parse(offer.verifiedAt) <= 48 * 3_600_000)
+    && (!store || !staleStore({ ...store, updatedAt: offer.verifiedAt ?? store.updatedAt }, now));
   const history = usePriceHistory(offer.id, userId);
   const watches = usePriceWatches(userId);
   const save = useSetPriceWatch(userId);
@@ -95,6 +96,6 @@ export function PriceTools({ offer, userId, money }: { offer: Offer; userId?: st
       </> : <p className="skid-tool-hint">{t('skidHistoryEmpty')}</p>}
       <p className="skid-tool-hint">{t('skidHistoryHint')}</p>
     </section>
-    {offer.price !== null && userId ? <section className="skid-tool"><h3>{t('skidWatchPrice')}</h3><form className="skid-tool-content" onSubmit={e => void submit(e)}><label className="skid-price-target">{t('skidTarget')}<input type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" value={target} onChange={e => { setDirty(true); setTarget(e.target.value); }} /></label><p className="skid-tool-hint">{t('skidWatchHint')}</p><button type="submit" className="skid-add" disabled={permitting || save.isPending || !watches.data}>{t(watch ? 'skidUpdateWatch' : 'skidWatchPrice')}</button>{watch ? <button type="button" className="skid-link-button" disabled={save.isPending} onClick={() => void save.mutateAsync({ id: offer.id, target: null }).catch(() => show(t('retryConnection'), 'error'))}>{t('skidStopWatch')}</button> : null}{watches.data && !watches.data.bot_opt_in ? <p className="skid-tool-hint">{t('skidWatchMuted')}</p> : null}{watches.isError ? <button type="button" className="skid-link-button" onClick={() => void watches.refetch()}>{t('skidRetry')}</button> : null}</form></section> : null}
+    {offer.price !== null && userId ? <section className="skid-tool"><h3>{t('skidWatchPrice')}</h3><form className="skid-tool-content" onSubmit={e => void submit(e)}><label className="skid-price-target">{t('skidTarget')}<input type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" value={target} onChange={e => { setDirty(true); setTarget(e.target.value); }} /></label><p className="skid-tool-hint">{t('skidWatchHint')}</p><button type="submit" className="skid-add" disabled={permitting || save.isPending || !watches.data || !available}>{t(watch ? 'skidUpdateWatch' : 'skidWatchPrice')}</button>{watch ? <button type="button" className="skid-link-button" disabled={save.isPending} onClick={() => void save.mutateAsync({ id: offer.id, target: null }).catch(() => show(t('retryConnection'), 'error'))}>{t('skidStopWatch')}</button> : null}{watches.data && !watches.data.bot_opt_in ? <p className="skid-tool-hint">{t('skidWatchMuted')}</p> : null}{watches.isError ? <button type="button" className="skid-link-button" onClick={() => void watches.refetch()}>{t('skidRetry')}</button> : null}</form></section> : null}
   </>;
 }

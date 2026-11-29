@@ -249,7 +249,7 @@ function SkidScreen({ storageKey }: { storageKey: string }) {
         {offer.verifiedAt || offerStore.updatedAt ? <p className="skid-checked-at">{t('skidUpdated')}: {shortDate((offer.verifiedAt ?? offerStore.updatedAt)!)} · {new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' }).format(new Date((offer.verifiedAt ?? offerStore.updatedAt)!))}</p> : null}
         {staleStore({ ...offerStore, updatedAt: offer.verifiedAt ?? offerStore.updatedAt }, now) ? <p className="skid-notice">{t('skidStale')}</p> : null}
         {!activeOffer(offer, now) ? <p className="skid-notice">{t('skidExpired')}</p> : offer.kind === 'promotion' && offer.price === null ? null : <button type="button" className="skid-add" onClick={() => add(offer)}><Icon name="add" size={20} />{t('skidAdd')}</button>}
-        {offer.price !== null ? <PriceTools key={offer.id} offer={offer} userId={me?.id} money={currency} /> : null}
+        {offer.price !== null ? <PriceTools key={offer.id} offer={offer} userId={me?.id} money={currency} store={offerStore} /> : null}
         <button type="button" className="skid-source" onClick={() => openLink(offer.sourceUrl)}>{t(offer.source === 'arzan' ? 'skidArzanSource' : 'skidOpenSource')}<Icon name="open_in_new" size={18} /></button>
       </div> : null}
     </dialog>

@@ -25,6 +25,17 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
   const [initial] = useState(() => parseZenDraft(draftKey ? deviceStorage.get(draftKey) : null));
   const [draft, setDraft] = useState(initial?.text ?? '');
   const [clientId, setClientId] = useState(initial?.clientId ?? crypto.randomUUID());
+  const previousAccount = useRef(accountId);
+  useEffect(() => {
+    if (previousAccount.current === accountId) return;
+    previousAccount.current = accountId;
+    const restored = parseZenDraft(draftKey ? deviceStorage.get(draftKey) : null);
+    setDraft(restored?.text ?? '');
+    setClientId(restored?.clientId ?? crypto.randomUUID());
+    setReportPair(null);
+    setFailed(false);
+    setCrisis(false);
+  }, [accountId, draftKey]);
   const [help, setHelp] = useState(false);
   const [practice, setPractice] = useState(false);
   const [crisis, setCrisis] = useState(false);
