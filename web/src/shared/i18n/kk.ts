@@ -293,6 +293,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   splitSettlementStale: "Қарыз өзгерді. Жаңа есептесу жасаңыз.",
   splitNothingToSettle: "Бұл топта жабылмаған есептесуіңіз жоқ",
   splitReceipts: "Чектер",
+  splitReceiptsEmpty: "Әзірге чектер жоқ",
   splitPaymentAwaiting: "Алушының растауын күтуде",
   splitPaymentConfirmed: "Расталды",
   splitPaymentRejected: "Расталмады",

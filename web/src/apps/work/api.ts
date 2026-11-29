@@ -115,15 +115,12 @@ export function useMyTasks(role: 'author' | 'doer', enabled = true) {
 }
 
 /** Invalidates the board, the task and its lists after any state change. */
-function useRefresh(taskId: string) {
+function useRefresh() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: workKeys.all }),
       queryClient.invalidateQueries({ queryKey: ['today'] }),
-      queryClient.invalidateQueries({ queryKey: workKeys.task(taskId) }),
-      queryClient.invalidateQueries({ queryKey: workKeys.offers(taskId) }),
-      queryClient.invalidateQueries({ queryKey: workKeys.files(taskId) }),
     ]);
 }
 
@@ -144,7 +141,7 @@ export function useCreateTask() {
 }
 
 export function useCreateOffer(taskId: string) {
-  const refresh = useRefresh(taskId);
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: (input: { message: string; price_minor?: string; days?: number }) =>
       api<Offer>(`/work/tasks/${taskId}/offers`, { method: 'POST', body: input }),
@@ -153,7 +150,7 @@ export function useCreateOffer(taskId: string) {
 }
 
 export function useWithdrawOffer(taskId: string) {
-  const refresh = useRefresh(taskId);
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: () => api<{ ok: boolean }>(`/work/tasks/${taskId}/offers`, { method: 'DELETE' }),
     onSuccess: refresh,
@@ -161,7 +158,7 @@ export function useWithdrawOffer(taskId: string) {
 }
 
 export function useAssign(taskId: string) {
-  const refresh = useRefresh(taskId);
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: (offerId: string) =>
       api<Task>(`/work/tasks/${taskId}/assign`, { method: 'POST', body: { offer_id: offerId } }),
@@ -170,7 +167,7 @@ export function useAssign(taskId: string) {
 }
 
 export function useSubmit(taskId: string) {
-  const refresh = useRefresh(taskId);
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: () => api<Task>(`/work/tasks/${taskId}/submit`, { method: 'POST', body: {} }),
     onSuccess: refresh,
@@ -178,7 +175,7 @@ export function useSubmit(taskId: string) {
 }
 
 export function useComplete(taskId: string) {
-  const refresh = useRefresh(taskId);
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: () => api<Task>(`/work/tasks/${taskId}/complete`, { method: 'POST', body: {} }),
     onSuccess: refresh,
@@ -186,7 +183,7 @@ export function useComplete(taskId: string) {
 }
 
 export function useRework(taskId: string) {
-  const refresh = useRefresh(taskId);
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: (reason: string) =>
       api<Task>(`/work/tasks/${taskId}/rework`, { method: 'POST', body: { reason } }),
@@ -195,7 +192,7 @@ export function useRework(taskId: string) {
 }
 
 export function useCancelTask(taskId: string) {
-  const refresh = useRefresh(taskId);
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: (reason: string) =>
       api<{ ok: boolean }>(`/work/tasks/${taskId}/cancel`, { method: 'POST', body: { reason } }),
@@ -204,7 +201,7 @@ export function useCancelTask(taskId: string) {
 }
 
 export function useUploadFile(taskId: string) {
-  const refresh = useRefresh(taskId);
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: ({ file, kind }: { file: File; kind: 'brief' | 'result' }) =>
       // The endpoint takes the raw body with its own type, so the file travels

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '@/shared/api/client';
 import { useSession } from '@/app/session';
@@ -21,6 +21,7 @@ export function ReceiptDetailsPage(){
  const query=useReceipt(receiptId),actions=useReceiptAction(receiptId,groupId),update=useUpdateReceipt(receiptId),people=useGroupPeople(groupId),members=useGroupMembers(groupId);
  const [edit,setEdit]=useState<{version:number;items:Editable[];total:string;discount:string;service:string}|null>(null);
  const [payer,setPayer]=useState(''),[question,setQuestion]=useState(''),[link,setLink]=useState(''),[linkBusy,setLinkBusy]=useState(false),[reviewed,setReviewed]=useState(false);
+ const submitRequestId=useRef(newRequestId());
  const receipt=query.data;const busy=actions.isPending||update.isPending||linkBusy;
  const owner=receipt?.author_id===me?.id;
  const userId=me?.id;
@@ -42,7 +43,7 @@ export function ReceiptDetailsPage(){
  const payerId=payer||receipt?.payer_id||receipt?.author_id||'';
  const preview=useMemo(()=>receipt?receiptPreview(receipt.items.map(i=>({key:i.id,amount:Number(i.amount_minor),units:i.units})),Number(receipt.discount_minor),Number(receipt.service_minor),Number(receipt.total_minor),payerId):null,[receipt,payerId]);
  const failed=(error:unknown)=>{feedback(error instanceof ApiError?error.message:t('receiptSaveFailed'),'error');if(error instanceof ApiError&&error.status===409)setEdit(null);};
- const act=(action:string,body:Record<string,unknown>={})=>{if(!receipt)return;actions.mutate({action,version:receipt.version,...body},{onError:failed});};
+ const act=(action:string,body:Record<string,unknown>={})=>{if(!receipt)return;actions.mutate({action,version:receipt.version,...body},{onSuccess:()=>{if(action==='submit')submitRequestId.current=newRequestId();},onError:failed});};
  const beginEdit=()=>{if(!receipt)return;setReviewed(false);setEdit({version:receipt.version,items:receipt.items.map(i=>({...i,units:{...i.units},price:formatMinor(i.amount_minor),localKey:i.id})),total:formatMinor(receipt.total_minor),discount:formatMinor(receipt.discount_minor),service:formatMinor(receipt.service_minor)});};
  const patch=(index:number,values:Partial<Editable>)=>{setReviewed(false);setEdit(e=>e?{...e,items:e.items.map((item,i)=>i===index?{...item,...values}:item)}:e);};
  const saveEdit=()=>{
@@ -85,7 +86,7 @@ export function ReceiptDetailsPage(){
    {owner?<><SecondaryButton disabled={busy} onClick={()=>void share()}>{t('splitInvite')}</SecondaryButton>{link?<><input readOnly aria-label={t('splitInvite')} className={field} value={link}/><SecondaryButton onClick={()=>void navigator.clipboard.writeText(link).then(()=>feedback(t('splitLinkCopied'))).catch(()=>feedback(t('splitCopyManually'),'error'))}>{t('splitCopyLink')}</SecondaryButton></>:null}<SecondaryButton disabled={busy} onClick={()=>{setLinkBusy(true);void api(`/split/receipts/${receiptId}/revoke-invites`,{method:'POST',body:{}}).then(()=>{setLink('');feedback(t('splitLinksRevoked'));}).catch(failed).finally(()=>setLinkBusy(false));}}>{t('splitRevokeLinks')}</SecondaryButton></>:<p className="text-caption text-ink-2">{t('splitChooseOwn')}</p>}
   </Card>:null}
   {preview?<Card className="mt-2 gap-2 p-3"><p className="text-body-strong text-ink">{t('splitYourShare')}: {formatMinor(String(preview.perPerson[me?.id??'']??0))} ₸</p><p className="text-caption text-ink-2">{t('receiptDiscount')}: {formatMinor(receipt.discount_minor)} ₸ · {t('receiptService')}: {formatMinor(receipt.service_minor)} ₸</p>{preview.difference!==0?<p role="alert" className="text-caption text-danger">{t('splitDifference')}: {formatMinor(String(preview.difference))} ₸</p>:null}</Card>:null}
-  {!edit&&canEdit?<Card className="mt-2 gap-3 p-3"><label className="text-caption text-ink-2">{t('receiptPayer')}<select className={`${field} w-full`} value={payerId} onChange={e=>setPayer(e.target.value)}>{members.data?.map(id=><option key={id} value={id}>{name(id)}</option>)}</select></label><PrimaryButton full disabled={busy||!receipt.items.length||!!preview?.unallocated.length||preview?.difference!==0||receipt.items.some(i=>i.unclear)} onClick={()=>act('submit',{payer_id:payerId,client_request_id:newRequestId(),description:receipt.description||t('receiptTitle'),category:receipt.category||'cafe'})}>{t('splitSubmitReview')}</PrimaryButton></Card>:null}
+  {!edit&&canEdit?<Card className="mt-2 gap-3 p-3"><label className="text-caption text-ink-2">{t('receiptPayer')}<select className={`${field} w-full`} value={payerId} onChange={e=>setPayer(e.target.value)}>{members.data?.map(id=><option key={id} value={id}>{name(id)}</option>)}</select></label><PrimaryButton full disabled={busy||!receipt.items.length||!!preview?.unallocated.length||preview?.difference!==0||receipt.items.some(i=>i.unclear)} onClick={()=>act('submit',{payer_id:payerId,client_request_id:submitRequestId.current,description:receipt.description||t('receiptTitle'),category:receipt.category||'cafe'})}>{t('splitSubmitReview')}</PrimaryButton></Card>:null}
   {receipt.approvals.length?<Card className="mt-2 gap-2 p-3">{receipt.status==='review'?<p className="text-caption text-ink-2">{t('splitConsensusHint')}</p>:null}{receipt.approvals.map(a=><div key={a.user_id} className="text-caption text-ink"><p>{name(a.user_id)} · {t(a.decision==='accepted'?'splitAgreed':a.decision==='question'?'splitQuestion':'splitWaiting')}</p>{a.question?<p className="break-words text-ink-2">{a.question}</p>:null}</div>)}</Card>:null}
   {receipt.status==='review'&&myApproval?.decision==='pending'?<Card className="mt-2 gap-3 p-3"><PrimaryButton full disabled={busy} onClick={()=>act('respond',{decision:'accepted'})}>{t('splitAgree')}</PrimaryButton><textarea aria-label={t('splitQuestion')} className={field} maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)}/><SecondaryButton disabled={busy||!question.trim()} onClick={()=>act('respond',{decision:'question',question})}>{t('splitQuestion')}</SecondaryButton></Card>:null}
   {owner&&(receipt.status==='review'||receipt.status==='collecting')?<SecondaryButton disabled={busy} onClick={()=>act('reopen')}>{t('splitReopen')}</SecondaryButton>:null}

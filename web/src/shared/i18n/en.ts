@@ -293,6 +293,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   splitSettlementStale: "Debts changed. Create a new settlement.",
   splitNothingToSettle: "You have no outstanding settlements in this group",
   splitReceipts: "Receipts",
+  splitReceiptsEmpty: "No receipts yet",
   splitPaymentAwaiting: "Awaiting recipient confirmation",
   splitPaymentConfirmed: "Confirmed",
   splitPaymentRejected: "Rejected",

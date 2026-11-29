@@ -1,8 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { formatMinor, useSplitBalances, useSplitExpenses } from '../api';
 import { ExpenseComposer } from '../ExpenseComposer';
-import { useReceipts } from '../receipts';
-import { usePeople } from '@/core/social/api';
+import { useGroupPeople, useReceipts } from '../receipts';
 import {
   AppHeader,
   Banner,
@@ -32,7 +31,7 @@ export function SplitGroupPage() {
   const expenses = useSplitExpenses(groupId, ready);
   const balances = useSplitBalances(groupId, ready);
   const receipts = useReceipts(groupId);
-  const people = usePeople(Boolean(groupId) && ready);
+  const people = useGroupPeople(groupId, ready);
 
   const nameOf = (userId: string): string => {
     if (userId === me?.id) return t('you');
@@ -55,7 +54,12 @@ export function SplitGroupPage() {
 
       <SecondaryButton onClick={()=>navigate(`/apps/split/${groupId}/settlements`)} full>{t('splitHowToSettle')}</SecondaryButton>
       <SectionLabel>{t('splitReceipts')}</SectionLabel>
-      <Card>{receipts.data?.map(receipt=><Row key={receipt.id} icon="receipt_long" title={`${t('receiptTitle')} ${receipt.id}`} subtitle={t(receipt.status==='saved'?'splitSaved':receipt.status==='review'?'splitReview':receipt.status==='collecting'?'splitCollecting':receipt.status==='cancelled'?'splitCancelled':'splitDraft')} value={`${formatMinor(receipt.total_minor)} ₸`} onClick={()=>navigate(`/apps/split/${groupId}/receipts/${receipt.id}`)}/>)}</Card>
+      <Card>
+        {receipts.isLoading ? <div className="p-4"><Skeleton className="h-10 w-full" /></div> : null}
+        {receipts.isError ? <Banner tone="danger" icon="error" title={t('error')} action={<SecondaryButton onClick={() => void receipts.refetch()}>{t('refresh')}</SecondaryButton>}>{t('retryConnection')}</Banner> : null}
+        {receipts.data?.length === 0 ? <div className="px-4 py-3 text-caption text-ink-2">{t('splitReceiptsEmpty')}</div> : null}
+        {receipts.data?.map(receipt=><Row key={receipt.id} icon="receipt_long" title={`${t('receiptTitle')} ${receipt.id}`} subtitle={t(receipt.status==='saved'?'splitSaved':receipt.status==='review'?'splitReview':receipt.status==='collecting'?'splitCollecting':receipt.status==='cancelled'?'splitCancelled':'splitDraft')} value={`${formatMinor(receipt.total_minor)} ₸`} onClick={()=>navigate(`/apps/split/${groupId}/receipts/${receipt.id}`)}/>)}
+      </Card>
       <SectionLabel>{t('balances')}</SectionLabel>
       <Card>
         {balances.isLoading ? (

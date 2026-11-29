@@ -308,6 +308,7 @@ const dictionary = {
   splitSettlementStale: "Долги изменились. Создайте расчёт заново.",
   splitNothingToSettle: "У вас нет незакрытых расчётов в этой группе",
   splitReceipts: "Чеки",
+  splitReceiptsEmpty: "Чеков пока нет",
   splitPaymentAwaiting: "Ждёт подтверждения получателя",
   splitPaymentConfirmed: "Подтверждён",
   splitPaymentRejected: "Не подтверждён",

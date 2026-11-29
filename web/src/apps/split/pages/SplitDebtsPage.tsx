@@ -136,10 +136,11 @@ export function SplitDebtsPage() {
                 key={person.id}
                 type="button"
                 onClick={() => setCreditorId(person.id)}
+                aria-pressed={creditorId === person.id}
                 className={
                   creditorId === person.id
-                    ? 'h-8 rounded-full bg-accent-soft px-3 text-caption font-semibold text-accent'
-                    : 'h-8 rounded-full bg-neutral-soft px-3 text-caption text-ink-2'
+                    ? 'min-h-11 rounded-full bg-accent-soft px-3 text-caption font-semibold text-accent'
+                    : 'min-h-11 rounded-full bg-neutral-soft px-3 text-caption text-ink-2'
                 }
               >
                 {person.public_name}
@@ -154,10 +155,11 @@ export function SplitDebtsPage() {
                 key={person.id}
                 type="button"
                 onClick={() => setDebtorId(person.id)}
+                aria-pressed={debtorId === person.id}
                 className={
                   debtorId === person.id
-                    ? 'h-8 rounded-full bg-accent-soft px-3 text-caption font-semibold text-accent'
-                    : 'h-8 rounded-full bg-neutral-soft px-3 text-caption text-ink-2'
+                    ? 'min-h-11 rounded-full bg-accent-soft px-3 text-caption font-semibold text-accent'
+                    : 'min-h-11 rounded-full bg-neutral-soft px-3 text-caption text-ink-2'
                 }
               >
                 {person.public_name}
