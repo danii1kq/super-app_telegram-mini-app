@@ -22,6 +22,29 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.6',
+    date: '2026-11-29',
+    added: [
+      n('В SruZen появилась короткая практика на трех языках. Она работает без согласия, модели и отправки ответов.',
+        'SruZen-ге үш тілдегі қысқа жаттығу қосылды. Ол келісімсіз, модельсіз және жауаптарды жібермей жұмыс істейді.',
+        'SruZen now has a short practice in three languages. It works without consent, a model or sending answers.'),
+    ],
+    fixed: [
+      n('SruZen не передает старый кризисный текст в контекст следующего обычного запроса, а черновики изолированы при смене аккаунта.',
+        'SruZen ескі дағдарыс мәтінін келесі әдеттегі сұрауға жібермейді, ал жобалар аккаунт ауысқанда бөлінеді.',
+        'SruZen no longer sends old crisis text in a later ordinary request, and drafts are isolated when switching accounts.'),
+      n('SruSplit повторяет отправку чека с тем же ключом, показывает ошибку загрузки чеков и использует только участников группы.',
+        'SruSplit чекті сол кілтпен қайта жібереді, жүктеу қатесін көрсетеді және тек топ мүшелерін пайдаланады.',
+        'SruSplit retries a receipt with the same key, shows receipt loading errors and uses only group members.'),
+      n('Docgen восстанавливает черновик и настройки из Telegram DeviceStorage. SruAura не списывает ауру за повторный выбор класса и блокирует инвентарь во время похода.',
+        'Docgen жоба мен баптауларды Telegram DeviceStorage-тен қалпына келтіреді. SruAura сыныпты қайта таңдағанда аураны алып тастамайды және инвентарьды поход кезінде бұғаттайды.',
+        'Docgen restores drafts and settings from Telegram DeviceStorage. SruAura does not charge for repeating a class and locks inventory during a run.'),
+      n('SruSkid не создает уведомления по устаревшим ценам, SruArt обновляет реакции во всех списках, а SruFarm реже загружает полное состояние во время Crash.',
+        'SruSkid ескі бағалар бойынша хабарлама жасамайды, SruArt реакцияларды барлық тізімде жаңартады, ал SruFarm Crash кезінде толық күйді сирек жүктейді.',
+        'SruSkid rejects stale price watches, SruArt updates reactions across lists, and SruFarm polls full state less often during Crash.'),
+    ],
+  },
+  {
     version: '0.4.5',
     date: '2026-11-29',
     added: [
