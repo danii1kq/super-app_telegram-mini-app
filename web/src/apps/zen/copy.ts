@@ -35,6 +35,11 @@ export const zenCopy = {
     reportSend: 'Отправить жалобу', reportSent: 'Жалоба отправлена', reportFailed: 'Не удалось отправить жалобу',
     reportStatusNew: 'Новая', reportStatusReview: 'На проверке', reportStatusClosed: 'Закрыта',
     adminReports: 'Жалобы SruZen', adminNoReports: 'Жалоб нет', adminNoExcerpt: 'Текст не приложен',
+    practice: 'Короткая практика', practiceLocal: 'Практика только на этом экране', practiceNoSend: 'Ничего не нужно писать: ответы не сохраняются и не отправляются.',
+    practiceStep: 'Шаг', practiceNext: 'Дальше', practiceBack: 'Назад', practiceDone: 'Завершить',
+    practiceOneTitle: 'Назови про себя одну трудность', practiceOneText: 'Сформулируй одним предложением, что сейчас тяжелее всего. Не нужно решать всё сразу.',
+    practiceTwoTitle: 'Выбери один посильный шаг', practiceTwoText: 'На ближайшие 10 минут: выпить воды, сделать паузу, написать близкому или подготовить одну фразу для разговора.',
+    practiceThreeTitle: 'Определи живую поддержку', practiceThreeText: 'Подумай, кому можно написать или позвонить. Если состояние ухудшается или есть опасность, используй «Нужна помощь сейчас».',
   },
   kk: {
     alpha: 'ALPHA', title: 'SruZen', subtitle: 'Күнделікті қолдау',
@@ -70,6 +75,11 @@ export const zenCopy = {
     reportSend: 'Шағымды жіберу', reportSent: 'Шағым жіберілді', reportFailed: 'Шағым жіберілмеді',
     reportStatusNew: 'Жаңа', reportStatusReview: 'Тексерілуде', reportStatusClosed: 'Жабық',
     adminReports: 'SruZen шағымдары', adminNoReports: 'Шағымдар жоқ', adminNoExcerpt: 'Мәтін тіркелмеген',
+    practice: 'Қысқа жаттығу', practiceLocal: 'Жаттығу тек осы экранда', practiceNoSend: 'Ештеңе жазу қажет емес: жауаптар сақталмайды және жіберілмейді.',
+    practiceStep: 'Қадам', practiceNext: 'Әрі қарай', practiceBack: 'Артқа', practiceDone: 'Аяқтау',
+    practiceOneTitle: 'Бір қиындықты ішіңнен ата', practiceOneText: 'Қазір ең ауыр тұрған нәрсені бір сөйлеммен айт. Бәрін бірден шешу қажет емес.',
+    practiceTwoTitle: 'Бір шағын қадам таңда', practiceTwoText: 'Алдағы 10 минутта: су ішу, үзіліс жасау, жақын адамға жазу немесе сөйлесуге бір сөйлем дайындау.',
+    practiceThreeTitle: 'Тірі қолдауды анықта', practiceThreeText: 'Кімге жазуға немесе қоңырау шалуға болатынын ойла. Күй нашарласа немесе қауіп болса, «Қазір көмек керек» батырмасын пайдалан.',
   },
   en: {
     alpha: 'ALPHA', title: 'SruZen', subtitle: 'Everyday support',
@@ -105,6 +115,11 @@ export const zenCopy = {
     reportSend: 'Submit report', reportSent: 'Report submitted', reportFailed: 'Could not submit the report',
     reportStatusNew: 'New', reportStatusReview: 'Under review', reportStatusClosed: 'Closed',
     adminReports: 'SruZen reports', adminNoReports: 'No reports', adminNoExcerpt: 'No text attached',
+    practice: 'A short practice', practiceLocal: 'This practice stays on this screen', practiceNoSend: 'You do not need to write anything: answers are not saved or sent.',
+    practiceStep: 'Step', practiceNext: 'Next', practiceBack: 'Back', practiceDone: 'Finish',
+    practiceOneTitle: 'Name one difficulty to yourself', practiceOneText: 'Put what feels hardest right now into one sentence. You do not need to solve everything at once.',
+    practiceTwoTitle: 'Choose one manageable step', practiceTwoText: 'For the next 10 minutes: drink water, take a pause, message someone close or prepare one sentence for a conversation.',
+    practiceThreeTitle: 'Identify human support', practiceThreeText: 'Think of someone you could message or call. If things get worse or there is danger, use “I need help now”.',
   },
 } as const;
 

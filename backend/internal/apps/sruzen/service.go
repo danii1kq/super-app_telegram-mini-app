@@ -193,7 +193,12 @@ func (s *Service) Send(ctx context.Context, ownerID int64, clientID, text, langu
 		return Result{}, ErrGlobalBusy
 	}
 
-	answer, err := s.provider.Generate(callCtx, buildPrompt(language, text, history))
+	providerHistory, err := s.providerHistoryBefore(callCtx, ownerID, reserved.createdAt, reserved.userMessageID)
+	if err != nil {
+		s.fail(context.Background(), reserved.requestID, "zen_internal")
+		return Result{}, err
+	}
+	answer, err := s.provider.Generate(callCtx, buildPrompt(language, text, providerHistory))
 	if err != nil {
 		code := "zen_model_unavailable"
 		if callCtx.Err() != nil {
@@ -345,10 +350,23 @@ func (s *Service) messageInTx(ctx context.Context, tx pgx.Tx, ownerID, id int64)
 }
 
 func (s *Service) historyBefore(ctx context.Context, ownerID int64, before time.Time, excludeID int64) ([]Message, error) {
+	return s.historyBeforeFiltered(ctx, ownerID, before, excludeID, false)
+}
+
+// providerHistoryBefore excludes crisis requests entirely. They remain visible
+// to the owner in history, but must never become provider context on a later,
+// ordinary message.
+func (s *Service) providerHistoryBefore(ctx context.Context, ownerID int64, before time.Time, excludeID int64) ([]Message, error) {
+	return s.historyBeforeFiltered(ctx, ownerID, before, excludeID, true)
+}
+
+func (s *Service) historyBeforeFiltered(ctx context.Context, ownerID int64, before time.Time, excludeID int64, generatedOnly bool) ([]Message, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id,owner_id,role,ciphertext,key_id,created_at,expires_at FROM sruzen_messages
-		  WHERE owner_id=$1 AND expires_at>now() AND created_at<$2 AND id<>$3
-		  ORDER BY created_at DESC,id DESC LIMIT $4`, ownerID, before, excludeID, contextMessages)
+		`SELECT m.id,m.owner_id,m.role,m.ciphertext,m.key_id,m.created_at,m.expires_at
+		   FROM sruzen_messages m JOIN sruzen_requests r ON r.id=m.request_id
+		  WHERE m.owner_id=$1 AND m.expires_at>now() AND m.created_at<$2 AND m.id<>$3
+		    AND ($5::boolean=false OR r.kind='generated')
+		  ORDER BY m.created_at DESC,m.id DESC LIMIT $4`, ownerID, before, excludeID, contextMessages, generatedOnly)
 	if err != nil {
 		return nil, err
 	}

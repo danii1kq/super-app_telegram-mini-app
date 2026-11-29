@@ -8,6 +8,7 @@ import { AppHeader, Banner, Card, Icon, PrimaryButton, Screen, SecondaryButton, 
 import { useFeedback } from '@/shared/ui/toast';
 import { useZenClear, useZenHistory, useZenSend, type ZenConsent } from '../api';
 import { CrisisHelp, HelpButton } from '../CrisisHelp';
+import { OfflinePractice, PracticeButton } from '../OfflinePractice';
 import { zenCopy } from '../copy';
 import { parseZenDraft, zenDraftKey } from '../draft';
 import { ReportDialog } from '../ReportDialog';
@@ -25,6 +26,7 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
   const [draft, setDraft] = useState(initial?.text ?? '');
   const [clientId, setClientId] = useState(initial?.clientId ?? crypto.randomUUID());
   const [help, setHelp] = useState(false);
+  const [practice, setPractice] = useState(false);
   const [crisis, setCrisis] = useState(false);
   const [failed, setFailed] = useState(false);
   const [reportPair, setReportPair] = useState<{ user: ZenMessage; assistant: ZenMessage } | null>(null);
@@ -78,7 +80,7 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
   };
 
   return <Screen header={<AppHeader title={<span className="inline-flex items-center gap-2">SruZen <small className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] text-warning">{copy.alpha}</small></span>} leadingIcon="psychology" onBack={() => navigate('/apps/zen')} />}>
-    {help ? <CrisisHelp copy={copy} onClose={() => setHelp(false)} /> : <div className="flex flex-col gap-3 py-3" data-no-pull-refresh>
+    {help ? <CrisisHelp copy={copy} onClose={() => setHelp(false)} /> : practice ? <OfflinePractice copy={copy} onClose={() => setPractice(false)} /> : <div className="flex flex-col gap-3 py-3" data-no-pull-refresh>
       {crisis ? <Banner tone="danger" icon="support_agent" title={copy.crisisDetected} /> : null}
       <Banner tone="info" icon={consent.test_adapter ? 'science' : 'info'} title={consent.test_adapter ? copy.testMode : consent.generation_enabled ? copy.aiLimit : copy.generationOff} />
       <Card className="gap-2 p-4">
@@ -88,6 +90,7 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
         <p className="text-body-secondary text-ink-2">{copy.materialThree}</p>
       </Card>
       <HelpButton copy={copy} onClick={() => setHelp(true)} />
+      <PracticeButton copy={copy} onClick={() => setPractice(true)} />
       <section aria-label={copy.title} className="flex flex-col gap-2" aria-live="polite">
         {history.isLoading ? <Skeleton className="h-24 rounded-xl" /> : null}
         {history.isError ? <Banner tone="warning" icon="history" title={copy.failed} /> : null}

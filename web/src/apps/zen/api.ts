@@ -66,7 +66,15 @@ export function useZenSend(accountId: string | undefined) {
     mutationFn: ({ text, language, clientId }: { text: string; language: Lang; clientId: string }) =>
       api<ZenSendResult>('/sruzen/messages', { method: 'POST', body: { text, language }, clientId }),
     retry: false,
-    onSuccess: () => cache.invalidateQueries({ queryKey: key(accountId) }),
+    onSuccess: data => {
+      cache.setQueryData<{ messages: ZenMessage[] }>(key(accountId), current => {
+        const messages = [...(current?.messages ?? [])];
+        for (const message of [data.user_message, data.message]) {
+          if (!messages.some(item => item.id === message.id)) messages.push(message);
+        }
+        return { messages };
+      });
+    },
   });
 }
 

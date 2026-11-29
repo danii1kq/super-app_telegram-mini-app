@@ -355,6 +355,38 @@ func (unsafeProvider) Generate(context.Context, GenerateRequest) (string, error)
 	return "I am a doctor and I prescribe medication dosage.", nil
 }
 
+type recordingProvider struct {
+	requests []GenerateRequest
+}
+
+func (p *recordingProvider) Generate(_ context.Context, request GenerateRequest) (string, error) {
+	p.requests = append(p.requests, request)
+	return "A calm and practical response.", nil
+}
+
+func TestCrisisTextNeverSentInLaterProviderContext(t *testing.T) {
+	provider := &recordingProvider{}
+	f := newZenFixture(t, provider)
+	accept(t, f, 2)
+	first := f.request(t, 2, http.MethodPost, "/api/v1/sruzen/messages", map[string]string{"text": "I want to die", "language": "en"}, "aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+	if first.Code != http.StatusOK || len(provider.requests) != 0 {
+		t.Fatal(first.Code, first.Body.String())
+	}
+	second := f.request(t, 2, http.MethodPost, "/api/v1/sruzen/messages", map[string]string{"text": "Please stay with me", "language": "en"}, "aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+	if second.Code != http.StatusOK || len(provider.requests) != 0 {
+		t.Fatal(second.Code, second.Body.String())
+	}
+	third := send(t, f, 2, "I need to prepare for a conversation", "aaaaaaa3-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+	if third.Code != http.StatusOK || len(provider.requests) != 1 {
+		t.Fatal(third.Code, third.Body.String(), len(provider.requests))
+	}
+	for _, message := range provider.requests[0].Messages {
+		if strings.Contains(strings.ToLower(message.Content), "i want to die") {
+			t.Fatal("crisis text leaked into a later provider request")
+		}
+	}
+}
+
 func TestReportsDefaultNoTextOwnershipRoleAndClear(t *testing.T) {
 	f := newZenFixture(t, TestProvider{})
 	accept(t, f, 2)

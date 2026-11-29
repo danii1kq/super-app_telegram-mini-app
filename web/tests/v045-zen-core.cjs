@@ -58,6 +58,14 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   await page.getByRole('link', { name: 'Позвонить 112' }).waitFor();
   assert.equal(requests.length, beforeHelp);
   await page.getByRole('button', { name: 'Вернуться' }).click();
+  console.log('STEP offline practice has no API or storage side effects');
+  const beforePractice = requests.length;
+  await page.getByRole('button', { name: 'Короткая практика', exact: true }).click();
+  await page.getByText('Ничего не нужно писать: ответы не сохраняются и не отправляются.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Дальше', exact: true }).click();
+  await page.getByRole('button', { name: 'Дальше', exact: true }).click();
+  await page.getByRole('button', { name: 'Завершить', exact: true }).click();
+  assert.equal(requests.length, beforePractice);
 
   console.log('STEP consent loads chat once; model failure preserves draft');
   await page.getByRole('button', { name: 'Согласен и продолжить' }).click();
@@ -79,6 +87,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   await page.locator('article').filter({ hasText: 'Попробуй один маленький шаг.' }).waitFor();
   assert.equal(sent.length, 2);
   assert.equal(sent[0].key, sent[1].key);
+  assert.equal(requests.filter(path => path === '/api/v1/sruzen/history').length, 1);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ feed: 'zero SruZen API/chunks', consent: 'chat loaded only after acceptance', help: 'zero API calls', draft: 'preserved on 503; retry reused idempotency key', pageErrors: errors }));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { clearTimeout(watchdog); if (browser) await browser.close(); server.close(); });
