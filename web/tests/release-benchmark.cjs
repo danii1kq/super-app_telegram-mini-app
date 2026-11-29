@@ -1,4 +1,4 @@
-// Compare production v0.4.3 and the working v0.4.4 build on identical fixtures.
+// Compare production v0.4.4 and the working v0.4.5 build on identical fixtures.
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } = require('node:fs');
@@ -7,8 +7,8 @@ const { chromium } = require('playwright');
 
 const root = resolve(__dirname, '../..');
 const currentDist = resolve(root, 'web/dist');
-const baselineDist = resolve(root, '../srunal-v043-benchmark/web/dist');
-const output = resolve(root, 'docs/performance-v0.4.4.json');
+const baselineDist = resolve(root, '../srunal-v044-benchmark/web/dist');
+const output = resolve(root, 'docs/performance-v0.4.5.json');
 const me = { id: '42', public_name: 'Benchmark', lang: 'ru', theme: 'light', timezone: 'Asia/Almaty', friends_visible: true, role: 'user', pinned_apps: [], rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 } };
 const posts = Array.from({ length: 20 }, (_, i) => ({ id: String(i + 1), author_id: '99', author_name: 'Author', body: 'Same benchmark post ' + (i + 1), audience: 'public', created_at: '2026-11-28T08:00:00Z', likes: 0, comments: 0, liked_by_me: false, views: 0, shares: 0, saved: false }));
 const events = [{ id: '1', title: 'Benchmark event', starts_at: '2026-11-28T12:00:00+05:00', ends_at: '2026-11-28T13:00:00+05:00', all_day: false, editable: true, version: 1 }];
@@ -38,7 +38,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
   const report = { environment: { browser: await browser.version(), viewport: { width: 390, height: 844 }, network: { latencyMs: 40, downloadKbps: 1600, uploadKbps: 750 }, runsPerVersion: 25, posts: posts.length }, versions: {} };
   try {
-    for (const [name, target] of [['v0.4.3', baseline], ['v0.4.4-working', current]]) {
+    for (const [name, target] of [['v0.4.4', baseline], ['v0.4.5-working', current]]) {
       const runs = [];
       let observerCounts;
       for (let run = 0; run < 25; run++) {
@@ -63,11 +63,13 @@ async function main() {
         let bytes = 0;
         let feedRequests = 0;
         let todayRequests = 0;
+        let zenRequests = 0;
         cdp.on('Network.loadingFinished', event => { bytes += event.encodedDataLength; });
         page.on('request', request => {
           const url = new URL(request.url());
           if (url.pathname === '/api/v1/feed') feedRequests++;
           if (url.pathname === '/api/v1/me/today') todayRequests++;
+          if (url.pathname.includes('/sruzen') || url.pathname.includes('ZenChatPage')) zenRequests++;
         });
         await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
         await page.route('**/api/v1/**', route => {
@@ -87,7 +89,7 @@ async function main() {
         const metrics = await cdp.send('Performance.getMetrics');
         const values = Object.fromEntries(metrics.metrics.map(item => [item.name, item.value]));
         observerCounts = await page.evaluate(() => window.__observerCounts);
-        runs.push({ readyMs, bytes, taskDurationMs: (values.TaskDuration || 0) * 1000, scriptDurationMs: (values.ScriptDuration || 0) * 1000, heapUsedBytes: values.JSHeapUsedSize, feedRequests, todayRequests });
+        runs.push({ readyMs, bytes, taskDurationMs: (values.TaskDuration || 0) * 1000, scriptDurationMs: (values.ScriptDuration || 0) * 1000, heapUsedBytes: values.JSHeapUsedSize, feedRequests, todayRequests, zenRequests });
         await context.close();
       }
       report.versions[name] = {
@@ -99,13 +101,14 @@ async function main() {
         meanHeapUsedBytes: Math.round(runs.reduce((sum, run) => sum + run.heapUsedBytes, 0) / runs.length),
         feedRequestsPerRun: [...new Set(runs.map(run => run.feedRequests))],
         todayRequestsPerRun: [...new Set(runs.map(run => run.todayRequests))],
+        zenRequestsPerRun: [...new Set(runs.map(run => run.zenRequests))],
         observerCounts,
         runs,
       };
     }
 
     // Today uses one screen request in both builds.
-    for (const [name, target] of [['v0.4.3', baseline], ['v0.4.4-working', current]]) {
+    for (const [name, target] of [['v0.4.4', baseline], ['v0.4.5-working', current]]) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       await context.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} } } }; });
       const page = await context.newPage();

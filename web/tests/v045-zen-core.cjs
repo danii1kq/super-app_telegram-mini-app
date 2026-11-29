@@ -1,0 +1,84 @@
+const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
+const { readFileSync, existsSync, statSync } = require('node:fs');
+const { resolve, sep, extname } = require('node:path');
+const { chromium } = require(process.env.SRUNAL_PLAYWRIGHT || 'playwright');
+const root = resolve(__dirname, '../dist');
+const me = { id: '42', public_name: 'Test', lang: 'ru', theme: 'light', timezone: 'Asia/Almaty', friends_visible: true, role: 'user', pinned_apps: [], rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 } };
+const server = createServer((req, res) => { let file = resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (file !== root && !file.startsWith(root + sep)) { res.writeHead(403).end(); return; } if (!existsSync(file) || statSync(file).isDirectory()) file = resolve(root, 'index.html'); res.setHeader('Content-Type', ({ '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' })[extname(file)] || 'application/octet-stream'); res.end(readFileSync(file)); });
+let browser;
+const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceeded 45 seconds'); process.exit(2); }, 45_000);
+(async () => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(8000);
+  const errors = [], requests = [], sent = [], chunks = [];
+  let accepted = false, failModel = true;
+  const messages = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => { if (request.url().includes('ZenChatPage')) chunks.push(request.url()); });
+  await page.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } }; });
+  await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname; requests.push(path);
+    if (path === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'test', me } });
+    if (path === '/api/v1/sruzen/consent' && route.request().method() === 'GET') return route.fulfill({ json: { consent: { accepted, version: accepted ? 1 : 0, required_version: 1, generation_enabled: true, test_adapter: true } } });
+    if (path === '/api/v1/sruzen/consent' && route.request().method() === 'PUT') { accepted = true; return route.fulfill({ json: { consent: { accepted, version: 1, required_version: 1, generation_enabled: true, test_adapter: true } } }); }
+    if (path === '/api/v1/sruzen/history') return route.fulfill({ json: { messages } });
+    if (path === '/api/v1/sruzen/messages') {
+      sent.push({ body: JSON.parse(route.request().postData()), key: route.request().headers()['idempotency-key'] });
+      if (failModel) return route.fulfill({ status: 503, json: { error: { code: 'zen_model_unavailable', message: 'unavailable' } } });
+      const userMessage = { id: '1', role: 'user', text: 'Тревожусь', created_at: new Date().toISOString(), expires_at: new Date().toISOString() };
+      const assistantMessage = { id: '2', role: 'assistant', text: 'Попробуй один маленький шаг.', created_at: new Date().toISOString(), expires_at: new Date().toISOString() };
+      messages.push(userMessage, assistantMessage);
+      return route.fulfill({ json: { user_message: userMessage, message: assistantMessage, generation_enabled: true } });
+    }
+    if (path.includes('/avatar')) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ json: {} });
+  });
+  const base = 'http://127.0.0.1:' + server.address().port;
+  console.log('STEP feed and catalogue do not load SruZen');
+  await page.goto(base + '/feed');
+  await page.getByRole('link', { name: 'Приложения', exact: true }).waitFor();
+  assert.equal(requests.filter(path => path.includes('sruzen')).length, 0);
+  assert.equal(chunks.length, 0);
+  await page.goto(base + '/apps');
+  await page.getByText('SruZen', { exact: true }).waitFor();
+  assert.equal(await page.getByText('ALPHA', { exact: true }).count(), 1);
+  assert.equal(requests.filter(path => path.includes('sruzen')).length, 0);
+  assert.equal(chunks.length, 0);
+
+  console.log('STEP crisis help works before consent and without model');
+  await page.getByText('SruZen', { exact: true }).click();
+  await page.getByRole('button', { name: 'Согласен и продолжить' }).waitFor();
+  assert.equal(chunks.length, 0);
+  const beforeHelp = requests.length;
+  await page.getByRole('button', { name: 'Нужна помощь сейчас' }).click();
+  await page.getByRole('link', { name: 'Позвонить 112' }).waitFor();
+  assert.equal(requests.length, beforeHelp);
+  await page.getByRole('button', { name: 'Вернуться' }).click();
+
+  console.log('STEP consent loads chat once; model failure preserves draft');
+  await page.getByRole('button', { name: 'Согласен и продолжить' }).click();
+  await page.locator('#zen-message').waitFor();
+  assert.equal(chunks.length, 1);
+  await page.locator('#zen-message').fill('Тревожусь перед разговором');
+  await page.getByRole('button', { name: 'Отправить', exact: true }).click();
+  await page.getByText('Не удалось получить ответ. Черновик сохранен, материалы и помощь доступны.', { exact: true }).waitFor();
+  assert.equal(await page.locator('#zen-message').inputValue(), 'Тревожусь перед разговором');
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].key);
+  failModel = false;
+  console.log('STEP retry', { draft: await page.locator('#zen-message').inputValue(), disabled: await page.getByRole('button', { name: 'Отправить', exact: true }).isDisabled(), sent: sent.length });
+  const retryResponse = page.waitForResponse(response => response.url().endsWith('/api/v1/sruzen/messages') && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Отправить', exact: true }).click();
+  console.log('STEP retry response', (await retryResponse).status());
+  await page.waitForTimeout(1500);
+  console.log('STEP after retry', { historyRequests: requests.filter(path => path === '/api/v1/sruzen/history').length, messages, body: (await page.locator('body').innerText()).slice(-2500), errors });
+  await page.locator('article').filter({ hasText: 'Попробуй один маленький шаг.' }).waitFor();
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].key, sent[1].key);
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ feed: 'zero SruZen API/chunks', consent: 'chat loaded only after acceptance', help: 'zero API calls', draft: 'preserved on 503; retry reused idempotency key', pageErrors: errors }));
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { clearTimeout(watchdog); if (browser) await browser.close(); server.close(); });

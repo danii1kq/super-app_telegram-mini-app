@@ -22,6 +22,26 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.5',
+    date: '2026-11-29',
+    added: [
+      n('В каталоге появился SruZen с меткой ALPHA: повседневная поддержка, проверенные материалы и понятный переход к живой помощи.',
+        'Каталогта ALPHA белгісі бар SruZen пайда болды: күнделікті қолдау, тексерілген материалдар және тірі көмекке өту.',
+        'SruZen is now in the catalogue with an ALPHA label: everyday support, reviewed materials and a clear path to human help.'),
+      n('Перед первым сообщением SruZen объясняет ограничения ИИ, передачу текста провайдеру и удаление истории. Согласие можно отозвать, а каждая реплика хранится не более 7 дней.',
+        'SruZen алғашқы хабарламадан бұрын ЖИ шектеулерін, мәтінді провайдерге жіберуді және тарихты өшіруді түсіндіреді. Әр хабарлама 7 күннен артық сақталмайды.',
+        'Before the first message, SruZen explains AI limits, provider data sharing and history deletion. Consent can be revoked, and each message is kept for no more than 7 days.'),
+      n('Под ответом SruZen можно пожаловаться. Текст пары прикладывается только после предпросмотра; администратор видит лишь отправленный фрагмент.',
+        'SruZen жауабына шағымдануға болады. Хабарлама жұбы тек алдын ала қараудан кейін тіркеледі; әкімші тек жіберілген үзіндіні көреді.',
+        'SruZen answers can be reported. A message pair is attached only after a preview; an administrator sees only the submitted excerpt.'),
+    ],
+    fixed: [
+      n('Кнопка «Нужна помощь сейчас» работает без согласия и без модели. Генерация остаётся выключенной до проверки условий провайдера, требований закона и кризисных сценариев специалистом.',
+        '«Қазір көмек керек» батырмасы келісімсіз және модельсіз жұмыс істейді. Генерация провайдер шарттары, заң талаптары және маман тексерісі аяқталғанша өшірілген.',
+        'The “I need help now” button works without consent or a model. Generation stays off until provider terms, legal requirements and specialist crisis review are complete.'),
+    ],
+  },
+  {
     version: '0.4.4',
     date: '2026-11-29',
     added: [
