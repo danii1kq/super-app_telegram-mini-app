@@ -4,8 +4,9 @@ import { useAdminUsers, useAudit, useBan, useSetRole } from './api';
 import { AppHeader, Banner, Card, Chip, EmptyState, Icon, Screen, Segmented, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useT } from '@/shared/i18n';
+import { AdminZenReports } from '@/apps/zen/AdminReports';
 
-type Tab = 'users' | 'audit';
+type Tab = 'users' | 'audit' | 'zen';
 
 /**
  * The admin panel: roles, bans and the audit log. A moderator cannot reach it,
@@ -30,12 +31,13 @@ export function AdminPage() {
           options={[
             { value: 'users', label: t('adminUsers') },
             { value: 'audit', label: t('adminAudit') },
+            { value: 'zen', label: 'SruZen' },
           ]}
           value={tab}
           onChange={(next) => setTab(next as Tab)}
         />
 
-        {tab === 'users' ? (
+        {tab === 'zen' ? <AdminZenReports /> : tab === 'users' ? (
           <>
             <input
               value={query}
