@@ -42,6 +42,7 @@ const AuraApp = lazy(() => import('@/apps/aura/routes'));
 const TinderApp = lazy(() => import('@/apps/tinder/routes'));
 const SkidApp = lazy(() => import('@/apps/skid/routes'));
 const ArtApp = lazy(() => import('@/apps/art/routes'));
+const ZenApp = lazy(() => import('@/apps/zen/routes'));
 
 export function App() {
   const {me, status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
@@ -113,6 +114,7 @@ export function App() {
           <Route path="/apps/tinder/*" element={<TinderApp />} />
           <Route path="/apps/skid/*" element={<SkidApp />} />
           <Route path="/apps/art/*" element={<ArtApp />} />
+          <Route path="/apps/zen/*" element={<ZenApp />} />
           <Route path="/apps/farm/*" element={<Navigate to="/apps/game/farm" replace />} />
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />

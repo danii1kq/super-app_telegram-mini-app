@@ -44,6 +44,7 @@
 .catalogue-card[data-app='pulse'] { --card-tone: #835719; --card-light: #e9bb69; }
 .catalogue-card[data-app='skid'] { --card-tone: #256f55; --card-light: #8acaa0; }
 .catalogue-card[data-app='art'] { --card-tone: #7941a1; --card-light: #c49be8; }
+.catalogue-card[data-app='zen'] { --card-tone: #386b5d; --card-light: #8bc5a9; }
 
 .catalogue-card-top {
   --motif-opacity: .47;

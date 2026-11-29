@@ -571,6 +571,7 @@ const dictionary = {
   appDocTagline: 'Заказ документов',
   appDayTagline: 'Личный и групповой календарь',
   appPulseTagline: 'Кто из друзей свободен',
+  appZenTagline: 'Повседневная поддержка и один посильный шаг',
   appNotesTagline: 'Простые заметки, которыми можно поделиться',
   appWorkTagline: 'Задания и услуги',
   notesRetired: 'SruNotes больше не открывается',

@@ -556,6 +556,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   appDocTagline: 'Order documents',
   appDayTagline: 'Personal and group calendar',
   appPulseTagline: 'See which friends are free',
+  appZenTagline: 'Everyday support and one manageable next step',
   appNotesTagline: 'Simple notes you can share',
   appWorkTagline: 'Tasks and services',
   notesRetired: 'SruNotes no longer opens',

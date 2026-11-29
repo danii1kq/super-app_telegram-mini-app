@@ -1,0 +1,198 @@
+package sruzen
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/danii1kq/srunal/internal/core/auth"
+	"github.com/danii1kq/srunal/internal/platform/httpapi"
+)
+
+type Handler struct {
+	service *Service
+	auth    *auth.Service
+}
+
+func NewHandler(service *Service, authService *auth.Service) *Handler {
+	return &Handler{service: service, auth: authService}
+}
+
+func (h *Handler) Register(mux *http.ServeMux) {
+	handle := func(method, path string, next http.HandlerFunc) {
+		mux.Handle(method+" "+path, h.private(next))
+	}
+	handle(http.MethodGet, "/api/v1/sruzen/consent", h.consent)
+	handle(http.MethodPut, "/api/v1/sruzen/consent", h.acceptConsent)
+	handle(http.MethodDelete, "/api/v1/sruzen/consent", h.revokeConsent)
+	handle(http.MethodDelete, "/api/v1/sruzen/consent/revoke", h.revokeConsent)
+	handle(http.MethodGet, "/api/v1/sruzen/history", h.history)
+	handle(http.MethodDelete, "/api/v1/sruzen/history", h.clearHistory)
+	handle(http.MethodPost, "/api/v1/sruzen/messages", h.send)
+}
+
+func (h *Handler) private(next http.HandlerFunc) http.Handler {
+	return h.auth.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		next(w, r)
+	}))
+}
+
+type messageDTO struct {
+	ID        string `json:"id"`
+	Role      string `json:"role"`
+	Text      string `json:"text"`
+	CreatedAt string `json:"created_at"`
+	ExpiresAt string `json:"expires_at"`
+}
+
+func toMessageDTO(message Message) messageDTO {
+	return messageDTO{
+		ID: strconv.FormatInt(message.ID, 10), Role: message.Role, Text: message.Text,
+		CreatedAt: message.CreatedAt.UTC().Format(time.RFC3339Nano),
+		ExpiresAt: message.ExpiresAt.UTC().Format(time.RFC3339Nano),
+	}
+}
+
+type consentDTO struct {
+	Accepted          bool `json:"accepted"`
+	Version           int  `json:"version"`
+	RequiredVersion   int  `json:"required_version"`
+	GenerationEnabled bool `json:"generation_enabled"`
+	TestAdapter       bool `json:"test_adapter"`
+}
+
+func toConsentDTO(consent Consent) consentDTO {
+	return consentDTO{Accepted: consent.Accepted, Version: consent.Version, RequiredVersion: consent.RequiredVersion,
+		GenerationEnabled: consent.GenerationEnabled, TestAdapter: consent.TestAdapter}
+}
+
+func (h *Handler) consent(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		writeZenError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	consent, err := h.service.Consent(r.Context(), user.ID)
+	if err != nil {
+		writeZenError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"consent": toConsentDTO(consent)})
+}
+
+func (h *Handler) acceptConsent(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		writeZenError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	var body struct {
+		Version int `json:"version"`
+	}
+	if err := httpapi.DecodeJSON(w, r, &body, 4<<10); err != nil {
+		writeZenError(w, err)
+		return
+	}
+	consent, err := h.service.AcceptConsent(r.Context(), user.ID, body.Version)
+	if err != nil {
+		writeZenError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"consent": toConsentDTO(consent)})
+}
+
+func (h *Handler) revokeConsent(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		writeZenError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	if err := h.service.RevokeConsent(r.Context(), user.ID); err != nil {
+		writeZenError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (h *Handler) history(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		writeZenError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	messages, err := h.service.History(r.Context(), user.ID)
+	if err != nil {
+		writeZenError(w, err)
+		return
+	}
+	out := make([]messageDTO, 0, len(messages))
+	for _, message := range messages {
+		out = append(out, toMessageDTO(message))
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"messages": out})
+}
+
+func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		writeZenError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	key, err := httpapi.RequestKey(r, true)
+	if err != nil {
+		writeZenError(w, err)
+		return
+	}
+	var body struct {
+		Text     string `json:"text"`
+		Language string `json:"language"`
+	}
+	if err := httpapi.DecodeJSON(w, r, &body, 24<<10); err != nil {
+		writeZenError(w, err)
+		return
+	}
+	if strings.TrimSpace(body.Text) == "" {
+		writeZenError(w, httpapi.Validation(map[string]string{"text": "Введите сообщение"}, "Проверьте сообщение"))
+		return
+	}
+	result, err := h.service.Send(r.Context(), user.ID, key, body.Text, body.Language)
+	if err != nil {
+		writeZenError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{
+		"message": toMessageDTO(result.Message), "user_message": toMessageDTO(result.UserMessage),
+		"crisis": result.Crisis, "help": result.Help, "generation_enabled": result.GenerationEnabled,
+	})
+}
+
+func (h *Handler) clearHistory(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		writeZenError(w, httpapi.Unauthorized("Требуется вход"))
+		return
+	}
+	if err := h.service.ClearHistory(r.Context(), user.ID); err != nil {
+		writeZenError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func writeZenError(w http.ResponseWriter, err error) {
+	if errors.Is(err, context.Canceled) {
+		httpapi.WriteError(w, &httpapi.Error{Status: http.StatusConflict, Code: "zen_cancelled", Message: "Запрос SruZen отменён"})
+		return
+	}
+	var apiError *httpapi.Error
+	if errors.As(err, &apiError) {
+		httpapi.WriteError(w, apiError)
+		return
+	}
+	// Keep database/provider details, request text and keys out of logs.
+	httpapi.WriteError(w, httpapi.Internal(internalError()))
+}

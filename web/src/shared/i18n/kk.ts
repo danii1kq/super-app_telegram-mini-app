@@ -556,6 +556,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   appDocTagline: 'Құжаттарға тапсырыс беру',
   appDayTagline: 'Жеке және топтық күнтізбе',
   appPulseTagline: 'Қай достарың бос',
+  appZenTagline: 'Күнделікті қолдау және бір шағын қадам',
   appNotesTagline: 'Бөлісуге болатын қарапайым жазбалар',
   appWorkTagline: 'Тапсырмалар мен қызметтер',
   notesRetired: 'SruNotes енді ашылмайды',

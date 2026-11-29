@@ -26,6 +26,24 @@ func TestWorkerAndMigrationsDoNotRequireContentKeys(t *testing.T) {
 	}
 }
 
+func TestZenDefaultsAndTestAdapterGuard(t *testing.T) {
+	t.Setenv("SRUNAL_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "true")
+	t.Setenv("SRUNAL_ZEN_GENERATION_ENABLED", "")
+	t.Setenv("SRUNAL_ZEN_TEST_ADAPTER", "")
+	t.Setenv("SRUNAL_ZEN_OPENCODE_BASE_URL", "")
+	t.Setenv("SRUNAL_ZEN_MODEL", "")
+	cfg, err := Load()
+	if err != nil || cfg.ZenGenerationEnabled || cfg.ZenTestAdapter || cfg.ZenOpenCodeBaseURL != "https://opencode.ai/inference/openai/v1" || cfg.ZenModel != "hungerg-free" {
+		t.Fatalf("unexpected Zen defaults: %+v, %v", cfg, err)
+	}
+	t.Setenv("SRUNAL_ZEN_TEST_ADAPTER", "true")
+	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "false")
+	if _, err := Load(); err == nil {
+		t.Fatal("test adapter allowed outside insecure development")
+	}
+}
+
 func TestPublicURLRequiresHTTPS(t *testing.T) {
 	t.Setenv("SRUNAL_DATABASE_URL", "postgres://localhost/test")
 	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "true")

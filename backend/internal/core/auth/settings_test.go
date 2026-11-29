@@ -6,8 +6,8 @@ import (
 )
 
 func TestKnownPinnedAppsPreservesOrder(t *testing.T) {
-	got := KnownPinnedApps([]string{"split", "notes", "split", "art", "work", "doc", "game", "tinder", "pulse", "skid"})
-	want := []string{"split", "art", "work", "doc", "game", "tinder", "pulse", "skid"}
+	got := KnownPinnedApps([]string{"split", "notes", "split", "art", "work", "doc", "game", "tinder", "pulse", "skid", "zen"})
+	want := []string{"split", "art", "work", "doc", "game", "tinder", "pulse", "skid", "zen"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("pinned = %v, want %v", got, want)
 	}

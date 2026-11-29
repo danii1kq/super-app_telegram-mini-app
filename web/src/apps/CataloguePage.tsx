@@ -16,6 +16,7 @@ const CARD_MOTIFS: Record<AppId, string> = {
   pulse: 'schedule',
   skid: 'percent',
   art: 'edit',
+  zen: 'self_improvement',
 };
 
 const pinLabels = {
@@ -131,6 +132,7 @@ function Catalogue() {
                 <span className="catalogue-copy">
                   <span className="catalogue-card-name">
                     <strong>{app.title}</strong>
+                    {app.id === 'zen' ? <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] font-bold text-warning">ALPHA</span> : null}
                     <Icon name={pinned.includes(app.id) ? 'bookmark' : 'arrow_forward'} size={16} className="catalogue-card-arrow" />
                   </span>
                   <small>{t(app.tagline)}</small>

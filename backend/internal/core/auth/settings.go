@@ -19,10 +19,10 @@ type Settings struct {
 
 // KnownPinnedApps keeps supported catalogue IDs in their requested order.
 func KnownPinnedApps(input []string) []string {
-	out := make([]string, 0, min(len(input), 8))
+	out := make([]string, 0, min(len(input), 9))
 	for _, id := range input {
 		switch id {
-		case "game", "tinder", "skid", "art", "doc", "work", "split", "pulse":
+		case "game", "tinder", "skid", "art", "doc", "work", "split", "pulse", "zen":
 			if !slices.Contains(out, id) {
 				out = append(out, id)
 			}

@@ -21,6 +21,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/pulse"
 	"github.com/danii1kq/srunal/internal/apps/skid"
 	"github.com/danii1kq/srunal/internal/apps/split"
+	"github.com/danii1kq/srunal/internal/apps/sruzen"
 	"github.com/danii1kq/srunal/internal/apps/tinder"
 	"github.com/danii1kq/srunal/internal/apps/work"
 	"github.com/danii1kq/srunal/internal/core/activity"
@@ -112,8 +113,9 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	social.NewHandler(socialService, authService).Register(mux)
 	// The panels need a database to resolve roles. Test builds pass a nil pool
 	// to check routing only, so skip the privileged routes in that case.
+	var moderationService *moderation.Service
 	if pool != nil {
-		moderationService := moderation.NewService(pool.Pool, content)
+		moderationService = moderation.NewService(pool.Pool, content)
 		moderationService.SetDelivery(delivery)
 		if err := moderationService.EncryptLegacyReports(ctx); err != nil {
 			return nil, err
@@ -121,6 +123,25 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		moderationHandler := moderation.NewHandler(moderationService, authService)
 		moderationHandler.Register(mux)
 		moderationHandler.RegisterBlocked(mux, telegramAuth)
+	}
+
+	zenService, err := sruzen.NewService(pool, content, sruzen.Options{
+		GenerationEnabled: cfg.ZenGenerationEnabled,
+		TestAdapter:       cfg.ZenTestAdapter,
+		DevInsecureKeys:   cfg.DevInsecureKeys,
+		OpenCodeAPIKey:    cfg.ZenOpenCodeAPIKey,
+		OpenCodeBaseURL:   cfg.ZenOpenCodeBaseURL,
+		Model:             cfg.ZenModel,
+	})
+	if err != nil {
+		return nil, err
+	}
+	zenHandler := sruzen.NewHandler(zenService, authService)
+	zenHandler.Register(mux)
+	zenHandler.RegisterReports(mux)
+	if pool != nil {
+		zenHandler.RegisterAdmin(mux, moderationService)
+		go zenService.RunCleanup(ctx)
 	}
 
 	docClient := doc.NewClient(cfg.DocAPIURL, cfg.DocAPIToken)
