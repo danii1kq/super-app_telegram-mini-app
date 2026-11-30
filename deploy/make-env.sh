@@ -19,6 +19,7 @@ cat > "$ENVFILE" <<EOF
 # SruNal super app deployment.
 # Generated $(date -u +%Y-%m-%dT%H:%M:%SZ). Keep this file private.
 POSTGRES_PASSWORD=$(genkey | tr -d '/+=' | head -c 32)
+SRUNAL_ZEN_DB_PASSWORD=$(od -An -N32 -tx1 /dev/urandom | tr -d '[:space:]')
 SRUNAL_DOMAIN=srunal-kz.duckdns.org
 SRUNAL_CONTENT_KEY=$(genkey)
 SRUNAL_IDENTITY_KEY=$(genkey)
@@ -37,10 +38,13 @@ SRUNAL_DOCGEN_TOKEN_PEPPER=$(genkey | tr -d '/+=' | head -c 32)
 SRUNAL_DOCGEN_ADMIN_CHAT_IDS=
 SRUNAL_WEATHER_API_KEY=
 SRUNAL_ZEN_GENERATION_ENABLED=false
+SRUNAL_ZEN_PROVIDER_APPROVED=false
+SRUNAL_ZEN_BEAM_APPROVED=false
+SRUNAL_ZEN_ADMIN_PREVIEW=false
 SRUNAL_ZEN_TEST_ADAPTER=false
-SRUNAL_ZEN_OPENCODE_API_KEY=
-SRUNAL_ZEN_OPENCODE_BASE_URL=https://opencode.ai/inference/openai/v1
-SRUNAL_ZEN_MODEL=hungerg-free
+OPENCODE_API_KEY=
+OPENCODE_BASE_URL=https://opencode.ai/inference/go/openai/v1
+OPENCODE_MODEL=iceman-contributor-free
 EOF
 
 chmod 600 "$ENVFILE"

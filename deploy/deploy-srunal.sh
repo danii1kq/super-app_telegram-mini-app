@@ -14,6 +14,7 @@ git fetch origin main
 git reset --hard origin/main
 git log --oneline -1
 cd deploy
+sh ./prepare-zen-env.sh
 
 echo "=== build api (SruNal only) ==="
 docker compose build api

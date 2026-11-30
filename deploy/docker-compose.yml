@@ -16,6 +16,22 @@ services:
       timeout: 3s
       retries: 10
 
+  zen-db-init:
+    image: postgres:18-alpine
+    entrypoint: ["sh", "/init-zen.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: srunal
+      PGDATABASE: srunal
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      SRUNAL_ZEN_DB_PASSWORD: ${SRUNAL_ZEN_DB_PASSWORD:?run deploy/prepare-zen-env.sh}
+    volumes:
+      - ./zen-db-init.sh:/init-zen.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   migrate:
     build:
       context: ..
@@ -24,8 +40,8 @@ services:
     environment:
       SRUNAL_DATABASE_URL: postgres://srunal:${POSTGRES_PASSWORD}@db:5432/srunal?sslmode=disable
     depends_on:
-      db:
-        condition: service_healthy
+      zen-db-init:
+        condition: service_completed_successfully
     restart: "no"
 
   api:
@@ -39,6 +55,7 @@ services:
       # The API serves the built SPA from here: one origin for the app and the API.
       SRUNAL_WEB_DIR: /app/web
       SRUNAL_DATABASE_URL: postgres://srunal:${POSTGRES_PASSWORD}@db:5432/srunal?sslmode=disable
+      SRUNAL_ZEN_DATABASE_URL: postgres://srunal_zen_app:${SRUNAL_ZEN_DB_PASSWORD:?run deploy/prepare-zen-env.sh}@db:5432/srunal?sslmode=disable
       SRUNAL_BOT_TOKEN: ${SRUNAL_BOT_TOKEN}
       SRUNAL_WEBHOOK_SECRET: ${SRUNAL_WEBHOOK_SECRET}
       SRUNAL_BOT_ID: ${SRUNAL_BOT_ID}
@@ -56,10 +73,13 @@ services:
       SRUNAL_DEEPSEEK_MODEL: ${SRUNAL_DEEPSEEK_MODEL:-deepseek-flash}
       SRUNAL_WEATHER_API_KEY: ${SRUNAL_WEATHER_API_KEY:-}
       SRUNAL_ZEN_GENERATION_ENABLED: ${SRUNAL_ZEN_GENERATION_ENABLED:-false}
+      SRUNAL_ZEN_PROVIDER_APPROVED: ${SRUNAL_ZEN_PROVIDER_APPROVED:-false}
+      SRUNAL_ZEN_BEAM_APPROVED: ${SRUNAL_ZEN_BEAM_APPROVED:-false}
+      SRUNAL_ZEN_ADMIN_PREVIEW: ${SRUNAL_ZEN_ADMIN_PREVIEW:-false}
       SRUNAL_ZEN_TEST_ADAPTER: ${SRUNAL_ZEN_TEST_ADAPTER:-false}
-      SRUNAL_ZEN_OPENCODE_API_KEY: ${SRUNAL_ZEN_OPENCODE_API_KEY:-}
-      SRUNAL_ZEN_OPENCODE_BASE_URL: ${SRUNAL_ZEN_OPENCODE_BASE_URL:-https://opencode.ai/inference/openai/v1}
-      SRUNAL_ZEN_MODEL: ${SRUNAL_ZEN_MODEL:-hungerg-free}
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY:-${SRUNAL_ZEN_OPENCODE_API_KEY:-}}
+      OPENCODE_BASE_URL: ${OPENCODE_BASE_URL:-https://opencode.ai/inference/go/openai/v1}
+      OPENCODE_MODEL: ${OPENCODE_MODEL:-iceman-contributor-free}
       SRUNAL_DAY_API_URL: ${SRUNAL_DAY_API_URL:-}
       SRUNAL_DAY_API_TOKEN: ${SRUNAL_DAY_API_TOKEN:-}
       SRUNAL_DOC_API_URL: http://docgen:8080

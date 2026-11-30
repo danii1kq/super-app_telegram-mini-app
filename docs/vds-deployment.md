@@ -44,14 +44,18 @@ Docgen ограничен одним CPU, 1536 МиБ памяти контей�
 ```sh
 cd /opt/srunal-superapp
 git pull --ff-only
-docker compose -f deploy/docker-compose.yml build api worker migrate
-docker compose -f deploy/docker-compose.yml build docgen
-docker compose -f deploy/docker-compose.yml up -d db
-docker compose -f deploy/docker-compose.yml run --rm migrate
-docker compose -f deploy/docker-compose.yml up -d docgen-db-init docgen
-docker compose -f deploy/docker-compose.yml --profile notifications up -d --no-deps api worker caddy
+sh deploy/prepare-zen-env.sh
+cd deploy
+docker compose build api worker migrate
+docker compose build docgen
+docker compose up -d db
+docker compose run --rm migrate
+docker compose up -d docgen-db-init docgen
+docker compose --profile notifications up -d --no-deps api worker caddy
 ```
 
 На VDS с 2 ядрами и 4 ГБ ОЗУ сборки выполняются последовательно, пока прежние контейнеры обслуживают запросы. Общий кэш компилятора Go сохраняет готовые пакеты между обновлениями; `sharing=locked` предотвращает одновременную полную компиляцию Go в двух образах.
 
-Первый запуск новой установки: `sh deploy/make-env.sh`, заполнение пустых ключей и токена в `.env`, затем команды выше. Существующий `.env` этот скрипт не перезаписывает. Все секреты хранятся только на сервере; `.env`, локальные сборки и зависимости исключены из Git и Docker build context.
+На новой установке выполнить `sh deploy/make-env.sh`, заполнить ключи бота и обязательные параметры в `deploy/.env`, затем выполнить команды выше. `prepare-zen-env.sh` добавляет пароль отдельной роли SruZen, если его ещё нет. При запуске `migrate` Compose сначала настраивает роль через `zen-db-init`. Файл `deploy/.env` хранится только на сервере.
+
+Для локальной проверки SruZen администратором выставить в `deploy/.env` `SRUNAL_ZEN_ADMIN_PREVIEW=true`, оставить `SRUNAL_ZEN_GENERATION_ENABLED=false` и пересоздать контейнер API командой `docker compose up -d --force-recreate --no-deps api` из `deploy/`. Проверить вход из аккаунта администратора и обычного аккаунта. Внешние провайдеры при такой проверке не вызываются. [Условия включения внешней генерации](sruzen-alpha.md)
