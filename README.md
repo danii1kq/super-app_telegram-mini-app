@@ -4,7 +4,7 @@
 
 SruNal source code is available under the [MIT License](LICENSE). Third-party materials keep their own terms, including [bundled fonts](shared/fonts/README.md) and the [Docgen presentation skill](services/docgen/backend/skills/pptx/LICENSE.txt).
 
-SruNal v0.4.6 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+SruNal v0.4.7 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
 **Today** shows upcoming calendar events, SruWork deadlines and unread activity in one private screen. Its quick actions open event creation, receipt upload and SruWork forms. Imported SruDay timetables can repeat weekly until a chosen semester end, with individual class exceptions. SruPulse supports voting for two or three meeting times, SruArt compares the final image with a process stage, and SruSplit reuses per-account expense templates stored on the device. The feed is the starting tab. Settings let you choose the light theme, the dark theme or follow Telegram.
 
@@ -23,9 +23,9 @@ Share posts, comments and profiles from the SruNal feed and SruArt. Comment link
 | SruGame | SruFarm and SruAura |
 | SruSkid | Almaty grocery offers, price comparison and history, shopping lists and price alerts |
 | SruArt | Responsive artwork feed, customizable galleries, process images and artist contests |
-| SruZen, ALPHA | Everyday support, reviewed materials, human-help shortcuts and private 7-day history |
+| SruZen, ALPHA | Everyday support, guided practices, private chats and optional memory |
 
-SruZen is available to all users as an ALPHA with clear consent, encrypted 7-day history and optional report excerpts. External generation remains disabled until OpenCode access, Kazakhstan data requirements and specialist crisis review are confirmed; materials and the human-help card work without a model. See [SruZen ALPHA gates](docs/sruzen-alpha.md).
+SruZen keeps new chats encrypted for 90 days after the last activity. Users opt into memory and approve suggested preferences before the chat uses them. Guided practices and urgent help are available to everyone. The administrator can use a local test mode. Public generation is off in this release. [SruZen setup and data handling](docs/sruzen-alpha.md)
 
 Switch the feed between all posts, friends and private bookmarks. Find public posts by text or author name, and edit the text of your own posts. Post text drafts resume on the same device. Add a SruWork deadline to your personal SruDay calendar and choose an optional Telegram reminder.
 
@@ -59,6 +59,8 @@ go run ./cmd/api
 ```
 
 Set `SRUNAL_DATABASE_URL` for the local database. Follow the deployment guide for the remaining environment settings. Keep database credentials, bot tokens and encryption keys in environment variables or local environment files.
+
+On a Compose deployment, run `sh ./prepare-zen-env.sh` from `deploy/` before `docker compose run --rm migrate`. Restart the API after the migration completes. [VDS deployment](docs/vds-deployment.md)
 
 From the repository root, run `npm run build --prefix web` and `go -C backend test ./...`. For PostgreSQL integration tests, point `SRUNAL_TEST_DATABASE_URL` at a disposable database.
 

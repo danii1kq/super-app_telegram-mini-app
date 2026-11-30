@@ -22,6 +22,23 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.7',
+    date: '2026-12-01',
+    added: [
+      n('В SruZen можно создавать отдельные чаты. История новых бесед хранится в зашифрованном виде до 90 дней после последней активности.',
+        'SruZen-де бөлек чаттар ашуға болады. Жаңа әңгімелердің тарихы соңғы белсенділіктен кейін 90 күнге дейін шифрланып сақталады.',
+        'Create separate chats in SruZen. New conversations are encrypted and kept for up to 90 days after the last activity.'),
+      n('В настройках SruZen можно включить память, проверить предложенное резюме и очистить историю. SruZen использует предпочтения после подтверждения.',
+        'SruZen баптауларында жадты қосуға, ұсынылған түйіндемені тексеруге және тарихты өшіруге болады. SruZen қалауларыңызды растаудан кейін пайдаланады.',
+        'Enable memory in SruZen settings to review suggested preferences. SruZen uses them after approval, and you can clear your history at any time.'),
+    ],
+    fixed: [
+      n('Кнопка «Нужна помощь сейчас» всегда доступна из чата SruZen. Практики работают даже при недоступной генерации.',
+        '«Қазір көмек керек» түймесі SruZen чатында әрқашан қолжетімді. Жаттығулар генерация өшірулі кезде де жұмыс істейді.',
+        'The urgent help button is always available in SruZen chat. Guided practices work when generation is unavailable.'),
+    ],
+  },
+  {
     version: '0.4.6',
     date: '2026-11-29',
     added: [

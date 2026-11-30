@@ -48,16 +48,16 @@ func TestChatHTTPIsolationAndIdempotency(t *testing.T) {
 	session := newChat(t, fixture, 2)
 	path := fmt.Sprintf("%s/%d", chatSessionsPath, session)
 	historyPath := path + "/messages"
-	const key = "c7b65f45-7793-4007-afec-a83919c4a771"
+	const requestID = "c7b65f45-7793-4007-afec-a83919c4a771"
 	const text = "A fictional busy day"
-	response = sendChat(t, fixture, 2, session, text, key)
+	response = sendChat(t, fixture, 2, session, text, requestID)
 	firstReply, firstMessage := messagePair(t, response)
-	retryReply, retryMessage := messagePair(t, sendChat(t, fixture, 2, session, text, key))
+	retryReply, retryMessage := messagePair(t, sendChat(t, fixture, 2, session, text, requestID))
 	if firstReply.ID != retryReply.ID || firstMessage.ID != retryMessage.ID || len(provider.requests) != 1 {
 		t.Fatal("retry did not reuse the existing message pair")
 	}
 
-	response = sendChat(t, fixture, 2, session, "Different input", key)
+	response = sendChat(t, fixture, 2, session, "Different input", requestID)
 	if response.Code != http.StatusConflict || len(provider.requests) != 1 {
 		t.Fatal("same key accepted different input", response.Code)
 	}
