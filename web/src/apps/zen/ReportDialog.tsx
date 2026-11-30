@@ -8,7 +8,7 @@ import type { ZenMessage } from './api';
 import type { ZenCopy } from './copy';
 import { useZenReport, type ZenReportCategory } from './reports';
 
-export function ReportDialog({ pair, copy, onClose }: { pair: { user: ZenMessage; assistant: ZenMessage }; copy: ZenCopy; onClose: () => void }) {
+export function ReportDialog({ pair, copy, onClose }: { pair: { user?: ZenMessage; assistant: ZenMessage }; copy: ZenCopy; onClose: () => void }) {
   const { lang } = useI18n();
   const feedback = useFeedback();
   const report = useZenReport();
@@ -36,7 +36,7 @@ export function ReportDialog({ pair, copy, onClose }: { pair: { user: ZenMessage
     sending.current = true;
     setError(false);
     try {
-      await report.mutateAsync({ messageId: pair.assistant.id, userMessageId: pair.user.id, category, includePair, clientId, language: lang });
+      await report.mutateAsync({ messageId: pair.assistant.id, userMessageId: includePair ? pair.user?.id : undefined, category, clientId, language: lang });
       feedback(copy.reportSent);
       onClose();
     } catch {
@@ -70,10 +70,10 @@ export function ReportDialog({ pair, copy, onClose }: { pair: { user: ZenMessage
             </label>)}
           </div>
           <p className="py-3 text-caption text-ink-2">{copy.reportDefault}</p>
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-secondary-strong text-ink">
+          {pair.user ? <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-secondary-strong text-ink">
             <input type="checkbox" checked={includePair} onChange={event => setIncludePair(event.target.checked)} className="size-5 accent-accent" />{copy.reportAttach}
-          </label>
-          {includePair ? <section className="mt-3 flex flex-col gap-2 rounded-xl border border-line bg-neutral-soft/40 p-3" aria-label={copy.reportPreview}>
+          </label> : null}
+          {includePair && pair.user ? <section className="mt-3 flex flex-col gap-2 rounded-xl border border-line bg-neutral-soft/40 p-3" aria-label={copy.reportPreview}>
             <p className="text-caption text-ink-2">{copy.reportPreview}</p>
             <blockquote className="whitespace-pre-wrap break-words text-body-secondary text-ink"><strong>{copy.you}:</strong> {pair.user.text}</blockquote>
             <blockquote className="whitespace-pre-wrap break-words text-body-secondary text-ink"><strong>{copy.assistant}:</strong> {pair.assistant.text}</blockquote>

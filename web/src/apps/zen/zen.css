@@ -1,0 +1,44 @@
+.zen-shell {
+  display: flex;
+  height: var(--zen-viewport-height, 100dvh);
+  padding-block: calc(3.5rem + var(--safe-top) + .5rem) max(.5rem, var(--safe-bottom));
+}
+
+.zen-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-height: 0;
+}
+
+@media (min-width: 768px) {
+  .zen-layout { grid-template-columns: minmax(11.5rem, 25%) minmax(0, 1fr); gap: 1.25rem; }
+}
+
+.zen-transcript { overflow-anchor: none; }
+
+.zen-icon-button,
+.zen-text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: .75rem;
+  color: var(--app-ink-2);
+}
+
+.zen-icon-button {
+  justify-content: center;
+  width: 44px;
+}
+
+.zen-text-button {
+  gap: .375rem;
+  padding-inline: .375rem;
+  font-size: .8125rem;
+}
+
+.zen-icon-button:hover,
+.zen-text-button:hover { background: var(--app-surface-2); }
+
+.zen-icon-button:focus-visible,
+.zen-text-button:focus-visible { outline: 2px solid var(--app-link); }

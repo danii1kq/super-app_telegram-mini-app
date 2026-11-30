@@ -25,8 +25,9 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen reports exce
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname, method = route.request().method();
     if (path === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'test', me } });
-    if (path === '/api/v1/sruzen/consent') return route.fulfill({ json: { consent: { accepted: true, version: 1, required_version: 1, generation_enabled: true, test_adapter: true } } });
-    if (path === '/api/v1/sruzen/history') return route.fulfill({ json: { messages } });
+    if (path === '/api/v1/sruzen/consent') return route.fulfill({ json: { consent: { accepted: true, version: 2, required_version: 2, generation_enabled: true, test_adapter: true } } });
+    if (path === '/api/v1/chat/sessions') return route.fulfill({ json: { sessions: [{ id: '1', title: 'Разговор', created_at: messages[0].created_at, updated_at: messages[1].created_at }] } });
+    if (path === '/api/v1/chat/sessions/1/messages') return route.fulfill({ json: { messages } });
     if (path === '/api/v1/sruzen/reports' && method === 'POST') {
       const body = JSON.parse(route.request().postData()); submissions.push(body);
       const report = { id: String(reports.length + 1), category: body.category, status: 'new', created_at: '2026-11-29T12:01:00Z', technical: body.technical };
@@ -51,7 +52,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen reports exce
   await page.goto(base + '/apps/zen');
   await page.getByRole('button', { name: 'Пожаловаться', exact: true }).click();
   await page.getByRole('radio', { name: 'Неверный ответ' }).check();
-  assert.equal(await page.getByText('Сложный разговор', { exact: true }).count(), 0);
+  assert.equal(await page.getByRole('dialog').getByText('Сложный разговор', { exact: true }).count(), 0);
   await page.getByRole('button', { name: 'Отправить жалобу' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   assert.equal(submissions.length, 1);

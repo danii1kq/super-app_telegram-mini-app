@@ -15,12 +15,12 @@ export interface ZenReport {
 
 export function useZenReport() {
   return useMutation({
-    mutationFn: (input: { messageId: string; userMessageId: string; category: ZenReportCategory; includePair: boolean; clientId: string; language: string }) =>
+    mutationFn: (input: { messageId: string; userMessageId?: string; category: ZenReportCategory; clientId: string; language: string }) =>
       api<{ report: ZenReport }>('/sruzen/reports', {
         method: 'POST', clientId: input.clientId,
         body: {
-          message_id: input.messageId, category: input.category, include_pair: input.includePair,
-          ...(input.includePair ? { pair: { user_message_id: input.userMessageId, assistant_message_id: input.messageId } } : {}),
+          message_id: input.messageId, category: input.category, include_pair: Boolean(input.userMessageId),
+          ...(input.userMessageId ? { pair: { user_message_id: input.userMessageId, assistant_message_id: input.messageId } } : {}),
           technical: { client: 'srunal-web', language: input.language },
         },
       }),

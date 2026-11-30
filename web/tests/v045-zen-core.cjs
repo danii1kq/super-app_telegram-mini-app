@@ -15,22 +15,57 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   page.setDefaultTimeout(8000);
   const errors = [], requests = [], sent = [], chunks = [];
   let accepted = false, failModel = true;
+  let memory = { enabled: false, revision: 1 };
+  let nextSessionId = 1;
+  const sessions = [];
   const messages = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('request', request => { if (request.url().includes('ZenChatPage')) chunks.push(request.url()); });
+  page.on('dialog', dialog => void dialog.accept());
+  page.on('request', request => { if (/ZenChatPage[^/]+\.js$/.test(request.url())) chunks.push(request.url()); });
   await page.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } }; });
   await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
   await page.route('**/api/v1/**', async route => {
-    const path = new URL(route.request().url()).pathname; requests.push(path);
+    const request = route.request(), method = request.method(), path = new URL(request.url()).pathname; requests.push(path);
     if (path === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'test', me } });
-    if (path === '/api/v1/sruzen/consent' && route.request().method() === 'GET') return route.fulfill({ json: { consent: { accepted, version: accepted ? 1 : 0, required_version: 1, generation_enabled: true, test_adapter: true } } });
-    if (path === '/api/v1/sruzen/consent' && route.request().method() === 'PUT') { accepted = true; return route.fulfill({ json: { consent: { accepted, version: 1, required_version: 1, generation_enabled: true, test_adapter: true } } }); }
-    if (path === '/api/v1/sruzen/history') return route.fulfill({ json: { messages } });
-    if (path === '/api/v1/sruzen/messages') {
-      sent.push({ body: JSON.parse(route.request().postData()), key: route.request().headers()['idempotency-key'] });
+    if (path === '/api/v1/sruzen/consent' && method === 'GET') return route.fulfill({ json: { consent: { accepted, version: accepted ? 2 : 0, required_version: 2, generation_enabled: true, test_adapter: true } } });
+    if (path === '/api/v1/sruzen/consent' && method === 'PUT') { accepted = true; return route.fulfill({ json: { consent: { accepted, version: 2, required_version: 2, generation_enabled: true, test_adapter: true } } }); }
+    if (path === '/api/v1/chat/sessions' && method === 'GET') return route.fulfill({ json: { sessions } });
+    if (path === '/api/v1/chat/sessions' && method === 'POST') {
+      const { title } = request.postDataJSON();
+      const at = new Date().toISOString();
+      const session = { id: String(nextSessionId++), title, created_at: at, updated_at: at };
+      sessions.unshift(session);
+      return route.fulfill({ json: { session } });
+    }
+    if (/^\/api\/v1\/chat\/sessions\/\d+\/messages$/.test(path)) {
+      const id = path.split('/').at(-2);
+      return route.fulfill({ json: { messages: id === '1' ? messages : [] } });
+    }
+    if (/^\/api\/v1\/chat\/sessions\/\d+$/.test(path) && method === 'DELETE') {
+      sessions.splice(sessions.findIndex(session => session.id === path.split('/').at(-1)), 1);
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === '/api/v1/chat/memory' && method === 'GET') return route.fulfill({ json: { memory } });
+    if (path === '/api/v1/chat/memory' && method === 'PATCH') {
+      const body = request.postDataJSON();
+      if (body.action === 'enable') memory = { enabled: true, revision: 2, draft: 'Предпочитает короткие ответы.' };
+      if (body.action === 'approve') {
+        assert.equal(body.revision, 2);
+        memory = { enabled: true, revision: 3, summary: body.summary };
+      }
+      return route.fulfill({ json: { memory } });
+    }
+    if (path === '/api/v1/chat/memory' && method === 'DELETE') {
+      sessions.length = 0;
+      messages.length = 0;
+      memory = { enabled: false, revision: 4 };
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === '/api/v1/chat' && method === 'POST') {
+      sent.push({ body: request.postDataJSON(), key: request.headers()['idempotency-key'] });
       if (failModel) return route.fulfill({ status: 503, json: { error: { code: 'zen_model_unavailable', message: 'unavailable' } } });
       const userMessage = { id: '1', role: 'user', text: 'Тревожусь', created_at: new Date().toISOString(), expires_at: new Date().toISOString() };
-      const assistantMessage = { id: '2', role: 'assistant', text: 'Попробуй один маленький шаг.', created_at: new Date().toISOString(), expires_at: new Date().toISOString() };
+      const assistantMessage = { id: '2', role: 'assistant', text: 'Попробуй один маленький шаг. <b>Это текст.</b>', created_at: new Date().toISOString(), expires_at: new Date().toISOString() };
       messages.push(userMessage, assistantMessage);
       return route.fulfill({ json: { user_message: userMessage, message: assistantMessage, generation_enabled: true } });
     }
@@ -41,12 +76,12 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   console.log('STEP feed and catalogue do not load SruZen');
   await page.goto(base + '/feed');
   await page.getByRole('link', { name: 'Приложения', exact: true }).waitFor();
-  assert.equal(requests.filter(path => path.includes('sruzen')).length, 0);
+  assert.equal(requests.filter(path => /\/(?:sruzen|chat)(?:\/|$)/.test(path)).length, 0);
   assert.equal(chunks.length, 0);
   await page.goto(base + '/apps');
   await page.getByText('SruZen', { exact: true }).waitFor();
   assert.equal(await page.getByText('ALPHA', { exact: true }).count(), 1);
-  assert.equal(requests.filter(path => path.includes('sruzen')).length, 0);
+  assert.equal(requests.filter(path => /\/(?:sruzen|chat)(?:\/|$)/.test(path)).length, 0);
   assert.equal(chunks.length, 0);
 
   console.log('STEP crisis help works before consent and without model');
@@ -69,6 +104,9 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
 
   console.log('STEP consent loads chat once; model failure preserves draft');
   await page.getByRole('button', { name: 'Согласен и продолжить' }).click();
+  await page.getByRole('button', { name: 'Новый чат', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Название чата' }).fill('Первый разговор');
+  await page.getByRole('button', { name: 'Создать чат' }).click();
   await page.locator('#zen-message').waitFor();
   assert.equal(chunks.length, 1);
   await page.locator('#zen-message').fill('Тревожусь перед разговором');
@@ -79,15 +117,40 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   assert.ok(sent[0].key);
   failModel = false;
   console.log('STEP retry', { draft: await page.locator('#zen-message').inputValue(), disabled: await page.getByRole('button', { name: 'Отправить', exact: true }).isDisabled(), sent: sent.length });
-  const retryResponse = page.waitForResponse(response => response.url().endsWith('/api/v1/sruzen/messages') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Отправить', exact: true }).click();
+  const retryResponse = page.waitForResponse(response => response.url().endsWith('/api/v1/chat') && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Повторить', exact: true }).click();
   console.log('STEP retry response', (await retryResponse).status());
-  await page.waitForTimeout(1500);
-  console.log('STEP after retry', { historyRequests: requests.filter(path => path === '/api/v1/sruzen/history').length, messages, body: (await page.locator('body').innerText()).slice(-2500), errors });
   await page.locator('article').filter({ hasText: 'Попробуй один маленький шаг.' }).waitFor();
+  assert.equal(await page.locator('article b').count(), 0);
+  await page.getByText('Попробуй один маленький шаг. <b>Это текст.</b>', { exact: true }).waitFor();
   assert.equal(sent.length, 2);
   assert.equal(sent[0].key, sent[1].key);
-  assert.equal(requests.filter(path => path === '/api/v1/sruzen/history').length, 1);
+  assert.equal(sent[0].body.session_id, '1');
+
+  console.log('STEP sessions and reviewed memory');
+  await page.getByRole('button', { name: 'Мои чаты' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Новый чат', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Название чата' }).fill('Второй разговор');
+  await page.getByRole('button', { name: 'Создать чат' }).click();
+  await page.getByRole('heading', { name: 'Второй разговор' }).waitFor();
+  assert.equal(await page.locator('article').count(), 0);
+  await page.getByRole('button', { name: 'Мои чаты' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Первый разговор/ }).click();
+  await page.getByText('Попробуй один маленький шаг. <b>Это текст.</b>', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Настройки чата' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Память обо мне' }).click();
+  await page.getByRole('button', { name: 'Включить память' }).click();
+  await page.getByRole('textbox', { name: 'Предложение для памяти' }).fill('Предпочитает спокойные ответы.');
+  await page.getByRole('button', { name: 'Подтвердить', exact: true }).click();
+  await page.getByText('Предпочитает спокойные ответы.', { exact: true }).waitFor();
+  assert.equal(memory.summary, 'Предпочитает спокойные ответы.');
+  await page.getByRole('button', { name: 'Очистить память и историю' }).click();
+  await page.getByRole('button', { name: 'Новый чат', exact: true }).waitFor();
+  assert.equal(sessions.length, 0);
+  assert.equal(await page.locator('article').count(), 0);
+  await page.setViewportSize({ width: 1000, height: 750 });
+  await page.getByRole('complementary', { name: 'Мои чаты' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Мои чаты' }).count(), 0);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ feed: 'zero SruZen API/chunks', consent: 'chat loaded only after acceptance', help: 'zero API calls', draft: 'preserved on 503; retry reused idempotency key', pageErrors: errors }));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { clearTimeout(watchdog); if (browser) await browser.close(); server.close(); });

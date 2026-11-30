@@ -30,7 +30,7 @@ function ZenConsentPage() {
       <HelpButton copy={copy} onClick={() => setHelp(true)} />
       <PracticeButton copy={copy} onClick={() => setPractice(true)} />
       {consent.isLoading ? <Skeleton className="h-64 rounded-2xl" /> : null}
-      {consent.isError ? <Banner tone="danger" icon="error" title={copy.failed} action={<SecondaryButton onClick={() => void consent.refetch()}>{copy.back}</SecondaryButton>} /> : null}
+      {consent.isError ? <Banner tone="danger" icon="error" title={copy.loadFailed} action={<SecondaryButton onClick={() => void consent.refetch()}>{copy.retry}</SecondaryButton>} /> : null}
       {consent.data ? <>
         <Card className="gap-4 p-4">
           <h2 className="text-headline-md text-ink">{copy.consentTitle}</h2>
@@ -40,7 +40,9 @@ function ZenConsentPage() {
           <p className="text-body-secondary text-ink-2">{copy.visibility}</p>
           <p className="text-body-secondary text-ink-2">{copy.retention}</p>
           <p className="text-body-secondary text-ink-2">{copy.minors}</p>
-          <Banner tone="info" icon="science" title={copy.generationOff}>{copy.review}</Banner>
+          {consent.data.test_adapter || !consent.data.generation_enabled
+            ? <Banner tone="info" icon="science" title={consent.data.test_adapter ? copy.testMode : copy.generationOff} />
+            : null}
           {accept.isError ? <Banner tone="danger" icon="error" title={copy.failed} /> : null}
           <PrimaryButton full progress={accept.isPending} onClick={() => accept.mutate(consent.data!.required_version)}><Icon name="check" size={20} />{copy.agree}</PrimaryButton>
           <SecondaryButton full onClick={() => navigate('/apps')}>{copy.back}</SecondaryButton>
