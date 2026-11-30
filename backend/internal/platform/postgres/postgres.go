@@ -16,11 +16,15 @@ type Pool struct {
 }
 
 func Connect(ctx context.Context, databaseURL string) (*Pool, error) {
+	return ConnectWithLimit(ctx, databaseURL, 10)
+}
+
+func ConnectWithLimit(ctx context.Context, databaseURL string, maxConns int32) (*Pool, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse database url: %w", err)
 	}
-	cfg.MaxConns = 10
+	cfg.MaxConns = maxConns
 	cfg.MinConns = 1
 	cfg.MaxConnLifetime = time.Hour
 	cfg.MaxConnIdleTime = 15 * time.Minute

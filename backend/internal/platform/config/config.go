@@ -21,7 +21,8 @@ type Config struct {
 	TrustProxyIP bool // Caddy overwrites X-Real-IP and the API is private.
 
 	// PostgreSQL
-	DatabaseURL string
+	DatabaseURL    string
+	ZenDatabaseURL string
 
 	// Telegram
 	BotToken         string
@@ -54,6 +55,9 @@ type Config struct {
 	// SruZen generation is opt-in. The test adapter is restricted to the same
 	// explicitly insecure development mode as ephemeral keys.
 	ZenGenerationEnabled bool
+	ZenProviderApproved  bool
+	ZenBeamApproved      bool
+	ZenAdminPreview      bool
 	ZenTestAdapter       bool
 	ZenOpenCodeAPIKey    string
 	ZenOpenCodeBaseURL   string
@@ -87,6 +91,7 @@ func load(worker bool) (Config, error) {
 		Addr:                 env("SRUNAL_ADDR", ":8080"),
 		TrustProxyIP:         envBool("SRUNAL_TRUST_PROXY_IP", false),
 		DatabaseURL:          env("SRUNAL_DATABASE_URL", ""),
+		ZenDatabaseURL:       env("SRUNAL_ZEN_DATABASE_URL", ""),
 		BotToken:             env("SRUNAL_BOT_TOKEN", ""),
 		BotUsername:          env("SRUNAL_BOT_USERNAME", ""),
 		WebhookSecret:        env("SRUNAL_WEBHOOK_SECRET", ""),
@@ -107,16 +112,18 @@ func load(worker bool) (Config, error) {
 		DeepSeekModel:        env("SRUNAL_DEEPSEEK_MODEL", "deepseek-flash"),
 		WeatherAPIKey:        env("SRUNAL_WEATHER_API_KEY", ""),
 		ZenGenerationEnabled: envBool("SRUNAL_ZEN_GENERATION_ENABLED", false),
+		ZenProviderApproved:  envBool("SRUNAL_ZEN_PROVIDER_APPROVED", false),
+		ZenBeamApproved:      envBool("SRUNAL_ZEN_BEAM_APPROVED", false),
+		ZenAdminPreview:      envBool("SRUNAL_ZEN_ADMIN_PREVIEW", false),
 		ZenTestAdapter:       envBool("SRUNAL_ZEN_TEST_ADAPTER", false),
-		ZenOpenCodeAPIKey:    env("SRUNAL_ZEN_OPENCODE_API_KEY", ""),
-		ZenOpenCodeBaseURL:   env("SRUNAL_ZEN_OPENCODE_BASE_URL", "https://opencode.ai/inference/openai/v1"),
-		// hungerg-free is a configurable placeholder, not a verified public API id.
-		ZenModel:        env("SRUNAL_ZEN_MODEL", "hungerg-free"),
-		ContentKey:      env("SRUNAL_CONTENT_KEY", ""),
-		IdentityKey:     env("SRUNAL_IDENTITY_KEY", ""),
-		DeliveryKey:     env("SRUNAL_DELIVERY_KEY", ""),
-		HMACIndexKey:    env("SRUNAL_HMAC_INDEX_KEY", ""),
-		DevInsecureKeys: envBool("SRUNAL_DEV_INSECURE_KEYS", false),
+		ZenOpenCodeAPIKey:    env("OPENCODE_API_KEY", env("SRUNAL_ZEN_OPENCODE_API_KEY", "")),
+		ZenOpenCodeBaseURL:   env("OPENCODE_BASE_URL", "https://opencode.ai/inference/go/openai/v1"),
+		ZenModel:             env("OPENCODE_MODEL", "iceman-contributor-free"),
+		ContentKey:           env("SRUNAL_CONTENT_KEY", ""),
+		IdentityKey:          env("SRUNAL_IDENTITY_KEY", ""),
+		DeliveryKey:          env("SRUNAL_DELIVERY_KEY", ""),
+		HMACIndexKey:         env("SRUNAL_HMAC_INDEX_KEY", ""),
+		DevInsecureKeys:      envBool("SRUNAL_DEV_INSECURE_KEYS", false),
 	}
 
 	if cfg.DatabaseURL == "" {

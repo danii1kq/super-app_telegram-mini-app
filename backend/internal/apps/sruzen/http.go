@@ -32,11 +32,15 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	handle(http.MethodGet, "/api/v1/sruzen/history", h.history)
 	handle(http.MethodDelete, "/api/v1/sruzen/history", h.clearHistory)
 	handle(http.MethodPost, "/api/v1/sruzen/messages", h.send)
+	h.registerChat(handle)
 }
 
 func (h *Handler) private(next http.HandlerFunc) http.Handler {
 	return h.auth.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
+		if user, ok := auth.UserFrom(r.Context()); ok && user.Role == "admin" {
+			r = r.WithContext(context.WithValue(r.Context(), previewContextKey{}, true))
+		}
 		next(w, r)
 	}))
 }
@@ -47,13 +51,14 @@ type messageDTO struct {
 	Text      string `json:"text"`
 	CreatedAt string `json:"created_at"`
 	ExpiresAt string `json:"expires_at"`
+	IsCrisis  bool   `json:"is_crisis,omitempty"`
 }
 
 func toMessageDTO(message Message) messageDTO {
 	return messageDTO{
 		ID: strconv.FormatInt(message.ID, 10), Role: message.Role, Text: message.Text,
 		CreatedAt: message.CreatedAt.UTC().Format(time.RFC3339Nano),
-		ExpiresAt: message.ExpiresAt.UTC().Format(time.RFC3339Nano),
+		ExpiresAt: message.ExpiresAt.UTC().Format(time.RFC3339Nano), IsCrisis: message.Crisis,
 	}
 }
 
@@ -148,8 +153,9 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Text     string `json:"text"`
-		Language string `json:"language"`
+		Text      string `json:"text"`
+		Language  string `json:"language"`
+		SessionID string `json:"session_id"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 24<<10); err != nil {
 		writeZenError(w, err)
@@ -159,14 +165,22 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 		writeZenError(w, httpapi.Validation(map[string]string{"text": "Введите сообщение"}, "Проверьте сообщение"))
 		return
 	}
-	result, err := h.service.Send(r.Context(), user.ID, key, body.Text, body.Language)
+	var sessionID int64
+	if r.URL.Path == "/api/v1/chat" {
+		sessionID, err = strconv.ParseInt(body.SessionID, 10, 64)
+		if err != nil || sessionID < 1 {
+			writeZenError(w, httpapi.BadRequest("zen_invalid_session", "Выберите чат SruZen"))
+			return
+		}
+	}
+	result, err := h.service.sendToSession(r.Context(), user.ID, sessionID, key, body.Text, body.Language)
 	if err != nil {
 		writeZenError(w, err)
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{
 		"message": toMessageDTO(result.Message), "user_message": toMessageDTO(result.UserMessage),
-		"crisis": result.Crisis, "help": result.Help, "generation_enabled": result.GenerationEnabled,
+		"crisis": result.Crisis, "isCrisis": result.Crisis, "help": result.Help, "generation_enabled": result.GenerationEnabled,
 	})
 }
 
@@ -184,6 +198,9 @@ func (h *Handler) clearHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeZenError(w http.ResponseWriter, err error) {
+	if errors.Is(err, ErrRateLimited) {
+		w.Header().Set("Retry-After", "60")
+	}
 	if errors.Is(err, context.Canceled) {
 		httpapi.WriteError(w, &httpapi.Error{Status: http.StatusConflict, Code: "zen_cancelled", Message: "Запрос SruZen отменён"})
 		return

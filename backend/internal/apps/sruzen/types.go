@@ -12,11 +12,11 @@ import (
 )
 
 const (
-	RequiredConsentVersion = 1
+	RequiredConsentVersion = 2
 	Retention              = 7 * 24 * time.Hour
-	maxInputRunes          = 4000
+	maxInputRunes          = 2000
 	maxReplyRunes          = 6000
-	contextMessages        = 8
+	contextMessages        = 14
 )
 
 var (
@@ -26,6 +26,7 @@ var (
 	ErrRequestConflict  = &httpapi.Error{Status: http.StatusConflict, Code: "zen_request_conflict", Message: "Ключ отправки уже использован для другого текста"}
 	ErrAccountBusy      = &httpapi.Error{Status: http.StatusConflict, Code: "zen_request_in_flight", Message: "Дождитесь завершения текущего запроса SruZen"}
 	ErrGlobalBusy       = &httpapi.Error{Status: http.StatusServiceUnavailable, Code: "zen_busy", Message: "SruZen сейчас занят. Повторите запрос позже"}
+	ErrRateLimited      = &httpapi.Error{Status: http.StatusTooManyRequests, Code: "zen_rate_limited", Message: "Подождите минуту перед следующей отправкой"}
 )
 
 type Message struct {
@@ -35,6 +36,7 @@ type Message struct {
 	Text      string
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	Crisis    bool
 }
 
 type Consent struct {
@@ -59,8 +61,9 @@ type PromptMessage struct {
 }
 
 type GenerateRequest struct {
-	Language string
-	Messages []PromptMessage
+	Language  string
+	Messages  []PromptMessage
+	SessionID int64
 }
 
 type Provider interface {
@@ -75,14 +78,18 @@ type Options struct {
 	OpenCodeAPIKey    string
 	OpenCodeBaseURL   string
 	Model             string
+	ProviderApproved  bool
+	BeamApproved      bool
+	AdminPreview      bool
 }
 
 type reservation struct {
 	requestID      int64
+	sessionID      int64
+	legacy         bool
 	userMessageID  int64
 	consentVersion int
 	createdAt      time.Time
-	expiresAt      time.Time
 	existing       *Result
 }
 

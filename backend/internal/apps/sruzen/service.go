@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,16 +20,20 @@ import (
 
 type Service struct {
 	pool        *postgres.Pool
+	reportPool  *postgres.Pool
 	content     *secure.Cipher
 	options     Options
 	provider    Provider
 	testAdapter bool
 
-	global   chan struct{}
-	mu       sync.Mutex
-	accounts map[int64]string
-	cancels  map[int64]map[string]context.CancelFunc
+	global    chan struct{}
+	mu        sync.Mutex
+	cancels   map[int64]map[string]context.CancelFunc
+	rates     map[int64][]time.Time
+	rateSweep time.Time
 }
+
+type previewContextKey struct{}
 
 func NewService(pool *postgres.Pool, content *secure.Cipher, options Options) (*Service, error) {
 	provider, testAdapter, err := providerFor(options)
@@ -35,43 +41,53 @@ func NewService(pool *postgres.Pool, content *secure.Cipher, options Options) (*
 		return nil, err
 	}
 	return &Service{
-		pool: pool, content: content, options: options, provider: provider,
+		pool: pool, reportPool: pool, content: content, options: options, provider: provider,
 		testAdapter: testAdapter, global: make(chan struct{}, 2),
-		accounts: make(map[int64]string), cancels: make(map[int64]map[string]context.CancelFunc),
+		cancels: make(map[int64]map[string]context.CancelFunc), rates: make(map[int64][]time.Time),
 	}, nil
 }
 
+func (s *Service) SetReportReviewPool(pool *postgres.Pool) { s.reportPool = pool }
+
+func (s *Service) generationProvider(ctx context.Context) (Provider, bool) {
+	if s.options.GenerationEnabled && s.provider != nil {
+		return s.provider, s.testAdapter
+	}
+	if preview, _ := ctx.Value(previewContextKey{}).(bool); preview && s.options.AdminPreview {
+		return TestProvider{}, true
+	}
+	return nil, false
+}
+
 func (s *Service) Consent(ctx context.Context, ownerID int64) (Consent, error) {
-	consent := s.consentFlags()
-	if s.pool == nil {
-		return consent, httpapi.Internal(internalError())
-	}
-	var version int
-	var revoked *time.Time
-	err := s.pool.QueryRow(ctx, `SELECT version, revoked_at FROM sruzen_consents WHERE user_id=$1`, ownerID).Scan(&version, &revoked)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return consent, nil
-	}
-	if err != nil {
-		return Consent{}, err
-	}
-	consent.Version = version
-	consent.Accepted = revoked == nil && version >= RequiredConsentVersion
-	return consent, nil
+	provider, test := s.generationProvider(ctx)
+	consent := Consent{RequiredVersion: RequiredConsentVersion, GenerationEnabled: provider != nil, TestAdapter: test}
+	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		var revoked *time.Time
+		err := tx.QueryRow(ctx, `SELECT version, revoked_at FROM sruzen_consents WHERE user_id=$1`, ownerID).Scan(&consent.Version, &revoked)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		consent.Accepted = err == nil && revoked == nil && consent.Version >= RequiredConsentVersion
+		return err
+	})
+	return consent, err
 }
 
 func (s *Service) AcceptConsent(ctx context.Context, ownerID int64, version int) (Consent, error) {
 	if version != RequiredConsentVersion {
 		return Consent{}, httpapi.BadRequest("zen_consent_version", "Требуется актуальная версия согласия")
 	}
-	if s.pool == nil {
-		return Consent{}, httpapi.Internal(internalError())
-	}
-	_, err := s.pool.Exec(ctx,
-		`INSERT INTO sruzen_consents(user_id,version,accepted_at,revoked_at,updated_at)
-		 VALUES($1,$2,now(),NULL,now())
-		 ON CONFLICT(user_id) DO UPDATE SET version=excluded.version,
-		 accepted_at=now(),revoked_at=NULL,updated_at=now()`, ownerID, version)
+	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		if err := lockChatOwner(ctx, tx, ownerID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx,
+			`INSERT INTO sruzen_consents(user_id,version,accepted_at,revoked_at,updated_at)
+			 VALUES($1,$2,now(),NULL,now()) ON CONFLICT(user_id) DO UPDATE SET version=excluded.version,
+			 accepted_at=now(),revoked_at=NULL,updated_at=now()`, ownerID, version)
+		return err
+	})
 	if err != nil {
 		return Consent{}, err
 	}
@@ -79,89 +95,88 @@ func (s *Service) AcceptConsent(ctx context.Context, ownerID int64, version int)
 }
 
 func (s *Service) RevokeConsent(ctx context.Context, ownerID int64) error {
-	if s.pool == nil {
-		return httpapi.Internal(internalError())
-	}
-	// Delete first. Cascades remove requests, messages and report excerpts;
-	// finalize can therefore never resurrect a late provider response.
-	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM sruzen_requests WHERE owner_id=$1`, ownerID); err != nil {
+	return s.clear(ctx, ownerID, true)
+}
+
+func (s *Service) ClearHistory(ctx context.Context, ownerID int64) error {
+	return s.clear(ctx, ownerID, false)
+}
+
+func (s *Service) clear(ctx context.Context, ownerID int64, revoke bool) error {
+	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		if err := lockChatOwner(ctx, tx, ownerID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx,
-			`INSERT INTO sruzen_consents(user_id,version,accepted_at,revoked_at,updated_at)
+		for _, query := range []string{`DELETE FROM user_memory WHERE user_id=$1`,
+			`DELETE FROM chat_sessions WHERE user_id=$1`, `DELETE FROM sruzen_requests WHERE owner_id=$1`} {
+			if _, err := tx.Exec(ctx, query, ownerID); err != nil {
+				return err
+			}
+		}
+		if !revoke {
+			return nil
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO sruzen_consents(user_id,version,accepted_at,revoked_at,updated_at)
 			 VALUES($1,$2,now(),now(),now())
 			 ON CONFLICT(user_id) DO UPDATE SET revoked_at=now(),updated_at=now()`, ownerID, RequiredConsentVersion)
 		return err
 	})
-	s.cancelAccount(ownerID)
-	return err
-}
-
-func (s *Service) ClearHistory(ctx context.Context, ownerID int64) error {
-	if s.pool == nil {
-		return httpapi.Internal(internalError())
+	if err == nil {
+		s.cancelAccount(ownerID)
 	}
-	_, err := s.pool.Exec(ctx, `DELETE FROM sruzen_requests WHERE owner_id=$1`, ownerID)
-	s.cancelAccount(ownerID)
 	return err
 }
 
 func (s *Service) History(ctx context.Context, ownerID int64) ([]Message, error) {
-	if s.pool == nil {
-		return nil, httpapi.Internal(internalError())
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT id,owner_id,role,ciphertext,key_id,created_at,expires_at
-		   FROM sruzen_messages
-		  WHERE owner_id=$1 AND expires_at>now()
-		  ORDER BY created_at,id LIMIT 200`, ownerID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	messages := make([]Message, 0, 16)
-	for rows.Next() {
-		var message Message
-		var sealed []byte
-		var keyID string
-		if err := rows.Scan(&message.ID, &message.OwnerID, &message.Role, &sealed, &keyID, &message.CreatedAt, &message.ExpiresAt); err != nil {
-			return nil, err
+	messages := make([]Message, 0)
+	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		if _, err := activeConsent(ctx, tx, ownerID); err != nil {
+			return err
 		}
-		message.Text, err = s.content.OpenString(secure.Sealed{KeyID: keyID, Ciphertext: sealed}, messageAAD(message.ID, ownerID))
-		if err != nil {
-			return nil, internalError()
-		}
-		messages = append(messages, message)
-	}
-	return messages, rows.Err()
+		var err error
+		messages, err = s.readMessages(ctx, tx, `SELECT m.id,m.owner_id,m.role,m.ciphertext,m.key_id,m.created_at,
+		       least(m.expires_at,c.updated_at+interval '90 days'),m.is_crisis
+		  FROM chat_messages m
+		  JOIN chat_sessions c ON c.id=m.session_id AND c.user_id=m.owner_id
+		  JOIN sruzen_requests r ON r.id=m.request_id AND r.owner_id=m.owner_id
+		  WHERE m.owner_id=$1 AND m.expires_at>now() AND c.updated_at>now()-interval '90 days' AND r.state='complete'
+		  ORDER BY m.id DESC LIMIT 200`, ownerID)
+		return err
+	})
+	reverseMessages(messages)
+	return messages, err
 }
 
 func (s *Service) Send(ctx context.Context, ownerID int64, clientID, text, language string) (Result, error) {
-	if s.pool == nil {
-		return Result{}, httpapi.Internal(internalError())
-	}
-	if text == "" || len([]rune(text)) > maxInputRunes {
-		return Result{}, httpapi.Validation(map[string]string{"text": "Введите от 1 до 4000 символов"}, "Проверьте сообщение")
+	return s.sendToSession(ctx, ownerID, 0, clientID, text, language)
+}
+
+func (s *Service) sendToSession(ctx context.Context, ownerID, sessionID int64, clientID, text, language string) (Result, error) {
+	if strings.TrimSpace(text) == "" || len([]rune(text)) > maxInputRunes {
+		return Result{}, httpapi.Validation(map[string]string{"text": "Введите от 1 до 2000 символов"}, "Проверьте сообщение")
 	}
 	if language != "ru" && language != "kk" && language != "en" {
 		return Result{}, httpapi.Validation(map[string]string{"language": "Доступны ru, kk или en"}, "Проверьте язык")
 	}
-	hash := sha256.Sum256([]byte(language + "\x00" + text))
-	reserved, err := s.reserve(ctx, ownerID, clientID, hex.EncodeToString(hash[:]), text)
-	if err != nil || reserved.existing != nil {
-		if reserved.existing != nil {
-			result := *reserved.existing
-			result.GenerationEnabled = s.options.GenerationEnabled
-			return result, nil
-		}
+	if !s.allowSend(ownerID, time.Now()) {
+		return Result{}, ErrRateLimited
+	}
+	provider, _ := s.generationProvider(ctx)
+	// The original route used a hash without a session prefix. Keep its keys stable.
+	payload := language + "\x00" + text
+	if sessionID != 0 {
+		payload = strconv.FormatInt(sessionID, 10) + "\x00" + payload
+	}
+	hash := sha256.Sum256([]byte(payload))
+	reserved, err := s.reserve(ctx, ownerID, sessionID, clientID, hex.EncodeToString(hash[:]), text)
+	if err != nil {
 		return Result{}, err
 	}
-	if err := s.beginLocal(ownerID, clientID); err != nil {
-		s.fail(context.Background(), reserved.requestID, "zen_request_in_flight")
-		return Result{}, err
+	if reserved.existing != nil {
+		result := *reserved.existing
+		result.GenerationEnabled = provider != nil
+		return result, nil
 	}
-	defer s.endLocal(ownerID, clientID)
 
 	callCtx, cancel := context.WithCancel(ctx)
 	s.trackCancel(ownerID, clientID, cancel)
@@ -170,87 +185,115 @@ func (s *Service) Send(ctx context.Context, ownerID int64, clientID, text, langu
 		cancel()
 	}()
 
-	history, err := s.historyBefore(callCtx, ownerID, reserved.createdAt, reserved.userMessageID)
+	failed := "zen_cancelled"
+	defer func() {
+		if failed != "" {
+			failCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
+			s.fail(failCtx, ownerID, reserved.requestID, failed)
+		}
+	}()
+
+	history, summary, err := s.requestContext(callCtx, ownerID, reserved)
 	if err != nil {
-		s.fail(context.Background(), reserved.requestID, "zen_internal")
 		return Result{}, err
 	}
 	if crisisConversation(text, history) {
-		return s.completeCrisis(callCtx, ownerID, reserved, language)
+		result, err := s.finalize(callCtx, ownerID, reserved, crisisReply(language), true, "")
+		if err == nil {
+			failed = ""
+		}
+		result.GenerationEnabled = provider != nil
+		return result, err
 	}
-	if !s.options.GenerationEnabled || s.provider == nil {
-		s.fail(context.Background(), reserved.requestID, "zen_model_unavailable")
+	if outsideWellbeingScope(text) {
+		result, err := s.finalize(callCtx, ownerID, reserved, scopeReply(language), false, "")
+		if err == nil {
+			failed = ""
+		}
+		result.GenerationEnabled = provider != nil
+		return result, err
+	}
+	if provider == nil {
+		failed = "zen_model_unavailable"
 		return Result{}, ErrModelUnavailable
 	}
 	select {
 	case s.global <- struct{}{}:
 		defer func() { <-s.global }()
 	case <-callCtx.Done():
-		s.fail(context.Background(), reserved.requestID, "zen_cancelled")
 		return Result{}, callCtx.Err()
 	default:
-		s.fail(context.Background(), reserved.requestID, "zen_busy")
+		failed = "zen_busy"
 		return Result{}, ErrGlobalBusy
 	}
 
-	providerHistory, err := s.providerHistoryBefore(callCtx, ownerID, reserved.createdAt, reserved.userMessageID)
-	if err != nil {
-		s.fail(context.Background(), reserved.requestID, "zen_internal")
-		return Result{}, err
-	}
-	answer, err := s.provider.Generate(callCtx, buildPrompt(language, text, providerHistory))
-	if err != nil {
-		code := "zen_model_unavailable"
-		if callCtx.Err() != nil {
-			code = "zen_cancelled"
+	contextMessages := make([]Message, 0, len(history))
+	for _, message := range history {
+		if !message.Crisis {
+			contextMessages = append(contextMessages, message)
 		}
-		s.fail(context.Background(), reserved.requestID, code)
+	}
+	prompt := buildPrompt(language, text, contextMessages, summary)
+	prompt.SessionID = reserved.sessionID
+	answer, err := provider.Generate(callCtx, prompt)
+	if err != nil {
 		if callCtx.Err() != nil {
 			return Result{}, callCtx.Err()
 		}
+		failed = "zen_model_unavailable"
 		return Result{}, ErrModelUnavailable
 	}
 	answer, _ = safeReply(language, answer)
-	return s.finalize(callCtx, ownerID, reserved, answer, false)
+	memoryLanguage := language
+	if _, ok := provider.(MemorySummarizer); !ok || !safeMemoryText(text) {
+		memoryLanguage = ""
+	}
+	result, err := s.finalize(callCtx, ownerID, reserved, answer, false, memoryLanguage)
+	if err == nil {
+		failed = ""
+	}
+	result.GenerationEnabled = true
+	return result, err
 }
 
-func (s *Service) reserve(ctx context.Context, ownerID int64, clientID, hash, text string) (reservation, error) {
+func (s *Service) reserve(ctx context.Context, ownerID, sessionID int64, clientID, hash, text string) (reservation, error) {
 	var reserved reservation
-	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		// Serialize reservations per account so a concurrent retry observes the
-		// committed active/complete row instead of racing the unique constraint.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, ownerID); err != nil {
+	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		if err := lockChatOwner(ctx, tx, ownerID); err != nil {
 			return err
 		}
-		var version int
-		err := tx.QueryRow(ctx,
-			`SELECT version FROM sruzen_consents
-			  WHERE user_id=$1 AND revoked_at IS NULL AND version>=$2 FOR SHARE`, ownerID, RequiredConsentVersion).Scan(&version)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrConsentRequired
-		}
+		version, err := activeConsent(ctx, tx, ownerID)
 		if err != nil {
 			return err
 		}
-		var activeID int64
-		err = tx.QueryRow(ctx,
-			`SELECT id FROM sruzen_requests WHERE owner_id=$1 AND state='active' AND expires_at>now()
-			  ORDER BY id LIMIT 1 FOR UPDATE`, ownerID).Scan(&activeID)
-		if err == nil && activeID != 0 {
-			return ErrAccountBusy
+		reserved.consentVersion = version
+		if sessionID == 0 {
+			err = tx.QueryRow(ctx, `SELECT id FROM chat_sessions WHERE user_id=$1 AND legacy`, ownerID).Scan(&sessionID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				err = tx.QueryRow(ctx, `INSERT INTO chat_sessions(user_id,title,legacy)
+				 VALUES($1,'Предыдущие беседы',true) RETURNING id`, ownerID).Scan(&sessionID)
+			}
+			if err != nil {
+				return err
+			}
 		}
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		reserved.sessionID = sessionID
+		reserved.legacy, err = activeSession(ctx, tx, ownerID, sessionID)
+		if err != nil {
 			return err
 		}
 
+		if _, err := tx.Exec(ctx, `UPDATE sruzen_requests SET state='failed',error_code='zen_cancelled'
+		   WHERE owner_id=$1 AND state='active' AND expires_at<=now()`, ownerID); err != nil {
+			return err
+		}
 		var existingID int64
 		var existingHash, state string
 		var existingUserID, existingAssistantID *int64
-		var errorCode *string
-		err = tx.QueryRow(ctx,
-			`SELECT id,request_hash,state,user_message_id,assistant_message_id,error_code
-			   FROM sruzen_requests WHERE owner_id=$1 AND client_id=$2 FOR UPDATE`, ownerID, clientID).
-			Scan(&existingID, &existingHash, &state, &existingUserID, &existingAssistantID, &errorCode)
+		err = tx.QueryRow(ctx, `SELECT id,request_hash,state,user_message_id,assistant_message_id
+			   FROM sruzen_requests WHERE owner_id=$1 AND client_id=$2`, ownerID, clientID).
+			Scan(&existingID, &existingHash, &state, &existingUserID, &existingAssistantID)
 		if err == nil {
 			if existingHash != hash {
 				return ErrRequestConflict
@@ -258,55 +301,55 @@ func (s *Service) reserve(ctx context.Context, ownerID int64, clientID, hash, te
 			switch state {
 			case "complete":
 				if existingUserID == nil || existingAssistantID == nil {
-					return internalError()
+					return ErrRequestInFlight
 				}
-				result, err := s.resultInTx(ctx, tx, ownerID, *existingUserID, *existingAssistantID)
+				user, err := s.messageInTx(ctx, tx, ownerID, *existingUserID)
 				if err != nil {
 					return err
 				}
-				reserved.existing = &result
+				assistant, err := s.messageInTx(ctx, tx, ownerID, *existingAssistantID)
+				if err != nil {
+					return err
+				}
+				reserved.existing = &Result{UserMessage: user, Message: assistant, Crisis: user.Crisis, Help: user.Crisis}
 				return nil
 			case "active":
 				return ErrRequestInFlight
 			case "failed":
-				if errorCode != nil && *errorCode == "zen_model_unavailable" {
-					return ErrModelUnavailable
+				if existingUserID == nil {
+					return ErrRequestInFlight
 				}
-				return ErrRequestInFlight
 			default:
 				return ErrRequestInFlight
 			}
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
+		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 
-		reserved.consentVersion = version
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO sruzen_requests(owner_id,client_id,request_hash,consent_version)
-			 VALUES($1,$2,$3,$4) RETURNING id,created_at,expires_at`, ownerID, clientID, hash, version).
-			Scan(&reserved.requestID, &reserved.createdAt, &reserved.expiresAt); err != nil {
+		var busy bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sruzen_requests
+		  WHERE owner_id=$1 AND state='active' AND expires_at>now())`, ownerID).Scan(&busy); err != nil {
 			return err
 		}
-		// Insert with a temporary authenticated ciphertext, then replace it with
-		// ciphertext bound to the real message id inside the same transaction.
-		temporary, err := s.content.SealString("", "sruzen:pending")
+		if busy {
+			return ErrAccountBusy
+		}
+		if existingID != 0 {
+			reserved.requestID, reserved.userMessageID = existingID, *existingUserID
+			return tx.QueryRow(ctx, `UPDATE sruzen_requests
+			  SET state='active',error_code=NULL,expires_at=now()+interval '2 minutes',
+			      consent_version=$3,updated_at=now()
+			  WHERE id=$1 AND owner_id=$2 RETURNING created_at`, existingID, ownerID, version).Scan(&reserved.createdAt)
+		}
+
+		err = tx.QueryRow(ctx, `INSERT INTO sruzen_requests(owner_id,session_id,client_id,request_hash,consent_version,expires_at)
+			 VALUES($1,$2,$3,$4,$5,now()+interval '2 minutes') RETURNING id,created_at`, ownerID, sessionID, clientID, hash, version).
+			Scan(&reserved.requestID, &reserved.createdAt)
 		if err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO sruzen_messages(request_id,owner_id,role,ciphertext,key_id,created_at,expires_at)
-			 VALUES($1,$2,'user',$3,$4,$5,$6) RETURNING id`, reserved.requestID, ownerID,
-			temporary.Ciphertext, temporary.KeyID, reserved.createdAt, reserved.expiresAt).Scan(&reserved.userMessageID); err != nil {
-			return err
-		}
-		sealed, err := s.content.SealString(text, messageAAD(reserved.userMessageID, ownerID))
+		reserved.userMessageID, err = s.insertMessage(ctx, tx, ownerID, reserved, "user", text, false)
 		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx,
-			`UPDATE sruzen_messages SET ciphertext=$2,key_id=$3 WHERE id=$1`,
-			reserved.userMessageID, sealed.Ciphertext, sealed.KeyID); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE sruzen_requests SET user_message_id=$2 WHERE id=$1`, reserved.requestID, reserved.userMessageID)
@@ -315,187 +358,169 @@ func (s *Service) reserve(ctx context.Context, ownerID int64, clientID, hash, te
 	return reserved, err
 }
 
-func (s *Service) resultInTx(ctx context.Context, tx pgx.Tx, ownerID, userID, assistantID int64) (Result, error) {
-	user, err := s.messageInTx(ctx, tx, ownerID, userID)
+func (s *Service) insertMessage(ctx context.Context, tx pgx.Tx, ownerID int64, reserved reservation, role, text string, crisis bool) (int64, error) {
+	temporary, err := s.content.SealString("", "sruzen:pending")
 	if err != nil {
-		return Result{}, err
+		return 0, err
 	}
-	assistant, err := s.messageInTx(ctx, tx, ownerID, assistantID)
+	var id int64
+	err = tx.QueryRow(ctx, `INSERT INTO chat_messages(request_id,owner_id,session_id,role,ciphertext,key_id,expires_at,is_crisis)
+		VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $7 THEN now()+interval '7 days' ELSE timestamptz '9999-12-31 UTC' END,$8) RETURNING id`,
+		reserved.requestID, ownerID, reserved.sessionID, role, temporary.Ciphertext, temporary.KeyID, reserved.legacy, crisis).Scan(&id)
 	if err != nil {
-		return Result{}, err
+		return 0, err
 	}
-	var kind string
-	if err := tx.QueryRow(ctx, `SELECT kind FROM sruzen_requests WHERE id=(SELECT request_id FROM sruzen_messages WHERE id=$1)`, userID).Scan(&kind); err != nil {
-		return Result{}, err
+	sealed, err := s.content.SealString(text, messageAAD(id, ownerID))
+	if err != nil {
+		return 0, err
 	}
-	return Result{Message: assistant, UserMessage: user, Crisis: kind == "crisis", Help: kind == "crisis"}, nil
+	_, err = tx.Exec(ctx, `UPDATE chat_messages SET ciphertext=$2,key_id=$3 WHERE id=$1`, id, sealed.Ciphertext, sealed.KeyID)
+	return id, err
 }
 
 func (s *Service) messageInTx(ctx context.Context, tx pgx.Tx, ownerID, id int64) (Message, error) {
-	var message Message
-	var sealed []byte
-	var keyID string
-	err := tx.QueryRow(ctx,
-		`SELECT id,owner_id,role,ciphertext,key_id,created_at,expires_at FROM sruzen_messages
-		  WHERE id=$1 AND owner_id=$2 AND expires_at>now()`, id, ownerID).
-		Scan(&message.ID, &message.OwnerID, &message.Role, &sealed, &keyID, &message.CreatedAt, &message.ExpiresAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Message{}, ErrRequestInFlight
-	}
+	messages, err := s.readMessages(ctx, tx, `SELECT m.id,m.owner_id,m.role,m.ciphertext,m.key_id,m.created_at,
+		       least(m.expires_at,c.updated_at+interval '90 days'),m.is_crisis
+		  FROM chat_messages m JOIN chat_sessions c ON c.id=m.session_id AND c.user_id=m.owner_id
+		  WHERE m.id=$1 AND m.owner_id=$2 AND m.expires_at>now() AND c.updated_at>now()-interval '90 days'`, id, ownerID)
 	if err != nil {
 		return Message{}, err
 	}
-	message.Text, err = s.content.OpenString(secure.Sealed{KeyID: keyID, Ciphertext: sealed}, messageAAD(id, ownerID))
-	return message, err
-}
-
-func (s *Service) historyBefore(ctx context.Context, ownerID int64, before time.Time, excludeID int64) ([]Message, error) {
-	return s.historyBeforeFiltered(ctx, ownerID, before, excludeID, false)
-}
-
-// providerHistoryBefore excludes crisis requests entirely. They remain visible
-// to the owner in history, but must never become provider context on a later,
-// ordinary message.
-func (s *Service) providerHistoryBefore(ctx context.Context, ownerID int64, before time.Time, excludeID int64) ([]Message, error) {
-	return s.historyBeforeFiltered(ctx, ownerID, before, excludeID, true)
-}
-
-func (s *Service) historyBeforeFiltered(ctx context.Context, ownerID int64, before time.Time, excludeID int64, generatedOnly bool) ([]Message, error) {
-	rows, err := s.pool.Query(ctx,
-		`SELECT m.id,m.owner_id,m.role,m.ciphertext,m.key_id,m.created_at,m.expires_at
-		   FROM sruzen_messages m JOIN sruzen_requests r ON r.id=m.request_id
-		  WHERE m.owner_id=$1 AND m.expires_at>now() AND m.created_at<$2 AND m.id<>$3
-		    AND ($5::boolean=false OR r.kind='generated')
-		  ORDER BY m.created_at DESC,m.id DESC LIMIT $4`, ownerID, before, excludeID, contextMessages, generatedOnly)
-	if err != nil {
-		return nil, err
+	if len(messages) == 0 {
+		return Message{}, ErrRequestInFlight
 	}
-	defer rows.Close()
-	reversed := make([]Message, 0, contextMessages)
-	for rows.Next() {
-		var message Message
-		var sealed []byte
-		var keyID string
-		if err := rows.Scan(&message.ID, &message.OwnerID, &message.Role, &sealed, &keyID, &message.CreatedAt, &message.ExpiresAt); err != nil {
-			return nil, err
+	return messages[0], nil
+}
+
+func liveReservation(ctx context.Context, tx pgx.Tx, ownerID int64, reserved reservation) error {
+	var current bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(
+	    SELECT 1 FROM sruzen_requests r
+	    JOIN sruzen_consents c ON c.user_id=r.owner_id
+	    JOIN chat_sessions s ON s.id=r.session_id AND s.user_id=r.owner_id
+	   WHERE r.id=$1 AND r.owner_id=$2 AND r.state='active' AND r.expires_at>now()
+	     AND c.revoked_at IS NULL AND c.version=$3 AND s.updated_at>now()-interval '90 days')`,
+		reserved.requestID, ownerID, reserved.consentVersion).Scan(&current)
+	if err == nil && !current {
+		return context.Canceled
+	}
+	return err
+}
+
+func (s *Service) requestContext(ctx context.Context, ownerID int64, reserved reservation) ([]Message, string, error) {
+	var messages []Message
+	var summary string
+	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		if err := liveReservation(ctx, tx, ownerID, reserved); err != nil {
+			return err
 		}
-		message.Text, err = s.content.OpenString(secure.Sealed{KeyID: keyID, Ciphertext: sealed}, messageAAD(message.ID, ownerID))
+		var err error
+		messages, err = s.readMessages(ctx, tx, `SELECT m.id,m.owner_id,m.role,m.ciphertext,m.key_id,m.created_at,
+		       m.expires_at,m.is_crisis
+		  FROM chat_messages m JOIN sruzen_requests r ON r.id=m.request_id AND r.owner_id=m.owner_id
+		  WHERE m.owner_id=$1 AND m.session_id=$2 AND r.state='complete' AND m.expires_at>now() AND m.id<$3
+		  ORDER BY m.id DESC LIMIT $4`, ownerID, reserved.sessionID, reserved.userMessageID, contextMessages)
 		if err != nil {
-			return nil, internalError()
+			return err
 		}
-		reversed = append(reversed, message)
-	}
-	for left, right := 0, len(reversed)-1; left < right; left, right = left+1, right-1 {
-		reversed[left], reversed[right] = reversed[right], reversed[left]
-	}
-	return reversed, rows.Err()
+		state, err := s.memoryInTx(ctx, tx, ownerID)
+		summary = state.Summary
+		return err
+	})
+	reverseMessages(messages)
+	return messages, summary, err
 }
 
-func (s *Service) completeCrisis(ctx context.Context, ownerID int64, reserved reservation, language string) (Result, error) {
-	return s.finalizeKind(ctx, ownerID, reserved, crisisReply(language), true, "crisis")
-}
-
-func (s *Service) finalize(ctx context.Context, ownerID int64, reserved reservation, answer string, crisis bool) (Result, error) {
-	return s.finalizeKind(ctx, ownerID, reserved, answer, crisis, "generated")
-}
-
-func (s *Service) finalizeKind(ctx context.Context, ownerID int64, reserved reservation, answer string, crisis bool, kind string) (Result, error) {
+func (s *Service) finalize(ctx context.Context, ownerID int64, reserved reservation, answer string, crisis bool, memoryLanguage string) (Result, error) {
 	var result Result
-	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		var state string
-		var version int
-		err := tx.QueryRow(ctx,
-			`SELECT r.state,c.version FROM sruzen_requests r
-			  JOIN sruzen_consents c ON c.user_id=r.owner_id
-			 WHERE r.id=$1 AND r.owner_id=$2 AND r.state='active' AND r.expires_at>now()
-			   AND c.revoked_at IS NULL AND c.version>=$3
-			 FOR UPDATE OF r`, reserved.requestID, ownerID, RequiredConsentVersion).Scan(&state, &version)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return context.Canceled
+	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		if err := lockChatOwner(ctx, tx, ownerID); err != nil {
+			return err
 		}
+		if err := liveReservation(ctx, tx, ownerID, reserved); err != nil {
+			return err
+		}
+		assistantID, err := s.insertMessage(ctx, tx, ownerID, reserved, "assistant", answer, crisis)
 		if err != nil {
 			return err
 		}
-		temporary, err := s.content.SealString("", "sruzen:pending")
+		kind := "generated"
+		if crisis {
+			kind = "crisis"
+			if _, err := tx.Exec(ctx, `UPDATE chat_messages SET is_crisis=true WHERE id=$1 AND owner_id=$2`, reserved.userMessageID, ownerID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `UPDATE sruzen_requests
+		  SET state='complete',kind=$2,assistant_message_id=$3,updated_at=now(),memory_eligible=$5,
+		      expires_at=CASE WHEN $4 THEN created_at+interval '7 days' ELSE timestamptz '9999-12-31 UTC' END
+		  WHERE id=$1`, reserved.requestID, kind, assistantID, reserved.legacy, memoryLanguage != ""); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE chat_sessions SET updated_at=now() WHERE id=$1 AND user_id=$2`, reserved.sessionID, ownerID); err != nil {
+			return err
+		}
+		result.Message, err = s.messageInTx(ctx, tx, ownerID, assistantID)
 		if err != nil {
 			return err
 		}
-		var assistantID int64
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO sruzen_messages(request_id,owner_id,role,ciphertext,key_id,created_at,expires_at)
-			 VALUES($1,$2,'assistant',$3,$4,now(),now()+$5::interval) RETURNING id,created_at,expires_at`,
-			reserved.requestID, ownerID, temporary.Ciphertext, temporary.KeyID, Retention).
-			Scan(&assistantID, &result.Message.CreatedAt, &result.Message.ExpiresAt); err != nil {
-			return err
-		}
-		sealed, err := s.content.SealString(answer, messageAAD(assistantID, ownerID))
+		result.UserMessage, err = s.messageInTx(ctx, tx, ownerID, reserved.userMessageID)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE sruzen_messages SET ciphertext=$2,key_id=$3 WHERE id=$1`, assistantID, sealed.Ciphertext, sealed.KeyID); err != nil {
-			return err
-		}
-		tag, err := tx.Exec(ctx,
-			`UPDATE sruzen_requests SET state='complete',kind=$2,assistant_message_id=$3,updated_at=now()
-			  WHERE id=$1 AND state='active'`, reserved.requestID, kind, assistantID)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() != 1 {
-			return context.Canceled
-		}
-		result.Message = Message{ID: assistantID, OwnerID: ownerID, Role: "assistant", Text: answer, CreatedAt: result.Message.CreatedAt, ExpiresAt: result.Message.ExpiresAt}
-		userMessage, err := s.messageInTx(ctx, tx, ownerID, reserved.userMessageID)
-		if err != nil {
-			return err
-		}
-		result.UserMessage = userMessage
 		result.Crisis, result.Help = crisis, crisis
+		if memoryLanguage != "" {
+			return s.queueMemory(ctx, tx, ownerID, result.UserMessage, memoryLanguage)
+		}
 		return nil
 	})
-	if err != nil {
-		return Result{}, err
-	}
-	result.GenerationEnabled = s.options.GenerationEnabled
-	return result, nil
+	return result, err
 }
 
-func (s *Service) fail(ctx context.Context, requestID int64, code string) {
-	_, _ = s.pool.Exec(ctx,
-		`UPDATE sruzen_requests SET state='failed',error_code=$2,updated_at=now() WHERE id=$1 AND state='active'`, requestID, code)
+func (s *Service) fail(ctx context.Context, ownerID, requestID int64, code string) {
+	_ = s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE sruzen_requests SET state='failed',error_code=$3,updated_at=now(),
+		   expires_at=now()+interval '1 day' WHERE id=$1 AND owner_id=$2 AND state='active'`, requestID, ownerID, code)
+		return err
+	})
 }
 
-func (s *Service) beginLocal(ownerID int64, clientID string) error {
+func (s *Service) allowSend(ownerID int64, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, busy := s.accounts[ownerID]; busy {
-		return ErrAccountBusy
+	cutoff := now.Add(-time.Minute)
+	if s.rateSweep.Before(cutoff) {
+		for id, dates := range s.rates {
+			if dates[len(dates)-1].Before(cutoff) {
+				delete(s.rates, id)
+			}
+		}
+		s.rateSweep = now
 	}
-	s.accounts[ownerID] = clientID
-	return nil
+	dates := s.rates[ownerID]
+	for len(dates) > 0 && !dates[0].After(cutoff) {
+		dates = dates[1:]
+	}
+	if len(dates) == 12 {
+		return false
+	}
+	s.rates[ownerID] = append(dates, now)
+	return true
 }
 
-func (s *Service) endLocal(ownerID int64, clientID string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.accounts[ownerID] == clientID {
-		delete(s.accounts, ownerID)
-	}
-}
-
-func (s *Service) trackCancel(ownerID int64, clientID string, cancel context.CancelFunc) {
+func (s *Service) trackCancel(ownerID int64, key string, cancel context.CancelFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.cancels[ownerID] == nil {
 		s.cancels[ownerID] = make(map[string]context.CancelFunc)
 	}
-	s.cancels[ownerID][clientID] = cancel
+	s.cancels[ownerID][key] = cancel
 }
 
-func (s *Service) untrackCancel(ownerID int64, clientID string) {
+func (s *Service) untrackCancel(ownerID int64, key string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.cancels[ownerID], clientID)
+	delete(s.cancels[ownerID], key)
 	if len(s.cancels[ownerID]) == 0 {
 		delete(s.cancels, ownerID)
 	}
@@ -503,12 +528,8 @@ func (s *Service) untrackCancel(ownerID int64, clientID string) {
 
 func (s *Service) cancelAccount(ownerID int64) {
 	s.mu.Lock()
-	cancels := make([]context.CancelFunc, 0, len(s.cancels[ownerID]))
+	defer s.mu.Unlock()
 	for _, cancel := range s.cancels[ownerID] {
-		cancels = append(cancels, cancel)
-	}
-	s.mu.Unlock()
-	for _, cancel := range cancels {
 		cancel()
 	}
 }
@@ -517,39 +538,25 @@ func (s *Service) CleanupExpired(ctx context.Context) error {
 	if s.pool == nil {
 		return nil
 	}
-	// Requests own their messages and excerpts, so deleting expired requests is
-	// enough; the second statement covers any future detached message rows.
-	if _, err := s.pool.Exec(ctx, `DELETE FROM sruzen_requests WHERE expires_at<=now()`); err != nil {
-		return err
-	}
-	if _, err := s.pool.Exec(ctx, `DELETE FROM sruzen_messages WHERE expires_at<=now()`); err != nil {
-		return err
-	}
-	return s.cleanupReports(ctx)
+	_, err := s.pool.Exec(ctx, `SELECT sruzen_cleanup_chat()`)
+	return err
 }
 
-// RunCleanup runs in every API process, not only in the optional worker. The
-// single-API deployment therefore has bounded process-local concurrency and a
-// reliable retention loop without a distributed lease.
 func (s *Service) RunCleanup(ctx context.Context) {
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for {
+		cleanupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		_ = s.CleanupExpired(cleanupCtx)
+		cancel()
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			cleanupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			_ = s.CleanupExpired(cleanupCtx)
-			cancel()
 		}
 	}
 }
 
-func (s *Service) consentFlags() Consent {
-	return Consent{RequiredVersion: RequiredConsentVersion, GenerationEnabled: s.options.GenerationEnabled, TestAdapter: s.testAdapter}
-}
-
 func messageAAD(messageID, ownerID int64) string {
-	return "sruzen_message:" + strconv.FormatInt(messageID, 10) + ":owner:" + strconv.FormatInt(ownerID, 10)
+	return fmt.Sprintf("sruzen_message:%d:owner:%d", messageID, ownerID)
 }

@@ -30,17 +30,43 @@ func TestZenDefaultsAndTestAdapterGuard(t *testing.T) {
 	t.Setenv("SRUNAL_DATABASE_URL", "postgres://localhost/test")
 	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "true")
 	t.Setenv("SRUNAL_ZEN_GENERATION_ENABLED", "")
+	t.Setenv("SRUNAL_ZEN_PROVIDER_APPROVED", "")
+	t.Setenv("SRUNAL_ZEN_BEAM_APPROVED", "")
+	t.Setenv("SRUNAL_ZEN_ADMIN_PREVIEW", "")
 	t.Setenv("SRUNAL_ZEN_TEST_ADAPTER", "")
-	t.Setenv("SRUNAL_ZEN_OPENCODE_BASE_URL", "")
-	t.Setenv("SRUNAL_ZEN_MODEL", "")
+	t.Setenv("OPENCODE_BASE_URL", "")
+	t.Setenv("OPENCODE_MODEL", "")
 	cfg, err := Load()
-	if err != nil || cfg.ZenGenerationEnabled || cfg.ZenTestAdapter || cfg.ZenOpenCodeBaseURL != "https://opencode.ai/inference/openai/v1" || cfg.ZenModel != "hungerg-free" {
-		t.Fatalf("unexpected Zen defaults: %+v, %v", cfg, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ZenGenerationEnabled || cfg.ZenProviderApproved || cfg.ZenBeamApproved || cfg.ZenAdminPreview ||
+		cfg.ZenTestAdapter || cfg.ZenOpenCodeBaseURL != "https://opencode.ai/inference/go/openai/v1" || cfg.ZenModel != "iceman-contributor-free" {
+		t.Fatal("unexpected Zen defaults")
 	}
 	t.Setenv("SRUNAL_ZEN_TEST_ADAPTER", "true")
 	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "false")
 	if _, err := Load(); err == nil {
 		t.Fatal("test adapter allowed outside insecure development")
+	}
+}
+
+func TestZenProviderConfiguration(t *testing.T) {
+	t.Setenv("SRUNAL_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "true")
+	t.Setenv("OPENCODE_API_KEY", "synthetic-key")
+	t.Setenv("SRUNAL_ZEN_OPENCODE_API_KEY", "unused-test-key")
+	t.Setenv("OPENCODE_MODEL", "beam-free")
+	t.Setenv("SRUNAL_ZEN_PROVIDER_APPROVED", "true")
+	t.Setenv("SRUNAL_ZEN_BEAM_APPROVED", "false")
+	t.Setenv("SRUNAL_ZEN_ADMIN_PREVIEW", "true")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ZenOpenCodeAPIKey != "synthetic-key" || cfg.ZenModel != "beam-free" ||
+		!cfg.ZenProviderApproved || cfg.ZenBeamApproved || !cfg.ZenAdminPreview {
+		t.Fatal("unexpected Zen configuration")
 	}
 }
 

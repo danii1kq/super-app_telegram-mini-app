@@ -57,7 +57,13 @@ func (s *Service) CreateReport(ctx context.Context, ownerID int64, clientID stri
 	canonical, _ := json.Marshal(input)
 	hash := sha256.Sum256(canonical)
 	var report Report
-	err = s.pool.InTx(ctx, func(tx pgx.Tx) error {
+	err = s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		if err := lockChatOwner(ctx, tx, ownerID); err != nil {
+			return err
+		}
+		if _, err := activeConsent(ctx, tx, ownerID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, ownerID); err != nil {
 			return err
 		}
@@ -81,7 +87,8 @@ func (s *Service) CreateReport(ctx context.Context, ownerID int64, clientID stri
 		}
 		var role string
 		err = tx.QueryRow(ctx,
-			`SELECT role FROM sruzen_messages WHERE id=$1 AND owner_id=$2 AND expires_at>now()`, messageID, ownerID).Scan(&role)
+			`SELECT m.role FROM chat_messages m JOIN chat_sessions s ON s.id=m.session_id AND s.user_id=m.owner_id
+			  WHERE m.id=$1 AND m.owner_id=$2 AND m.expires_at>now() AND s.updated_at>now()-interval '90 days'`, messageID, ownerID).Scan(&role)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpapi.NotFound("Сообщение SruZen не найдено")
 		}
@@ -114,9 +121,9 @@ func (s *Service) CreateReport(ctx context.Context, ownerID int64, clientID stri
 		var expiresAt time.Time
 		err = tx.QueryRow(ctx,
 			`SELECT u.request_id,u.ciphertext,u.key_id,a.ciphertext,a.key_id,
-			        least(u.expires_at,a.expires_at)
-			   FROM sruzen_messages u
-			   JOIN sruzen_messages a ON a.request_id=u.request_id AND a.owner_id=u.owner_id
+			        least(u.expires_at,a.expires_at,now()+interval '7 days')
+			   FROM chat_messages u
+			   JOIN chat_messages a ON a.request_id=u.request_id AND a.owner_id=u.owner_id
 			  WHERE u.id=$1 AND a.id=$2 AND u.owner_id=$3 AND u.role='user' AND a.role='assistant'
 			    AND u.expires_at>now() AND a.expires_at>now()`, userID, assistantID, ownerID).
 			Scan(&requestID, &userSealed, &userKeyID, &assistantSealed, &assistantKeyID, &expiresAt)
@@ -156,7 +163,7 @@ func (s *Service) Reports(ctx context.Context, adminID int64, status string) ([]
 	if status != "" && status != "all" && status != "new" && status != "review" && status != "closed" {
 		return nil, httpapi.BadRequest("zen_invalid_report_status", "Некорректный статус")
 	}
-	rows, err := s.pool.Query(ctx,
+	rows, err := s.reportPool.Query(ctx,
 		`SELECT r.id,r.category,r.status,r.created_at,r.technical,
 		        e.user_ciphertext,e.user_key_id,e.assistant_ciphertext,e.assistant_key_id,r.owner_id
 		   FROM sruzen_reports r
@@ -196,7 +203,7 @@ func (s *Service) Reports(ctx context.Context, adminID int64, status string) ([]
 		return nil, err
 	}
 	// Audit ids/actions only. No excerpt, message text, request key or query body.
-	_, err = s.pool.Exec(ctx, `INSERT INTO sruzen_report_audit(admin_id,action) VALUES($1,'view')`, adminID)
+	_, err = s.reportPool.Exec(ctx, `INSERT INTO sruzen_report_audit(admin_id,action) VALUES($1,'view')`, adminID)
 	return reports, err
 }
 
@@ -206,7 +213,7 @@ func (s *Service) SetReportStatus(ctx context.Context, adminID, reportID int64, 
 	}
 	var report Report
 	var technical []byte
-	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
+	err := s.reportPool.InTx(ctx, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx,
 			`UPDATE sruzen_reports SET status=$2,updated_at=now() WHERE id=$1 AND expires_at>now()
 			 RETURNING id,category,status,created_at,technical`, reportID, status).
@@ -222,14 +229,6 @@ func (s *Service) SetReportStatus(ctx context.Context, adminID, reportID int64, 
 	})
 	_ = json.Unmarshal(technical, &report.Technical)
 	return report, err
-}
-
-func (s *Service) cleanupReports(ctx context.Context) error {
-	if _, err := s.pool.Exec(ctx, `DELETE FROM sruzen_report_excerpts WHERE expires_at<=now()`); err != nil {
-		return err
-	}
-	_, err := s.pool.Exec(ctx, `DELETE FROM sruzen_reports WHERE expires_at<=now()`)
-	return err
 }
 
 func reportAAD(reportID, ownerID int64, role string) string {

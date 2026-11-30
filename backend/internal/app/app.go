@@ -6,6 +6,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -125,13 +126,38 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		moderationHandler.RegisterBlocked(mux, telegramAuth)
 	}
 
-	zenService, err := sruzen.NewService(pool, content, sruzen.Options{
+	var zenPool *postgres.Pool
+	if pool != nil {
+		switch {
+		case cfg.ZenDatabaseURL != "":
+			zenPool, err = postgres.ConnectWithLimit(ctx, cfg.ZenDatabaseURL, 3)
+			if err != nil {
+				return nil, errors.New("connect to the restricted SruZen database")
+			}
+			var restricted bool
+			err = zenPool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user
+			 AND rolname='srunal_zen_app' AND NOT rolsuper AND NOT rolbypassrls)`).Scan(&restricted)
+			if err != nil || !restricted {
+				zenPool.Close()
+				return nil, errors.New("SruZen requires the restricted database role")
+			}
+			context.AfterFunc(ctx, zenPool.Close)
+		case cfg.DevInsecureKeys:
+			zenPool = pool
+		default:
+			return nil, errors.New("SRUNAL_ZEN_DATABASE_URL is required")
+		}
+	}
+	zenService, err := sruzen.NewService(zenPool, content, sruzen.Options{
 		GenerationEnabled: cfg.ZenGenerationEnabled,
 		TestAdapter:       cfg.ZenTestAdapter,
 		DevInsecureKeys:   cfg.DevInsecureKeys,
 		OpenCodeAPIKey:    cfg.ZenOpenCodeAPIKey,
 		OpenCodeBaseURL:   cfg.ZenOpenCodeBaseURL,
 		Model:             cfg.ZenModel,
+		ProviderApproved:  cfg.ZenProviderApproved,
+		BeamApproved:      cfg.ZenBeamApproved,
+		AdminPreview:      cfg.ZenAdminPreview,
 	})
 	if err != nil {
 		return nil, err
@@ -140,8 +166,10 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	zenHandler.Register(mux)
 	zenHandler.RegisterReports(mux)
 	if pool != nil {
+		zenService.SetReportReviewPool(pool)
 		zenHandler.RegisterAdmin(mux, moderationService)
 		go zenService.RunCleanup(ctx)
+		go zenService.RunMemory(ctx)
 	}
 
 	docClient := doc.NewClient(cfg.DocAPIURL, cfg.DocAPIToken)
