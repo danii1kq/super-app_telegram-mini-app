@@ -1,0 +1,32 @@
+DROP FUNCTION sruzen_cleanup_chat();
+DROP FUNCTION sruzen_due_memory_users();
+DROP TRIGGER sruzen_mark_legacy_crisis ON sruzen_requests;
+DROP TRIGGER sruzen_attach_legacy_message ON chat_messages;
+DROP TRIGGER sruzen_attach_legacy_request ON sruzen_requests;
+DROP FUNCTION sruzen_mark_legacy_crisis();
+DROP FUNCTION sruzen_attach_legacy_message();
+DROP FUNCTION sruzen_attach_legacy_request();
+DROP TRIGGER sruzen_forget_chat ON chat_sessions;
+DROP FUNCTION sruzen_forget_chat();
+
+DROP POLICY sruzen_report_excerpts_owner ON sruzen_report_excerpts;
+ALTER TABLE sruzen_report_excerpts DISABLE ROW LEVEL SECURITY;
+DROP POLICY sruzen_reports_owner ON sruzen_reports;
+ALTER TABLE sruzen_reports DISABLE ROW LEVEL SECURITY;
+DROP POLICY sruzen_consents_owner ON sruzen_consents;
+ALTER TABLE sruzen_consents DISABLE ROW LEVEL SECURITY;
+DROP POLICY sruzen_requests_owner ON sruzen_requests;
+ALTER TABLE sruzen_requests DISABLE ROW LEVEL SECURITY;
+DROP POLICY chat_messages_owner ON chat_messages;
+ALTER TABLE chat_messages NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE chat_messages DISABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON sruzen_report_excerpts, sruzen_reports, sruzen_requests, sruzen_consents, chat_messages FROM srunal_zen_app;
+REVOKE UPDATE (updated_at) ON sruzen_reports FROM srunal_zen_app;
+DROP VIEW sruzen_messages;
+DROP TABLE user_memory;
+ALTER TABLE chat_messages DROP COLUMN is_crisis, DROP COLUMN session_id;
+ALTER TABLE chat_messages RENAME TO sruzen_messages;
+ALTER TABLE IF EXISTS legacy_chat_messages RENAME TO chat_messages;
+ALTER TABLE sruzen_requests DROP COLUMN IF EXISTS memory_eligible, DROP COLUMN session_id;
+DROP TABLE chat_sessions;
