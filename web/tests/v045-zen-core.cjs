@@ -15,6 +15,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   page.setDefaultTimeout(8000);
   const errors = [], requests = [], sent = [], chunks = [];
   let accepted = false, failModel = true;
+  const deepSeekChecks = [];
   let memory = { enabled: false, revision: 1 };
   let nextSessionId = 1;
   const sessions = [];
@@ -27,8 +28,14 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   await page.route('**/api/v1/**', async route => {
     const request = route.request(), method = request.method(), path = new URL(request.url()).pathname; requests.push(path);
     if (path === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'test', me } });
-    if (path === '/api/v1/sruzen/consent' && method === 'GET') return route.fulfill({ json: { consent: { accepted, version: accepted ? 2 : 0, required_version: 2, generation_enabled: true, test_adapter: true } } });
+    if (path === '/api/v1/feed') return route.fulfill({ json: { posts: [], next_before: null } });
+    if (path === '/api/v1/sruzen/consent' && method === 'GET') return route.fulfill({ json: { consent: { accepted, version: accepted ? 2 : 0, required_version: 2, generation_enabled: true, test_adapter: true, deepseek_check: me.role === 'admin' } } });
     if (path === '/api/v1/sruzen/consent' && method === 'PUT') { accepted = true; return route.fulfill({ json: { consent: { accepted, version: 2, required_version: 2, generation_enabled: true, test_adapter: true } } }); }
+    if (path === '/api/v1/admin/sruzen/deepseek-check' && method === 'POST') {
+      deepSeekChecks.push(request.postDataJSON());
+      if (deepSeekChecks.length === 1) return route.fulfill({ status: 503, json: { error: { code: 'zen_deepseek_key_missing', message: 'Server error text' } } });
+      return route.fulfill({ json: { model: 'deepseek-v4.1-flash', reasoning_effort: 'low', answer: 'Попробуй сделать паузу. <b>Это текст.</b>' } });
+    }
     if (path === '/api/v1/chat/sessions' && method === 'GET') return route.fulfill({ json: { sessions } });
     if (path === '/api/v1/chat/sessions' && method === 'POST') {
       const { title } = request.postDataJSON();
@@ -109,6 +116,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   await page.getByRole('button', { name: 'Создать чат' }).click();
   await page.locator('#zen-message').waitFor();
   assert.equal(chunks.length, 1);
+  assert.equal(await page.getByRole('button', { name: 'Проверить DeepSeek' }).count(), 0);
   await page.locator('#zen-message').fill('Тревожусь перед разговором');
   await page.getByRole('button', { name: 'Отправить', exact: true }).click();
   await page.getByText('Не удалось получить ответ. Черновик сохранен, материалы и помощь доступны.', { exact: true }).waitFor();
@@ -151,6 +159,21 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   await page.setViewportSize({ width: 1000, height: 750 });
   await page.getByRole('complementary', { name: 'Мои чаты' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Мои чаты' }).count(), 0);
+
+  console.log('STEP DeepSeek check is explicit and separate from chat');
+  me.role = 'admin';
+  await page.reload();
+  await page.getByRole('button', { name: 'Проверить DeepSeek' }).click();
+  const check = page.getByRole('dialog', { name: 'Проверить DeepSeek' });
+  assert.equal(deepSeekChecks.length, 0);
+  await check.getByRole('button', { name: 'Проверить DeepSeek' }).click();
+  await check.getByRole('alert').filter({ hasText: 'На сервере не настроен ключ OpenCode Go.' }).waitFor();
+  assert.deepEqual(deepSeekChecks, [{ language: 'ru' }]);
+  await check.getByRole('button', { name: 'Повторить' }).click();
+  await check.getByText('Попробуй сделать паузу. <b>Это текст.</b>', { exact: true }).waitFor();
+  assert.deepEqual(deepSeekChecks, [{ language: 'ru' }, { language: 'ru' }]);
+  assert.equal(await check.locator('b').count(), 0);
+  assert.equal(messages.length, 0);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ feed: 'zero SruZen API/chunks', consent: 'chat loaded only after acceptance', help: 'zero API calls', draft: 'preserved on 503; retry reused idempotency key', pageErrors: errors }));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { clearTimeout(watchdog); if (browser) await browser.close(); server.close(); });

@@ -9,6 +9,7 @@ import { AppHeader, Banner, Icon, PrimaryButton, SecondaryButton, Skeleton } fro
 import { useFeedback } from '@/shared/ui/toast';
 import { createZenSession, deleteZenData, useZenSessions, zenKeys, type ZenConsent, type ZenSession } from '../api';
 import { CrisisHelp } from '../CrisisHelp';
+import { DeepSeekCheck } from '../DeepSeekCheck';
 import { OfflinePractice } from '../OfflinePractice';
 import { MemoryPanel } from '../MemoryPanel';
 import { ZenDialog } from '../ZenDialog';
@@ -17,7 +18,7 @@ import { zenCopy } from '../copy';
 import { parseZenDraft, zenDraftKey } from '../draft';
 import '../zen.css';
 
-type Panel = 'sessions' | 'new' | 'settings' | 'memory' | 'help' | 'practice';
+type Panel = 'sessions' | 'new' | 'settings' | 'memory' | 'help' | 'practice' | 'deepseek';
 type DeleteScope = 'chat' | 'all' | 'consent';
 
 export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
@@ -199,7 +200,12 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
             {!consent.generation_enabled || consent.test_adapter ? <p className="mt-1 text-caption text-ink-2" role="status">
               {consent.test_adapter ? copy.testMode : copy.generationOff}
             </p> : null}
-            <button type="button" className="zen-text-button" onClick={() => setPanel('practice')}><Icon name="article" size={17} />{copy.practice}</button>
+            <div className="flex flex-wrap gap-x-4">
+              <button type="button" className="zen-text-button" onClick={() => setPanel('practice')}><Icon name="article" size={17} />{copy.practice}</button>
+              {consent.deepseek_check ? <button type="button" className="zen-text-button" onClick={() => setPanel('deepseek')}>
+                <Icon name="science" size={17} />{copy.deepSeekCheck.title}
+              </button> : null}
+            </div>
           </div>
           {active && !deleting ? <ZenThread key={active} account={account} sessionId={active} consent={consent} copy={copy}
             draft={drafts[active] ?? oldDraft ?? undefined}
@@ -235,6 +241,9 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
     </ZenDialog> : null}
     {panel === 'practice' ? <ZenDialog title={copy.practice} closeLabel={copy.back} onClose={() => setPanel(undefined)}>
       <OfflinePractice copy={copy} onClose={() => setPanel(undefined)} />
+    </ZenDialog> : null}
+    {panel === 'deepseek' && consent.deepseek_check ? <ZenDialog title={copy.deepSeekCheck.title} closeLabel={copy.back} onClose={() => setPanel(undefined)}>
+      <DeepSeekCheck language={lang} copy={copy} />
     </ZenDialog> : null}
     {panel === 'settings' ? <ZenDialog title={copy.chatSettings} closeLabel={copy.back} onClose={() => setPanel(undefined)}>
       <div className="flex flex-col gap-2">

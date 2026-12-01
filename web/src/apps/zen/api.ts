@@ -8,6 +8,7 @@ export interface ZenConsent {
   required_version: number;
   generation_enabled: boolean;
   test_adapter: boolean;
+  deepseek_check?: boolean;
 }
 
 export interface ZenMessage {
@@ -116,6 +117,10 @@ export function createZenSession(title: string, signal: AbortSignal) {
 
 export function sendZenMessage(sessionId: string, text: string, language: Lang, clientId: string, signal: AbortSignal) {
   return api<ZenSendResult>('/chat', { method: 'POST', body: { session_id: sessionId, text, language }, clientId, signal });
+}
+
+export function checkZenDeepSeek(language: Lang, signal: AbortSignal) {
+  return api<{ answer: string; model: string; reasoning_effort: string }>('/admin/sruzen/deepseek-check', { method: 'POST', body: { language }, signal });
 }
 
 export function updateZenMemory(action: ZenMemoryAction, signal: AbortSignal) {
