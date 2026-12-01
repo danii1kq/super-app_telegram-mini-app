@@ -189,6 +189,7 @@ func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.Unauthorized("Требуется вход"))
 		return
 	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	profile, err := h.service.Get(r.Context(), user.ID)
 	if err != nil {
 		httpapi.WriteError(w, err)
@@ -204,6 +205,7 @@ func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 		"pinned_apps":     auth.KnownPinnedApps(profile.Pinned),
 		"friends_visible": profile.FriendsVisible,
 		"role":            profile.Role,
+		"sruzen_access":   user.SruZenAccess,
 		"rules":           user.Rules,
 	})
 }

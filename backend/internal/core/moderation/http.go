@@ -47,6 +47,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 
 	// Admin only.
 	mux.Handle("GET /api/v1/admin/users", h.service.RequireRole(h.auth, RoleAdmin, h.searchUsers))
+	mux.Handle("PUT /api/v1/admin/users/{id}/sruzen-access", h.service.RequireRole(h.auth, RoleAdmin, h.setSruZenAccess))
 	mux.Handle("POST /api/v1/admin/users/{id}/role", h.service.RequireRole(h.auth, RoleAdmin, h.setRole))
 	mux.Handle("POST /api/v1/admin/users/{id}/ban", h.service.RequireRole(h.auth, RoleAdmin, h.ban))
 	mux.Handle("POST /api/v1/admin/users/{id}/unban", h.service.RequireRole(h.auth, RoleAdmin, h.unban))
@@ -325,7 +326,7 @@ func (h *Handler) mute(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) searchUsers(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query().Get("q")
 	rows, err := h.service.pool.Query(r.Context(),
-		`SELECT id, public_name, coalesce(username,''), role, status
+		`SELECT id, public_name, coalesce(username,''), role, status, sruzen_access
 		   FROM users
 		  WHERE status <> 'deleted'
 		    AND ($1 = '' OR public_name ILIKE '%'||$1||'%' OR coalesce(username,'') ILIKE '%'||$1||'%')
@@ -340,14 +341,21 @@ func (h *Handler) searchUsers(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var id int64
 		var name, username, role, status string
-		if err := rows.Scan(&id, &name, &username, &role, &status); err != nil {
+		var granted bool
+		if err := rows.Scan(&id, &name, &username, &role, &status, &granted); err != nil {
 			httpapi.WriteError(w, err)
 			return
 		}
 		out = append(out, map[string]any{
 			"id": strconv.FormatInt(id, 10), "public_name": name,
 			"username": username, "role": role, "status": status,
+			"sruzen_access":         status == "active" && (role == string(RoleAdmin) || granted),
+			"sruzen_access_granted": granted,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		httpapi.WriteError(w, err)
+		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"users": out})
 }

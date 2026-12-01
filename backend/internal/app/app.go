@@ -168,6 +168,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	zenHandler.RegisterReports(mux)
 	if pool != nil {
 		zenService.SetReportReviewPool(pool)
+		moderationService.SetSruZenAccessRevoked(zenService.CancelAccess)
 		zenHandler.RegisterAdmin(mux, moderationService)
 		go zenService.RunCleanup(ctx)
 		go zenService.RunMemory(ctx)

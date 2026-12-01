@@ -28,6 +28,9 @@ func TestTaskPortfolioChecksOwnershipAndCurrentArtAccess(t *testing.T) {
 		}
 	}
 	s.SetPortfolioVisibility(art.NewService(s.pool, s.content).WorkPortfolioVisible)
+	if _, err := s.pool.Exec(ctx, `ALTER TABLE users ADD COLUMN sruzen_access boolean NOT NULL DEFAULT false`); err != nil {
+		t.Fatal(err)
+	}
 
 	people := workUsers(t, s, ctx, "artist", "client", "newcomer")
 	tokenFor := func(index int, artVersion int) string {

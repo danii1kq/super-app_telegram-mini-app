@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/postgres"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 )
 
@@ -37,11 +38,22 @@ func (s *Service) actorTx(ctx context.Context, ownerID int64, fn func(pgx.Tx) er
 }
 
 func lockChatOwner(ctx context.Context, tx pgx.Tx, ownerID int64) error {
-	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('sruzen:'||$1::text,0))`, strconv.FormatInt(ownerID, 10))
+	return postgres.LockSruZenOwner(ctx, tx, ownerID)
+}
+
+func requireAccess(ctx context.Context, tx pgx.Tx) error {
+	var allowed bool
+	err := tx.QueryRow(ctx, `SELECT sruzen_has_access()`).Scan(&allowed)
+	if err == nil && !allowed {
+		return ErrAccessRequired
+	}
 	return err
 }
 
 func activeConsent(ctx context.Context, tx pgx.Tx, ownerID int64) (int, error) {
+	if err := requireAccess(ctx, tx); err != nil {
+		return 0, err
+	}
 	var version int
 	err := tx.QueryRow(ctx, `SELECT version FROM sruzen_consents
 	  WHERE user_id=$1 AND revoked_at IS NULL AND version >= $2`, ownerID, RequiredConsentVersion).Scan(&version)
@@ -128,6 +140,9 @@ func (s *Service) createSession(ctx context.Context, ownerID int64, title string
 func (s *Service) deleteSession(ctx context.Context, ownerID, sessionID int64) error {
 	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
 		if err := lockChatOwner(ctx, tx, ownerID); err != nil {
+			return err
+		}
+		if err := requireAccess(ctx, tx); err != nil {
 			return err
 		}
 		tag, err := tx.Exec(ctx, `DELETE FROM chat_sessions WHERE id=$1 AND user_id=$2`, sessionID, ownerID)

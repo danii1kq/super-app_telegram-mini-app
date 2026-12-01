@@ -48,7 +48,7 @@ func TestFarmHTTPPersistenceAndConcurrentSales(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(ctx, `CREATE TABLE users (id bigint PRIMARY KEY, public_name text NOT NULL, username text,telegram_id_lookup text, status text NOT NULL DEFAULT 'active',role text NOT NULL DEFAULT 'user');
+	if _, err := pool.Exec(ctx, `CREATE TABLE users (id bigint PRIMARY KEY, public_name text NOT NULL, username text,telegram_id_lookup text, status text NOT NULL DEFAULT 'active',role text NOT NULL DEFAULT 'user',sruzen_access boolean NOT NULL DEFAULT false);
 	CREATE TABLE sessions (token_hash text PRIMARY KEY,user_id bigint,revoked_at timestamptz,expires_at timestamptz);
 	INSERT INTO users (id,public_name) VALUES (1,'Alice'),(2,'Bob');`); err != nil {
 		t.Fatal(err)

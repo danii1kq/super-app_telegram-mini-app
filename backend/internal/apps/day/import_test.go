@@ -136,7 +136,7 @@ func importTestService(t *testing.T) *Service {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(ctx, `CREATE TABLE users (id bigint PRIMARY KEY, public_name text NOT NULL, username text, status text NOT NULL,role text NOT NULL DEFAULT 'user');
+	if _, err := pool.Exec(ctx, `CREATE TABLE users (id bigint PRIMARY KEY, public_name text NOT NULL, username text, status text NOT NULL,role text NOT NULL DEFAULT 'user',sruzen_access boolean NOT NULL DEFAULT false);
 	 CREATE TABLE sessions (token_hash text PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id), revoked_at timestamptz, expires_at timestamptz NOT NULL);
 	 CREATE TABLE app_links (user_id bigint NOT NULL REFERENCES users(id), app_id text NOT NULL, external_id text NOT NULL, PRIMARY KEY(user_id,app_id));
 	 INSERT INTO users (id,public_name,username,status) VALUES (1,'Test user',NULL,'active')`); err != nil {

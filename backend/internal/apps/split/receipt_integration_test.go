@@ -67,7 +67,7 @@ func receiptTestService(t *testing.T) (*Service, *receiptTestReader) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	_, err = pool.Exec(ctx, `CREATE TABLE users(id bigint PRIMARY KEY, public_name text NOT NULL, username text, status text NOT NULL DEFAULT 'active',role text NOT NULL DEFAULT 'user');
+	_, err = pool.Exec(ctx, `CREATE TABLE users(id bigint PRIMARY KEY, public_name text NOT NULL, username text, status text NOT NULL DEFAULT 'active',role text NOT NULL DEFAULT 'user',sruzen_access boolean NOT NULL DEFAULT false);
  CREATE TABLE user_settings(user_id bigint PRIMARY KEY,lang text NOT NULL DEFAULT 'ru',timezone text NOT NULL DEFAULT 'Asia/Almaty');
  CREATE TABLE sessions(token_hash text PRIMARY KEY,user_id bigint,revoked_at timestamptz,expires_at timestamptz);
  INSERT INTO users(id,public_name) VALUES(1,'Alice'),(2,'Bob'),(3,'Eve');`)

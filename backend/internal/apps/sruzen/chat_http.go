@@ -16,7 +16,6 @@ func (h *Handler) registerChat(handle func(string, string, http.HandlerFunc)) {
 	handle(http.MethodDelete, "/api/v1/chat/sessions/{id}", h.removeChatSession)
 	handle(http.MethodGet, "/api/v1/chat/memory", h.chatMemory)
 	handle(http.MethodPatch, "/api/v1/chat/memory", h.changeChatMemory)
-	handle(http.MethodDelete, "/api/v1/chat/memory", h.clearHistory)
 }
 
 func (h *Handler) chatSessions(w http.ResponseWriter, r *http.Request) {

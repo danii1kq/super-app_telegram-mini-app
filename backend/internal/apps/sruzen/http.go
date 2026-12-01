@@ -27,18 +27,26 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	}
 	handle(http.MethodGet, "/api/v1/sruzen/consent", h.consent)
 	handle(http.MethodPut, "/api/v1/sruzen/consent", h.acceptConsent)
-	handle(http.MethodDelete, "/api/v1/sruzen/consent", h.revokeConsent)
-	handle(http.MethodDelete, "/api/v1/sruzen/consent/revoke", h.revokeConsent)
 	handle(http.MethodGet, "/api/v1/sruzen/history", h.history)
-	handle(http.MethodDelete, "/api/v1/sruzen/history", h.clearHistory)
 	handle(http.MethodPost, "/api/v1/sruzen/messages", h.send)
 	h.registerChat(handle)
+
+	// Data erasure stays available to the owner after access or consent is revoked.
+	mux.Handle("DELETE /api/v1/sruzen/consent", h.auth.SessionOnly(http.HandlerFunc(h.revokeConsent)))
+	mux.Handle("DELETE /api/v1/sruzen/consent/revoke", h.auth.SessionOnly(http.HandlerFunc(h.revokeConsent)))
+	mux.Handle("DELETE /api/v1/sruzen/history", h.auth.SessionOnly(http.HandlerFunc(h.clearHistory)))
+	mux.Handle("DELETE /api/v1/chat/memory", h.auth.SessionOnly(http.HandlerFunc(h.clearHistory)))
 }
 
 func (h *Handler) private(next http.HandlerFunc) http.Handler {
 	return h.auth.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
-		if user, ok := auth.UserFrom(r.Context()); ok && user.Role == "admin" {
+		user, _ := auth.UserFrom(r.Context())
+		if !user.SruZenAccess {
+			writeZenError(w, ErrAccessRequired)
+			return
+		}
+		if user.Role == "admin" {
 			r = r.WithContext(context.WithValue(r.Context(), previewContextKey{}, true))
 		}
 		next(w, r)

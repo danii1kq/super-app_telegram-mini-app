@@ -50,6 +50,17 @@ func NewService(pool *postgres.Pool, content *secure.Cipher, options Options) (*
 
 func (s *Service) SetReportReviewPool(pool *postgres.Pool) { s.reportPool = pool }
 
+// CancelAccess interrupts same-process work after the access change commits.
+// The database also invalidates existing reservations and memory jobs.
+func (s *Service) CancelAccess(ownerID int64) { s.cancelAccount(ownerID) }
+
+func consentVersionFor(provider Provider) int {
+	if _, external := provider.(*OpenCodeProvider); external {
+		return externalConsentVersion
+	}
+	return RequiredConsentVersion
+}
+
 func (s *Service) generationProvider(ctx context.Context) (Provider, bool) {
 	if s.options.GenerationEnabled && s.provider != nil {
 		return s.provider, s.testAdapter
@@ -63,31 +74,41 @@ func (s *Service) generationProvider(ctx context.Context) (Provider, bool) {
 func (s *Service) Consent(ctx context.Context, ownerID int64) (Consent, error) {
 	provider, test := s.generationProvider(ctx)
 	preview, _ := ctx.Value(previewContextKey{}).(bool)
-	consent := Consent{RequiredVersion: RequiredConsentVersion, GenerationEnabled: provider != nil, TestAdapter: test,
+	required := consentVersionFor(provider)
+	consent := Consent{RequiredVersion: required, GenerationEnabled: provider != nil, TestAdapter: test,
 		DeepSeekCheck: preview && s.options.AdminPreview}
 	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
+		if err := requireAccess(ctx, tx); err != nil {
+			return err
+		}
 		var revoked *time.Time
 		err := tx.QueryRow(ctx, `SELECT version, revoked_at FROM sruzen_consents WHERE user_id=$1`, ownerID).Scan(&consent.Version, &revoked)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
-		consent.Accepted = err == nil && revoked == nil && consent.Version >= RequiredConsentVersion
+		consent.Accepted = err == nil && revoked == nil && consent.Version >= required
 		return err
 	})
 	return consent, err
 }
 
 func (s *Service) AcceptConsent(ctx context.Context, ownerID int64, version int) (Consent, error) {
-	if version != RequiredConsentVersion {
+	provider, _ := s.generationProvider(ctx)
+	if version != consentVersionFor(provider) {
 		return Consent{}, httpapi.BadRequest("zen_consent_version", "Требуется актуальная версия согласия")
 	}
 	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
 		if err := lockChatOwner(ctx, tx, ownerID); err != nil {
 			return err
 		}
+		if err := requireAccess(ctx, tx); err != nil {
+			return err
+		}
 		_, err := tx.Exec(ctx,
 			`INSERT INTO sruzen_consents(user_id,version,accepted_at,revoked_at,updated_at)
-			 VALUES($1,$2,now(),NULL,now()) ON CONFLICT(user_id) DO UPDATE SET version=excluded.version,
+			 VALUES($1,$2,now(),NULL,now()) ON CONFLICT(user_id) DO UPDATE SET
+			 version=CASE WHEN sruzen_consents.revoked_at IS NULL
+			              THEN greatest(sruzen_consents.version,excluded.version) ELSE excluded.version END,
 			 accepted_at=now(),revoked_at=NULL,updated_at=now()`, ownerID, version)
 		return err
 	})
@@ -171,7 +192,7 @@ func (s *Service) sendToSession(ctx context.Context, ownerID, sessionID int64, c
 		payload = strconv.FormatInt(sessionID, 10) + "\x00" + payload
 	}
 	hash := sha256.Sum256([]byte(payload))
-	reserved, err := s.reserve(ctx, ownerID, sessionID, clientID, hex.EncodeToString(hash[:]), text)
+	reserved, err := s.reserve(ctx, ownerID, sessionID, clientID, hex.EncodeToString(hash[:]), text, consentVersionFor(provider))
 	if err != nil {
 		return Result{}, err
 	}
@@ -239,6 +260,9 @@ func (s *Service) sendToSession(ctx context.Context, ownerID, sessionID int64, c
 	}
 	prompt := buildPrompt(language, text, contextMessages, summary)
 	prompt.SessionID = reserved.sessionID
+	if err := callCtx.Err(); err != nil {
+		return Result{}, err
+	}
 	answer, err := provider.Generate(callCtx, prompt)
 	if err != nil {
 		if callCtx.Err() != nil {
@@ -260,7 +284,7 @@ func (s *Service) sendToSession(ctx context.Context, ownerID, sessionID int64, c
 	return result, err
 }
 
-func (s *Service) reserve(ctx context.Context, ownerID, sessionID int64, clientID, hash, text string) (reservation, error) {
+func (s *Service) reserve(ctx context.Context, ownerID, sessionID int64, clientID, hash, text string, requiredConsent int) (reservation, error) {
 	var reserved reservation
 	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
 		if err := lockChatOwner(ctx, tx, ownerID); err != nil {
@@ -269,6 +293,9 @@ func (s *Service) reserve(ctx context.Context, ownerID, sessionID int64, clientI
 		version, err := activeConsent(ctx, tx, ownerID)
 		if err != nil {
 			return err
+		}
+		if version < requiredConsent {
+			return ErrConsentRequired
 		}
 		reserved.consentVersion = version
 		if sessionID == 0 {
@@ -396,6 +423,9 @@ func (s *Service) messageInTx(ctx context.Context, tx pgx.Tx, ownerID, id int64)
 }
 
 func liveReservation(ctx context.Context, tx pgx.Tx, ownerID int64, reserved reservation) error {
+	if err := requireAccess(ctx, tx); err != nil {
+		return err
+	}
 	var current bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS(
 	    SELECT 1 FROM sruzen_requests r

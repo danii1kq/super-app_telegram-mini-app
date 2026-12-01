@@ -75,7 +75,7 @@ func auraHTTPFixtureWithTracer(t *testing.T, tracer pgx.QueryTracer) (*pgxpool.P
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err = pool.Exec(ctx, `CREATE TABLE users(id bigint PRIMARY KEY,public_name text NOT NULL,username text,status text NOT NULL DEFAULT 'active',role text NOT NULL DEFAULT 'user');
+	if _, err = pool.Exec(ctx, `CREATE TABLE users(id bigint PRIMARY KEY,public_name text NOT NULL,username text,status text NOT NULL DEFAULT 'active',role text NOT NULL DEFAULT 'user',sruzen_access boolean NOT NULL DEFAULT false);
 	CREATE TABLE sessions(token_hash text PRIMARY KEY,user_id bigint,revoked_at timestamptz,expires_at timestamptz);
 	INSERT INTO users(id,public_name)VALUES(1,'Hunter'),(2,'Other'),(3,'Third');`); err != nil {
 		t.Fatal(err)

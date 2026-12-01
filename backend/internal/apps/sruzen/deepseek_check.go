@@ -12,6 +12,19 @@ import (
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
 )
 
+func (h *Handler) deepSeekStatus(w http.ResponseWriter, _ *http.Request) {
+	options := h.service.options
+	httpapi.WriteJSON(w, http.StatusOK, struct {
+		KeyConfigured bool   `json:"key_configured"`
+		CheckEnabled  bool   `json:"check_enabled"`
+		Model         string `json:"model"`
+	}{
+		KeyConfigured: strings.TrimSpace(options.OpenCodeAPIKey) != "",
+		CheckEnabled:  options.AdminPreview && options.DeepSeekCheckApproved,
+		Model:         OpenCodeDeepSeekModel,
+	})
+}
+
 func (h *Handler) deepSeekCheck(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Language string `json:"language"`

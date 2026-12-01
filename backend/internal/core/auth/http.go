@@ -70,6 +70,7 @@ type meDTO struct {
 	Role           string   `json:"role"`
 	FriendsVisible bool     `json:"friends_visible"`
 	PinnedApps     []string `json:"pinned_apps"`
+	SruZenAccess   bool     `json:"sruzen_access"`
 	Rules          Rules    `json:"rules"`
 }
 
@@ -128,6 +129,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 			Role:           roleOrUser(user.Role),
 			FriendsVisible: settings.FriendsVisible,
 			PinnedApps:     settings.Pinned,
+			SruZenAccess:   user.SruZenAccess,
 			Rules:          rules,
 		},
 	})

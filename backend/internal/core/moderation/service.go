@@ -53,9 +53,10 @@ func RoleFrom(ctx context.Context) (Role, bool) {
 
 // Service reads and writes the moderation state.
 type Service struct {
-	pool     *pgxpool.Pool
-	content  *secure.Cipher
-	delivery *secure.Cipher
+	pool                *pgxpool.Pool
+	content             *secure.Cipher
+	delivery            *secure.Cipher
+	sruzenAccessRevoked func(int64)
 }
 
 func NewService(pool *pgxpool.Pool, content *secure.Cipher) *Service {
@@ -63,6 +64,8 @@ func NewService(pool *pgxpool.Pool, content *secure.Cipher) *Service {
 }
 
 func (s *Service) SetDelivery(delivery *secure.Cipher) { s.delivery = delivery }
+
+func (s *Service) SetSruZenAccessRevoked(callback func(int64)) { s.sruzenAccessRevoked = callback }
 
 // RoleOf reads an account's role. A missing settings row or a missing user is
 // not an error here: it is simply the lowest role.

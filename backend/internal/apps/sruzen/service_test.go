@@ -27,10 +27,11 @@ import (
 )
 
 type zenFixture struct {
-	service *Service
-	pool    *pgxpool.Pool
-	cipher  *secure.Cipher
-	mux     *http.ServeMux
+	service    *Service
+	pool       *pgxpool.Pool
+	cipher     *secure.Cipher
+	mux        *http.ServeMux
+	moderation *moderation.Service
 }
 
 func newZenFixture(t *testing.T, provider Provider) *zenFixture {
@@ -80,8 +81,8 @@ func newZenFixture(t *testing.T, provider Provider) *zenFixture {
 	}
 	for id := 1; id <= 3; id++ {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO users(id,telegram_id_lookup,telegram_id_sealed,key_id,public_name,role)
-			 OVERRIDING SYSTEM VALUE VALUES($1,$2,''::bytea,'test',$3,$4)`,
+			`INSERT INTO users(id,telegram_id_lookup,telegram_id_sealed,key_id,public_name,role,sruzen_access)
+			 OVERRIDING SYSTEM VALUE VALUES($1,$2,''::bytea,'test',$3,$4,true)`,
 			id, fmt.Sprint(id), fmt.Sprintf("Zen %d", id), map[int]string{1: "admin", 2: "user", 3: "user"}[id]); err != nil {
 			t.Fatal(err)
 		}
@@ -107,8 +108,11 @@ func newZenFixture(t *testing.T, provider Provider) *zenFixture {
 	handler := NewHandler(service, authService)
 	handler.Register(mux)
 	handler.RegisterReports(mux)
-	handler.RegisterAdmin(mux, moderation.NewService(pool, cipher))
-	return &zenFixture{service: service, pool: pool, cipher: cipher, mux: mux}
+	moderationService := moderation.NewService(pool, cipher)
+	moderationService.SetSruZenAccessRevoked(service.CancelAccess)
+	moderation.NewHandler(moderationService, authService).Register(mux)
+	handler.RegisterAdmin(mux, moderationService)
+	return &zenFixture{service: service, pool: pool, cipher: cipher, mux: mux, moderation: moderationService}
 }
 
 func (f *zenFixture) request(t *testing.T, user int, method, path string, input any, key string) *httptest.ResponseRecorder {

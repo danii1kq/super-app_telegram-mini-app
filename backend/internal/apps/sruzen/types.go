@@ -13,6 +13,7 @@ import (
 
 const (
 	RequiredConsentVersion = 2
+	externalConsentVersion = 3
 	Retention              = 7 * 24 * time.Hour
 	maxInputRunes          = 2000
 	maxReplyRunes          = 6000
@@ -20,6 +21,7 @@ const (
 )
 
 var (
+	ErrAccessRequired   = &httpapi.Error{Status: http.StatusForbidden, Code: "zen_access_required", Message: "Доступ к SruZen закрыт"}
 	ErrConsentRequired  = &httpapi.Error{Status: http.StatusForbidden, Code: "zen_consent_required", Message: "Подтвердите условия SruZen"}
 	ErrModelUnavailable = &httpapi.Error{Status: http.StatusServiceUnavailable, Code: "zen_model_unavailable", Message: "Модель SruZen временно недоступна"}
 	ErrRequestInFlight  = &httpapi.Error{Status: http.StatusConflict, Code: "zen_request_in_flight", Message: "Запрос SruZen ещё выполняется"}

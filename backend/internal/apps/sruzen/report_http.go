@@ -52,6 +52,7 @@ func (h *Handler) RegisterAdmin(mux *http.ServeMux, moderator *moderation.Servic
 	mux.Handle("GET /api/v1/admin/sruzen/reports", moderator.RequireRole(h.auth, moderation.RoleAdmin, private(h.listReports)))
 	mux.Handle("POST /api/v1/admin/sruzen/reports/{id}/status", moderator.RequireRole(h.auth, moderation.RoleAdmin, private(h.setReportStatus)))
 	mux.Handle("POST /api/v1/admin/sruzen/deepseek-check", moderator.RequireRole(h.auth, moderation.RoleAdmin, private(h.deepSeekCheck)))
+	mux.Handle("GET /api/v1/admin/sruzen/provider-status", moderator.RequireRole(h.auth, moderation.RoleAdmin, private(h.deepSeekStatus)))
 }
 
 func (h *Handler) createReport(w http.ResponseWriter, r *http.Request) {

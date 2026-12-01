@@ -78,6 +78,7 @@ func (h *DevHandler) login(w http.ResponseWriter, r *http.Request) {
 			Role:           roleOrUser(user.Role),
 			FriendsVisible: settings.FriendsVisible,
 			PinnedApps:     settings.Pinned,
+			SruZenAccess:   user.SruZenAccess,
 			Rules:          rules,
 		},
 	})

@@ -220,6 +220,9 @@ func socialTestService(t *testing.T) (*Service, context.Context) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := pool.Exec(ctx, `ALTER TABLE users ADD COLUMN sruzen_access boolean NOT NULL DEFAULT false`); err != nil {
+		t.Fatal(err)
+	}
 	cipher, err := secure.NewCipher(base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	if err != nil {
 		t.Fatal(err)

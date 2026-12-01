@@ -15,12 +15,13 @@ import (
 
 // User is the account as the rest of the server sees it.
 type User struct {
-	ID         int64
-	PublicName string
-	Username   string
-	Status     string
-	Role       string
-	Rules      Rules
+	ID           int64
+	PublicName   string
+	Username     string
+	Status       string
+	Role         string
+	SruZenAccess bool
+	Rules        Rules
 }
 
 // Service owns accounts and sessions.
@@ -70,9 +71,10 @@ func (s *Service) Login(ctx context.Context, data InitData) (User, string, error
 			        telegram_id_sealed=excluded.telegram_id_sealed,
 			        key_id=excluded.key_id,
 			        updated_at = now()
-			 RETURNING id, public_name, coalesce(username, ''), status, role`,
+			 RETURNING id, public_name, coalesce(username, ''), status, role,
+			           status='active' AND (role='admin' OR sruzen_access)`,
 			lookup, sealed.Ciphertext, sealed.KeyID, publicName, data.Username,
-		).Scan(&id, &user.PublicName, &user.Username, &user.Status, &user.Role)
+		).Scan(&id, &user.PublicName, &user.Username, &user.Status, &user.Role, &user.SruZenAccess)
 		if err != nil {
 			return err
 		}
@@ -163,8 +165,8 @@ func (s *Service) Authenticate(ctx context.Context, token string) (User, error) 
 	}
 
 	var user User
-	columns := "u.id, u.public_name, coalesce(u.username, ''), u.status, u.role"
-	destinations := []any{&user.ID, &user.PublicName, &user.Username, &user.Status, &user.Role}
+	columns := "u.id, u.public_name, coalesce(u.username, ''), u.status, u.role, (u.role='admin' OR u.sruzen_access)"
+	destinations := []any{&user.ID, &user.PublicName, &user.Username, &user.Status, &user.Role, &user.SruZenAccess}
 	settingsJoin := ""
 	if s.enforceRules {
 		user.Rules = requiredRules()
