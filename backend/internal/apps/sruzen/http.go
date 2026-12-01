@@ -46,9 +46,6 @@ func (h *Handler) private(next http.HandlerFunc) http.Handler {
 			writeZenError(w, ErrAccessRequired)
 			return
 		}
-		if user.Role == "admin" {
-			r = r.WithContext(context.WithValue(r.Context(), previewContextKey{}, true))
-		}
 		next(w, r)
 	}))
 }
@@ -76,12 +73,11 @@ type consentDTO struct {
 	RequiredVersion   int  `json:"required_version"`
 	GenerationEnabled bool `json:"generation_enabled"`
 	TestAdapter       bool `json:"test_adapter"`
-	DeepSeekCheck     bool `json:"deepseek_check,omitempty"`
 }
 
 func toConsentDTO(consent Consent) consentDTO {
 	return consentDTO{Accepted: consent.Accepted, Version: consent.Version, RequiredVersion: consent.RequiredVersion,
-		GenerationEnabled: consent.GenerationEnabled, TestAdapter: consent.TestAdapter, DeepSeekCheck: consent.DeepSeekCheck}
+		GenerationEnabled: consent.GenerationEnabled, TestAdapter: consent.TestAdapter}
 }
 
 func (h *Handler) consent(w http.ResponseWriter, r *http.Request) {

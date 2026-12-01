@@ -298,7 +298,7 @@ func (s *Service) processMemory(ctx context.Context, ownerID int64) {
 }
 
 func (s *Service) RunMemory(ctx context.Context) {
-	if s.pool == nil || (!s.options.GenerationEnabled && !s.options.AdminPreview) {
+	if s.pool == nil || !s.options.GenerationEnabled {
 		return
 	}
 	ticker := time.NewTicker(15 * time.Second)

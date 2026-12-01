@@ -133,7 +133,7 @@ func TestChatHTTPNinetyDayInactivity(t *testing.T) {
 	}
 }
 
-func TestChatHTTPCrisisAndAdminPreviewStayLocal(t *testing.T) {
+func TestChatHTTPCrisisStaysLocalAndDisabledChatDoesNotPretendToGenerate(t *testing.T) {
 	provider := &recordingProvider{}
 	fixture := newZenFixture(t, provider)
 	accept(t, fixture, 1)
@@ -153,9 +153,8 @@ func TestChatHTTPCrisisAndAdminPreviewStayLocal(t *testing.T) {
 	}
 	adminSession := newChat(t, fixture, 1)
 	response = sendChat(t, fixture, 1, adminSession, "An ordinary day", "432e9892-cebb-447e-82fa-16420e52e103")
-	assistant, _ := messagePair(t, response)
-	localReply, _ := (TestProvider{}).Generate(context.Background(), buildPrompt("en", "An ordinary day", nil))
-	if assistant.Text != localReply || len(provider.requests) != 0 {
-		t.Fatal("admin preview used the external adapter")
+	if response.Code != http.StatusServiceUnavailable || len(provider.requests) != 0 ||
+		!strings.Contains(response.Body.String(), "zen_model_unavailable") {
+		t.Fatal("admin chat should not return a template answer when generation is off", response.Code)
 	}
 }

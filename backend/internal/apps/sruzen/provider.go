@@ -194,7 +194,7 @@ func (p *OpenCodeProvider) attempt(ctx context.Context, input GenerateRequest, m
 		return "", false, internalError()
 	}
 	request.Header.Set("Authorization", "Bearer "+p.apiKey)
-	request.Header.Set("User-Agent", "SruZen/0.4.7")
+	request.Header.Set("User-Agent", "SruZen/0.4.8")
 	request.Header.Set("X-OpenCode-Session", session)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")

@@ -34,8 +34,6 @@ type Service struct {
 	rateSweep    time.Time
 }
 
-type previewContextKey struct{}
-
 func NewService(pool *postgres.Pool, content *secure.Cipher, options Options) (*Service, error) {
 	provider, testAdapter, err := providerFor(options)
 	if err != nil {
@@ -61,22 +59,17 @@ func consentVersionFor(provider Provider) int {
 	return RequiredConsentVersion
 }
 
-func (s *Service) generationProvider(ctx context.Context) (Provider, bool) {
+func (s *Service) generationProvider() (Provider, bool) {
 	if s.options.GenerationEnabled && s.provider != nil {
 		return s.provider, s.testAdapter
-	}
-	if preview, _ := ctx.Value(previewContextKey{}).(bool); preview && s.options.AdminPreview {
-		return TestProvider{}, true
 	}
 	return nil, false
 }
 
 func (s *Service) Consent(ctx context.Context, ownerID int64) (Consent, error) {
-	provider, test := s.generationProvider(ctx)
-	preview, _ := ctx.Value(previewContextKey{}).(bool)
+	provider, test := s.generationProvider()
 	required := consentVersionFor(provider)
-	consent := Consent{RequiredVersion: required, GenerationEnabled: provider != nil, TestAdapter: test,
-		DeepSeekCheck: preview && s.options.AdminPreview}
+	consent := Consent{RequiredVersion: required, GenerationEnabled: provider != nil, TestAdapter: test}
 	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
 		if err := requireAccess(ctx, tx); err != nil {
 			return err
@@ -93,7 +86,7 @@ func (s *Service) Consent(ctx context.Context, ownerID int64) (Consent, error) {
 }
 
 func (s *Service) AcceptConsent(ctx context.Context, ownerID int64, version int) (Consent, error) {
-	provider, _ := s.generationProvider(ctx)
+	provider, _ := s.generationProvider()
 	if version != consentVersionFor(provider) {
 		return Consent{}, httpapi.BadRequest("zen_consent_version", "Требуется актуальная версия согласия")
 	}
@@ -185,7 +178,7 @@ func (s *Service) sendToSession(ctx context.Context, ownerID, sessionID int64, c
 	if !s.allowSend(ownerID, time.Now()) {
 		return Result{}, ErrRateLimited
 	}
-	provider, _ := s.generationProvider(ctx)
+	provider, _ := s.generationProvider()
 	// The original route used a hash without a session prefix. Keep its keys stable.
 	payload := language + "\x00" + text
 	if sessionID != 0 {

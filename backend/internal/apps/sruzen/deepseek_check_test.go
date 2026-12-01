@@ -14,13 +14,29 @@ import (
 	"github.com/danii1kq/srunal/internal/platform/postgres"
 )
 
-func TestDeepSeekCheckRequiresAdminAndAcceptsOnlyLanguage(t *testing.T) {
+func TestDeepSeekCheckRequiresStaffAndAcceptsOnlyLanguage(t *testing.T) {
 	fixture := newZenFixture(t, nil)
 	fixture.service.options.AdminPreview = true
-	path := "/api/v1/admin/sruzen/deepseek-check"
+	path := "/api/v1/mod/sruzen/deepseek-check"
+	statusPath := "/api/v1/mod/sruzen/provider-status"
 	valid := map[string]string{"language": "en"}
 	if got := fixture.request(t, 2, http.MethodPost, path, valid, ""); got.Code != http.StatusForbidden {
-		t.Fatalf("non-admin attempted provider check: %d", got.Code)
+		t.Fatalf("regular account attempted provider check: %d", got.Code)
+	}
+	if got := fixture.request(t, 2, http.MethodGet, statusPath, nil, ""); got.Code != http.StatusForbidden {
+		t.Fatalf("regular account read provider status: %d", got.Code)
+	}
+	if _, err := fixture.pool.Exec(context.Background(), `UPDATE users SET role='moderator',sruzen_access=false WHERE id=3`); err != nil {
+		t.Fatal(err)
+	}
+	for _, actor := range []int{1, 3} {
+		got := fixture.request(t, actor, http.MethodGet, statusPath, nil, "")
+		if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"key_configured":false`) {
+			t.Fatalf("staff status lookup: %d %s", got.Code, got.Body)
+		}
+	}
+	if got := fixture.request(t, 3, http.MethodGet, "/api/v1/admin/sruzen/reports", nil, ""); got.Code != http.StatusForbidden {
+		t.Fatalf("moderator read private reports: %d", got.Code)
 	}
 	for _, check := range []struct {
 		body   map[string]string
@@ -31,7 +47,7 @@ func TestDeepSeekCheckRequiresAdminAndAcceptsOnlyLanguage(t *testing.T) {
 		{map[string]string{"language": "de"}, http.StatusBadRequest, "zen_invalid_language"},
 		{valid, http.StatusServiceUnavailable, "zen_deepseek_key_missing"},
 	} {
-		response := fixture.request(t, 1, http.MethodPost, path, check.body, "")
+		response := fixture.request(t, 3, http.MethodPost, path, check.body, "")
 		if response.Code != check.status || response.Header().Get("Cache-Control") != "private, no-store" ||
 			!strings.Contains(response.Body.String(), check.code) {
 			t.Fatalf("diagnostic response: %d %s", response.Code, response.Body)
@@ -49,10 +65,11 @@ func TestDeepSeekCheckRequiresAdminAndAcceptsOnlyLanguage(t *testing.T) {
 		t.Fatal("failed preflight consumed daily budget", count, err)
 	}
 
-	for user, expected := range map[int]bool{1: true, 2: false} {
+	for _, user := range []int{1, 2} {
 		response := fixture.request(t, user, http.MethodGet, "/api/v1/sruzen/consent", nil, "")
-		if response.Code != http.StatusOK || strings.Contains(response.Body.String(), `"deepseek_check":true`) != expected {
-			t.Fatalf("wrong diagnostic visibility for role: %d %s", response.Code, response.Body)
+		if response.Code != http.StatusOK || strings.Contains(response.Body.String(), `"deepseek_check"`) ||
+			!strings.Contains(response.Body.String(), `"generation_enabled":false`) {
+			t.Fatalf("ordinary chat advertised staff diagnostics: %d %s", response.Code, response.Body)
 		}
 	}
 }

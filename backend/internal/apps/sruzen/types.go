@@ -47,7 +47,6 @@ type Consent struct {
 	RequiredVersion   int
 	GenerationEnabled bool
 	TestAdapter       bool
-	DeepSeekCheck     bool
 }
 
 type Result struct {

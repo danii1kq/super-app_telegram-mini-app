@@ -119,6 +119,18 @@ func TestSruZenExternalConsentAndProviderStatus(t *testing.T) {
 	if _, err := f.service.AcceptConsent(ctx, 2, externalConsentVersion); err != nil {
 		t.Fatal(err)
 	}
+	external.client.Transport = providerTransport(func(req *http.Request) (*http.Response, error) {
+		if req.URL.String() != OpenCodeGoBaseURL+"/chat/completions" {
+			t.Fatal("wrong provider route")
+		}
+		return providerResponse(http.StatusOK, `{"model":"deepseek-v4.1-flash","choices":[{"message":{"role":"assistant","content":"A reply generated for this message."},"finish_reason":"stop"}]}`), nil
+	})
+	session := newChat(t, f, 2)
+	response = sendChat(t, f, 2, session, "I am thinking about tomorrow.", "55551111-2222-4333-8444-555566667777")
+	reply, _ := messagePair(t, response)
+	if reply.Text != "A reply generated for this message." {
+		t.Fatal("chat returned something other than the provider's response", reply.Text)
+	}
 	if err := f.service.RevokeConsent(ctx, 2); err != nil {
 		t.Fatal(err)
 	}
