@@ -18,12 +18,28 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/danii1kq/srunal/internal/platform/httpapi"
 )
 
 const (
-	OpenCodeGoBaseURL = "https://opencode.ai/inference/go/openai/v1"
-	openCodeBeamModel = "beam-free"
-	providerTimeout   = 30 * time.Second
+	OpenCodeGoBaseURL     = "https://opencode.ai/inference/go/openai/v1"
+	OpenCodeDeepSeekModel = "deepseek-v4.1-flash"
+	openCodeBeamModel     = "beam-free"
+	deepSeekReplyTokens   = 900
+	providerTimeout       = 30 * time.Second
+)
+
+var (
+	errDeepSeekAuth        = &httpapi.Error{Status: http.StatusServiceUnavailable, Code: "zen_deepseek_auth", Message: "OpenCode отклонил ключ API"}
+	errDeepSeekAccess      = &httpapi.Error{Status: http.StatusServiceUnavailable, Code: "zen_deepseek_access", Message: "OpenCode не разрешил доступ к DeepSeek. Проверьте подписку и разрешённые регионы"}
+	errDeepSeekQuota       = &httpapi.Error{Status: http.StatusTooManyRequests, Code: "zen_deepseek_quota", Message: "OpenCode ограничил запросы. Проверьте доступную квоту"}
+	errDeepSeekTimeout     = &httpapi.Error{Status: http.StatusGatewayTimeout, Code: "zen_deepseek_timeout", Message: "OpenCode не ответил вовремя"}
+	errDeepSeekTruncated   = &httpapi.Error{Status: http.StatusBadGateway, Code: "zen_deepseek_truncated", Message: "Ответ DeepSeek прервался по лимиту токенов"}
+	errDeepSeekEmpty       = &httpapi.Error{Status: http.StatusBadGateway, Code: "zen_deepseek_empty", Message: "DeepSeek вернул пустой ответ"}
+	errDeepSeekUnsafe      = &httpapi.Error{Status: http.StatusBadGateway, Code: "zen_deepseek_unsafe", Message: "Ответ DeepSeek не прошёл проверку"}
+	errDeepSeekUnavailable = &httpapi.Error{Status: http.StatusServiceUnavailable, Code: "zen_deepseek_unavailable", Message: "Шлюз OpenCode временно недоступен"}
+	errDeepSeekRequest     = &httpapi.Error{Status: http.StatusBadGateway, Code: "zen_deepseek_request", Message: "OpenCode отклонил запрос к DeepSeek"}
 )
 
 // MemorySummarizer sees only app-selected evidence. It can propose a summary;
@@ -84,6 +100,9 @@ func NewOpenCodeProvider(baseURL, apiKey, model string) (*OpenCodeProvider, erro
 }
 
 func (p *OpenCodeProvider) Generate(ctx context.Context, input GenerateRequest) (string, error) {
+	if p.model == OpenCodeDeepSeekModel {
+		return p.CheckDeepSeek(ctx, input)
+	}
 	text, err := p.complete(ctx, input, 700, 0.4, p.allowBeam)
 	if err != nil {
 		return "", err
@@ -92,21 +111,37 @@ func (p *OpenCodeProvider) Generate(ctx context.Context, input GenerateRequest) 
 	return reply, nil
 }
 
+// CheckDeepSeek uses one bounded attempt. The admin handler supplies a fixed
+// example without loading any conversation data.
+func (p *OpenCodeProvider) CheckDeepSeek(ctx context.Context, input GenerateRequest) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, providerTimeout)
+	defer cancel()
+	text, _, err := p.attempt(ctx, input, OpenCodeDeepSeekModel, p.sessionIdentifier(input.SessionID), deepSeekReplyTokens, 0, "low")
+	if err != nil {
+		return "", err
+	}
+	reply, safe := safeReply(input.Language, text)
+	if !safe {
+		return "", errDeepSeekUnsafe
+	}
+	return reply, nil
+}
+
 func (p *OpenCodeProvider) complete(ctx context.Context, input GenerateRequest, maxTokens int, temperature float64, allowBeam bool) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, providerTimeout)
 	defer cancel()
 	session := p.sessionIdentifier(input.SessionID)
 	if !allowBeam || p.model == openCodeBeamModel {
-		text, _, err := p.attempt(ctx, input, p.model, session, maxTokens, temperature)
+		text, _, err := p.attempt(ctx, input, p.model, session, maxTokens, temperature, "")
 		return text, err
 	}
 	primary, cancelPrimary := context.WithTimeout(ctx, 20*time.Second)
-	text, retryable, err := p.attempt(primary, input, p.model, session, maxTokens, temperature)
+	text, retryable, err := p.attempt(primary, input, p.model, session, maxTokens, temperature, "")
 	cancelPrimary()
 	if !retryable || ctx.Err() != nil {
 		return text, err
 	}
-	text, _, err = p.attempt(ctx, input, openCodeBeamModel, session, maxTokens, temperature)
+	text, _, err = p.attempt(ctx, input, openCodeBeamModel, session, maxTokens, temperature, "")
 	return text, err
 }
 
@@ -121,11 +156,15 @@ func (p *OpenCodeProvider) sessionIdentifier(sessionID int64) string {
 	return base64.RawURLEncoding.EncodeToString(digest.Sum(nil)[:16])
 }
 
-func (p *OpenCodeProvider) attempt(ctx context.Context, input GenerateRequest, model, session string, maxTokens int, temperature float64) (string, bool, error) {
+func (p *OpenCodeProvider) attempt(ctx context.Context, input GenerateRequest, model, session string, maxTokens int, temperature float64, reasoningEffort string) (string, bool, error) {
 	started := time.Now()
 	status, tokens := 0, 0
+	logLevel := slog.LevelDebug
+	if model == OpenCodeDeepSeekModel && input.SessionID == 0 {
+		logLevel = slog.LevelInfo
+	}
 	defer func() {
-		slog.DebugContext(ctx, "sruzen provider call", "status", status, "duration_ms", time.Since(started).Milliseconds(), "tokens", tokens)
+		slog.Log(ctx, logLevel, "sruzen provider call", "status", status, "duration_ms", time.Since(started).Milliseconds(), "tokens", tokens)
 	}()
 	type message struct {
 		Role    string `json:"role"`
@@ -135,13 +174,18 @@ func (p *OpenCodeProvider) attempt(ctx context.Context, input GenerateRequest, m
 	for _, item := range input.Messages {
 		messages = append(messages, message{Role: item.Role, Content: item.Content})
 	}
+	var requestedTemperature *float64
+	if reasoningEffort == "" {
+		requestedTemperature = &temperature
+	}
 	body, err := json.Marshal(struct {
-		Model       string    `json:"model"`
-		Messages    []message `json:"messages"`
-		MaxTokens   int       `json:"max_tokens"`
-		Temperature float64   `json:"temperature"`
-		Stream      bool      `json:"stream"`
-	}{Model: model, Messages: messages, MaxTokens: maxTokens, Temperature: temperature, Stream: false})
+		Model           string    `json:"model"`
+		Messages        []message `json:"messages"`
+		MaxTokens       int       `json:"max_tokens"`
+		Temperature     *float64  `json:"temperature,omitempty"`
+		ReasoningEffort string    `json:"reasoning_effort,omitempty"`
+		Stream          bool      `json:"stream"`
+	}{Model: model, Messages: messages, MaxTokens: maxTokens, Temperature: requestedTemperature, ReasoningEffort: reasoningEffort})
 	if err != nil {
 		return "", false, internalError()
 	}
@@ -157,20 +201,26 @@ func (p *OpenCodeProvider) attempt(ctx context.Context, input GenerateRequest, m
 	response, err := p.client.Do(request)
 	if err != nil {
 		var networkError net.Error
-		timedOut := errors.Is(ctx.Err(), context.DeadlineExceeded) ||
+		timedOut := errors.Is(err, context.DeadlineExceeded) ||
 			(errors.As(err, &networkError) && networkError.Timeout())
-		return "", timedOut, ErrModelUnavailable
+		if timedOut {
+			return "", true, providerFailure(model, errDeepSeekTimeout)
+		}
+		return "", false, providerFailure(model, errDeepSeekUnavailable)
 	}
 	defer response.Body.Close()
 	status = response.StatusCode
 	if response.StatusCode != http.StatusOK {
-		return "", response.StatusCode >= 500 && response.StatusCode <= 599, ErrModelUnavailable
+		return "", status >= 500 && status <= 599, openCodeHTTPFailure(model, status)
 	}
 	// Read the full bounded reply so it cannot be displayed partially.
 	const maxResponseBytes = 256 << 10
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil || len(data) > maxResponseBytes {
-		return "", errors.Is(ctx.Err(), context.DeadlineExceeded), ErrModelUnavailable
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
+			return "", true, providerFailure(model, errDeepSeekTimeout)
+		}
+		return "", false, providerFailure(model, errDeepSeekUnavailable)
 	}
 	var payload struct {
 		Model string `json:"model"`
@@ -188,7 +238,7 @@ func (p *OpenCodeProvider) attempt(ctx context.Context, input GenerateRequest, m
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(data, &payload); err != nil || len(payload.Choices) != 1 {
-		return "", false, ErrModelUnavailable
+		return "", false, providerFailure(model, errDeepSeekUnavailable)
 	}
 	if payload.Usage.TotalTokens > 0 {
 		tokens = payload.Usage.TotalTokens
@@ -196,14 +246,44 @@ func (p *OpenCodeProvider) attempt(ctx context.Context, input GenerateRequest, m
 	// Some gateways omit model in a successful response; an explicitly different
 	// model is rejected rather than silently accepting automatic switching.
 	if payload.Model != "" && payload.Model != model {
-		return "", false, ErrModelUnavailable
+		return "", false, providerFailure(model, errDeepSeekUnavailable)
 	}
 	choice := payload.Choices[0]
+	if choice.FinishReason == "length" {
+		return "", false, providerFailure(model, errDeepSeekTruncated)
+	}
 	if choice.Message.Role != "assistant" || len(choice.Message.ToolCalls) != 0 || choice.Message.FunctionCall != nil ||
 		(choice.FinishReason != "" && choice.FinishReason != "stop") {
-		return "", false, ErrModelUnavailable
+		return "", false, providerFailure(model, errDeepSeekUnsafe)
+	}
+	if model == OpenCodeDeepSeekModel && strings.TrimSpace(choice.Message.Content) == "" {
+		return "", false, errDeepSeekEmpty
 	}
 	return choice.Message.Content, false, nil
+}
+
+func providerFailure(model string, deepSeekError error) error {
+	if model == OpenCodeDeepSeekModel {
+		return deepSeekError
+	}
+	return ErrModelUnavailable
+}
+
+func openCodeHTTPFailure(model string, status int) error {
+	switch status {
+	case http.StatusUnauthorized:
+		return providerFailure(model, errDeepSeekAuth)
+	case http.StatusForbidden, http.StatusNotFound:
+		return providerFailure(model, errDeepSeekAccess)
+	case http.StatusPaymentRequired, http.StatusTooManyRequests:
+		return providerFailure(model, errDeepSeekQuota)
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		return providerFailure(model, errDeepSeekRequest)
+	case http.StatusRequestTimeout, http.StatusGatewayTimeout:
+		return providerFailure(model, errDeepSeekTimeout)
+	default:
+		return providerFailure(model, errDeepSeekUnavailable)
+	}
 }
 
 func providerFor(options Options) (Provider, bool, error) {

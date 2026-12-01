@@ -149,15 +149,16 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		}
 	}
 	zenService, err := sruzen.NewService(zenPool, content, sruzen.Options{
-		GenerationEnabled: cfg.ZenGenerationEnabled,
-		TestAdapter:       cfg.ZenTestAdapter,
-		DevInsecureKeys:   cfg.DevInsecureKeys,
-		OpenCodeAPIKey:    cfg.ZenOpenCodeAPIKey,
-		OpenCodeBaseURL:   cfg.ZenOpenCodeBaseURL,
-		Model:             cfg.ZenModel,
-		ProviderApproved:  cfg.ZenProviderApproved,
-		BeamApproved:      cfg.ZenBeamApproved,
-		AdminPreview:      cfg.ZenAdminPreview,
+		GenerationEnabled:     cfg.ZenGenerationEnabled,
+		TestAdapter:           cfg.ZenTestAdapter,
+		DevInsecureKeys:       cfg.DevInsecureKeys,
+		OpenCodeAPIKey:        cfg.ZenOpenCodeAPIKey,
+		OpenCodeBaseURL:       cfg.ZenOpenCodeBaseURL,
+		Model:                 cfg.ZenModel,
+		ProviderApproved:      cfg.ZenProviderApproved,
+		BeamApproved:          cfg.ZenBeamApproved,
+		AdminPreview:          cfg.ZenAdminPreview,
+		DeepSeekCheckApproved: cfg.ZenDeepSeekCheckApproved,
 	})
 	if err != nil {
 		return nil, err

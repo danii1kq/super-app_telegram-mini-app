@@ -68,11 +68,12 @@ type consentDTO struct {
 	RequiredVersion   int  `json:"required_version"`
 	GenerationEnabled bool `json:"generation_enabled"`
 	TestAdapter       bool `json:"test_adapter"`
+	DeepSeekCheck     bool `json:"deepseek_check,omitempty"`
 }
 
 func toConsentDTO(consent Consent) consentDTO {
 	return consentDTO{Accepted: consent.Accepted, Version: consent.Version, RequiredVersion: consent.RequiredVersion,
-		GenerationEnabled: consent.GenerationEnabled, TestAdapter: consent.TestAdapter}
+		GenerationEnabled: consent.GenerationEnabled, TestAdapter: consent.TestAdapter, DeepSeekCheck: consent.DeepSeekCheck}
 }
 
 func (h *Handler) consent(w http.ResponseWriter, r *http.Request) {

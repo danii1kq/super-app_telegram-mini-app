@@ -26,11 +26,12 @@ type Service struct {
 	provider    Provider
 	testAdapter bool
 
-	global    chan struct{}
-	mu        sync.Mutex
-	cancels   map[int64]map[string]context.CancelFunc
-	rates     map[int64][]time.Time
-	rateSweep time.Time
+	global       chan struct{}
+	deepSeekSlot chan struct{}
+	mu           sync.Mutex
+	cancels      map[int64]map[string]context.CancelFunc
+	rates        map[int64][]time.Time
+	rateSweep    time.Time
 }
 
 type previewContextKey struct{}
@@ -42,7 +43,7 @@ func NewService(pool *postgres.Pool, content *secure.Cipher, options Options) (*
 	}
 	return &Service{
 		pool: pool, reportPool: pool, content: content, options: options, provider: provider,
-		testAdapter: testAdapter, global: make(chan struct{}, 2),
+		testAdapter: testAdapter, global: make(chan struct{}, 2), deepSeekSlot: make(chan struct{}, 1),
 		cancels: make(map[int64]map[string]context.CancelFunc), rates: make(map[int64][]time.Time),
 	}, nil
 }
@@ -61,7 +62,9 @@ func (s *Service) generationProvider(ctx context.Context) (Provider, bool) {
 
 func (s *Service) Consent(ctx context.Context, ownerID int64) (Consent, error) {
 	provider, test := s.generationProvider(ctx)
-	consent := Consent{RequiredVersion: RequiredConsentVersion, GenerationEnabled: provider != nil, TestAdapter: test}
+	preview, _ := ctx.Value(previewContextKey{}).(bool)
+	consent := Consent{RequiredVersion: RequiredConsentVersion, GenerationEnabled: provider != nil, TestAdapter: test,
+		DeepSeekCheck: preview && s.options.AdminPreview}
 	err := s.actorTx(ctx, ownerID, func(tx pgx.Tx) error {
 		var revoked *time.Time
 		err := tx.QueryRow(ctx, `SELECT version, revoked_at FROM sruzen_consents WHERE user_id=$1`, ownerID).Scan(&consent.Version, &revoked)

@@ -28,6 +28,7 @@ COPY --from=backend /out/ /app/bin/
 # the Mini App and the API and no separate static server is needed.
 COPY --from=web /app/web/dist /app/web
 COPY db/migrations /app/db/migrations
+RUN chmod -R a+rX /app/db/migrations
 USER srunal
 EXPOSE 8080
 ENTRYPOINT ["/app/bin/api"]

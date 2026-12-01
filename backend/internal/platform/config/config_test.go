@@ -33,6 +33,7 @@ func TestZenDefaultsAndTestAdapterGuard(t *testing.T) {
 	t.Setenv("SRUNAL_ZEN_PROVIDER_APPROVED", "")
 	t.Setenv("SRUNAL_ZEN_BEAM_APPROVED", "")
 	t.Setenv("SRUNAL_ZEN_ADMIN_PREVIEW", "")
+	t.Setenv("SRUNAL_ZEN_DEEPSEEK_CHECK_APPROVED", "")
 	t.Setenv("SRUNAL_ZEN_TEST_ADAPTER", "")
 	t.Setenv("OPENCODE_BASE_URL", "")
 	t.Setenv("OPENCODE_MODEL", "")
@@ -41,7 +42,7 @@ func TestZenDefaultsAndTestAdapterGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.ZenGenerationEnabled || cfg.ZenProviderApproved || cfg.ZenBeamApproved || cfg.ZenAdminPreview ||
-		cfg.ZenTestAdapter || cfg.ZenOpenCodeBaseURL != "https://opencode.ai/inference/go/openai/v1" || cfg.ZenModel != "iceman-contributor-free" {
+		cfg.ZenDeepSeekCheckApproved || cfg.ZenTestAdapter || cfg.ZenOpenCodeBaseURL != "https://opencode.ai/inference/go/openai/v1" || cfg.ZenModel != "deepseek-v4.1-flash" {
 		t.Fatal("unexpected Zen defaults")
 	}
 	t.Setenv("SRUNAL_ZEN_TEST_ADAPTER", "true")
@@ -60,12 +61,13 @@ func TestZenProviderConfiguration(t *testing.T) {
 	t.Setenv("SRUNAL_ZEN_PROVIDER_APPROVED", "true")
 	t.Setenv("SRUNAL_ZEN_BEAM_APPROVED", "false")
 	t.Setenv("SRUNAL_ZEN_ADMIN_PREVIEW", "true")
+	t.Setenv("SRUNAL_ZEN_DEEPSEEK_CHECK_APPROVED", "true")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.ZenOpenCodeAPIKey != "synthetic-key" || cfg.ZenModel != "beam-free" ||
-		!cfg.ZenProviderApproved || cfg.ZenBeamApproved || !cfg.ZenAdminPreview {
+		!cfg.ZenProviderApproved || cfg.ZenBeamApproved || !cfg.ZenAdminPreview || !cfg.ZenDeepSeekCheckApproved {
 		t.Fatal("unexpected Zen configuration")
 	}
 }

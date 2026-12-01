@@ -16,7 +16,7 @@ const (
 	Retention              = 7 * 24 * time.Hour
 	maxInputRunes          = 2000
 	maxReplyRunes          = 6000
-	contextMessages        = 14
+	contextMessages        = 8
 )
 
 var (
@@ -45,6 +45,7 @@ type Consent struct {
 	RequiredVersion   int
 	GenerationEnabled bool
 	TestAdapter       bool
+	DeepSeekCheck     bool
 }
 
 type Result struct {
@@ -71,16 +72,17 @@ type Provider interface {
 }
 
 type Options struct {
-	GenerationEnabled bool
-	TestAdapter       bool
-	DevInsecureKeys   bool
-	Provider          Provider
-	OpenCodeAPIKey    string
-	OpenCodeBaseURL   string
-	Model             string
-	ProviderApproved  bool
-	BeamApproved      bool
-	AdminPreview      bool
+	GenerationEnabled     bool
+	TestAdapter           bool
+	DevInsecureKeys       bool
+	Provider              Provider
+	OpenCodeAPIKey        string
+	OpenCodeBaseURL       string
+	Model                 string
+	ProviderApproved      bool
+	BeamApproved          bool
+	AdminPreview          bool
+	DeepSeekCheckApproved bool
 }
 
 type reservation struct {

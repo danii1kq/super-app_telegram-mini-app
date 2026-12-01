@@ -126,6 +126,9 @@ func (TestProvider) Summarize(_ context.Context, language string, input []string
 
 func (p *OpenCodeProvider) Summarize(ctx context.Context, language string, input []string) (string, error) {
 	evidence := memoryEvidence(input)
+	if p.model == OpenCodeDeepSeekModel {
+		return renderMemory(language, evidence), nil
+	}
 	if len(evidence) == 0 {
 		return "", nil
 	}

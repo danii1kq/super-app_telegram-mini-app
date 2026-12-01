@@ -127,6 +127,75 @@ func TestOpenCodeRejectsRedirectsAndTools(t *testing.T) {
 	}
 }
 
+func TestDeepSeekFlashLowReasoning(t *testing.T) {
+	for _, tc := range []struct {
+		language, input, answer string
+	}{
+		{"ru", "Я устал после учёбы.", "День звучит утомительным. Что сейчас помогло бы немного отдохнуть?"},
+		{"kk", "Бүгін сабақтан шаршадым.", "Бүгін ауыр күн болған сияқты. Қазір демалуға не көмектесер еді?"},
+		{"en", "I had a tiring day at school.", "That sounds tiring. What might help you rest for a moment?"},
+	} {
+		t.Run(tc.language, func(t *testing.T) {
+			p := testOpenCode(t)
+			p.client.Transport = providerTransport(func(req *http.Request) (*http.Response, error) {
+				var body map[string]json.RawMessage
+				if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+					t.Fatal(err)
+				}
+				if string(body["model"]) != `"deepseek-v4.1-flash"` ||
+					string(body["reasoning_effort"]) != `"low"` || string(body["max_tokens"]) != "900" ||
+					string(body["stream"]) != "false" || body["tools"] != nil || body["temperature"] != nil {
+					t.Fatal("unexpected DeepSeek Go request")
+				}
+				reply := fmt.Sprintf(`{"model":"deepseek-v4.1-flash","choices":[{"message":{"role":"assistant","content":%q,"reasoning_content":"Synthetic hidden draft"},"finish_reason":"stop"}],"usage":{"total_tokens":320}}`, tc.answer)
+				return providerResponse(http.StatusOK, reply), nil
+			})
+			reply, err := p.CheckDeepSeek(context.Background(), buildPrompt(tc.language, tc.input, nil))
+			if err != nil || reply != tc.answer {
+				t.Fatalf("unexpected DeepSeek reply %q, %v", reply, err)
+			}
+		})
+	}
+}
+
+func TestDeepSeekFlashFailuresDoNotRetryOrRevealUpstreamData(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		status    int
+		body      string
+		transport error
+		want      error
+	}{
+		{"bad-key", http.StatusUnauthorized, "privileged upstream details", nil, errDeepSeekAuth},
+		{"model-denied", http.StatusForbidden, "", nil, errDeepSeekAccess},
+		{"unsupported-request", http.StatusUnprocessableEntity, "", nil, errDeepSeekRequest},
+		{"quota", http.StatusTooManyRequests, "", nil, errDeepSeekQuota},
+		{"timeout", 0, "", context.DeadlineExceeded, errDeepSeekTimeout},
+		{"upstream-failure", http.StatusBadGateway, "", nil, errDeepSeekUnavailable},
+		{"length", http.StatusOK, `{"choices":[{"message":{"role":"assistant","content":"Partially generated text"},"finish_reason":"length"}]}`, nil, errDeepSeekTruncated},
+		{"empty", http.StatusOK, `{"choices":[{"message":{"role":"assistant","content":null,"reasoning_content":"Synthetic hidden draft"},"finish_reason":"stop"}]}`, nil, errDeepSeekEmpty},
+		{"tool-call", http.StatusOK, `{"choices":[{"message":{"role":"assistant","content":"Safe looking text","tool_calls":[{}]},"finish_reason":"tool_calls"}]}`, nil, errDeepSeekUnsafe},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testOpenCode(t)
+			p.model = OpenCodeDeepSeekModel
+			p.allowBeam = true
+			calls := 0
+			p.client.Transport = providerTransport(func(*http.Request) (*http.Response, error) {
+				calls++
+				if tc.transport != nil {
+					return nil, tc.transport
+				}
+				return providerResponse(tc.status, tc.body), nil
+			})
+			reply, err := p.Generate(context.Background(), buildPrompt("en", "Something ordinary.", nil))
+			if calls != 1 || reply != "" || !errors.Is(err, tc.want) {
+				t.Fatalf("calls=%d, reply=%q, err=%v, expected %v", calls, reply, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestOpenCodeRequiresSeparateReview(t *testing.T) {
 	options := Options{GenerationEnabled: true, BeamApproved: true,
 		OpenCodeBaseURL: OpenCodeGoBaseURL, OpenCodeAPIKey: "test-credential", Model: "iceman-contributor-free"}
