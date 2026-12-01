@@ -22,6 +22,23 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.8',
+    date: '2026-12-01',
+    added: [
+      n('История SruZen открывается слева. На телефоне панель можно закрыть свайпом влево.',
+        'SruZen тарихы сол жақтан ашылады. Телефонда панельді солға сырғытып жабуға болады.',
+        'SruZen history opens from the left. On a phone, swipe left to close the panel.'),
+    ],
+    fixed: [
+      n('В открытом чате SruZen видны название, сообщения и поле ввода. Проверка DeepSeek доступна администрации и модераторам.',
+        'Ашық SruZen чатында атауы, хабарламалар және енгізу өрісі көрінеді. DeepSeek тексеруі әкімшілер мен модераторларға қолжетімді.',
+        'An open SruZen chat shows its title, messages and composer. Administrators and moderators can run the DeepSeek check.'),
+      n('Если генерация недоступна, SruZen сообщает об этом вместо шаблонного ответа.',
+        'Генерация қолжетімсіз болса, SruZen дайын жауаптың орнына оның күйін көрсетеді.',
+        'When generation is unavailable, SruZen shows its status instead of sending a canned reply.'),
+    ],
+  },
+  {
     version: '0.4.7',
     date: '2026-12-01',
     added: [

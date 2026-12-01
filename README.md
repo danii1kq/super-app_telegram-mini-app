@@ -4,7 +4,7 @@
 
 SruNal source code is available under the [MIT License](LICENSE). Third-party materials keep their own terms, including [bundled fonts](shared/fonts/README.md) and the [Docgen presentation skill](services/docgen/backend/skills/pptx/LICENSE.txt).
 
-SruNal v0.4.7 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+SruNal v0.4.8 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
 **Today** shows upcoming calendar events, SruWork deadlines and unread activity in one private screen. Its quick actions open event creation, receipt upload and SruWork forms. Imported SruDay timetables can repeat weekly until a chosen semester end, with individual class exceptions. SruPulse supports voting for two or three meeting times, SruArt compares the final image with a process stage, and SruSplit reuses per-account expense templates stored on the device. The feed is the starting tab. Settings let you choose the light theme, the dark theme or follow Telegram.
 
@@ -25,7 +25,7 @@ Share posts, comments and profiles from the SruNal feed and SruArt. Comment link
 | SruArt | Responsive artwork feed, customizable galleries, process images and artist contests |
 | SruZen, ALPHA | Everyday support, guided practices, private chats and optional memory |
 
-SruZen is available to administrators and invited accounts. It keeps new chats encrypted for 90 days after the last activity. Users opt into memory and approve suggested preferences before the chat uses them. Guided practices and urgent help work without an external model. Administrators can manage access and check the provider configuration. [SruZen setup and data handling](docs/sruzen-alpha.md)
+SruZen is available to administrators and invited accounts. It keeps new chats encrypted for 90 days after the last activity. Open the left panel for chat history, guided practices and memory settings. Crisis resources appear in the conversation when needed. Administrators manage access. Administrators and moderators can check the provider configuration. [SruZen setup and data handling](docs/sruzen-alpha.md)
 
 Switch the feed between all posts, friends and private bookmarks. Find public posts by text or author name, and edit the text of your own posts. Post text drafts resume on the same device. Add a SruWork deadline to your personal SruDay calendar and choose an optional Telegram reminder.
 
