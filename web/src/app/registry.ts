@@ -35,7 +35,7 @@ export const APPS: readonly AppMeta[] = [
   { id: 'work', path: '/apps/work', title: 'SruWork', tagline: 'appWorkTagline', icon: 'work', ready: true },
   { id: 'split', path: '/apps/split', title: 'SruSplit', tagline: 'appSplitTagline', icon: 'receipt_long', ready: true },
   { id: 'pulse', path: '/apps/pulse', title: 'SruPulse', tagline: 'appPulseTagline', icon: 'bolt', ready: true },
-  { id: 'zen', path: '/apps/zen', title: 'SruZen', tagline: 'appZenTagline', icon: 'psychology', ready: true },
+  { id: 'zen', path: '/apps/zen', title: 'SruZen', tagline: 'appZenTagline', icon: 'chat_bubble', ready: true },
 ] as const;
 
 export function appById(id: AppId): AppMeta {

@@ -25,7 +25,7 @@ Share posts, comments and profiles from the SruNal feed and SruArt. Comment link
 | SruArt | Responsive artwork feed, customizable galleries, process images and artist contests |
 | SruZen, ALPHA | Everyday support, guided practices, private chats and optional memory |
 
-SruZen keeps new chats encrypted for 90 days after the last activity. Users opt into memory and approve suggested preferences before the chat uses them. Guided practices and urgent help are available to everyone. The administrator can use a local test mode. Public generation is off in this release. [SruZen setup and data handling](docs/sruzen-alpha.md)
+SruZen is available to administrators and invited accounts. It keeps new chats encrypted for 90 days after the last activity. Users opt into memory and approve suggested preferences before the chat uses them. Guided practices and urgent help work without an external model. Administrators can manage access and check the provider configuration. [SruZen setup and data handling](docs/sruzen-alpha.md)
 
 Switch the feed between all posts, friends and private bookmarks. Find public posts by text or author name, and edit the text of your own posts. Post text drafts resume on the same device. Add a SruWork deadline to your personal SruDay calendar and choose an optional Telegram reminder.
 

@@ -12,7 +12,7 @@ export function OfflinePractice({ copy, onClose }: { copy: ZenCopy; onClose: () 
   ];
   const current = steps[step]!;
   return <div className="flex flex-col gap-3 py-3" data-no-pull-refresh>
-    <Banner tone="info" icon="self_improvement" title={copy.practiceLocal}>{copy.practiceNoSend}</Banner>
+    <Banner tone="info" icon="chat_bubble" title={copy.practiceLocal}>{copy.practiceNoSend}</Banner>
     <Card className="gap-4 p-4">
       <p className="text-caption text-hint">{copy.practiceStep} {step + 1} / {steps.length}</p>
       <h2 className="text-headline-md text-ink">{current.title}</h2>
@@ -29,5 +29,5 @@ export function OfflinePractice({ copy, onClose }: { copy: ZenCopy; onClose: () 
 }
 
 export function PracticeButton({ copy, onClick }: { copy: ZenCopy; onClick: () => void }) {
-  return <SecondaryButton full onClick={onClick}><Icon name="self_improvement" size={20} />{copy.practice}</SecondaryButton>;
+  return <SecondaryButton full onClick={onClick}><Icon name="chat_bubble" size={20} />{copy.practice}</SecondaryButton>;
 }

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { installPullToRefresh } from '../../../shared/miniapp';
 import { useT } from '@/shared/i18n';
 import { needsRules, useSession } from './session';
+import { useZenAccess } from './zenAccess';
 import { SessionGate } from './SessionGate';
 import { startParam } from '@/shared/telegram/sdk';
 import { BackButton } from '@/shared/telegram/hooks';
@@ -11,7 +12,8 @@ import { AppShell } from './AppShell';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { FeedPage } from '@/core/social/FeedPage';
 import { sharedDestination } from '@/core/social/shareLinks';
-import { ScreenSkeleton } from '@/shared/ui';
+import { AppHeader, Banner, Screen, ScreenSkeleton, SecondaryButton } from '@/shared/ui';
+import { ZenLoading } from '@/apps/zen/ZenLoading';
 
 const PostPage = lazy(() => import('@/core/social/PostPage').then(module => ({ default: module.PostPage })));
 const TodayPage = lazy(() => import('@/core/today/TodayPage').then(module => ({ default: module.TodayPage })));
@@ -43,6 +45,23 @@ const TinderApp = lazy(() => import('@/apps/tinder/routes'));
 const SkidApp = lazy(() => import('@/apps/skid/routes'));
 const ArtApp = lazy(() => import('@/apps/art/routes'));
 const ZenApp = lazy(() => import('@/apps/zen/routes'));
+const ZenAccessRequired = lazy(() => import('@/apps/zen/ZenAccessRequired'));
+
+function ZenRoute() {
+  const access = useZenAccess(true);
+  const navigate = useNavigate();
+  const t = useT();
+  if (access.pending || (access.confirmed === true && access.verifying)) return <ZenLoading />;
+  if (access.confirmed === undefined || (access.confirmed && access.failed)) {
+    return <Screen header={<AppHeader title="SruZen" leadingIcon="chat_bubble" onBack={() => navigate('/apps')} />}>
+      <div className="py-3">
+        <Banner tone="danger" icon="error" title={t('retryConnection')}
+          action={<SecondaryButton onClick={() => void access.refetch()}>{t('retry')}</SecondaryButton>} />
+      </div>
+    </Screen>;
+  }
+  return <Suspense fallback={<ZenLoading />}>{access.confirmed ? <ZenApp /> : <ZenAccessRequired />}</Suspense>;
+}
 
 export function App() {
   const {me, status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
@@ -114,7 +133,7 @@ export function App() {
           <Route path="/apps/tinder/*" element={<TinderApp />} />
           <Route path="/apps/skid/*" element={<SkidApp />} />
           <Route path="/apps/art/*" element={<ArtApp />} />
-          <Route path="/apps/zen/*" element={<ZenApp />} />
+          <Route path="/apps/zen/*" element={<ZenRoute />} />
           <Route path="/apps/farm/*" element={<Navigate to="/apps/game/farm" replace />} />
           <Route path="/apps/aura/*" element={<Navigate to="/apps/game/aura" replace />} />
           <Route path="/profile" element={<ProfilePage />} />

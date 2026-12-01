@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { APPS, type AppId } from '@/app/registry';
 import { useSession } from '@/app/session';
+import { useZenAccess } from '@/app/zenAccess';
 import { SupportBlock } from './SupportBlock';
 import { AppHeader, Card, FieldError, Icon, PrimaryButton, Screen, SecondaryButton } from '@/shared/ui';
 import { useI18n } from '@/shared/i18n';
@@ -16,7 +17,7 @@ const CARD_MOTIFS: Record<AppId, string> = {
   pulse: 'schedule',
   skid: 'percent',
   art: 'edit',
-  zen: 'self_improvement',
+  zen: 'chat_bubble',
 };
 
 const pinLabels = {
@@ -26,9 +27,10 @@ const pinLabels = {
 };
 const moveClass = 'grid size-11 shrink-0 place-items-center rounded-xl text-accent disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-accent';
 
-function orderedApps(pinned: AppId[]) {
-  const first = pinned.flatMap(id => APPS.filter(app => app.id === id));
-  return [...first, ...APPS.filter(app => !pinned.includes(app.id))];
+function orderedApps(pinned: AppId[], canUseZen: boolean) {
+  const visible = APPS.filter(app => app.id !== 'zen' || canUseZen);
+  const first = pinned.flatMap(id => visible.filter(app => app.id === id));
+  return [...first, ...visible.filter(app => !pinned.includes(app.id))];
 }
 
 export function CataloguePage() {
@@ -39,14 +41,17 @@ export function CataloguePage() {
 function Catalogue() {
   const { lang, t } = useI18n();
   const { me, savePinnedApps } = useSession();
+  const { allowed: canUseZen } = useZenAccess();
   const copy = pinLabels[lang];
-  const [draft, setDraft] = useState<AppId[] | null>(null);
+  const [draftPins, setDraft] = useState<AppId[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const saving = useRef(false);
   const editButton = useRef<HTMLButtonElement>(null);
-  const pinned = me?.pinned_apps ?? [];
-  const cards = orderedApps(pinned);
+  const visiblePin = (id: AppId) => id !== 'zen' || canUseZen;
+  const pinned = (me?.pinned_apps ?? []).filter(visiblePin);
+  const draft = draftPins?.filter(visiblePin) ?? null;
+  const cards = orderedApps(pinned, canUseZen);
 
   const close = () => {
     if (saving.current) return;
@@ -97,7 +102,7 @@ function Catalogue() {
           <Card className="gap-2 rounded-2xl border border-line p-3">
             <h3 className="px-1 text-body-strong text-ink">{copy.title}</h3>
             <ul className="divide-y divide-line">
-              {orderedApps(draft).map(app => {
+              {orderedApps(draft, canUseZen).map(app => {
                 const index = draft.indexOf(app.id);
                 return <li key={app.id} className="flex items-center gap-1">
                   <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1 text-body-secondary-strong">

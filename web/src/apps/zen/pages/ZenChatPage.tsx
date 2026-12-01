@@ -180,7 +180,7 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
 
   return <>
     <AppHeader title={<span className="inline-flex items-center gap-2">SruZen <small className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] text-warning">{copy.alpha}</small></span>}
-      leadingIcon="psychology" onBack={() => navigate('/apps')} trailing={<>
+      leadingIcon="chat_bubble" onBack={() => navigate('/apps')} trailing={<>
         {!wide ? <button type="button" className="zen-icon-button" aria-label={copy.chats} onClick={() => setPanel('sessions')}><Icon name="chat" size={21} /></button> : null}
         <button type="button" className="zen-icon-button" aria-label={copy.chatSettings} onClick={() => setPanel('settings')}><Icon name="settings" size={21} /></button>
       </>} />

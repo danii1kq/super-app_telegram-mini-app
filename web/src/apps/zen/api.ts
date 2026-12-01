@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
+import { zenApi } from '@/app/zenAccess';
 import type { Lang } from '@/shared/i18n';
 
 export interface ZenConsent {
@@ -62,7 +63,7 @@ function withCursor(path: string, before: string | null) {
 export function useZenConsent(accountId: string | undefined) {
   return useQuery({
     queryKey: ['zen', accountId, 'consent'],
-    queryFn: ({ signal }) => api<{ consent: ZenConsent }>('/sruzen/consent', { signal }),
+    queryFn: ({ signal }) => zenApi<{ consent: ZenConsent }>('/sruzen/consent', { signal }),
     select: data => data.consent,
     enabled: Boolean(accountId),
     staleTime: 0,
@@ -72,7 +73,7 @@ export function useZenConsent(accountId: string | undefined) {
 export function useZenAccept(accountId: string | undefined) {
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: (version: number) => api<{ consent: ZenConsent }>('/sruzen/consent', { method: 'PUT', body: { version } }),
+    mutationFn: (version: number) => zenApi<{ consent: ZenConsent }>('/sruzen/consent', { method: 'PUT', body: { version } }),
     onSuccess: data => {
       cache.setQueryData(['zen', accountId, 'consent'], data);
       if (accountId) cache.removeQueries({ queryKey: zenKeys.history(accountId) });
@@ -83,7 +84,7 @@ export function useZenAccept(accountId: string | undefined) {
 export function useZenSessions(account: string) {
   return useInfiniteQuery({
     queryKey: zenKeys.sessions(account),
-    queryFn: ({ signal, pageParam }) => api<{ sessions: ZenSession[]; next_before?: string }>(withCursor('/chat/sessions', pageParam), { signal }),
+    queryFn: ({ signal, pageParam }) => zenApi<{ sessions: ZenSession[]; next_before?: string }>(withCursor('/chat/sessions', pageParam), { signal }),
     initialPageParam: null as string | null,
     getNextPageParam: page => page.next_before || undefined,
     enabled: Boolean(account),
@@ -94,7 +95,7 @@ export function useZenSessions(account: string) {
 export function useZenHistory(account: string, sessionId: string) {
   return useInfiniteQuery({
     queryKey: zenKeys.history(account, sessionId),
-    queryFn: ({ signal, pageParam }) => api<{ messages: ZenMessage[]; next_before?: string }>(withCursor(`/chat/sessions/${encodeURIComponent(sessionId)}/messages`, pageParam), { signal }),
+    queryFn: ({ signal, pageParam }) => zenApi<{ messages: ZenMessage[]; next_before?: string }>(withCursor(`/chat/sessions/${encodeURIComponent(sessionId)}/messages`, pageParam), { signal }),
     initialPageParam: null as string | null,
     getNextPageParam: page => page.next_before || undefined,
     enabled: Boolean(account && sessionId),
@@ -105,29 +106,38 @@ export function useZenHistory(account: string, sessionId: string) {
 export function useZenMemory(account: string) {
   return useQuery({
     queryKey: zenKeys.memory(account),
-    queryFn: ({ signal }) => api<{ memory: ZenMemory }>('/chat/memory', { signal }),
+    queryFn: ({ signal }) => zenApi<{ memory: ZenMemory }>('/chat/memory', { signal }),
     select: data => data.memory,
     gcTime: 0,
   });
 }
 
 export function createZenSession(title: string, signal: AbortSignal) {
-  return api<{ session: ZenSession }>('/chat/sessions', { method: 'POST', body: { title }, signal });
+  return zenApi<{ session: ZenSession }>('/chat/sessions', { method: 'POST', body: { title }, signal });
 }
 
 export function sendZenMessage(sessionId: string, text: string, language: Lang, clientId: string, signal: AbortSignal) {
-  return api<ZenSendResult>('/chat', { method: 'POST', body: { session_id: sessionId, text, language }, clientId, signal });
+  return zenApi<ZenSendResult>('/chat', { method: 'POST', body: { session_id: sessionId, text, language }, clientId, signal });
 }
 
 export function checkZenDeepSeek(language: Lang, signal: AbortSignal) {
   return api<{ answer: string; model: string; reasoning_effort: string }>('/admin/sruzen/deepseek-check', { method: 'POST', body: { language }, signal });
 }
 
+export function useZenProviderStatus() {
+  return useQuery({
+    queryKey: ['admin', 'zen-provider-status'],
+    queryFn: ({ signal }) => api<{ key_configured: boolean; check_enabled: boolean; model: string }>('/admin/sruzen/provider-status', { signal }),
+    gcTime: 0,
+    retry: false,
+  });
+}
+
 export function updateZenMemory(action: ZenMemoryAction, signal: AbortSignal) {
-  return api<{ memory: ZenMemory }>('/chat/memory', { method: 'PATCH', body: action, signal });
+  return zenApi<{ memory: ZenMemory }>('/chat/memory', { method: 'PATCH', body: action, signal });
 }
 
 export function deleteZenData(scope: 'chat' | 'all' | 'consent', sessionId: string, signal: AbortSignal) {
   const path = scope === 'chat' ? `/chat/sessions/${encodeURIComponent(sessionId)}` : scope === 'all' ? '/chat/memory' : '/sruzen/consent';
-  return api<{ ok: boolean }>(path, { method: 'DELETE', signal });
+  return zenApi<{ ok: boolean }>(path, { method: 'DELETE', signal });
 }

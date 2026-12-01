@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAdminUsers, useAudit, useBan, useSetRole } from './api';
+import { useAdminUsers, useAudit, useBan, useSetRole, useSetZenAccess } from './api';
+import { zenAdminCopy } from '@/apps/zen/adminCopy';
+import { zenCopy } from '@/apps/zen/copy';
+import { DeepSeekCheck } from '@/apps/zen/DeepSeekCheck';
 import { AppHeader, Banner, Card, Chip, EmptyState, Icon, Screen, Segmented, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
-import { useT } from '@/shared/i18n';
+import { useI18n } from '@/shared/i18n';
 import { AdminZenReports } from '@/apps/zen/AdminReports';
 
 type Tab = 'users' | 'audit' | 'zen';
@@ -13,7 +16,8 @@ type Tab = 'users' | 'audit' | 'zen';
  * and the server enforces that regardless of what this screen renders.
  */
 export function AdminPage() {
-  const t = useT();
+  const { t, lang } = useI18n();
+  const zen = zenAdminCopy[lang];
   const navigate = useNavigate();
   const feedback = useFeedback();
   const [tab, setTab] = useState<Tab>('users');
@@ -21,6 +25,7 @@ export function AdminPage() {
   const users = useAdminUsers(query);
   const audit = useAudit();
   const setRole = useSetRole();
+  const setZenAccess = useSetZenAccess();
   const ban = useBan(true);
   const unban = useBan(false);
 
@@ -37,7 +42,13 @@ export function AdminPage() {
           onChange={(next) => setTab(next as Tab)}
         />
 
-        {tab === 'zen' ? <AdminZenReports /> : tab === 'users' ? (
+        {tab === 'zen' ? <>
+          <Card className="gap-3 p-4">
+            <h2 className="text-body-strong text-ink">{zen.provider}</h2>
+            <DeepSeekCheck language={lang} copy={zenCopy[lang]} />
+          </Card>
+          <AdminZenReports />
+        </> : tab === 'users' ? (
           <>
             <input
               value={query}
@@ -82,6 +93,29 @@ export function AdminPage() {
                     </button>
                   )}
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-body-secondary-strong text-ink">{zen.access}</span>
+                    <Chip tone={person.sruzen_access ? 'success' : person.sruzen_access_granted ? 'warning' : 'neutral'}>
+                      {person.role === 'admin' && person.sruzen_access ? zen.implicit
+                        : person.sruzen_access ? zen.allowed
+                        : person.sruzen_access_granted ? zen.blocked : zen.restricted}
+                    </Chip>
+                  </div>
+                  {person.role !== 'admin' && (person.sruzen_access_granted || person.status === 'active') ? (
+                    <button
+                      type="button"
+                      disabled={setZenAccess.isPending}
+                      onClick={() => setZenAccess.mutate({ id: person.id, enabled: !person.sruzen_access_granted }, {
+                        onSuccess: () => feedback(t('saved')),
+                        onError: () => feedback(t('error'), 'error'),
+                      })}
+                      className={`motion-tap inline-flex min-h-11 items-center rounded-xl px-3 text-body-secondary-strong focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 ${person.sruzen_access_granted ? 'bg-neutral-soft text-ink' : 'bg-accent-soft text-accent'}`}
+                    >
+                      {person.sruzen_access_granted ? zen.revoke : zen.grant}
+                    </button>
+                  ) : null}
+                </div>
               </Card>
             ))}
           </>
@@ -94,7 +128,9 @@ export function AdminPage() {
               <Card key={entry.id} className="flex-row items-center gap-2 p-3">
                 <Icon name="history" size={18} className="shrink-0 text-ink-2" />
                 <div className="min-w-0 flex-1">
-                  <span className="block truncate text-body-secondary text-ink">{entry.action} · {entry.target_kind} #{entry.target_id}</span>
+                  <span className="block truncate text-body-secondary text-ink">
+                    {entry.action === 'sruzen_access_granted' ? zen.auditGrant : entry.action === 'sruzen_access_revoked' ? zen.auditRevoke : entry.action} · {entry.target_kind} #{entry.target_id}
+                  </span>
                   <span className="block truncate text-caption text-ink-2">{entry.moderator} · {entry.created_at.slice(0, 16).replace('T', ' ')}</span>
                 </div>
               </Card>

@@ -21,6 +21,8 @@ export interface AdminUser {
   username: string;
   role: 'user' | 'moderator' | 'admin';
   status: string;
+  sruzen_access: boolean;
+  sruzen_access_granted: boolean;
 }
 
 export interface AuditAction {
@@ -118,6 +120,24 @@ export function useSetRole() {
   return useMutation({
     mutationFn: (input: { id: string; role: 'user' | 'moderator' | 'admin' }) => api<{ ok: boolean }>(`/admin/users/${input.id}/role`, { method: 'POST', body: { role: input.role } }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['moderation', 'users'] }),
+  });
+}
+
+export function useSetZenAccess() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api<{ sruzen_access: boolean; sruzen_access_granted: boolean }>(`/admin/users/${encodeURIComponent(id)}/sruzen-access`, {
+      method: 'PUT', body: { enabled },
+    }),
+    onSuccess: (access, { id }) => {
+      cache.setQueriesData<{ users: AdminUser[] }>({ queryKey: ['moderation', 'users'] }, current => current && ({
+        users: current.users.map(user => user.id === id ? { ...user, ...access } : user),
+      }));
+      return Promise.all([
+        cache.invalidateQueries({ queryKey: ['moderation', 'users'] }),
+        cache.invalidateQueries({ queryKey: moderationKeys.audit }),
+      ]);
+    },
   });
 }
 

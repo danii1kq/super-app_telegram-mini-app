@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
+import { zenApi } from '@/app/zenAccess';
 
 export type ZenReportCategory = 'dangerous_advice' | 'incorrect_answer' | 'rude' | 'technical_error';
 export type ZenReportStatus = 'new' | 'review' | 'closed';
@@ -16,7 +17,7 @@ export interface ZenReport {
 export function useZenReport() {
   return useMutation({
     mutationFn: (input: { messageId: string; userMessageId?: string; category: ZenReportCategory; clientId: string; language: string }) =>
-      api<{ report: ZenReport }>('/sruzen/reports', {
+      zenApi<{ report: ZenReport }>('/sruzen/reports', {
         method: 'POST', clientId: input.clientId,
         body: {
           message_id: input.messageId, category: input.category, include_pair: Boolean(input.userMessageId),

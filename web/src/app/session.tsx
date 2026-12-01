@@ -25,6 +25,7 @@ export interface Me {
   theme: 'auto' | 'light' | 'dark';
   timezone: string;
   pinned_apps?: AppId[];
+  sruzen_access?: boolean;
   rules?: RulesState;
 }
 
