@@ -11,11 +11,10 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   page.setDefaultTimeout(8000);
   const errors = [], requests = [], sent = [], chunks = [];
-  let accepted = false, failModel = true;
-  const deepSeekChecks = [];
+  let accepted = false, failModel = true, generationEnabled = true;
   let releaseConsent;
   const firstConsentDelay = new Promise(resolve => { releaseConsent = resolve; });
   let memory = { enabled: false, revision: 1 };
@@ -34,14 +33,12 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
     if (path === '/api/v1/feed') return route.fulfill({ json: { posts: [], next_before: null } });
     if (path === '/api/v1/sruzen/consent' && method === 'GET') {
       await firstConsentDelay;
-      return route.fulfill({ json: { consent: { accepted, version: accepted ? 2 : 0, required_version: 2, generation_enabled: true, test_adapter: true, deepseek_check: me.role === 'admin' } } });
+      return route.fulfill({ json: { consent: { accepted, version: accepted ? 3 : 0, required_version: 3, generation_enabled: generationEnabled } } });
     }
-    if (path === '/api/v1/sruzen/consent' && method === 'PUT') { accepted = true; return route.fulfill({ json: { consent: { accepted, version: 2, required_version: 2, generation_enabled: true, test_adapter: true } } }); }
-    if (path === '/api/v1/admin/sruzen/provider-status') return route.fulfill({ json: { key_configured: true, check_enabled: true, model: 'deepseek-v4.1-flash' } });
-    if (path === '/api/v1/admin/sruzen/deepseek-check' && method === 'POST') {
-      deepSeekChecks.push(request.postDataJSON());
-      if (deepSeekChecks.length === 1) return route.fulfill({ status: 503, json: { error: { code: 'zen_deepseek_auth', message: 'Server error text' } } });
-      return route.fulfill({ json: { model: 'deepseek-v4.1-flash', reasoning_effort: 'low', answer: 'Попробуй сделать паузу. <b>Это текст.</b>' } });
+    if (path === '/api/v1/sruzen/consent' && method === 'PUT') {
+      assert.deepEqual(request.postDataJSON(), { version: 3 });
+      accepted = true;
+      return route.fulfill({ json: { consent: { accepted, version: 3, required_version: 3, generation_enabled: true } } });
     }
     if (path === '/api/v1/chat/sessions' && method === 'GET') return route.fulfill({ json: { sessions } });
     if (path === '/api/v1/chat/sessions' && method === 'POST') {
@@ -77,12 +74,15 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
     }
     if (path === '/api/v1/chat' && method === 'POST') {
       if (!me.sruzen_access) return route.fulfill({ status: 403, json: { error: { code: 'zen_access_required', message: 'Closed' } } });
-      sent.push({ body: request.postDataJSON(), key: request.headers()['idempotency-key'] });
+      const body = request.postDataJSON();
+      sent.push({ body, key: request.headers()['idempotency-key'] });
       if (failModel) return route.fulfill({ status: 503, json: { error: { code: 'zen_model_unavailable', message: 'unavailable' } } });
-      const userMessage = { id: '1', role: 'user', text: 'Тревожусь', created_at: new Date().toISOString(), expires_at: new Date().toISOString() };
-      const assistantMessage = { id: '2', role: 'assistant', text: 'Попробуй один маленький шаг. <b>Это текст.</b>', created_at: new Date().toISOString(), expires_at: new Date().toISOString() };
+      const isCrisis = body.text === 'Проверка карточки помощи';
+      const timestamps = { created_at: new Date().toISOString(), expires_at: new Date().toISOString() };
+      const userMessage = { id: String(messages.length + 1), role: 'user', text: body.text, ...timestamps };
+      const assistantMessage = { id: String(messages.length + 2), role: 'assistant', text: isCrisis ? 'Обратись за живой помощью.' : 'Попробуй один маленький шаг. <b>Это текст.</b>', is_crisis: isCrisis, ...timestamps };
       messages.push(userMessage, assistantMessage);
-      return route.fulfill({ json: { user_message: userMessage, message: assistantMessage, generation_enabled: true } });
+      return route.fulfill({ json: { user_message: userMessage, message: assistantMessage, isCrisis, generation_enabled: true } });
     }
     if (path.includes('/avatar')) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ json: {} });
@@ -123,7 +123,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   assert.equal(requests.filter(path => path === '/api/v1/auth/telegram').length, logins);
   assert.equal(chunks.length, 0);
 
-  console.log('STEP crisis help works before consent and without model');
+  console.log('STEP compact consent has no generic help button');
   await page.getByText('SruZen', { exact: true }).click();
   await page.getByRole('status', { name: 'Загрузка', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Нужна помощь сейчас' }).count(), 0);
@@ -131,11 +131,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   releaseConsent();
   await page.getByRole('button', { name: 'Согласен и продолжить' }).waitFor();
   assert.equal(chunks.length, 0);
-  const beforeHelp = requests.length;
-  await page.getByRole('button', { name: 'Нужна помощь сейчас' }).click();
-  await page.getByRole('link', { name: 'Позвонить 112' }).waitFor();
-  assert.equal(requests.length, beforeHelp);
-  await page.getByRole('button', { name: 'Вернуться' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Нужна помощь сейчас', exact: true }).count(), 0);
   console.log('STEP offline practice has no API or storage side effects');
   const beforePractice = requests.length;
   await page.getByRole('button', { name: 'Короткая практика', exact: true }).click();
@@ -147,23 +143,36 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
 
   console.log('STEP consent loads chat once; model failure preserves draft');
   await page.getByRole('button', { name: 'Согласен и продолжить' }).click();
-  await page.getByRole('button', { name: 'Новый чат', exact: true }).click();
+  const historyButton = page.getByRole('button', { name: 'Мои чаты', exact: true });
+  const historyDrawer = page.getByRole('dialog', { name: 'Мои чаты', exact: true });
+  const openHistory = async () => {
+    await historyButton.click();
+    await historyDrawer.waitFor();
+  };
+  await openHistory();
+  await historyDrawer.getByRole('button', { name: 'Новый чат', exact: true }).click();
   await page.getByRole('textbox', { name: 'Название чата' }).fill('Первый разговор');
   await page.getByRole('button', { name: 'Создать чат' }).click();
   await page.locator('#zen-message').waitFor();
+  const firstTitle = page.getByRole('heading', { name: 'Первый разговор', exact: true, level: 1 });
+  await firstTitle.waitFor();
+  const [launcher, title] = await Promise.all([historyButton.boundingBox(), firstTitle.boundingBox()]);
+  assert.ok(launcher.x + launcher.width <= title.x, 'History trigger is to the left of the conversation title');
   assert.equal(chunks.length, 1);
   assert.equal(await page.getByRole('button', { name: 'Проверить DeepSeek' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Нужна помощь сейчас' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Настройки чата' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Короткая практика' }).count(), 0);
   await page.locator('#zen-message').fill('Тревожусь перед разговором');
   await page.getByRole('button', { name: 'Отправить', exact: true }).click();
-  await page.getByText('Не удалось получить ответ. Черновик сохранен, материалы и помощь доступны.', { exact: true }).waitFor();
+  await page.getByRole('alert').filter({ has: page.getByRole('button', { name: 'Повторить', exact: true }) }).waitFor();
   assert.equal(await page.locator('#zen-message').inputValue(), 'Тревожусь перед разговором');
   assert.equal(sent.length, 1);
   assert.ok(sent[0].key);
   failModel = false;
-  console.log('STEP retry', { draft: await page.locator('#zen-message').inputValue(), disabled: await page.getByRole('button', { name: 'Отправить', exact: true }).isDisabled(), sent: sent.length });
   const retryResponse = page.waitForResponse(response => response.url().endsWith('/api/v1/chat') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Повторить', exact: true }).click();
-  console.log('STEP retry response', (await retryResponse).status());
+  assert.equal((await retryResponse).status(), 200);
   await page.locator('article').filter({ hasText: 'Попробуй один маленький шаг.' }).waitFor();
   assert.equal(await page.locator('article b').count(), 0);
   await page.getByText('Попробуй один маленький шаг. <b>Это текст.</b>', { exact: true }).waitFor();
@@ -171,17 +180,46 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   assert.equal(sent[0].key, sent[1].key);
   assert.equal(sent[0].body.session_id, '1');
 
+  console.log('STEP physical left drawer closes on left swipe');
+  await openHistory();
+  await page.waitForFunction(element => Math.abs(element.getBoundingClientRect().left) < 1, await historyDrawer.elementHandle());
+  const drawer = await historyDrawer.boundingBox();
+  assert.ok(drawer && drawer.x <= 1 && drawer.width < 390, 'History drawer is anchored to the left edge');
+  const touch = await page.context().newCDPSession(page);
+  const x = Math.round(drawer.x + drawer.width * .8);
+  const y = Math.round(drawer.y + drawer.height * .5);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let step = 1; step <= 5; step++) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - step * 26, y }] });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await historyDrawer.waitFor({ state: 'hidden' });
+  await touch.detach();
+  await firstTitle.waitFor();
+
+  console.log('STEP crisis contacts remain accessible only from crisis response');
+  await page.locator('#zen-message').fill('Проверка карточки помощи');
+  await page.getByRole('button', { name: 'Отправить', exact: true }).click();
+  await page.getByRole('link', { name: 'Позвонить 112' }).waitFor();
+  await page.getByRole('button', { name: 'Вернуться', exact: true }).click();
+  await page.getByRole('button', { name: 'Контакты помощи', exact: true }).click();
+  await page.getByRole('link', { name: 'Позвонить 112' }).waitFor();
+  await page.getByRole('button', { name: 'Вернуться', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Нужна помощь сейчас' }).count(), 0);
+
   console.log('STEP sessions and reviewed memory');
-  await page.getByRole('button', { name: 'Мои чаты' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Новый чат', exact: true }).click();
+  await openHistory();
+  await historyDrawer.getByRole('button', { name: 'Новый чат', exact: true }).click();
   await page.getByRole('textbox', { name: 'Название чата' }).fill('Второй разговор');
   await page.getByRole('button', { name: 'Создать чат' }).click();
   await page.getByRole('heading', { name: 'Второй разговор' }).waitFor();
   assert.equal(await page.locator('article').count(), 0);
-  await page.getByRole('button', { name: 'Мои чаты' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /Первый разговор/ }).click();
+  await openHistory();
+  await historyDrawer.getByRole('button', { name: /Первый разговор/ }).click();
   await page.getByText('Попробуй один маленький шаг. <b>Это текст.</b>', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Настройки чата' }).click();
+  await openHistory();
+  await historyDrawer.getByRole('button', { name: 'Короткая практика', exact: true }).waitFor();
+  await historyDrawer.getByRole('button', { name: 'Настройки чата' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Память обо мне' }).click();
   await page.getByRole('button', { name: 'Включить память' }).click();
   await page.getByRole('textbox', { name: 'Предложение для памяти' }).fill('Предпочитает спокойные ответы.');
@@ -189,15 +227,19 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   await page.getByText('Предпочитает спокойные ответы.', { exact: true }).waitFor();
   assert.equal(memory.summary, 'Предпочитает спокойные ответы.');
   await page.getByRole('button', { name: 'Очистить память и историю' }).click();
-  await page.getByRole('button', { name: 'Новый чат', exact: true }).waitFor();
+  await page.locator('article').first().waitFor({ state: 'hidden' });
   assert.equal(sessions.length, 0);
   assert.equal(await page.locator('article').count(), 0);
   await page.setViewportSize({ width: 1000, height: 750 });
-  await page.getByRole('complementary', { name: 'Мои чаты' }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Мои чаты' }).count(), 0);
+  await historyButton.waitFor();
+  assert.equal(await page.getByRole('complementary', { name: 'Мои чаты' }).count(), 0);
+  await openHistory();
+  await historyDrawer.getByRole('button', { name: 'Закрыть', exact: true }).click();
+  await historyDrawer.waitFor({ state: 'hidden' });
 
   console.log('STEP server denial during use closes chat without waiting for refresh');
-  await page.getByRole('button', { name: 'Новый чат', exact: true }).first().click();
+  await openHistory();
+  await historyDrawer.getByRole('button', { name: 'Новый чат', exact: true }).click();
   await page.getByRole('button', { name: 'Создать чат' }).click();
   await page.locator('#zen-message').fill('Вымышленный пример');
   me.sruzen_access = false;
@@ -205,21 +247,14 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   await page.getByText('Доступ к SruZen закрыт', { exact: true }).waitFor();
   assert.equal(await page.locator('#zen-message').count(), 0);
 
-  console.log('STEP DeepSeek check is explicit and separate from chat');
-  me.role = 'admin';
+  console.log('STEP disabled model has a clear status and no outgoing request');
   me.sruzen_access = true;
+  generationEnabled = false;
   await page.reload();
-  await page.getByRole('button', { name: 'Проверить DeepSeek' }).click();
-  const check = page.getByRole('dialog', { name: 'Проверить DeepSeek' });
-  assert.equal(deepSeekChecks.length, 0);
-  await check.getByRole('button', { name: 'Проверить DeepSeek' }).click();
-  await check.getByRole('alert').filter({ hasText: 'OpenCode Go не принял ключ.' }).waitFor();
-  assert.deepEqual(deepSeekChecks, [{ language: 'ru' }]);
-  await check.getByRole('button', { name: 'Повторить' }).click();
-  await check.getByText('Попробуй сделать паузу. <b>Это текст.</b>', { exact: true }).waitFor();
-  assert.deepEqual(deepSeekChecks, [{ language: 'ru' }, { language: 'ru' }]);
-  assert.equal(await check.locator('b').count(), 0);
-  assert.equal(messages.length, 0);
+  await page.locator('#zen-message').waitFor();
+  assert.equal(await page.locator('#zen-message').isDisabled(), true);
+  assert.equal(await page.getByRole('button', { name: 'Отправить', exact: true }).isDisabled(), true);
+  assert.equal(requests.some(path => path.includes('deepseek-check')), false);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ feed: 'zero SruZen API/chunks', consent: 'chat loaded only after acceptance', help: 'zero API calls', draft: 'preserved on 503; retry reused idempotency key', pageErrors: errors }));
+  console.log(JSON.stringify({ feed: 'zero SruZen API/chunks', consent: 'external consent before chat', help: 'crisis response only', drawer: 'left; closes by swipe or button', draft: 'preserved on 503; retry reused idempotency key', pageErrors: errors }));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { clearTimeout(watchdog); if (browser) await browser.close(); server.close(); });

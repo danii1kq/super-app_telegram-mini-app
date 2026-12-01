@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/shared/api/client';
-import type { Lang } from '@/shared/i18n';
-import { Chip, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
+import { useI18n } from '@/shared/i18n';
+import { Card, Chip, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
 import { zenAdminCopy } from './adminCopy';
 import { checkZenDeepSeek, useZenProviderStatus } from './api';
-import type { ZenCopy } from './copy';
+import { zenCopy } from './copy';
 
-export function DeepSeekCheck({ language, copy }: { language: Lang; copy: ZenCopy }) {
+export function DeepSeekCheck() {
+  const { lang: language } = useI18n();
+  const copy = zenCopy[language];
   const active = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -46,7 +48,8 @@ export function DeepSeekCheck({ language, copy }: { language: Lang; copy: ZenCop
     }
   };
 
-  return <div className="flex flex-col gap-3">
+  return <Card className="gap-3 p-4">
+    <h2 className="text-body-strong text-ink">{admin.provider}</h2>
     {status.isPending ? <Skeleton className="h-20 rounded-xl" /> : null}
     {status.isError ? <div className="flex flex-wrap items-center justify-between gap-2" role="alert">
       <p className="text-body-secondary text-danger">{admin.loadStatus}</p>
@@ -78,5 +81,5 @@ export function DeepSeekCheck({ language, copy }: { language: Lang; copy: ZenCop
       <p className="mt-1 break-words text-caption text-ink-2">{result.model} · {labels.effort} {result.reasoning_effort}</p>
       <p className="mt-2 whitespace-pre-wrap text-body-secondary text-ink [overflow-wrap:anywhere]">{result.answer}</p>
     </div> : null}
-  </div>;
+  </Card>;
 }

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSession } from '@/app/session';
 import { useAdminUsers, useAudit, useBan, useSetRole, useSetZenAccess } from './api';
 import { zenAdminCopy } from '@/apps/zen/adminCopy';
-import { zenCopy } from '@/apps/zen/copy';
 import { DeepSeekCheck } from '@/apps/zen/DeepSeekCheck';
 import { AppHeader, Banner, Card, Chip, EmptyState, Icon, Screen, Segmented, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
@@ -16,6 +16,7 @@ type Tab = 'users' | 'audit' | 'zen';
  * and the server enforces that regardless of what this screen renders.
  */
 export function AdminPage() {
+  const { me } = useSession();
   const { t, lang } = useI18n();
   const zen = zenAdminCopy[lang];
   const navigate = useNavigate();
@@ -32,21 +33,18 @@ export function AdminPage() {
   return (
     <Screen header={<AppHeader title={t('adminTitle')} onBack={() => navigate('/profile')} leadingIcon="admin_panel_settings" />} bottomSpace>
       <div className="flex flex-col gap-2 pt-3">
-        <Segmented
+        <Segmented<Tab>
           options={[
             { value: 'users', label: t('adminUsers') },
             { value: 'audit', label: t('adminAudit') },
-            { value: 'zen', label: 'SruZen' },
+            ...(me?.role === 'admin' ? [{ value: 'zen' as const, label: 'SruZen' }] : []),
           ]}
           value={tab}
-          onChange={(next) => setTab(next as Tab)}
+          onChange={setTab}
         />
 
-        {tab === 'zen' ? <>
-          <Card className="gap-3 p-4">
-            <h2 className="text-body-strong text-ink">{zen.provider}</h2>
-            <DeepSeekCheck language={lang} copy={zenCopy[lang]} />
-          </Card>
+        {tab === 'zen' && me?.role === 'admin' ? <>
+          <DeepSeekCheck />
           <AdminZenReports />
         </> : tab === 'users' ? (
           <>

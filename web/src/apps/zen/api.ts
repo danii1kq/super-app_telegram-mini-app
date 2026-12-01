@@ -9,7 +9,6 @@ export interface ZenConsent {
   required_version: number;
   generation_enabled: boolean;
   test_adapter: boolean;
-  deepseek_check?: boolean;
 }
 
 export interface ZenMessage {
@@ -121,13 +120,13 @@ export function sendZenMessage(sessionId: string, text: string, language: Lang, 
 }
 
 export function checkZenDeepSeek(language: Lang, signal: AbortSignal) {
-  return api<{ answer: string; model: string; reasoning_effort: string }>('/admin/sruzen/deepseek-check', { method: 'POST', body: { language }, signal });
+  return api<{ answer: string; model: string; reasoning_effort: string }>('/mod/sruzen/deepseek-check', { method: 'POST', body: { language }, signal });
 }
 
 export function useZenProviderStatus() {
   return useQuery({
-    queryKey: ['admin', 'zen-provider-status'],
-    queryFn: ({ signal }) => api<{ key_configured: boolean; check_enabled: boolean; model: string }>('/admin/sruzen/provider-status', { signal }),
+    queryKey: ['moderation', 'zen-provider-status'],
+    queryFn: ({ signal }) => api<{ key_configured: boolean; check_enabled: boolean; model: string }>('/mod/sruzen/provider-status', { signal }),
     gcTime: 0,
     retry: false,
   });

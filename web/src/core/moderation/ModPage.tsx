@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useSession } from '@/app/session';
 import { isContentKind, useTargetVisibility, useMute, useReports, useResolveReport, useWarn } from './api';
 import { AppHeader, Banner, Card, Chip, EmptyState, Icon, PrimaryButton, Screen, Segmented, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
@@ -10,6 +11,7 @@ import { showConfirm } from '@/shared/telegram/sdk';
 import { Appeals } from './Appeals';
 
 type State = 'open' | 'resolved' | 'rejected' | 'appeals';
+const DeepSeekCheck = lazy(() => import('@/apps/zen/DeepSeekCheck').then(module => ({ default: module.DeepSeekCheck })));
 const categories: Record<string, DictKey> = { spam:'reportSpam', harassment:'reportHarassment', scam:'reportScam', violence:'reportViolence', sexual:'reportSexual', privacy:'reportPrivacy', other:'reportOther' };
 
 export function ModPage() {
@@ -17,12 +19,15 @@ export function ModPage() {
   const { lang } = useI18n();
   const navigate = useNavigate();
   const feedback = useFeedback();
+  const { me } = useSession();
+  const [showZen, setShowZen] = useState(false);
   const [state, setState] = useState<State>('open');
   const [busy, setBusy] = useState(false);
   const [hideReport, setHideReport] = useState('');
   const [hideReason, setHideReason] = useState('');
   const working = useRef(false);
-  const reports = useReports(state, state !== 'appeals');
+  const zenOpen = me?.role === 'moderator' && showZen;
+  const reports = useReports(state, state !== 'appeals' && !zenOpen);
   const resolve = useResolveReport();
   const visibility = useTargetVisibility();
   const warn = useWarn();
@@ -36,6 +41,14 @@ export function ModPage() {
   };
   return <Screen header={<AppHeader title={t('modTitle')} onBack={() => navigate('/profile')} leadingIcon="shield" />} bottomSpace>
     <div className="flex flex-col gap-3 pt-3">
+      {me?.role === 'moderator' ? <button type="button" aria-expanded={zenOpen} aria-controls={zenOpen ? 'mod-sruzen' : undefined}
+        onClick={() => setShowZen(open => !open)}
+        className="motion-tap inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-accent-soft px-4 text-body-secondary-strong text-accent focus-visible:ring-2 focus-visible:ring-accent">
+        <Icon name="science" size={19} />SruZen
+      </button> : null}
+      {zenOpen ? <section id="mod-sruzen">
+        <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}><DeepSeekCheck /></Suspense>
+      </section> : <>
       <Segmented options={[{value:'open',label:t('modOpen')},{value:'resolved',label:t('modResolved')},{value:'rejected',label:t('modRejected')},{value:'appeals',label:t('appeals')}]} value={state} onChange={setState} />
       {state === 'appeals' ? <Appeals mode="staff" /> : <>
       {reports.isLoading ? <Skeleton className="h-40 w-full rounded-xl" /> : null}
@@ -109,6 +122,7 @@ export function ModPage() {
         </Card>;
       })}
       {reports.hasNextPage ? <PrimaryButton full disabled={reports.isFetching} progress={reports.isFetchingNextPage} onClick={() => void reports.fetchNextPage()}>{t(reports.isFetchNextPageError ? 'retry' : 'loadMore')}</PrimaryButton> : null}
+      </>}
       </>}
     </div>
   </Screen>;

@@ -1,18 +1,63 @@
 .zen-shell {
   display: flex;
   height: var(--zen-viewport-height, 100dvh);
-  padding-block: calc(3.5rem + var(--safe-top) + .5rem) max(.5rem, var(--safe-bottom));
+  padding-block: calc(3.5rem + var(--safe-top)) max(.5rem, var(--safe-bottom));
 }
 
 .zen-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   min-height: 0;
 }
 
-@media (min-width: 768px) {
-  .zen-layout { grid-template-columns: minmax(11.5rem, 25%) minmax(0, 1fr); gap: 1.25rem; }
+.zen-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: min(22rem, calc(100vw - 2.5rem));
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-inline-end: 1px solid var(--app-line);
+  background: var(--app-surface);
+  color: var(--app-ink);
+  box-shadow: 6px 0 24px rgb(0 0 0 / 22%);
+  touch-action: pan-y pinch-zoom;
+  transform: translateX(var(--zen-drag-x, 0px));
+  transition: transform 160ms ease-out;
+}
+
+.zen-drawer[open][data-opening] { animation: zen-drawer-in 220ms ease-out; }
+.zen-drawer[open][data-dragging] { animation: none; transition: none; }
+.zen-drawer[open][data-closing] { animation: zen-drawer-out 180ms ease-in forwards; }
+.zen-drawer::backdrop { background: rgb(0 0 0 / 42%); }
+.zen-drawer[open][data-opening]::backdrop { animation: zen-drawer-scrim-in 220ms ease-out; }
+.zen-drawer[open][data-closing]::backdrop { animation: zen-drawer-scrim-out 180ms ease-in forwards; }
+
+.zen-drawer-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: max(.5rem, var(--safe-top)) 1rem max(1rem, var(--safe-bottom));
+}
+
+.zen-drawer-scroll { touch-action: pan-y pinch-zoom; }
+
+@keyframes zen-drawer-in {
+  from { transform: translateX(-100%); }
+}
+@keyframes zen-drawer-out {
+  to { transform: translateX(-100%); }
+}
+@keyframes zen-drawer-scrim-in { from { opacity: 0; } }
+@keyframes zen-drawer-scrim-out { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .zen-drawer[open][data-opening], .zen-drawer[open][data-opening]::backdrop,
+  .zen-drawer[open][data-closing], .zen-drawer[open][data-closing]::backdrop { animation: none; transition: none; }
 }
 
 .zen-transcript { overflow-anchor: none; }

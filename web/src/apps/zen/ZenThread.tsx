@@ -132,7 +132,7 @@ export function ZenThread({ account, sessionId, draft, setDraft, consent, copy, 
               <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-body-lg text-ink">{message.text}</p>
               <time dateTime={message.created_at} className="mt-1 block text-[11px] text-ink-2">{new Date(message.created_at).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' })}</time>
             </article>
-            {!user && message.is_crisis ? <button type="button" className="zen-text-button" onClick={onHelp}>{copy.helpNow}</button> : null}
+            {!user && message.is_crisis ? <button type="button" className="zen-text-button" onClick={onHelp}>{copy.helpContacts}</button> : null}
             {!user && !message.is_crisis ? <button type="button" className="zen-text-button" onClick={() => setReport({
               user: reportedUser?.role === 'user' ? reportedUser : undefined, assistant: message,
             })}>
@@ -153,6 +153,7 @@ export function ZenThread({ account, sessionId, draft, setDraft, consent, copy, 
       event.preventDefault();
       void submit();
     }}>
+      {!consent.generation_enabled ? <p className="mb-2 px-1 text-caption text-ink-2" role="status">{copy.composerUnavailable}</p> : null}
       {failed ? <div role="alert" className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1 text-caption text-danger">
         <p>{copy.failed}</p>
         <SecondaryButton onClick={() => void submit()} disabled={sending}>{copy.retry}</SecondaryButton>

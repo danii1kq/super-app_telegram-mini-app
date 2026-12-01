@@ -1,4 +1,4 @@
-import { Banner, Card, Icon, PrimaryButton, SecondaryButton } from '@/shared/ui';
+import { Banner, Card, Icon, SecondaryButton } from '@/shared/ui';
 import type { ZenCopy } from './copy';
 
 /** Static help never calls the model, consent API or history API. */
@@ -14,8 +14,4 @@ export function CrisisHelp({ copy, onClose }: { copy: ZenCopy; onClose: () => vo
       <SecondaryButton full onClick={onClose}>{copy.closeHelp}</SecondaryButton>
     </Card>
   </div>;
-}
-
-export function HelpButton({ copy, onClick }: { copy: ZenCopy; onClick: () => void }) {
-  return <PrimaryButton full onClick={onClick}><Icon name="support_agent" size={20} />{copy.helpNow}</PrimaryButton>;
 }

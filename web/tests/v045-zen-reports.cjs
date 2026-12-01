@@ -23,7 +23,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen reports exce
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(8000);
-  const errors = [], submissions = [], changedAccess = [], checks = [];
+  const errors = [], submissions = [], changedAccess = [], checks = [], providerRequests = [];
   let checkEnabled = false;
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } }; });
@@ -32,7 +32,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen reports exce
     const path = new URL(route.request().url()).pathname, method = route.request().method();
     if (path === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'test', me } });
     if (path === '/api/v1/me') return route.fulfill({ json: me });
-    if (path === '/api/v1/sruzen/consent') return route.fulfill({ json: { consent: { accepted: true, version: 2, required_version: 2, generation_enabled: true, test_adapter: true } } });
+    if (path === '/api/v1/sruzen/consent') return route.fulfill({ json: { consent: { accepted: true, version: 3, required_version: 3, generation_enabled: true } } });
     if (path === '/api/v1/chat/sessions') return route.fulfill({ json: { sessions: [{ id: '1', title: 'Разговор', created_at: messages[0].created_at, updated_at: messages[1].created_at }] } });
     if (path === '/api/v1/chat/sessions/1/messages') return route.fulfill({ json: { messages } });
     if (path === '/api/v1/sruzen/reports' && method === 'POST') {
@@ -56,10 +56,15 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen reports exce
       person.sruzen_access = body.enabled && person.status === 'active';
       return route.fulfill({ json: { sruzen_access: person.sruzen_access, sruzen_access_granted: person.sruzen_access_granted } });
     }
-    if (path === '/api/v1/admin/sruzen/provider-status' && method === 'GET') {
+    if (path === '/api/v1/mod/reports' && method === 'GET') return route.fulfill({ json: { reports: [] } });
+    if (path === '/api/v1/mod/sruzen/provider-status' && method === 'GET') {
+      providerRequests.push({ path, role: me.role });
+      if (me.role === 'user') return route.fulfill({ status: 403, json: { error: { code: 'forbidden' } } });
       return route.fulfill({ json: { key_configured: true, check_enabled: checkEnabled, model: 'deepseek-v4.1-flash' } });
     }
-    if (path === '/api/v1/admin/sruzen/deepseek-check' && method === 'POST') {
+    if (path === '/api/v1/mod/sruzen/deepseek-check' && method === 'POST') {
+      providerRequests.push({ path, role: me.role });
+      if (me.role === 'user') return route.fulfill({ status: 403, json: { error: { code: 'forbidden' } } });
       checks.push(route.request().postDataJSON());
       if (checks.length === 1) return route.fulfill({ status: 503, json: { error: { code: 'zen_deepseek_key_missing', message: 'stale' } } });
       return route.fulfill({ json: { model: 'deepseek-v4.1-flash', reasoning_effort: 'low', answer: 'Тестовый ответ.' } });
@@ -76,6 +81,8 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen reports exce
   console.log('STEP report without excerpt by default');
   await page.goto(base + '/apps/zen');
   await page.getByRole('button', { name: 'Пожаловаться', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Проверить DeepSeek' }).count(), 0);
+  assert.equal(providerRequests.length, 0);
   await page.getByRole('radio', { name: 'Неверный ответ' }).check();
   assert.equal(await page.getByRole('dialog').getByText('Сложный разговор', { exact: true }).count(), 0);
   await page.getByRole('button', { name: 'Отправить жалобу' }).click();
@@ -127,6 +134,28 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen reports exce
   await page.getByRole('button', { name: 'На проверке', exact: true }).first().click();
   await page.getByRole('button', { name: 'На проверке', exact: true }).first().click();
   await page.getByRole('button', { name: 'Закрыта', exact: true }).first().click();
+
+  console.log('STEP diagnostics are available to moderators, hidden from regular accounts');
+  me.role = 'moderator';
+  me.sruzen_access = false;
+  await page.goto(base + '/mod');
+  const moderatorEntry = page.getByRole('button', { name: 'SruZen', exact: true });
+  await moderatorEntry.click();
+  await page.getByText('Ключ загружен', { exact: true }).waitFor();
+  assert.equal(checks.length, 2);
+  await page.getByRole('button', { name: 'Проверить DeepSeek', exact: true }).click();
+  await page.getByText('Тестовый ответ.', { exact: true }).waitFor();
+  assert.deepEqual(checks, [{ language: 'ru' }, { language: 'ru' }, { language: 'ru' }]);
+  assert.ok(providerRequests.some(event => event.role === 'admin' && event.path.endsWith('/deepseek-check')));
+  assert.ok(providerRequests.some(event => event.role === 'moderator' && event.path.endsWith('/deepseek-check')));
+
+  const callsBeforeUser = providerRequests.length;
+  me.role = 'user';
+  await page.reload();
+  await page.getByRole('heading').first().waitFor();
+  assert.equal(await moderatorEntry.count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Проверить DeepSeek', exact: true }).count(), 0);
+  assert.equal(providerRequests.length, callsBeforeUser);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ defaultReport: 'category and technical only', attachedReport: 'explicit pair preview and IDs', admin: 'grant and revoke, provider status, new to review to closed', pageErrors: errors }));
+  console.log(JSON.stringify({ defaultReport: 'category and technical only', attachedReport: 'explicit pair preview and IDs', admin: 'grant and revoke; new to review to closed', providerCheck: 'explicit; admin and moderator only', pageErrors: errors }));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { clearTimeout(watchdog); if (browser) await browser.close(); server.close(); });

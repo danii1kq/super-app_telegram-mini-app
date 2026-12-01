@@ -1,34 +1,34 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { useI18n } from '@/shared/i18n';
+import { BackButton } from '@/shared/telegram/hooks';
 import { deviceStorage } from '@/shared/telegram/sdk';
-import { useViewport } from '@/shared/useViewport';
-import { AppHeader, Banner, Icon, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
+import { Banner, Icon, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { createZenSession, deleteZenData, useZenSessions, zenKeys, type ZenConsent, type ZenSession } from '../api';
 import { CrisisHelp } from '../CrisisHelp';
-import { DeepSeekCheck } from '../DeepSeekCheck';
 import { OfflinePractice } from '../OfflinePractice';
 import { MemoryPanel } from '../MemoryPanel';
 import { ZenDialog } from '../ZenDialog';
+import { ZenHistoryDrawer } from '../ZenHistoryDrawer';
 import { ZenThread, type ChatDraft } from '../ZenThread';
 import { zenCopy } from '../copy';
 import { parseZenDraft, zenDraftKey } from '../draft';
 import '../zen.css';
 
-type Panel = 'sessions' | 'new' | 'settings' | 'memory' | 'help' | 'practice' | 'deepseek';
+type Panel = 'sessions' | 'new' | 'settings' | 'memory' | 'help' | 'practice';
 type DeleteScope = 'chat' | 'all' | 'consent';
 
 export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
   const { me } = useSession();
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const copy = zenCopy[lang];
   const navigate = useNavigate();
   const feedback = useFeedback();
   const cache = useQueryClient();
-  const wide = useViewport() !== 'mobile';
+  const historyId = useId();
   const account = me?.id ?? '';
   const list = useZenSessions(account);
   const [selected, setSelected] = useState('');
@@ -176,56 +176,46 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
       </li>)}
     </ul>
     {list.hasNextPage ? <SecondaryButton disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{copy.loadOlder}</SecondaryButton> : null}
+    <div className="flex flex-col gap-1 border-t border-line pt-2">
+      <button type="button" className="zen-text-button" onClick={() => setPanel('practice')}><Icon name="article" size={18} />{copy.practice}</button>
+      <button type="button" className="zen-text-button" onClick={() => setPanel('settings')}><Icon name="settings" size={18} />{copy.chatSettings}</button>
+      <button type="button" className="zen-text-button" onClick={() => navigate('/apps')}><Icon name="apps" size={18} />{t('apps')}</button>
+    </div>
   </div>;
 
   return <>
-    <AppHeader title={<span className="inline-flex items-center gap-2">SruZen <small className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] text-warning">{copy.alpha}</small></span>}
-      leadingIcon="chat_bubble" onBack={() => navigate('/apps')} trailing={<>
-        {!wide ? <button type="button" className="zen-icon-button" aria-label={copy.chats} onClick={() => setPanel('sessions')}><Icon name="chat" size={21} /></button> : null}
-        <button type="button" className="zen-icon-button" aria-label={copy.chatSettings} onClick={() => setPanel('settings')}><Icon name="settings" size={21} /></button>
-      </>} />
+    <BackButton onClick={() => navigate('/apps')} />
+    <header className="screen-header fixed end-0 top-0 z-50 bg-page">
+      <div className="screen-content flex items-center gap-2"
+        style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}>
+        <button type="button" className="zen-icon-button -ms-1 shrink-0" aria-label={copy.chats} aria-haspopup="dialog"
+          aria-expanded={panel === 'sessions'} aria-controls={panel === 'sessions' ? historyId : undefined}
+          onClick={() => setPanel('sessions')}><Icon name="history" size={22} /></button>
+        <h1 className="min-w-0 truncate text-headline-md font-bold text-ink">{activeSession ? titleOf(activeSession) : copy.title}</h1>
+      </div>
+    </header>
     <main ref={root} className="zen-shell screen-content bg-page" data-no-pull-refresh>
-      <div className="zen-layout">
-        {wide ? <aside className="min-h-0 overflow-y-auto overscroll-contain border-e border-line pe-3" aria-label={copy.chats}>
-          <h2 className="px-1 pb-2 text-headline-md text-ink">{copy.chats}</h2>
-          {sessionList}
-        </aside> : null}
-        <div className="flex min-h-0 min-w-0 flex-col">
-          <div className="shrink-0 border-b border-line pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0">
-              <div className="min-w-0 grow basis-32"><h2 className="truncate text-headline-md text-ink">{activeSession ? titleOf(activeSession) : copy.subtitle}</h2></div>
-              <button type="button" className="zen-text-button" onClick={() => setPanel('help')}><Icon name="support_agent" size={17} />{copy.helpNow}</button>
-            </div>
-            <p className="text-caption text-ink-2">{copy.aiLimit}</p>
-            {!consent.generation_enabled || consent.test_adapter ? <p className="mt-1 text-caption text-ink-2" role="status">
-              {consent.test_adapter ? copy.testMode : copy.generationOff}
-            </p> : null}
-            <div className="flex flex-wrap gap-x-4">
-              <button type="button" className="zen-text-button" onClick={() => setPanel('practice')}><Icon name="article" size={17} />{copy.practice}</button>
-              {consent.deepseek_check ? <button type="button" className="zen-text-button" onClick={() => setPanel('deepseek')}>
-                <Icon name="science" size={17} />{copy.deepSeekCheck.title}
-              </button> : null}
-            </div>
-          </div>
-          {active && !deleting ? <ZenThread key={active} account={account} sessionId={active} consent={consent} copy={copy}
-            draft={drafts[active] ?? oldDraft ?? undefined}
-            setDraft={value => setDrafts(values => ({ ...values, [active]: value }))}
-            onHelp={() => setPanel('help')} onConsentRequired={() => void forgetConsent()} />
-            : <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-4 text-center">
-              {list.isLoading || deleting ? <Skeleton className="h-28 w-full max-w-sm rounded-2xl" /> :
-                <div className="flex max-w-sm flex-col items-center gap-3">
-                  {list.isError ? <Banner tone="warning" icon="history" title={copy.loadFailed}
-                    action={<SecondaryButton onClick={() => void list.refetch()}>{copy.retry}</SecondaryButton>} /> : null}
-                  <span className="grid size-12 place-items-center rounded-2xl bg-accent-soft text-accent"><Icon name="chat_bubble" size={25} /></span>
-                  <p className="text-headline-md text-ink">{copy.startTitle}</p>
-                  <p className="text-body-secondary text-ink-2">{copy.empty}</p>
-                  <PrimaryButton onClick={openNew} progress={creating}><Icon name="add" size={19} />{copy.newChat}</PrimaryButton>
-                </div>}
-            </div>}
-        </div>
+      <div className="zen-layout flex min-w-0 flex-col">
+        {active && !deleting ? <ZenThread key={active} account={account} sessionId={active} consent={consent} copy={copy}
+          draft={drafts[active] ?? oldDraft ?? undefined}
+          setDraft={value => setDrafts(values => ({ ...values, [active]: value }))}
+          onHelp={() => setPanel('help')} onConsentRequired={() => void forgetConsent()} />
+          : <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-4 text-center">
+            {list.isLoading || deleting ? <Skeleton className="h-28 w-full max-w-sm rounded-2xl" /> :
+              <div className="flex max-w-sm flex-col items-center gap-3">
+                {list.isError ? <Banner tone="warning" icon="history" title={copy.loadFailed}
+                  action={<SecondaryButton onClick={() => void list.refetch()}>{copy.retry}</SecondaryButton>} /> : null}
+                <span className="grid size-12 place-items-center rounded-2xl bg-accent-soft text-accent"><Icon name="chat_bubble" size={25} /></span>
+                <p className="text-headline-md text-ink">{copy.startTitle}</p>
+                <p className="text-body-secondary text-ink-2">{copy.empty}</p>
+                <PrimaryButton onClick={openNew} progress={creating}><Icon name="add" size={19} />{copy.newChat}</PrimaryButton>
+              </div>}
+          </div>}
       </div>
     </main>
-    {panel === 'sessions' && !wide ? <ZenDialog title={copy.chats} closeLabel={copy.back} onClose={() => setPanel(undefined)}>{sessionList}</ZenDialog> : null}
+    {panel === 'sessions' ? <ZenHistoryDrawer id={historyId} title={copy.chats} closeLabel={t('close')} onClose={() => setPanel(undefined)}>
+      {sessionList}
+    </ZenHistoryDrawer> : null}
     {panel === 'new' ? <ZenDialog key="new" title={copy.newChat} closeLabel={copy.back} onClose={() => { if (!creating) setPanel(undefined); }}>
       <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void create(); }}>
         <label htmlFor="zen-new-title" className="text-body-secondary-strong text-ink">{copy.newTitle}</label>
@@ -236,17 +226,15 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
         <PrimaryButton type="submit" full progress={creating}>{copy.createChat}</PrimaryButton>
       </form>
     </ZenDialog> : null}
-    {panel === 'help' ? <ZenDialog title={copy.helpNow} closeLabel={copy.back} onClose={() => setPanel(undefined)}>
+    {panel === 'help' ? <ZenDialog title={copy.helpContacts} closeLabel={copy.back} onClose={() => setPanel(undefined)}>
       <CrisisHelp copy={copy} onClose={() => setPanel(undefined)} />
     </ZenDialog> : null}
     {panel === 'practice' ? <ZenDialog title={copy.practice} closeLabel={copy.back} onClose={() => setPanel(undefined)}>
       <OfflinePractice copy={copy} onClose={() => setPanel(undefined)} />
     </ZenDialog> : null}
-    {panel === 'deepseek' && consent.deepseek_check ? <ZenDialog title={copy.deepSeekCheck.title} closeLabel={copy.back} onClose={() => setPanel(undefined)}>
-      <DeepSeekCheck language={lang} copy={copy} />
-    </ZenDialog> : null}
     {panel === 'settings' ? <ZenDialog title={copy.chatSettings} closeLabel={copy.back} onClose={() => setPanel(undefined)}>
       <div className="flex flex-col gap-2">
+        <p className="pb-1 text-caption text-ink-2">{copy.aiLimit}</p>
         <SecondaryButton onClick={() => setPanel('memory')} full disabled={deleting}>{copy.memoryTitle}</SecondaryButton>
         {active ? <Action label={copy.deleteChat} onClick={() => void erase('chat')} disabled={creating || deleting} /> : null}
         <Action label={copy.clear} onClick={() => void erase('all')} disabled={creating || deleting} />
