@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Comment as ArtComment, Page as ArtPage } from '@/apps/art/model';
 import { useSession } from '@/app/session';
-import { api, ApiError } from '@/shared/api/client';
+import { api, ApiError, retryQueryOnce } from '@/shared/api/client';
 import { useI18n, useT } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/i18n/date';
 import { BackButton } from '@/shared/telegram/hooks';
@@ -105,7 +105,7 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
     queryKey: [...key, 'focus', target],
     queryFn: ({ signal }) => readPage(source, url, '', '', signal, false, target),
     enabled: enabled && Boolean(me && target),
-    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 1,
+    retry: retryQueryOnce,
   });
   const path = focus.isError ? [] : focus.data?.items ?? [];
   const focusRoot = path.length > 1 ? path[0]?.id ?? '' : '';

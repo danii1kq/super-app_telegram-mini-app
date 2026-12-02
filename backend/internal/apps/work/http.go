@@ -209,7 +209,12 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	input := NewTask{Title: body.Title, Category: body.Category, Body: body.Body, Kind: body.Kind}
+	key, err := httpapi.RequestKey(r, false)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	input := NewTask{RequestKey: key, Title: body.Title, Category: body.Category, Body: body.Body, Kind: body.Kind}
 	if body.Portfolio != nil {
 		if err := auth.CheckArtRules(user); err != nil {
 			httpapi.WriteError(w, err)
@@ -550,12 +555,17 @@ func (h *Handler) uploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := r.URL.Query().Get("kind")
+	key, err := httpapi.RequestKey(r, false)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
 	name, mime, content, err := readUpload(r)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
-	file, err := h.service.AddFile(r.Context(), user.ID, taskID, kind, name, mime, content)
+	file, err := h.service.addFile(r.Context(), user.ID, taskID, kind, name, mime, content, key)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

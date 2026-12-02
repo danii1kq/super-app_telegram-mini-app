@@ -127,9 +127,6 @@ func (h *Handler) photo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", mime)
-	// A replaced photo must show up immediately: the client appends the
-	// version to the URL, and this header keeps the old bytes from lingering.
-	w.Header().Set("Cache-Control", "private, no-cache")
 	_, _ = w.Write(data)
 }
 

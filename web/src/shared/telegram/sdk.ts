@@ -1,3 +1,5 @@
+import { createDeviceStorage } from './deviceStorage';
+
 /**
  * Thin typed wrapper around the Telegram WebApp SDK.
  *
@@ -165,55 +167,7 @@ export function setClosingConfirmation(enabled: boolean): void {
   }
 }
 
-/** DeviceStorage ships with Bot API 9.0; older clients get localStorage. */
-function deviceStorageAvailable(): boolean {
-  return Boolean(tg?.DeviceStorage) && versionAtLeast('9.0');
-}
-
-export const deviceStorage = {
-  get(key: string): string | null {
-    try {
-      const local = window.localStorage.getItem(key);
-      if (local !== null && local !== '') return local;
-    } catch {
-      /* ignore */
-    }
-    if (deviceStorageAvailable()) {
-      try {
-        const value = tg?.DeviceStorage?.getItem(key);
-        if (value !== undefined && value !== null && value !== '') return value;
-      } catch {
-        /* ignore */
-      }
-    }
-    return null;
-  },
-  set(key: string, value: string): void {
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      /* ignore */
-    }
-    if (deviceStorageAvailable()) {
-      try {
-        tg?.DeviceStorage?.setItem(key, value);
-      } catch {
-        /* ignore */
-      }
-    }
-  },
-  remove(key: string): void {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      /* ignore */
-    }
-    if (deviceStorageAvailable()) {
-      try {
-        tg?.DeviceStorage?.removeItem(key);
-      } catch {
-        /* ignore */
-      }
-    }
-  },
-};
+export const deviceStorage = createDeviceStorage(
+  () => window.localStorage,
+  () => versionAtLeast('9.0') ? tg?.DeviceStorage : undefined,
+);

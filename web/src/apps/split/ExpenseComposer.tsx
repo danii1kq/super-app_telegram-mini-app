@@ -8,7 +8,8 @@ import { deleteDeviceExpenseTemplate, readDeviceExpenseTemplates, saveDeviceExpe
 import { useSplitLabels } from './labels';
 import { newRequestId, useAddExpense } from './mutations';
 import { useGroupMembers, useGroupPeople } from './receipts';
-import { reconcileTemplateMembers, type ExpenseCategory, type ExpenseTemplate } from './templates';
+import { expenseTemplateStorageKey, reconcileTemplateMembers, type ExpenseCategory, type ExpenseTemplate } from './templates';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 
 const categoryKeys: Record<ExpenseCategory, DictKey> = {
   groceries: 'catGroceries',
@@ -41,6 +42,7 @@ export function ExpenseComposer({ groupId, ready }: { groupId: string; ready: bo
   const [participantsConfirmed, setParticipantsConfirmed] = useState(false);
 
   const accountId = me?.id;
+  useDeviceKeys(accountId ? expenseTemplateStorageKey(accountId) : '');
   useEffect(() => {
     setTemplates(accountId ? readDeviceExpenseTemplates(accountId) : []);
     setReviewRequired(false);

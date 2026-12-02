@@ -59,10 +59,12 @@ export function ZenHistoryDrawer({ id, title, closeLabel, onClose, children }: {
       gesture.horizontal = true;
       skipClick.current = true;
       node.setPointerCapture(event.pointerId);
+      const offset = new DOMMatrixReadOnly(getComputedStyle(node).transform === 'none' ? undefined : getComputedStyle(node).transform).m41;
+      gesture.x -= offset;
       delete node.dataset.opening;
       node.dataset.dragging = 'true';
     }
-    node.style.setProperty('--zen-drag-x', Math.min(0, x) + 'px');
+    node.style.setProperty('--zen-drag-x', Math.min(0, event.clientX - gesture.x) + 'px');
   };
 
   return createPortal(

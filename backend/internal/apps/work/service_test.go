@@ -258,6 +258,44 @@ func TestTaskResultFileIsPrivate(t *testing.T) {
 	}
 }
 
+func TestRetryPublishedTaskAndAcceptedAttachment(t *testing.T) {
+	s, ctx := workTestService(t)
+	ids := workUsers(t, s, ctx, "author", "other")
+	input := NewTask{RequestKey: "3bb02787-a3c7-49c6-ada0-ad6c5350e430", Title: "Чертёж", Category: "drawing", Body: "Чертёж вала с допусками."}
+	task, err := s.Create(ctx, ids[0], input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := s.Create(ctx, ids[0], input)
+	if err != nil || replayed.ID != task.ID {
+		t.Fatalf("task retry: %v / %v", replayed.ID, err)
+	}
+	other, err := s.Create(ctx, ids[1], input)
+	if err != nil || other.ID == task.ID {
+		t.Fatalf("task keys must be scoped to author: %v", err)
+	}
+	fileKey := "29699ddd-63c2-49bb-a947-b3735ad91314"
+	upload := func(author int64) (FileMeta, error) {
+		return s.addFile(ctx, author, task.ID, "brief", "brief.pdf", "application/pdf", []byte("%PDF-1.4 brief"), fileKey)
+	}
+	first, err := upload(ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i < maxFilesTask; i++ {
+		if _, err := s.AddFile(ctx, ids[0], task.ID, "brief", "file.pdf", "application/pdf", []byte("%PDF-1.4 another")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again, err := upload(ids[0])
+	if err != nil || again.ID != first.ID {
+		t.Fatalf("replay after quota is filled: %v / %v", again.ID, err)
+	}
+	if _, err := upload(ids[1]); err == nil {
+		t.Fatal("another account replayed an attachment")
+	}
+}
+
 // TestTaskFileLimits checks the size and count guards.
 func TestTaskFileLimits(t *testing.T) {
 	s, ctx := workTestService(t)
@@ -463,7 +501,7 @@ func workTestService(t *testing.T) (*Service, context.Context) {
 		_, _ = admin.Exec(context.Background(), `DROP SCHEMA `+name+` CASCADE`)
 		_ = admin.Close(context.Background())
 	})
-	for _, file := range []string{"000001_core_identity.up.sql", "000035_work.up.sql", "000038_work_kind.up.sql", "000071_work_portfolio.up.sql"} {
+	for _, file := range []string{"000001_core_identity.up.sql", "000035_work.up.sql", "000038_work_kind.up.sql", "000071_work_portfolio.up.sql", "000081_work_request_keys.up.sql"} {
 		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
 			t.Fatal(err)

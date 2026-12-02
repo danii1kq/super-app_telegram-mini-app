@@ -120,6 +120,7 @@ func (s *Service) UpcomingDeadlines(ctx context.Context, userID int64, from, unt
 }
 
 type NewTask struct {
+	RequestKey  string
 	Title       string
 	Category    string
 	Body        string
@@ -180,11 +181,16 @@ func (s *Service) Create(ctx context.Context, authorID int64, input NewTask) (Ta
 		if err := requireTelegramUsername(ctx, tx, authorID); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO work_tasks (author_id, title, category, kind, body_sealed, key_id, deadline, budget_minor, portfolio_kind, portfolio_post_id)
-			 VALUES ($1, $2, $3, $4, ''::bytea, 'pending', $5, $6, $7, $8) RETURNING id`,
-			authorID, input.Title, input.Category, input.Kind, input.Deadline, input.BudgetMinor, portfolioKind, portfolioPostID,
-		).Scan(&id); err != nil {
+		err := tx.QueryRow(ctx,
+			`INSERT INTO work_tasks (author_id, title, category, kind, body_sealed, key_id, deadline, budget_minor, portfolio_kind, portfolio_post_id, request_key)
+			 VALUES ($1, $2, $3, $4, ''::bytea, 'pending', $5, $6, $7, $8, nullif($9, '')::uuid)
+			 ON CONFLICT (author_id, request_key) WHERE request_key IS NOT NULL DO NOTHING RETURNING id`,
+			authorID, input.Title, input.Category, input.Kind, input.Deadline, input.BudgetMinor, portfolioKind, portfolioPostID, input.RequestKey,
+		).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return tx.QueryRow(ctx, `SELECT id FROM work_tasks WHERE author_id=$1 AND request_key=$2`, authorID, input.RequestKey).Scan(&id)
+		}
+		if err != nil {
 			return err
 		}
 		sealed, err := s.content.SealString(input.Body, bodyAAD(id, authorID))

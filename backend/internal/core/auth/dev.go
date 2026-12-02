@@ -29,6 +29,7 @@ type devLoginRequest struct {
 }
 
 func (h *DevHandler) login(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	var body devLoginRequest
 	if err := httpapi.DecodeJSON(w, r, &body, 4<<10); err != nil {
 		httpapi.WriteError(w, err)

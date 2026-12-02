@@ -39,7 +39,7 @@ function ArtImageContent({ path, alt, thumbnail, full }: { path: string; alt: st
     enabled: Boolean(me),
     staleTime: thumbnail ? 30_000 : 0,
     gcTime: thumbnail ? 30_000 : 0,
-    retry: (failures, error) => thumbnail && failures < 4 && error instanceof ApiError && error.status === 429,
+    retry: (failures, error) => thumbnail && failures < 4 && error instanceof ApiError && error.status === 429 && error.retryAt === undefined,
     retryDelay: () => 1000 + Math.random() * 300,
   });
   const [image, setImage] = useState<{ blob: Blob; url: string }>();

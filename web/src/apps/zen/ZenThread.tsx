@@ -26,7 +26,7 @@ export function ZenThread({ account, sessionId, draft, setDraft, consent, copy, 
   const cache = useQueryClient();
   const history = useZenHistory(account, sessionId);
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
   const [report, setReport] = useState<{ user?: ZenMessage; assistant: ZenMessage } | null>(null);
   const pending = useRef<AbortController | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -52,7 +52,7 @@ export function ZenThread({ account, sessionId, draft, setDraft, consent, copy, 
   }, [messages, history.isFetchingNextPage, sending, failed]);
 
   const edit = (value: string) => {
-    setFailed(false);
+    setFailed('');
     const text = Array.from(value).slice(0, 2000).join('');
     setDraft(text ? { text, clientId: crypto.randomUUID() } : undefined);
   };
@@ -62,7 +62,7 @@ export function ZenThread({ account, sessionId, draft, setDraft, consent, copy, 
     if (!text || !draft || pending.current || !history.data || !consent.generation_enabled) return;
     const controller = new AbortController();
     pending.current = controller;
-    setFailed(false);
+    setFailed('');
     setSending(true);
     followLatest.current = true;
     try {
@@ -88,7 +88,7 @@ export function ZenThread({ account, sessionId, draft, setDraft, consent, copy, 
       if (result.isCrisis || result.crisis || result.help) onHelp();
     } catch (error) {
       if (controller.signal.aborted) return;
-      setFailed(true);
+      setFailed(error instanceof ApiError && error.retryAt !== undefined ? error.message : copy.failed);
       if (error instanceof ApiError && error.code === 'zen_consent_required') onConsentRequired();
     } finally {
       pending.current = null;
@@ -155,7 +155,7 @@ export function ZenThread({ account, sessionId, draft, setDraft, consent, copy, 
     }}>
       {!consent.generation_enabled ? <p className="mb-2 px-1 text-caption text-ink-2" role="status">{copy.composerUnavailable}</p> : null}
       {failed ? <div role="alert" className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1 text-caption text-danger">
-        <p>{copy.failed}</p>
+        <p>{failed}</p>
         <SecondaryButton onClick={() => void submit()} disabled={sending}>{copy.retry}</SecondaryButton>
       </div> : null}
       <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-2">

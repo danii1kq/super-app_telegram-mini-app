@@ -96,7 +96,7 @@ export function observeFeedResize(target: Element, callback: () => void): () => 
 
 export function postViewOptions(target: HTMLElement): { rootMargin: string; threshold: number } {
   const header = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
-  const footer = Math.max(0, document.querySelector('nav')?.getBoundingClientRect().height ?? 0);
+  const footer = Math.max(0, document.querySelector('[data-bottom-navigation]')?.getBoundingClientRect().height ?? 0);
   const visibleHeight = Math.max(1, window.innerHeight - header - footer);
   // Fixed navigation hides content; very tall posts need half the remaining viewport.
   const threshold = Math.min(0.5, visibleHeight / Math.max(1, target.getBoundingClientRect().height) / 2);
@@ -136,7 +136,7 @@ export function observePostView(target: HTMLElement, record: (onError: () => voi
   };
   const visibility = () => { if (document.hidden) { qualified = false; clear(); } else observe(); };
   const stopResize = observeFeedResize(target, observe);
-  const stopOverlays = [...document.querySelectorAll('header, nav')].map(overlay => observeFeedResize(overlay, observe));
+  const stopOverlays = [...document.querySelectorAll('header, [data-bottom-navigation]')].map(overlay => observeFeedResize(overlay, observe));
   observe();
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('resize', observe);

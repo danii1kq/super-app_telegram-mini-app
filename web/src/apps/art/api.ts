@@ -29,7 +29,7 @@ export function useArtAction() {
           if (!changed.saved && me) {
             try {
               const { removeSavedFromCollections } = await import('@/core/collections/storage');
-              removeSavedFromCollections(me.id, { source: 'art', id: changed.id });
+              await removeSavedFromCollections(me.id, { source: 'art', id: changed.id });
             } catch { /* The bookmark changed even if device storage is unavailable. */ }
           }
           await cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'art' && String(query.queryKey.at(-1)).includes('mode=saved'), refetchType: 'none' });

@@ -6,6 +6,7 @@ import { AppHeader, Banner, FieldError, Icon, PrimaryButton, Screen, SecondaryBu
 import { useFeedback } from '@/shared/ui/toast';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 
 function readDraft(key: string): { text: string; requestKey?: string } {
   try {
@@ -28,11 +29,17 @@ function readDraft(key: string): { text: string; requestKey?: string } {
  * both the text and the picked file.
  */
 export function PostComposerPage() {
+  const { me } = useSession();
+  return <Composer key={me?.id} />;
+}
+
+function Composer() {
   const t = useT();
   const navigate = useNavigate();
   const feedback = useFeedback();
   const { me, status } = useSession();
   const storageKey = me ? 'srunal.feed.draft.' + me.id : '';
+  useDeviceKeys(storageKey);
   const create = useCreatePost();
 
   const [restored] = useState(() => storageKey ? readDraft(storageKey) : { text: '' });

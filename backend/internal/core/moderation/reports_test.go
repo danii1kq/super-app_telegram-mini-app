@@ -193,6 +193,25 @@ func TestResolvedCommentReportCanRestore(t *testing.T) {
 	}
 }
 
+func TestArtCommentReportRequiresArtRules(t *testing.T) {
+	s, ctx, _ := reportFixture(t)
+	if _, err := s.pool.Exec(ctx, `INSERT INTO user_settings(user_id,srunal_rules_version) VALUES (10,1)
+		ON CONFLICT(user_id) DO UPDATE SET srunal_rules_version=1,art_rules_version=0`); err != nil {
+		t.Fatal(err)
+	}
+	authService := auth.NewService(&postgres.Pool{Pool: s.pool}, nil, nil, time.Hour)
+	authService.EnforceRules()
+	mux := http.NewServeMux()
+	NewHandler(s, authService).Register(mux)
+	req := httptest.NewRequest("POST", "/api/v1/reports", strings.NewReader(`{"target_kind":"art_comment","target_id":"50","category":"spam"}`))
+	req.Header.Set("Authorization", "Bearer token-10")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "rules_required") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
 func TestPersonalModerationHistory(t *testing.T) {
 	s, ctx, request := reportFixture(t)
 	if err := s.HideTarget(ctx, 30, "post", 50, "Public reason"); err != nil {

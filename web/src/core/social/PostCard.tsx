@@ -4,7 +4,6 @@ import type { Post } from './api';
 import { useDeletePost, useSavePost, useToggleReaction } from './mutations';
 import { usePostView } from './usePostView';
 import { PostAttachment } from './PostAttachment';
-import { PostEditForm } from './PostEditForm';
 import { ShareButton } from './ShareButton';
 import { useAvatar, useAvatarNearScreen } from './useAvatar';
 
@@ -14,8 +13,9 @@ import { useI18n, useT } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/i18n/date';
 import { useSession } from '@/app/session';
 import { showConfirm } from '@/shared/telegram/sdk';
-import { ReportButton } from '@/core/moderation/ReportButton';
 
+const PostEditForm = lazy(() => import('./PostEditForm').then(module => ({ default: module.PostEditForm })));
+const ReportButton = lazy(() => import('@/core/moderation/ReportButton').then(module => ({ default: module.ReportButton })));
 const PostReminderButton = lazy(() => import('@/core/today/PostReminder').then(module => ({ default: module.PostReminderButton })));
 const CollectionAction = lazy(() => import('@/core/collections/CollectionAction').then(module => ({ default: module.CollectionAction })));
 
@@ -78,11 +78,11 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
             className="relative z-10 -mr-2 flex size-11 items-center justify-center text-ink-2 disabled:opacity-50">
             <Icon name="delete_outline" size={20} />
           </button></> : detail ? (
-            <ReportButton kind="post" targetId={post.id} targetName={post.author_name} compact />
+            <Suspense fallback={null}><ReportButton kind="post" targetId={post.id} targetName={post.author_name} compact /></Suspense>
           ) : null}
         </div>
       </div>
-      {ownPost && editing ? <PostEditForm post={post} close={() => setEditing(false)} /> : post.body ? (
+      {ownPost && editing ? <Suspense fallback={<span>{post.body}</span>}><PostEditForm post={post} close={() => setEditing(false)} /></Suspense> : post.body ? (
         <p className="whitespace-pre-wrap break-words pt-3 text-body-lg leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
       ) : null}
       {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`, { state: linkState })} /> : null}

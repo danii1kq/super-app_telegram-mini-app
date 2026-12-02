@@ -13,6 +13,7 @@ import {
   AppHeader, Avatar, Banner, Card, EmptyState, FieldError, Icon, PrimaryButton, Screen, SecondaryButton, Skeleton,
 } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
+import { ApiError } from '@/shared/api/client';
 import { portfolioLabels } from '../PortfolioField';
 
 /**
@@ -116,28 +117,34 @@ export function WorkTaskPage() {
             </Card>
           ) : null}
 
-          {/* The doer: mark ready and attach the result. */}
-          {data.assigned && (data.state === 'assigned' || data.state === 'submitted') ? (
+          {((data.mine && data.state !== 'cancelled' && data.state !== 'completed') ||
+            (data.assigned && (data.state === 'assigned' || data.state === 'submitted'))) && (
             <Card className="gap-2 p-3">
-              <p className="text-body-strong text-ink">{t('workResult')}</p>
+              <label htmlFor="task-attachment" className="text-body-strong text-ink">{t(data.mine ? 'workFilesPick' : 'workResult')}</label>
               <input
+                id="task-attachment"
                 type="file"
+                disabled={upload.isPending}
                 accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.zip,.dwg,.dxf"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
-                  if (file) upload.mutate({ file, kind: 'result' }, { onError: failed });
+                  if (file) upload.mutate({ file, kind: data.mine ? 'brief' : 'result', clientId: crypto.randomUUID() });
                 }}
                 className="text-caption text-ink-2"
               />
-              {data.state === 'assigned' ? (
+              {upload.isError && upload.variables && <>
+                <FieldError>{upload.error instanceof ApiError ? upload.error.message : t('retryConnection')}</FieldError>
+                <SecondaryButton onClick={() => upload.mutate(upload.variables!)}>{t('workRetryFiles')}</SecondaryButton>
+              </>}
+              {data.assigned && (data.state === 'assigned' ? (
                 <PrimaryButton full progress={submit.isPending} onClick={() => submit.mutate(undefined, { onError: failed })}>
                   {t('workMarkReady')}
                 </PrimaryButton>
               ) : (
                 <p className="text-caption text-ink-2">{t('workWaitingAuthor')}</p>
-              )}
+              ))}
             </Card>
-          ) : null}
+          )}
 
           {/* The author: confirm or send back. */}
           {data.mine && data.state === 'submitted' ? (

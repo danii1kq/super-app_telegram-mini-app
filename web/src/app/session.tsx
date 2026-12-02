@@ -4,7 +4,7 @@ import {
   advanceSessionGeneration, api, ApiError, clearSessionToken, getSessionGeneration,
   setSessionToken, setUnauthorizedHandler,
 } from '@/shared/api/client';
-import { initData, isMiniApp, startParam, telegramUser } from '@/shared/telegram/sdk';
+import { deviceStorage, initData, isMiniApp, startParam, telegramUser } from '@/shared/telegram/sdk';
 import { feedOptions } from '@/core/social/api';
 import { clearPrivateQueries, SessionGeneration } from './sessionLifecycle';
 import type { AppId } from './registry';
@@ -74,6 +74,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const userId = me?.id;
 
   const resetSession = useCallback(() => {
+    deviceStorage.cancelAccountReads();
     lifecycle.current.next();
     advanceSessionGeneration();
     clearSessionToken();

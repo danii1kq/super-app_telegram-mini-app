@@ -152,6 +152,9 @@ func TestTinderConcurrentMatchPhotosAndBlocks(t *testing.T) {
 		if w.Code != request.status {
 			t.Fatal(w.Code, w.Body.String())
 		}
+		if got := w.Header().Get("Cache-Control"); got != "private, no-store" {
+			t.Fatalf("photo response %d cache policy %q", w.Code, got)
+		}
 	}
 	var raw []byte
 	if err = s.pool.QueryRow(ctx, `SELECT bio_sealed FROM tinder_profiles WHERE user_id=1`).Scan(&raw); err != nil || bytes.Contains(raw, []byte("Private bio")) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   advanceSessionGeneration, api, apiBlob, apiUpload, ApiError, clearSessionToken,
-  retryDelay, setSessionToken, setUnauthorizedHandler, StaleSessionError,
+  retryDelay, retryQueryOnce, setSessionToken, setUnauthorizedHandler, StaleSessionError,
 } from './client.ts';
 
 test('a busy server is retried after the seconds it asks for', () => {
@@ -21,8 +21,54 @@ test('a zero Retry-After means retry right away', () => {
   assert.equal(retryDelay('0'), 0);
 });
 
-test('a long wait cannot freeze the screen', () => {
-  assert.equal(retryDelay('600'), 10000);
+test('long waits and HTTP-dates preserve the server deadline', () => {
+  assert.equal(retryDelay('600'), 600000);
+  assert.equal(retryDelay('Thu, 01 Jan 1970 00:01:30 GMT', 30_000), 60_000);
+  assert.equal(retryDelay('Thu, 01 Jan 1970 00:00:00 GMT', 30_000), 0);
+});
+
+test('a long login cooldown survives manual retries and a new login generation', async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  const now = Date.now;
+  let clock = now();
+  Date.now = () => clock;
+  globalThis.fetch = async () => {
+    if (++calls > 1) return Response.json({ ok: true });
+    return Response.json({ error: { code: 'login_rate_limited' } }, { status: 429, headers: { 'Retry-After': '60' } });
+  };
+  try {
+    const login = () => api('/auth/telegram', { method: 'POST' });
+    const check = (error: unknown) => error instanceof ApiError && error.retryAt === clock + 60_000 &&
+      error.status === 429 && !retryQueryOnce(0, error) && error.message.includes('Повторите');
+    await assert.rejects(login, check);
+    advanceSessionGeneration();
+    await assert.rejects(login, check);
+    assert.equal(calls, 1);
+    clock += 60_000;
+    assert.deepEqual(await login(), { ok: true });
+  } finally {
+    Date.now = now;
+    globalThis.fetch = original;
+  }
+});
+
+test('HTML and empty proxy errors retain the HTTP status; 503 writes are not replayed', async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return calls === 1 ? new Response('<html>gateway</html>', { status: 503, headers: { 'Retry-After': '1' } })
+      : new Response(null, { status: 502 });
+  };
+  try {
+    await assert.rejects(() => api('/test-upload', { method: 'POST' }), (err: unknown) =>
+      err instanceof ApiError && err.status === 503 && err.retryAt !== undefined && !err.message.includes('<html>'));
+    await assert.rejects(() => api('/test-empty'), (err: unknown) => err instanceof ApiError && err.status === 502);
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test('a busy upload is sent again and the second answer is returned', async () => {

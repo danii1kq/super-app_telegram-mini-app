@@ -1,3 +1,4 @@
+import { LoadingFrame } from './LoadingFrame';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -311,7 +312,7 @@ export function Switch({
       className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-outline-variant'}`}
     >
       <span
-        className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`}
+        className={`absolute left-0.5 top-0.5 size-6 rounded-full bg-white shadow transition-transform duration-150 ${checked ? 'translate-x-5' : 'translate-x-0'}`}
       />
     </button>
   );
@@ -359,28 +360,9 @@ export function Skeleton({ className = '' }: { className?: string }) {
  * tab change reads as the content arriving rather than the app restarting. The
  * navigation is rendered by the shell outside this, and never disappears.
  */
-export function ScreenSkeleton() {
-  return (
-    <div aria-hidden="true">
-      <header className="screen-header fixed end-0 top-0 z-50 bg-page/90 backdrop-blur-xl">
-        <div
-          className="screen-content flex h-14 items-center gap-3"
-          style={{ paddingTop: 'var(--safe-top)', height: 'calc(3.5rem + var(--safe-top))' }}
-        >
-          <Skeleton className="size-6 shrink-0 rounded-md" />
-          <Skeleton className="h-4 w-28" />
-        </div>
-      </header>
-      <main
-        className="screen-content flex flex-col gap-3"
-        style={{ paddingTop: 'calc(3.5rem + var(--safe-top) + 0.75rem)' }}
-      >
-        <Skeleton className="h-12 w-full rounded-[14px]" />
-        <Skeleton className="h-28 w-full rounded-[14px]" />
-        <Skeleton className="h-28 w-full rounded-[14px]" />
-      </main>
-    </div>
-  );
+export function ScreenSkeleton({ path = window.location.pathname }: { path?: string }) {
+  const t = useT();
+  return <LoadingFrame path={path} label={t('loading')} />;
 }
 
 /**
@@ -403,7 +385,7 @@ export function PostSkeleton() {
         <Skeleton className="h-3.5 w-full" />
         <Skeleton className="h-3.5 w-4/5" />
       </div>
-      <Skeleton className="h-40 w-full rounded-xl" />
+
     </div>
   );
 }

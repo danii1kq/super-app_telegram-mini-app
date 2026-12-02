@@ -80,7 +80,8 @@ function ReportDialog({ kind, targetId, targetName, returnFocus, onClose }: {
     setError('');
     request.mutate({ target_kind: kind, target_id: targetId, category, reason: reason.trim() }, {
       onSuccess: () => { feedback(t('reportSent')); onClose(); },
-      onError: cause => setError(t(cause instanceof ApiError && cause.code === 'report_rate_limited' ? 'reportRateLimited' : cause instanceof ApiError && cause.status === 404 ? 'reportUnavailable' : 'reportFailed')),
+      onError: cause => setError(cause instanceof ApiError && cause.retryAt !== undefined ? cause.message :
+        t(cause instanceof ApiError && cause.code === 'report_rate_limited' ? 'reportRateLimited' : cause instanceof ApiError && cause.status === 404 ? 'reportUnavailable' : 'reportFailed')),
       onSettled: () => { sending.current = false; },
     });
   };

@@ -22,9 +22,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // The shared fonts and icons live one level above web/, and the dev server
-    // refuses to serve files outside its root unless they are allowed here.
-    fs: { allow: ['..'] },
+    fs: {
+      allow: ['./', '../shared/miniapp.ts', '../shared/fonts.css', '../shared/fonts'].map(path =>
+        fileURLToPath(new URL(path, import.meta.url))),
+    },
     proxy: {
       '/api': 'http://localhost:8080',
       '/bot': 'http://localhost:8080',

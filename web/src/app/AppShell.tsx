@@ -2,6 +2,8 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect, type CSSProperties } from 'react';
 import { Icon, ScreenSkeleton } from '@/shared/ui';
 import { useT, type DictKey } from '@/shared/i18n';
+import { warmTab } from './warmup';
+import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { useViewport } from '@/shared/useViewport';
 
 const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
@@ -53,6 +55,9 @@ export function AppShell() {
             <NavLink
               key={tab.to}
               to={tab.to}
+              onPointerEnter={event => { if (event.pointerType === 'mouse') warmTab(tab.to); }}
+              onFocus={() => warmTab(tab.to)}
+              onPointerDown={() => warmTab(tab.to)}
               aria-label={t(tab.label)}
               className={({ isActive }) =>
                 `group flex min-h-11 items-center gap-2.5 rounded-[13px] px-2.5 text-body-secondary-strong transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
@@ -69,16 +74,18 @@ export function AppShell() {
         </nav>
       ) : null}
 
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col" style={{ paddingInlineStart: 'var(--rail-space)' }}>
+      <div className={`flex min-h-screen min-w-0 flex-1 flex-col ${/^\/(posts|people)\/|^\/apps\/(art\/post|work\/task|pulse\/meetings)\//.test(location.pathname) ? 'route-detail' : ''}`} style={{ paddingInlineStart: 'var(--rail-space)' }}>
         {/* The chrome stays mounted while a screen loads: only the content area
             swaps, so the navigation never blinks out from under the finger. */}
-        <Suspense fallback={<ScreenSkeleton />}>
+        <RouteErrorBoundary>
+        <Suspense fallback={<ScreenSkeleton path={location.pathname} />}>
           <Outlet />
         </Suspense>
+        </RouteErrorBoundary>
       </div>
 
       {hideTabs || rail ? null : (
-        <nav
+        <nav data-bottom-navigation
           className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/90 shadow-[0_-6px_18px_#1725540d] backdrop-blur-xl"
           style={{ paddingBottom: 'var(--safe-bottom)' }}
         >
@@ -87,6 +94,9 @@ export function AppShell() {
               <NavLink
                 key={tab.to}
                 to={tab.to}
+                onPointerEnter={event => { if (event.pointerType === 'mouse') warmTab(tab.to); }}
+                onFocus={() => warmTab(tab.to)}
+                onPointerDown={() => warmTab(tab.to)}
                 className={({ isActive }) =>
                   `group flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
                     isActive ? 'text-accent' : 'text-ink/65 hover:text-ink'

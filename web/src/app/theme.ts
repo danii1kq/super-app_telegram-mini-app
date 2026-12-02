@@ -14,7 +14,7 @@ import { deviceStorage, tg, versionAtLeast } from '@/shared/telegram/sdk';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
-const THEME_KEY = 'srunal.theme';
+export const THEME_KEY = 'srunal.theme';
 
 export function loadThemeMode(): ThemeMode {
   const raw = deviceStorage.get(THEME_KEY);
@@ -63,6 +63,8 @@ export function applyThemeMode(mode: ThemeMode = loadThemeMode()): void {
 /** Applies the stored theme and keeps "auto" in sync with Telegram and the OS. */
 export function initTheme(): () => void {
   applyThemeMode();
+  const restore = deviceStorage.restore(THEME_KEY, false);
+  if (restore) void restore.then(() => applyThemeMode());
 
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   const onSystemChange = () => {

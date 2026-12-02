@@ -1,13 +1,18 @@
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { lazy } from 'react';
+import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { validShareId } from '@/core/social/shareLinks';
+import { useT } from '@/shared/i18n';
+import { ReceiptLoadState, receiptUnavailable } from './ReceiptLoadState';
 import { useReceipt } from './receipts';
 import { SplitHomePage } from './pages/SplitHomePage';
-import { SplitGroupPage } from './pages/SplitGroupPage';
-import { SplitReceiptPage } from './pages/SplitReceiptPage';
-import { SplitDebtsPage } from './pages/SplitDebtsPage';
-import { SplitReportPage } from './pages/SplitReportPage';
-import { ReceiptDetailsPage } from './pages/ReceiptDetailsPage';
-import { SplitInvitePage } from './pages/SplitInvitePage';
-import { SplitSettlementsPage } from './pages/SplitSettlementsPage';
+
+const SplitGroupPage = lazy(() => import('./pages/SplitGroupPage').then(module => ({ default: module.SplitGroupPage })));
+const SplitReceiptPage = lazy(() => import('./pages/SplitReceiptPage').then(module => ({ default: module.SplitReceiptPage })));
+const SplitDebtsPage = lazy(() => import('./pages/SplitDebtsPage').then(module => ({ default: module.SplitDebtsPage })));
+const SplitReportPage = lazy(() => import('./pages/SplitReportPage').then(module => ({ default: module.SplitReportPage })));
+const ReceiptDetailsPage = lazy(() => import('./pages/ReceiptDetailsPage').then(module => ({ default: module.ReceiptDetailsPage })));
+const SplitInvitePage = lazy(() => import('./pages/SplitInvitePage').then(module => ({ default: module.SplitInvitePage })));
+const SplitSettlementsPage = lazy(() => import('./pages/SplitSettlementsPage').then(module => ({ default: module.SplitSettlementsPage })));
 
 /** SruSplit space: routes mounted by the shell at /apps/split. */
 export default function SplitRoutes() {
@@ -26,4 +31,16 @@ export default function SplitRoutes() {
   );
 }
 
-function OpenReceipt(){const {receiptId=''}=useParams();const receipt=useReceipt(receiptId);return receipt.data?<Navigate replace to={`/apps/split/${receipt.data.group_id}/receipts/${receiptId}`}/>:receipt.isError?<Navigate replace to="/apps/split"/>:null;}
+function OpenReceipt() {
+  const { receiptId = '' } = useParams();
+  const valid = validShareId(receiptId);
+  const receipt = useReceipt(valid ? receiptId : '', false);
+  const navigate = useNavigate();
+  const t = useT();
+  const unavailable = !valid || receiptUnavailable(receipt.error);
+  if (!unavailable && receipt.isSuccess) {
+    return <Navigate replace to={`/apps/split/${receipt.data.group_id}/receipts/${receiptId}`} />;
+  }
+  return <ReceiptLoadState unavailable={unavailable} failed={receipt.isError} retry={() => void receipt.refetch()}
+    back={() => navigate('/apps/split', { replace: true })} backLabel={t('splitBackToGroups')} />;
+}

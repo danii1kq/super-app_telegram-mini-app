@@ -242,8 +242,8 @@
 }
 
 @layer components {
-  .motion-screen {
-    animation: screen-enter 180ms cubic-bezier(.23, 1, .32, 1);
+  .route-detail .motion-screen {
+    animation: screen-enter 150ms cubic-bezier(.23, 1, .32, 1);
   }
 
   .motion-tap {
@@ -255,11 +255,11 @@
 
   .motion-dialog[open],
   .motion-dialog-content {
-    animation: dialog-enter 220ms cubic-bezier(.23, 1, .32, 1);
+    animation: dialog-enter 200ms cubic-bezier(.23, 1, .32, 1);
   }
 
   @keyframes screen-enter {
-    from { opacity: .85; }
+    from { opacity: .85; transform: translateY(3px); }
     to { opacity: 1; }
   }
 
@@ -270,6 +270,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .motion-tap:active:not(:disabled) { scale: 1; }
+    .route-detail .motion-screen { animation: none; }
   }
 
   .icon {
@@ -321,52 +322,12 @@
     background: var(--app-line);
   }
 
-  /**
-   * Loading placeholder.
-   *
-   * Opacity never changes: a pulsing block reads as a flash on a phone. Instead
-   * a soft light band travels across the surface once every 1.8 s, which reads
-   * as work in progress without touching the brightness of the text around it.
-   * The block keeps the shape of what is coming, so the layout does not jump
-   * when the real content arrives.
-   */
+  /* Keep placeholder geometry steady while content arrives. */
   .skeleton {
     position: relative;
     overflow: hidden;
     border-radius: 8px;
     background: color-mix(in srgb, var(--app-ink) 8%, transparent);
-  }
-
-  .skeleton::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      100deg,
-      transparent 20%,
-      color-mix(in srgb, var(--app-ink) 7%, transparent) 50%,
-      transparent 80%
-    );
-    transform: translateX(-100%);
-    animation: skeleton-sweep 1.8s ease-in-out infinite;
-  }
-
-  @keyframes skeleton-sweep {
-    from {
-      transform: translateX(-100%);
-    }
-    to {
-      transform: translateX(100%);
-    }
-  }
-
-  /* A person who asked for less motion gets a still placeholder. */
-  @media (prefers-reduced-motion: reduce) {
-    .skeleton::after {
-      animation: none;
-      transform: none;
-      background: color-mix(in srgb, var(--app-ink) 4%, transparent);
-    }
   }
 
   /* The pull-to-refresh ring makes one full turn from its -90deg start. */

@@ -56,7 +56,7 @@ interface TelegramWebApp {
     selectionChanged(): void;
   };
   DeviceStorage?: {
-    getItem(key: string): string | null | undefined;
+    getItem(key: string, callback: (error: string | null, value?: string | null) => void): unknown;
     setItem(key: string, value: string): void;
     removeItem(key: string): void;
   };

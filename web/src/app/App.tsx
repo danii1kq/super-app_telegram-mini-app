@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { installPullToRefresh } from '../../../shared/miniapp';
@@ -9,9 +9,8 @@ import { SessionGate } from './SessionGate';
 import { startParam } from '@/shared/telegram/sdk';
 import { BackButton } from '@/shared/telegram/hooks';
 import { AppShell } from './AppShell';
-import { RouteErrorBoundary } from './RouteErrorBoundary';
+import { launchDestination } from './launch';
 import { FeedPage } from '@/core/social/FeedPage';
-import { sharedDestination } from '@/core/social/shareLinks';
 import { AppHeader, Banner, Screen, ScreenSkeleton, SecondaryButton } from '@/shared/ui';
 import { ZenLoading } from '@/apps/zen/ZenLoading';
 
@@ -64,9 +63,16 @@ function ZenRoute() {
 }
 
 export function App() {
-  const {me, status, retry}=useSession();const navigate=useNavigate();const launched=useRef(false);
+  const { me, status, retry } = useSession();
+  const navigate = useNavigate();
   const [launchParam] = useState(startParam);
-  const destination = sharedDestination(launchParam);
+  const [destination, setDestination] = useState(() => launchDestination(launchParam));
+  const path = window.location.pathname;
+  const redirect = destination && (path === '/' || path === '/feed') && status === 'ready' && !needsRules(me, 'srunal');
+  useEffect(() => {
+    if (redirect) { navigate(destination, { replace: true }); setDestination(undefined); }
+    else if (path !== '/' && path !== '/feed') setDestination(undefined);
+  }, [redirect, destination, navigate, path]);
   const queryClient = useQueryClient();
   const t = useT();
   useEffect(() => installPullToRefresh(async () => {
@@ -74,38 +80,17 @@ export function App() {
     if (queryClient.isMutating()) return;
     await queryClient.invalidateQueries({ refetchType: 'active' }, { throwOnError: true });
   }, { pull: t('pullRefresh'), release: t('releaseRefresh'), loading: t('refreshing'), failed: t('retryConnection') }), [queryClient, status, retry, t]);
-  useEffect(() => {
-    if (status !== 'ready' || launched.current || needsRules(me, 'srunal')) return;
-    launched.current = true;
-    if (window.location.pathname !== '/' && window.location.pathname !== '/feed') return;
-    const value = launchParam;
-    if (value === 'tinder') navigate('/apps/tinder', { replace: true });
-    else if (value === 'art') navigate('/apps/art', { replace: true });
-    else if (destination) navigate(destination, { replace: true });
-    else if (value === 'friends_requests') navigate('/friends/requests', { replace: true });
-    else if (value === 'friends') navigate('/friends', { replace: true });
-    else if (value === 'skid') navigate('/apps/skid', { replace: true });
-    else if (/^skid_offer_[A-Za-z0-9_-]{1,150}$/.test(value)) navigate('/apps/skid?source=all&offer=' + value.slice(11), { replace: true });
-    else if (/^skid_[a-z]{2,20}$/.test(value)) navigate('/apps/skid?section=' + value.slice(5), { replace: true });
-    else if (/^docgen_(orders|support|new)$/.test(value)) navigate('/apps/doc/' + value.slice(7), { replace: true });
-    else if (/^docgen_order_[A-Za-z0-9-]{1,48}$/.test(value)) navigate('/apps/doc/order/' + value.slice(13), { replace: true });
-    else if (/^docgen_review_[A-Za-z0-9-]{1,47}$/.test(value)) navigate('/apps/doc/reviews?order=' + value.slice(14), { replace: true });
-    else if (/^split_join_[A-Za-z0-9_-]{32,64}$/.test(value)) navigate('/apps/split/join/' + value.slice(11), { replace: true });
-    else if (/^split_receipt_[0-9]+$/.test(value)) navigate('/apps/split/open/' + value.slice(14), { replace: true });
-    else if (/^split_debts_[0-9]+$/.test(value)) navigate('/apps/split/' + value.slice(12) + '/debts', { replace: true });
-  }, [status, me, navigate, launchParam, destination]);
   const home = () => navigate('/feed', { replace: true });
+  if (status === 'loading' || redirect) return <ScreenSkeleton path={destination ?? path} />;
   if (status === 'blocked') {
     const query = destination?.split('?')[1] ?? window.location.search;
-    return <Suspense fallback={null}><BlockedAppealsPage appealId={new URLSearchParams(query).get('appeal') ?? ''} /></Suspense>;
+    return <Suspense fallback={<ScreenSkeleton />}><BlockedAppealsPage appealId={new URLSearchParams(query).get('appeal') ?? ''} /></Suspense>;
   }
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
   if (needsRules(me, 'srunal')) return <Suspense fallback={<ScreenSkeleton />}><RulesPage scope="srunal" required /></Suspense>;
   return (
     <>
     <BackButton onClick={home} />
-    <RouteErrorBoundary>
-    <Suspense fallback={null}>
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Navigate to={destination ?? '/feed'} replace />} />
@@ -147,8 +132,6 @@ export function App() {
           <Route path="*" element={<Navigate to="/feed" replace />} />
         </Route>
       </Routes>
-    </Suspense>
-    </RouteErrorBoundary>
     </>
   );
 }

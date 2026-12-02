@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '@/shared/i18n';
+import { ApiError } from '@/shared/api/client';
 import { BackButton } from '@/shared/telegram/hooks';
 import { Icon, PrimaryButton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
@@ -78,7 +79,7 @@ export function ReportDialog({ pair, copy, onClose }: { pair: { user?: ZenMessag
             <blockquote className="whitespace-pre-wrap break-words text-body-secondary text-ink"><strong>{copy.you}:</strong> {pair.user.text}</blockquote>
             <blockquote className="whitespace-pre-wrap break-words text-body-secondary text-ink"><strong>{copy.assistant}:</strong> {pair.assistant.text}</blockquote>
           </section> : null}
-          {error ? <p role="alert" className="pt-3 text-caption text-danger">{copy.reportFailed}</p> : null}
+          {error ? <p role="alert" className="pt-3 text-caption text-danger">{report.error instanceof ApiError && report.error.retryAt !== undefined ? report.error.message : copy.reportFailed}</p> : null}
           <div className="flex justify-end gap-2 pt-4">
             <button type="button" onClick={close} className="min-h-11 rounded-xl px-3 text-body-secondary-strong text-ink-2">{copy.back}</button>
             <PrimaryButton type="submit" disabled={!category} progress={report.isPending}>{copy.reportSend}</PrimaryButton>

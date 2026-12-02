@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url');
 const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const ts = require('typescript');
@@ -31,8 +32,8 @@ function browser() {
     hidden: false,
     addEventListener: on,
     removeEventListener: off,
-    querySelector(selector) { return selector === 'header' ? header : selector === 'nav' ? nav : null; },
-    querySelectorAll(selector) { return selector === 'header, nav' ? [header, nav] : []; },
+    querySelector(selector) { return selector === 'header' ? header : selector === '[data-bottom-navigation]' ? nav : null; },
+    querySelectorAll(selector) { return selector === 'header, [data-bottom-navigation]' ? [header, nav] : []; },
   };
   class IntersectionObserver {
     static instances = [];
@@ -62,7 +63,7 @@ function browser() {
     disconnect() { this.targets.clear(); }
     emit(target) { this.callback([{ target }], this); }
   }
-  const source = readFileSync(new URL('../src/core/social/feedObservers.ts', `file://${__filename}`), 'utf8');
+  const source = readFileSync(new URL('../src/core/social/feedObservers.ts', pathToFileURL(__filename)), 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     reportDiagnostics: true,
@@ -223,4 +224,12 @@ test('two post cards share both native observers without sharing attempts', () =
     stopFirst();
     stopSecond();
   }
+});
+
+test('a desktop rail leaves the vertical viewing area available', () => {
+  const env = browser();
+  env.document.querySelector = selector => selector === 'header' ? env.header : null;
+  assert.deepEqual(env.api.postViewOptions(env.target(2000)), {
+    rootMargin: '-72px 0px -0px 0px', threshold: (800 - 72) / 4000,
+  });
 });

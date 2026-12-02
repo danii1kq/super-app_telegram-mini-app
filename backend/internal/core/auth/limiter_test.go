@@ -39,6 +39,19 @@ func TestLoginLimiterUsesTrustedProxyAddress(t *testing.T) {
 	}
 }
 
+func TestLoginResponsesDisableStorage(t *testing.T) {
+	mux := http.NewServeMux()
+	NewDevHandler(nil).Register(mux)
+	NewHandler(nil, nil, false).Register(mux)
+	for _, path := range []string{"/api/v1/auth/dev", "/api/v1/auth/telegram"} {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("POST", path, strings.NewReader("{")))
+		if got := w.Header().Get("Cache-Control"); got != "private, no-store" {
+			t.Errorf("%s cache policy %q", path, got)
+		}
+	}
+}
+
 func TestLoginLimiterCapsTrackedAddresses(t *testing.T) {
 	limiter := newLoginLimiter(2, time.Minute, false)
 	for i := range maxLoginAddresses {

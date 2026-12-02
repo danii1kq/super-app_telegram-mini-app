@@ -30,12 +30,12 @@
   transition: transform 160ms ease-out;
 }
 
-.zen-drawer[open][data-opening] { animation: zen-drawer-in 220ms ease-out; }
+.zen-drawer[open][data-opening] { animation: zen-drawer-in 200ms cubic-bezier(.23, 1, .32, 1); }
 .zen-drawer[open][data-dragging] { animation: none; transition: none; }
-.zen-drawer[open][data-closing] { animation: zen-drawer-out 180ms ease-in forwards; }
+.zen-drawer[open][data-closing] { animation: zen-drawer-out 160ms cubic-bezier(.23, 1, .32, 1) forwards; }
 .zen-drawer::backdrop { background: rgb(0 0 0 / 42%); }
-.zen-drawer[open][data-opening]::backdrop { animation: zen-drawer-scrim-in 220ms ease-out; }
-.zen-drawer[open][data-closing]::backdrop { animation: zen-drawer-scrim-out 180ms ease-in forwards; }
+.zen-drawer[open][data-opening]::backdrop { animation: zen-drawer-scrim-in 200ms cubic-bezier(.23, 1, .32, 1); }
+.zen-drawer[open][data-closing]::backdrop { animation: zen-drawer-scrim-out 160ms cubic-bezier(.23, 1, .32, 1) forwards; }
 
 .zen-drawer-body {
   display: flex;

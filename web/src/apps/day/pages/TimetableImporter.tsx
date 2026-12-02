@@ -132,7 +132,8 @@ export function TimetableImporter({ week, available, onClose }: { week: Date; av
     {fileError ? <p role="alert" className="text-caption text-danger">{t('dayImportLimit')}</p> : null}
     {preview ? <img src={preview} alt="" className="max-h-72 rounded-xl object-contain" /> : null}
     <label className="flex min-h-11 items-start gap-2 py-2 text-caption text-ink"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} disabled={read.isPending || !file} className="mt-0.5 size-5 accent-accent" /><span>{t('dayImportConsent')}</span></label>
-    {read.isError ? <Banner tone="danger" icon="error" title={t(read.error instanceof ApiError && read.error.code === 'import_busy' ? 'dayImportBusy' : read.error instanceof ApiError && read.error.code === 'import_rate_limit' ? 'dayImportRate' : 'dayImportFailed')} /> : null}
+    {read.isError ? <Banner tone="danger" icon="error" title={read.error instanceof ApiError && read.error.retryAt !== undefined ? read.error.message :
+      t(read.error instanceof ApiError && read.error.code === 'import_busy' ? 'dayImportBusy' : read.error instanceof ApiError && read.error.code === 'import_rate_limit' ? 'dayImportRate' : 'dayImportFailed')} /> : null}
     <PrimaryButton full onClick={recognize} disabled={!file || fileError || !consent || !validWeek || !available} progress={read.isPending}>{t('dayImportRecognize')}</PrimaryButton>
     <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-surface px-3 text-body-strong text-accent"><Icon name="calendar_month" size={20} /> {t('dayBackCalendar')}</button>
   </Card>;

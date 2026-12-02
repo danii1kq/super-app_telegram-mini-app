@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { api, ApiError } from '@/shared/api/client';
+import { api, ApiError, retryQueryOnce } from '@/shared/api/client';
 import { feedKeys, type Post } from './api';
 import { useSession } from '@/app/session';
 
@@ -32,7 +32,7 @@ export function useSavePost(postId: string) {
       if (!saved && me) {
         try {
           const { removeSavedFromCollections } = await import('@/core/collections/storage');
-          removeSavedFromCollections(me.id, { source: 'feed', id: postId });
+          await removeSavedFromCollections(me.id, { source: 'feed', id: postId });
         } catch { /* The bookmark changed even if device storage is unavailable. */ }
       }
       return Promise.all([
@@ -107,7 +107,7 @@ export function useRecordView(postId: string, viewerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api<{ views: number }>(`/posts/${postId}/view`, { method: 'POST' }),
-    retry: 1,
+    retry: retryQueryOnce,
     onSuccess: ({ views }) => {
       queryClient.setQueryData(feedKeys.viewed(viewerId, postId), true);
       const update = (post: Post) => post.id === postId ? { ...post, views: Math.max(post.views, views) } : post;

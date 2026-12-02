@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '@/shared/api/client';
 import { useSession } from '@/app/session';
-import { AppHeader, Banner, Card, PrimaryButton, SecondaryButton, Screen } from '@/shared/ui';
+import { AppHeader, Card, PrimaryButton, SecondaryButton, Screen } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useT, type DictKey } from '@/shared/i18n';
 import { clearResume, saveResume } from '@/core/today/resume';
@@ -10,6 +10,7 @@ import { formatMinor } from '../api';
 import { newRequestId } from '../mutations';
 import { parseReceiptMinor, receiptPreview } from '../receiptPreview';
 import { useGroupMembers, useGroupPeople, useReceipt, useReceiptAction, useUpdateReceipt, type Receipt, type ReceiptItem } from '../receipts';
+import { ReceiptLoadState, receiptUnavailable } from '../ReceiptLoadState';
 
 const statusKeys: Record<Receipt['status'],DictKey>={draft:'splitDraft',collecting:'splitCollecting',review:'splitReview',saved:'splitSaved',cancelled:'splitCancelled'};
 const field='min-h-11 min-w-0 rounded-lg bg-neutral-soft px-3 py-2 text-body-lg text-ink';
@@ -30,7 +31,7 @@ export function ReceiptDetailsPage(){
   ||receipt.status==='review'&&(myApproval?.decision==='pending'||owner&&receipt.approvals.some(a=>a.decision==='question'))
   ||receipt.status==='collecting'&&receipt.items.some(item=>item.parent_position==null
     &&(item.allocation_mode==='shared'||Boolean(item.units[userId??''])||Object.values(item.units).reduce((a,b)=>a+b,0)<item.quantity))));
- const unavailable=query.error instanceof ApiError&&(query.error.status===403||query.error.status===404);
+ const unavailable=receiptUnavailable(query.error)||Boolean(receipt&&receipt.group_id!==groupId);
  const loaded=Boolean(receipt);
  useEffect(()=>{
   if(!userId||!groupId||!receiptId)return;
@@ -53,7 +54,8 @@ export function ReceiptDetailsPage(){
   update.mutate({version:edit.version,totalMinor:String(amounts[0]),discountMinor:String(amounts[1]),serviceMinor:String(amounts[2]),items:edit.items.map(i=>({id:i.id||undefined,name:i.name,quantity:i.quantity,amountMinor:String(parseReceiptMinor(i.price)),unclear:false,units:i.units,allocationMode:i.allocation_mode,parentPosition:i.parent_position}))},{onSuccess:()=>setEdit(null),onError:failed});
  };
  const share=async()=>{setLinkBusy(true);try{const result=await api<{url:string}>(`/split/receipts/${receiptId}/invite`,{method:'POST',body:{}});if(!result.url){feedback(t('splitLinkUnavailable'),'error');return;}setLink(result.url);}catch(error){failed(error);}finally{setLinkBusy(false);}};
- if(!receipt)return <Screen header={<AppHeader title={t('receiptTitle')} onBack={leave}/>}>{query.isError?<Banner icon="error" tone="danger" title={t('error')}>{t('retryConnection')}</Banner>:<p className="py-4 text-ink-2">{t('loading')}</p>}<SecondaryButton onClick={()=>void query.refetch()}>{t('refresh')}</SecondaryButton></Screen>;
+ if(unavailable||!receipt)return <ReceiptLoadState unavailable={unavailable} failed={query.isError} retry={()=>void query.refetch()}
+   back={()=>navigate('/apps/split',{replace:true})} backLabel={t('splitBackToGroups')}/>;
  const canEdit=owner&&(receipt.status==='draft'||receipt.status==='collecting');
  return <Screen header={<AppHeader title={t('receiptTitle')} onBack={leave}/>} bottomSpace>
   <Card className="mt-2 gap-2 p-4"><p className="text-body-strong text-ink">{t(statusKeys[receipt.status])}</p><p className="text-headline-md text-ink">{formatMinor(receipt.total_minor)} ₸</p>{receipt.image_state!=='none'?<p className="text-caption text-ink-2">{t('splitPhotoNotStored')}</p>:null}{receipt.ocr_error?<p className="text-caption text-warning">{t('receiptOcrFailed')}</p>:null}</Card>

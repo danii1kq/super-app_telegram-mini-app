@@ -1,0 +1,23 @@
+/* Also used before React and the Telegram theme are ready. */
+.load-frame {
+  --load-line: color-mix(in srgb, currentColor 9%, transparent);
+  color: var(--app-ink, #192237);
+  background: var(--app-bg, #e8ecf3);
+  min-height: 100dvh;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme]) .load-frame { color: #e6edf5; background: #0e1621; }
+}
+.load-head, .load-body { box-sizing: border-box; margin-inline: auto; width: 100%; padding-inline: var(--screen-gutter, 16px); }
+.load-head { max-width: var(--screen-width, 480px); padding-top: var(--safe-top, 0px); height: calc(56px + var(--safe-top, 0px)); display: flex; align-items: center; }
+.load-head i { width: 6rem; height: 12px; background: var(--load-line); border-radius: 3px; }
+.load-body { max-width: 680px; padding-top: 12px; display: grid; gap: 12px; }
+.load-row, .load-post, .load-month { background-color: var(--app-surface, var(--load-line)); border: 1px solid var(--load-line); border-radius: 14px; padding: 16px; }
+.load-row::before, .load-row::after, .load-post::before, .load-post::after {
+  content: ''; display: block; height: 8px; width: 42%; border-radius: 3px; background: var(--load-line);
+}
+.load-row::after, .load-post::after { width: 65%; margin-top: 10px; }
+.load-post { padding-block: 24px; }
+.load-post::before { height: 14px; width: 38%; }
+.load-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
+.load-month i { height: 24px; border-radius: 4px; background: var(--load-line); }

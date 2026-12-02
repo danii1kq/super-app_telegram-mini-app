@@ -37,8 +37,8 @@ export function PostPage() {
     <div className="pt-3">
       {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
       {post.isLoading ? <Skeleton className="h-48 w-full" /> : null}
-      {post.isError ? <Banner tone="danger" icon="error" title={t('postUnavailable')} action={<button type="button" onClick={() => void post.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
-      {post.data && !post.isError && status === 'ready' ? <>
+      {post.isError && !post.data ? <Banner tone="danger" icon="error" title={t('postUnavailable')} action={<button type="button" onClick={() => void post.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
+      {post.data && status === 'ready' ? <>
         <PostCard key={post.data.id} post={post.data} detail onDeleted={() => back(true)} onOpenPhoto={() => setViewer(true)} />
         {viewer && post.data.attachment ? <PhotoViewer photos={[post.data.attachment]} index={0} onClose={() => setViewer(false)} /> : null}
         <CommentThread key={id} postId={id} enabled />

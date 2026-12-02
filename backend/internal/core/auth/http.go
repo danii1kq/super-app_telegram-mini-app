@@ -84,6 +84,7 @@ func roleOrUser(role string) string {
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	var body loginRequest
 	if err := httpapi.DecodeJSON(w, r, &body, 64<<10); err != nil {
 		httpapi.WriteError(w, err)

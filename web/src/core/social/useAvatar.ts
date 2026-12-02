@@ -19,7 +19,7 @@ export function useAvatar(userId?: string, enabled = true, size: 'preview' | 'fu
     enabled: enabled && Boolean(viewerId && userId),
     staleTime: 30_000,
     gcTime: 30_000,
-    retry: (failures, error) => size === 'preview' && failures < 2 && error instanceof ApiError && error.status === 429,
+    retry: (failures, error) => size === 'preview' && failures < 2 && error instanceof ApiError && error.status === 429 && error.retryAt === undefined,
   });
   const [photo, setPhoto] = useState<{ blob: Blob; url: string }>();
 

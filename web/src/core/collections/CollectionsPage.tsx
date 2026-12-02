@@ -11,7 +11,8 @@ import {
   collectionFolderLimit, collectionPageSize, collectionRefKey, withoutCollectionRef,
   type CollectionFolder, type CollectionRef, type CollectionSource,
 } from './model';
-import { readCollections, updateCollections } from './storage';
+import { collectionsKey, readCollections, updateCollections } from './storage';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 
 type Item = { id: string; author: string; title: string; sensitive?: boolean };
 
@@ -23,6 +24,7 @@ export function CollectionsPage() {
 }
 
 function UserCollections({ owner }: { owner: string }) {
+  useDeviceKeys(collectionsKey(owner));
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();

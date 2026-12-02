@@ -6,7 +6,8 @@ import { FieldError, Icon } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { CollectionNameForm } from './CollectionNameForm';
 import { collectionFolderLimit, collectionItemLimit, collectionRefKey, type CollectionRef } from './model';
-import { readCollections, updateCollections } from './storage';
+import { collectionsKey, readCollections, updateCollections } from './storage';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 
 type Props = { owner: string; item: CollectionRef; saved: boolean; onSave: () => Promise<unknown>; disabled?: boolean; className?: string };
 
@@ -19,11 +20,12 @@ export function CollectionAction(props: Props) {
       className={props.className ?? 'motion-tap relative z-10 grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-neutral-soft focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50'}>
       <Icon name="collections" size={20} />
     </button>
-    {open && <CollectionPicker {...props} close={() => setOpen(false)} />}
+    {open && <CollectionPicker key={props.owner} {...props} close={() => setOpen(false)} />}
   </>;
 }
 
 function CollectionPicker({ owner, item, saved, onSave, close }: Props & { close: () => void }) {
+  useDeviceKeys(collectionsKey(owner));
   const t = useT();
   const feedback = useFeedback();
   const dialog = useRef<HTMLDialogElement>(null);

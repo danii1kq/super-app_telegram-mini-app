@@ -127,7 +127,9 @@ function useRefresh() {
 export function useCreateTask() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: {
+    mutationFn: ({ clientId, signal, ...input }: {
+      clientId: string;
+      signal: AbortSignal;
       title: string;
       category: Category;
       kind: 'help' | 'offer';
@@ -135,7 +137,7 @@ export function useCreateTask() {
       portfolio?: WorkPortfolio;
       deadline?: string;
       budget_minor?: string;
-    }) => api<Task>('/work/tasks', { method: 'POST', body: input }),
+    }) => api<Task>('/work/tasks', { method: 'POST', body: input, clientId, signal }),
     onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: workKeys.all }), queryClient.invalidateQueries({ queryKey: ['today'] })]),
   });
 }
@@ -203,13 +205,14 @@ export function useCancelTask(taskId: string) {
 export function useUploadFile(taskId: string) {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: ({ file, kind }: { file: File; kind: 'brief' | 'result' }) =>
+    mutationFn: ({ file, kind, clientId }: { file: File; kind: 'brief' | 'result'; clientId: string }) =>
       // The endpoint takes the raw body with its own type, so the file travels
       // as-is and the name goes in the query: no multipart parsing on the server.
       apiUpload<WorkFile>(
         `/work/tasks/${taskId}/files?kind=${kind}&name=${encodeURIComponent(file.name)}`,
         file,
         file.type || 'application/octet-stream',
+        undefined, undefined, clientId,
       ),
     onSuccess: refresh,
   });

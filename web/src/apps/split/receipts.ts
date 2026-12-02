@@ -106,12 +106,12 @@ export function useGroupPeople(groupId: string, enabled = true) {
   return useQuery({queryKey:debtKeys.members(groupId),queryFn:()=>api<{members:string[];people:{id:string;public_name:string}[]}>(`/split/groups/${groupId}/members`),select:r=>r.people,enabled:Boolean(groupId)&&enabled,refetchInterval:15000,refetchIntervalInBackground:false});
 }
 
-export function useReceipt(id: string) {
+export function useReceipt(id: string, poll = true) {
   return useQuery({
     queryKey: receiptKeys.one(id),
-    queryFn: () => api<Receipt>(`/split/receipts/${id}`),
+    queryFn: ({ signal }) => api<Receipt>(`/split/receipts/${id}`, { signal }),
     enabled: Boolean(id),
-    refetchInterval: 5000,
+    refetchInterval: poll ? 5000 : false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });

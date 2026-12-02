@@ -1,3 +1,6 @@
+import { LoadingFrame } from '../ui/LoadingFrame';
+import { launchDestination } from '@/app/launch';
+import { startParam } from '@/shared/telegram/sdk';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deviceStorage } from '@/shared/telegram/sdk';
 import type ru from './ru';
@@ -25,7 +28,15 @@ function dictionary(lang: Lang) {
 }
 
 export function preloadLanguage() {
-  void dictionary(loadLang()).catch(() => {});
+  void initialDictionary().catch(() => {});
+}
+
+async function initialDictionary() {
+  const read = deviceStorage.restore(LANG_KEY, false);
+  if (read) await read;
+  const lang = loadLang();
+  const { default: dict } = await dictionary(lang);
+  return { lang, dict };
 }
 
 interface I18nValue {
@@ -62,8 +73,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let live = true;
     document.documentElement.lang = initial;
-    void dictionary(initial).then(({ default: dict }) => {
-      if (live) setActive({ lang: initial, dict });
+    const selection = choice.current;
+    void initialDictionary().then(result => {
+      if (live && choice.current === selection) {
+        document.documentElement.lang = result.lang;
+        setActive(result);
+      }
     }, () => {
       if (live) setFailed(true);
     });
@@ -83,11 +98,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const t = useCallback((key: DictKey) => active?.dict[key] ?? '', [active]);
   const value = useMemo(() => ({ lang: active?.lang ?? initial, setLang, t }), [active?.lang, initial, setLang, t]);
 
-  if (!active) return <div className="boot" role="status" aria-label="SruNal">
-    <div className="boot-mark">S</div>
-    {failed ? <button type="button" className="min-h-11 rounded-xl bg-surface px-4 text-ink" onClick={() => window.location.reload()}>
-      {{ ru: 'Повторить', kk: 'Қайталау', en: 'Retry' }[initial]}
-    </button> : <div className="boot-bar"><span /></div>}
-  </div>;
+  if (!active) {
+    const path = window.location.pathname;
+    return <LoadingFrame path={(path === '/' || path === '/feed') ? launchDestination(startParam()) ?? path : path} label="SruNal">
+      {failed ? <button type="button" className="min-h-11 rounded-xl bg-surface px-4 text-ink" onClick={() => window.location.reload()}>
+        {{ ru: 'Повторить', kk: 'Қайталау', en: 'Retry' }[initial]}
+      </button> : undefined}
+    </LoadingFrame>;
+  }
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

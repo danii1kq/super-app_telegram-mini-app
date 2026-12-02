@@ -10,7 +10,8 @@ import { useI18n } from '@/shared/i18n';
 import { formatDateTime, formatDayMonth, formatMonthDay, formatTime, localeOf } from '@/shared/i18n/date';
 import { AppHeader, Banner, Card, Icon, Screen, Skeleton } from '@/shared/ui';
 import { deviceStorage } from '@/shared/telegram/sdk';
-import { readResume } from './resume';
+import { readResume, resumeKey } from './resume';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 import type { PostReminder } from './PostReminder';
 
 type Summary = {
@@ -82,6 +83,7 @@ function TodayScreen({ userId }: { userId?: string }) {
   const { lang, t } = useI18n();
   const [day, setDay] = useState(() => localDayKey(new Date()));
   const storageKey = userId ? `srunal.today.layout.${userId}` : '';
+  useDeviceKeys(storageKey, userId ? resumeKey(userId) : '');
   const [layout, setLayout] = useState(() => readLayout(storageKey));
   const [customizing, setCustomizing] = useState(false);
   const [quick, setQuick] = useState<'closed' | 'menu' | 'receipt' | 'work'>('closed');

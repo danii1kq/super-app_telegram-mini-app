@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './app/App';
+import { retryQueryOnce } from './shared/api/client';
 import { SessionProvider } from './app/session';
 import { I18nProvider, preloadLanguage } from './shared/i18n';
 import { ToastProvider } from './shared/ui/toast';
@@ -24,7 +25,7 @@ preloadLanguage();
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: retryQueryOnce,
       refetchOnWindowFocus: false,
       staleTime: 15_000,
     },

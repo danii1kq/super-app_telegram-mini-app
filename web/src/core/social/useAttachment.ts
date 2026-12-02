@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { observeFeedIntersection } from './feedObservers';
 import { apiBlob } from '@/shared/api/client';
 
 export interface AttachmentMeta {
@@ -31,17 +32,13 @@ export function useAttachment(attachment?: Pick<AttachmentMeta, 'id'>, mediaPath
       setVisible(true);
       return;
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '300px' },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+    const stop = observeFeedIntersection(node, entry => {
+      if (entry.isIntersecting) {
+        setVisible(true);
+        stop();
+      }
+    }, { rootMargin: '300px' });
+    return stop;
   }, [path]);
 
   useEffect(() => {

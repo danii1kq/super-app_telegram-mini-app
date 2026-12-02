@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CATEGORIES, useCreateTask, type Category, type WorkPortfolio } from '../api';
 import { ApiError, apiUpload } from '@/shared/api/client';
@@ -9,11 +9,13 @@ import { AppHeader, Banner, Card, FieldError, Icon, PrimaryButton, Screen, Secon
 import { useFeedback } from '@/shared/ui/toast';
 import { useSession } from '@/app/session';
 import { deviceStorage } from '@/shared/telegram/sdk';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 import { clearResume, saveResume } from '@/core/today/resume';
 import { validShareId } from '@/core/social/shareLinks';
 import { PortfolioField, portfolioLabels } from '../PortfolioField';
 
 type WorkDraft = {
+  requestKey?: string;
   kind: 'help' | 'offer'; title: string; category: Category; body: string;
   deadline: string; budget: string; negotiable: boolean;
   portfolio?: WorkPortfolio;
@@ -28,6 +30,8 @@ function readDraft(key: string): WorkDraft {
     const value = JSON.parse(deviceStorage.get(key) ?? 'null');
     if (typeof value?.at === 'number' && value.at <= Date.now() && Date.now() - value.at < draftLifetime) {
       return {
+        requestKey: typeof value.requestKey === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value.requestKey)
+          ? value.requestKey : undefined,
         kind: value.kind === 'offer' ? 'offer' : 'help',
         category: CATEGORIES.includes(value.category) ? value.category : 'drawing',
         title: typeof value.title === 'string' ? value.title.slice(0, 120) : '',
@@ -63,19 +67,23 @@ function WorkComposer({ userId }: { userId?: string }) {
   const feedback = useFeedback();
   const create = useCreateTask();
   const draftKey = userId ? `srunal.work.draft.${userId}` : '';
+  useDeviceKeys(draftKey);
   const [draft, setDraft] = useState(() => {
     const saved = readDraft(draftKey);
     return state?.fromToday && (state?.workKind === 'help' || state?.workKind === 'offer') ? { ...saved, kind: state.workKind } : saved;
   });
   const { kind, title, category, body, deadline, budget, negotiable } = draft;
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<{ file: File; key: string }[]>([]);
+  const [publishedId, setPublishedId] = useState('');
+  const [attached, setAttached] = useState(0);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
-  const submitting = useRef(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   const leave = () => navigate(state?.fromToday ? '/today' : '/apps/work');
 
   const updateDraft = (patch: Partial<WorkDraft>) => {
-    const next = { ...draft, ...patch };
+    const next = { ...draft, ...patch, requestKey: undefined };
     setDraft(next);
     if (!userId) return;
     if (Object.keys(next).some(key => next[key as keyof WorkDraft] !== initialDraft[key as keyof WorkDraft])) {
@@ -89,12 +97,12 @@ function WorkComposer({ userId }: { userId?: string }) {
 
   const pickFiles = (list: FileList | null) => {
     if (!list) return;
-    const next = [...files, ...Array.from(list)].slice(0, 3);
+    const next = [...files, ...Array.from(list, file => ({ file, key: crypto.randomUUID() }))].slice(0, 3);
     setFiles(next);
   };
 
   const submit = async () => {
-    if (submitting.current) return;
+    if (request.current || !userId) return;
     setError('');
     if (title.trim().length < 3) {
       setError(t('workTitleTooShort'));
@@ -104,48 +112,77 @@ function WorkComposer({ userId }: { userId?: string }) {
       setError(t('workBodyTooShort'));
       return;
     }
-    submitting.current = true;
-    const snapshot = draftKey ? deviceStorage.get(draftKey) : null;
+    if (files.some(item => !item.file.size) || files.reduce((sum, item) => sum + item.file.size, 0) > 20 * 1024 * 1024) {
+      setError(t('workFilesHint'));
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
     try {
-      const task = await create.mutateAsync({
-        title: title.trim(),
-        category,
-        kind,
-        body: body.trim(),
-        deadline: deadline || undefined,
-        budget_minor: negotiable || !budget ? undefined : String(Math.round(Number(budget) * 100)),
-        portfolio: kind === 'offer' ? draft.portfolio : undefined,
-      });
-      if (userId && deviceStorage.get(draftKey) === snapshot) {
-        deviceStorage.remove(draftKey);
-        clearResume(userId, { kind: 'work' });
-      }
-      try {
-        // Attachments need the new task ID.
-        setUploading(true);
-        for (const file of files) {
-          await apiUpload(
-            `/work/tasks/${task.id}/files?kind=brief&name=${encodeURIComponent(file.name)}`,
-            file,
-            file.type || 'application/octet-stream',
-          );
+      let taskId = publishedId;
+      if (!taskId) {
+        const clientId = draft.requestKey ?? crypto.randomUUID();
+        const attempt = { ...draft, requestKey: clientId };
+        setDraft(attempt);
+        const snapshot = JSON.stringify({ ...attempt, at: Date.now() });
+        deviceStorage.set(draftKey, snapshot);
+        const task = await create.mutateAsync({
+          clientId, signal: controller.signal, title: title.trim(), category, kind, body: body.trim(),
+          deadline: deadline || undefined,
+          budget_minor: negotiable || !budget ? undefined : String(Math.round(Number(budget) * 100)),
+          portfolio: kind === 'offer' ? draft.portfolio : undefined,
+        });
+        if (controller.signal.aborted) return;
+        taskId = task.id;
+        setPublishedId(taskId);
+        if (deviceStorage.get(draftKey) === snapshot) {
+          deviceStorage.remove(draftKey);
+          clearResume(userId, { kind: 'work' });
         }
-        feedback(t('workCreated'));
-      } catch (failure) {
-        feedback(failure instanceof Error ? failure.message : t('saveFailed'), 'error');
-      } finally {
-        setUploading(false);
       }
-      navigate(`/apps/work/task/${task.id}`, { replace: true });
+      if (files.length) {
+        setUploading(true);
+        for (const [offset, { file, key }] of files.slice(attached).entries()) {
+          await apiUpload(
+            `/work/tasks/${taskId}/files?kind=brief&name=${encodeURIComponent(file.name)}`,
+            file, file.type || 'application/octet-stream', undefined, controller.signal, key,
+          );
+          if (controller.signal.aborted) return;
+          setAttached(attached + offset + 1);
+        }
+      }
+      feedback(t('workCreated'));
+      navigate(`/apps/work/task/${taskId}`, { replace: true });
     } catch (failure) {
+      if (controller.signal.aborted) return;
       setError(failure instanceof ApiError && (failure.code === 'invalid_portfolio' || failure.code === 'rules_required' && kind === 'offer' && !!draft.portfolio)
         ? portfolioLabels[lang].unavailable : failure instanceof Error ? failure.message : t('saveFailed'));
     } finally {
-      submitting.current = false;
+      request.current = null;
+      if (!controller.signal.aborted) setUploading(false);
     }
   };
 
   const fits = docgenFits(category, title, body);
+
+  if (publishedId) {
+    const openTask = () => navigate(`/apps/work/task/${publishedId}`, { replace: true });
+    return <Screen header={<AppHeader title={t('workCreated')} onBack={openTask} leadingIcon="work" />}>
+      <Card className="mt-3 gap-3 p-4">
+        <h2 className="text-headline-md text-ink">{title}</h2>
+        <ul aria-live="polite" className="grid gap-2">
+          {files.map(({ file, key }, index) => <li key={key} className="flex items-start gap-2 text-body-secondary">
+            <Icon name={index < attached ? 'check' : 'attach_file'} size={18} />
+            <span className="min-w-0 flex-1 break-words">{file.name}</span>
+            <span className="text-ink-2">{t(index < attached ? 'workFileAttached' : 'workFilePending')}</span>
+          </li>)}
+        </ul>
+        {error && <><FieldError>{error}</FieldError>
+          <PrimaryButton full onClick={() => void submit()}>{t('workRetryFiles')}</PrimaryButton></>}
+        <SecondaryButton full onClick={openTask}>{t('workOpenTask')}</SecondaryButton>
+      </Card>
+    </Screen>;
+  }
 
   return (
     <Screen header={<AppHeader title={t('workCreate')} onBack={leave} leadingIcon="add_task" />} bottomSpace>
@@ -249,8 +286,8 @@ function WorkComposer({ userId }: { userId?: string }) {
           </label>
           {files.length > 0 ? (
             <div className="flex flex-col gap-1">
-              {files.map((file, index) => (
-                <div key={`${file.name}-${index}`} className="flex items-center gap-2 text-caption text-ink-2">
+              {files.map(({ file, key }, index) => (
+                <div key={key} className="flex items-center gap-2 text-caption text-ink-2">
                   <Icon name="attach_file" size={16} />
                   <span className="min-w-0 flex-1 truncate">{file.name}</span>
                   <button type="button" onClick={() => setFiles(files.filter((_, slot) => slot !== index))} className="text-danger">

@@ -51,6 +51,10 @@ type FileMeta struct {
 // A brief belongs to the author and is readable by anyone who can read the task.
 // A result belongs to the chosen doer and is readable by the two parties only.
 func (s *Service) AddFile(ctx context.Context, uploaderID, taskID int64, kind, name, mime string, content []byte) (FileMeta, error) {
+	return s.addFile(ctx, uploaderID, taskID, kind, name, mime, content, "")
+}
+
+func (s *Service) addFile(ctx context.Context, uploaderID, taskID int64, kind, name, mime string, content []byte, key string) (FileMeta, error) {
 	if kind != "brief" && kind != "result" {
 		return FileMeta{}, httpapi.BadRequest("invalid_kind", "Неизвестный тип файла")
 	}
@@ -65,7 +69,7 @@ func (s *Service) AddFile(ctx context.Context, uploaderID, taskID int64, kind, n
 		return FileMeta{}, httpapi.Validation(map[string]string{"file": "Файл до 20 МиБ"}, "Проверьте файл")
 	}
 
-	var id int64
+	file := FileMeta{TaskID: taskID, Name: name, Mime: mime, Size: int64(len(content)), Kind: kind}
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
 		task, err := lockTask(ctx, tx, taskID)
 		if err != nil {
@@ -88,6 +92,14 @@ func (s *Service) AddFile(ctx context.Context, uploaderID, taskID int64, kind, n
 			}
 		}
 
+		if key != "" {
+			err := tx.QueryRow(ctx, `SELECT id, name, mime, size_bytes FROM work_files
+				WHERE task_id=$1 AND uploader_id=$2 AND kind=$3 AND request_key=$4`,
+				taskID, uploaderID, kind, key).Scan(&file.ID, &file.Name, &file.Mime, &file.Size)
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
 		var count int
 		var total int64
 		if err := tx.QueryRow(ctx,
@@ -104,25 +116,25 @@ func (s *Service) AddFile(ctx context.Context, uploaderID, taskID int64, kind, n
 		}
 
 		if err := tx.QueryRow(ctx,
-			`INSERT INTO work_files (task_id, uploader_id, kind, name, mime, size_bytes, content_sealed, key_id)
-			 VALUES ($1, $2, $3, $4, $5, $6, ''::bytea, 'pending') RETURNING id`,
-			taskID, uploaderID, kind, name, mime, len(content),
-		).Scan(&id); err != nil {
+			`INSERT INTO work_files (task_id, uploader_id, kind, name, mime, size_bytes, content_sealed, key_id, request_key)
+			 VALUES ($1, $2, $3, $4, $5, $6, ''::bytea, 'pending', nullif($7, '')::uuid) RETURNING id`,
+			taskID, uploaderID, kind, name, mime, len(content), key,
+		).Scan(&file.ID); err != nil {
 			return err
 		}
-		sealed, err := s.content.Seal(content, fileAAD(id, taskID))
+		sealed, err := s.content.Seal(content, fileAAD(file.ID, taskID))
 		if err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx,
 			`UPDATE work_files SET content_sealed = $2, key_id = $3 WHERE id = $1`,
-			id, sealed.Ciphertext, sealed.KeyID)
+			file.ID, sealed.Ciphertext, sealed.KeyID)
 		return err
 	})
 	if err != nil {
 		return FileMeta{}, err
 	}
-	return FileMeta{ID: id, TaskID: taskID, Name: name, Mime: mime, Size: int64(len(content)), Kind: kind}, nil
+	return file, nil
 }
 
 // Files lists the attachments the viewer may see.

@@ -4,10 +4,12 @@ import { localDayKey } from '../calendar';
 import { useI18n, useT } from '@/shared/i18n';
 import { Banner, Card, Icon } from '@/shared/ui';
 import { deviceStorage } from '@/shared/telegram/sdk';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 
 const CITY_KEY = 'srunal.weather.city';
 
 export function loadWeatherCity(): WeatherCity | null {
+  useDeviceKeys(CITY_KEY);
   try {
     const raw = deviceStorage.get(CITY_KEY);
     if (!raw) return null;

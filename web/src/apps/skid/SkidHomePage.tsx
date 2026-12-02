@@ -7,6 +7,7 @@ import { useToast } from '@/shared/ui/toast';
 import { copyText, deviceStorage, haptic, openLink, requestBotWriteAccess } from '@/shared/telegram/sdk';
 import { api } from '@/shared/api/client';
 import { useNow } from '@/shared/useNow';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 import { useSetSkidSubscription, useSkidCatalog, useSkidSubscriptions } from './api';
 import { activeOffer, archivedOffer, discount, filterOffers, listTotal, matchesSource, mergeBundle, parseSaved, parseSourceFilter, SECTIONS, staleStore, type Offer, type Saved, type Sort, type SourceFilter, type Store } from './model';
 import './skid.css';
@@ -29,6 +30,7 @@ export function SkidHomePage() {
 }
 
 function SkidScreen({ storageKey }: { storageKey: string }) {
+  useDeviceKeys(storageKey);
   const { me } = useSession();
   const t = useT();
   const { lang } = useI18n();

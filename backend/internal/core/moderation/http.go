@@ -75,7 +75,7 @@ func (h *Handler) createReport(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_target", "Некорректный объект"))
 		return
 	}
-	if body.TargetKind == "art_post" || body.TargetKind == "art_profile" {
+	if body.TargetKind == "art_post" || body.TargetKind == "art_profile" || body.TargetKind == "art_comment" {
 		if err := auth.CheckArtRules(user); err != nil {
 			httpapi.WriteError(w, err)
 			return
