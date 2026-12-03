@@ -22,7 +22,7 @@ export function PostPage() {
   const feedPath = params.size ? `/feed?${params}` : '/feed';
   const backPath = state?.fromToday === true ? '/today' : feedPath;
   const back = (replace = false) => {
-    if ((state?.fromCollections === true || state?.fromCommentSearch === true) && window.history.state?.idx > 0) navigate(-1);
+    if (state?.fromCollections === true && window.history.state?.idx > 0) navigate(-1);
     else navigate(backPath, { replace });
   };
   const { status } = useSession();
@@ -41,8 +41,7 @@ export function PostPage() {
     <div className="pt-3">
       {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
       {post.isLoading ? <div role="status" aria-label={t('loading')}><PostSkeleton /></div> : null}
-      {post.isError && !data ? <Banner tone="danger" icon="error" title={t(unavailable && state?.fromCommentSearch ? 'feedCommentUnavailable' : 'postUnavailable')}
-        action={unavailable ? undefined : <button type="button" onClick={() => void post.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
+      {post.isError && !data ? <Banner tone="danger" icon="error" title={t('postUnavailable')} action={<button type="button" onClick={() => void post.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
       {data && status === 'ready' ? <>
         <PostCard key={data.id} post={data} detail onDeleted={() => back(true)} onOpenPhoto={() => setViewer(true)} />
         {viewer && data.attachment ? <Suspense fallback={null}>

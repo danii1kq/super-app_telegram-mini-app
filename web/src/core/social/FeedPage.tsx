@@ -1,12 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useFeed, type FeedMode } from './api';
 import { PostCard } from './PostCard';
 import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen, Segmented } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
-
-const CommentSearchResults = lazy(() => import('./CommentSearchResults'));
 
 /**
  * The feed.
@@ -19,14 +17,13 @@ const CommentSearchResults = lazy(() => import('./CommentSearchResults'));
 export function FeedPage() {
   const t = useT();
   const navigate = useNavigate();
-  const { status, me } = useSession();
+  const { status } = useSession();
   const ready = status === 'ready';
   const [params, setParams] = useSearchParams();
   const view = params.get('view');
   const mode: FeedMode = view === 'saved' || view === 'friends' ? view : '';
   const input = params.get('q') ?? '';
   const query = input.trim();
-  const searchComments = Boolean(query) && params.get('search') === 'comments';
   const [settled, setSettled] = useState(query);
   useEffect(() => {
     const timer = window.setTimeout(() => setSettled(query), 250);
@@ -34,15 +31,12 @@ export function FeedPage() {
   }, [query]);
   const validQuery = !query || /[\p{L}\p{N}]{3}/u.test(query) && [...query].length <= 120;
   const showResults = validQuery && (!query || query === settled);
-  const showPosts = showResults && !searchComments;
-  const feed = useFeed(ready && showPosts, mode, query ? settled : '');
+  const feed = useFeed(ready && showResults, mode, query ? settled : '');
 
   function changeParam(name: string, value: string) {
-    // Browser history updates before React commits a tab or search change.
-    const next = new URLSearchParams(window.location.search);
+    const next = new URLSearchParams(params);
     if (value) next.set(name, value);
     else next.delete(name);
-    if (name === 'q' && !value.trim()) next.delete('search');
     setParams(next, { replace: name === 'q' });
   }
 
@@ -61,33 +55,28 @@ export function FeedPage() {
         </Link>}
         {ready ? <div role="search" className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface pl-3 focus-within:border-accent">
           <span className="text-ink-2"><Icon name="search" size={20} /></span>
-          <input type="search" aria-label={t(searchComments ? 'feedCommentSearch' : 'feedSearch')} placeholder={t(searchComments ? 'feedCommentSearch' : 'feedSearch')} value={input}
+          <input type="search" aria-label={t('feedSearch')} placeholder={t('feedSearch')} value={input}
             onChange={(event) => changeParam('q', [...event.target.value].slice(0, 120).join(''))}
             className="min-w-0 flex-1 bg-transparent py-2.5 pr-2 text-body text-ink outline-none placeholder:text-hint [&::-webkit-search-cancel-button]:hidden" />
           {input ? <button type="button" aria-label={t('feedSearchClear')} onClick={() => changeParam('q', '')}
             className="grid size-11 shrink-0 place-items-center text-ink-2 focus-visible:text-accent"><Icon name="close" size={18} /></button> : null}
         </div> : null}
-        {ready && query ? <Segmented options={[{ value: '', label: t('feedSearchPosts') }, { value: 'comments', label: t('commentsTitle') }]}
-          value={searchComments ? 'comments' : ''} onChange={next => changeParam('search', next)} /> : null}
         {ready && !validQuery ? <p className="px-1 text-body-secondary text-ink-2">{t('feedSearchMinimum')}</p> : null}
-        {me && ready && showResults && searchComments ? <Suspense fallback={<PostSkeleton />}>
-          <CommentSearchResults mode={mode} query={query} userId={me.id} />
-        </Suspense> : null}
-        {showPosts && feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
-        {showPosts && feed.isError && !feed.isFetchNextPageError ? (
+        {showResults && feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
+        {showResults && feed.isError && !feed.isFetchNextPageError ? (
           <Banner tone="danger" icon="error" title={t('error')} action={
             <button type="button" onClick={() => void feed.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>
           }>{t('retryConnection')}</Banner>
         ) : null}
-        {ready && showPosts && feed.data?.length === 0 ? (
+        {ready && showResults && feed.data?.length === 0 ? (
           <div className="rounded-[22px] border border-line/70 bg-surface">
             <EmptyState icon={query ? 'search' : mode === 'saved' ? 'bookmark' : 'dynamic_feed'} title={t(query ? 'feedSearchEmpty' : 'empty')}
               text={query ? undefined : t(mode === 'saved' ? 'feedSavedEmpty' : mode === 'friends' ? 'feedFriendsEmpty' : 'feedEmpty')} />
           </div>
         ) : null}
-        {showPosts ? feed.data?.map((post) => <PostCard key={post.id} post={post} />) : null}
-        {showPosts && feed.isFetchNextPageError ? <p role="alert" className="text-body-secondary text-danger">{t('retryConnection')}</p> : null}
-        {showPosts && feed.hasNextPage ? <PrimaryButton full onClick={() => void feed.fetchNextPage()}
+        {showResults ? feed.data?.map((post) => <PostCard key={post.id} post={post} />) : null}
+        {showResults && feed.isFetchNextPageError ? <p role="alert" className="text-body-secondary text-danger">{t('retryConnection')}</p> : null}
+        {showResults && feed.hasNextPage ? <PrimaryButton full onClick={() => void feed.fetchNextPage()}
           disabled={feed.isFetching} progress={feed.isFetchingNextPage}>{feed.isFetchNextPageError ? t('retry') : t('loadMore')}</PrimaryButton> : null}
       </div>
     </Screen>
