@@ -84,7 +84,8 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
       {ownPost && editing ? <Suspense fallback={<span>{post.body}</span>}><PostEditForm post={post} close={() => setEditing(false)} /></Suspense> : post.body ? (
         <p className="whitespace-pre-wrap break-words pt-3 text-body-lg leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
       ) : null}
-      {post.attachment ? <PostAttachment attachment={post.attachment} onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`, { state: linkState })} /> : null}
+      {post.attachment ? <PostAttachment attachment={post.attachment} retention={post.audience === 'public' ? 'public' : 'restricted'}
+        onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`, { state: linkState })} /> : null}
       <div className="mt-3 -mb-1 flex flex-wrap items-center gap-1 border-t border-line/70 pt-2">
         <button type="button" disabled={reaction.isPending} aria-pressed={post.liked_by_me}
           aria-label={`${post.liked_by_me ? t('unlike') : t('like')}: ${post.likes}`}

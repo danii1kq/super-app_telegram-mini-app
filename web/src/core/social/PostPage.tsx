@@ -42,7 +42,7 @@ export function PostPage() {
       {data && status === 'ready' ? <>
         <PostCard key={data.id} post={data} detail onDeleted={() => back(true)} onOpenPhoto={() => setViewer(true)} />
         {viewer && data.attachment ? <Suspense fallback={null}>
-          <PhotoViewer photos={[data.attachment]} index={0} onClose={() => setViewer(false)} />
+          <PhotoViewer photos={[data.attachment]} index={0} retention={data.audience === 'public' ? 'public' : 'restricted'} onClose={() => setViewer(false)} />
         </Suspense> : null}
         <section id={`comments-${id}`} aria-label={t('commentsTitle')} className="mt-3 scroll-mt-20 border-t border-line pt-3">
           <h2 className="pb-3 text-body-strong text-ink">{t('commentsTitle')}</h2>

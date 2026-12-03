@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAttachment, type AttachmentMeta } from './useAttachment';
+import type { Retention } from './attachmentCache';
 import { Icon } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { BackButton } from '@/shared/telegram/hooks';
@@ -13,10 +14,11 @@ import { BackButton } from '@/shared/telegram/hooks';
  */
 type ViewerProps = {
   onClose: () => void;
+  retention?: Retention;
 } & ({ photos: AttachmentMeta[]; index: number; src?: never; label?: never } |
      { src: string; label: string; photos?: never; index?: never });
 
-export function PhotoViewer({ photos = [], index = 0, src, label, onClose }: ViewerProps) {
+export function PhotoViewer({ photos = [], index = 0, src, label, onClose, retention }: ViewerProps) {
   const t = useT();
   const [current, setCurrent] = useState(index);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -85,7 +87,7 @@ export function PhotoViewer({ photos = [], index = 0, src, label, onClose }: Vie
       </div>
       <div className="motion-dialog-content flex min-h-0 flex-1 items-center justify-center p-2">
         {src ? <img src={src} alt={label} className="max-h-full max-w-full object-contain" decoding="async" />
-          : photo ? <ViewerImage photo={photo} /> : null}
+          : photo ? <ViewerImage photo={photo} retention={retention} /> : null}
       </div>
       {photos.length > 1 ? (
         <div className="flex items-center justify-center gap-2 pb-[calc(var(--safe-bottom)+0.5rem)]">
@@ -105,8 +107,8 @@ export function PhotoViewer({ photos = [], index = 0, src, label, onClose }: Vie
   );
 }
 
-function ViewerImage({ photo }: { photo: AttachmentMeta }) {
-  const { url, holder } = useAttachment(photo);
+function ViewerImage({ photo, retention }: { photo: AttachmentMeta; retention?: Retention }) {
+  const { url, holder } = useAttachment(photo, undefined, retention);
   return (
     <div ref={holder} className="flex size-full items-center justify-center">
       {url ? (

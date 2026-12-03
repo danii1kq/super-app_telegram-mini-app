@@ -81,6 +81,14 @@ func (h *Handler) downloadAttachment(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, httpapi.BadRequest("invalid_id", "Некорректный ID"))
 		return
 	}
+	if r.Method == http.MethodHead {
+		if err := h.service.checkAttachmentAccess(r.Context(), user.ID, attachmentID); err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	attachment, content, err := h.service.OpenAttachment(r.Context(), user.ID, attachmentID)
 	if err != nil {
 		httpapi.WriteError(w, err)

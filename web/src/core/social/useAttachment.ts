@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { observeFeedIntersection } from './feedObservers';
-import { apiBlob } from '@/shared/api/client';
+import { watchAttachment, type AttachmentState, type Retention } from './attachmentCache';
 
 export interface AttachmentMeta {
   id: string;
@@ -11,56 +11,35 @@ export interface AttachmentMeta {
   size: number;
 }
 
-/**
- * Loads an attachment only when its card nears the viewport.
- *
- * A feed page must not download every image at once: the observer starts the
- * request when the card is close, and the object URL is released on unmount so a
- * long scroll does not hold every blob in memory.
- */
-export function useAttachment(attachment?: Pick<AttachmentMeta, 'id'>, mediaPath?: string) {
+/** Share downloads and hold a reference only while the image is near the screen. */
+export function useAttachment(attachment?: Pick<AttachmentMeta, 'id'>, mediaPath?: string, retention: Retention = 'none') {
   const path = attachment ? mediaPath ?? `/attachments/${attachment.id}` : undefined;
-  const [image, setImage] = useState<{ path: string; url: string }>();
-  const [visible, setVisible] = useState(false);
-  const holder = useRef<HTMLDivElement | null>(null);
+  const [image, setImage] = useState<{ path: string; state: AttachmentState }>();
+  const holder = useRef<HTMLDivElement>(null);
+  const subscription = useRef<ReturnType<typeof watchAttachment>>(undefined);
 
   useEffect(() => {
-    if (!path) return;
-    const node = holder.current;
-    if (!node) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-    const stop = observeFeedIntersection(node, entry => {
-      if (entry.isIntersecting) {
-        setVisible(true);
-        stop();
+    if (!path || !holder.current) return;
+    const setNear = (near: boolean) => {
+      if (near) {
+        subscription.current ??= watchAttachment(path, retention, state => setImage({ path, state }));
+      } else if (subscription.current) {
+        subscription.current.release();
+        subscription.current = undefined;
+        setImage(undefined);
       }
-    }, { rootMargin: '300px' });
-    return stop;
-  }, [path]);
-
-  useEffect(() => {
-    if (!path || !visible) return;
-    const request = new AbortController();
-    let objectURL: string | undefined;
-
-    apiBlob(path, request.signal)
-      .then((blob) => {
-        if (request.signal.aborted) return;
-        objectURL = URL.createObjectURL(blob);
-        setImage({ path, url: objectURL });
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setImage(undefined);
-      });
-
-    return () => {
-      request.abort();
-      if (objectURL) URL.revokeObjectURL(objectURL);
     };
-  }, [path, visible]);
+    const stop = typeof IntersectionObserver !== 'undefined'
+      ? observeFeedIntersection(holder.current, entry => setNear(entry.isIntersecting), { rootMargin: '300px' })
+      : undefined;
+    if (!stop) setNear(true);
+    return () => {
+      stop?.();
+      subscription.current?.release();
+      subscription.current = undefined;
+    };
+  }, [path, retention]);
 
-  return { url: image?.path === path ? image?.url : undefined, holder };
+  const state = image?.path === path ? image?.state : undefined;
+  return { ...state, holder, retry: () => subscription.current?.retry() };
 }

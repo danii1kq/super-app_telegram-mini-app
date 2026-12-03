@@ -12,9 +12,17 @@ import { bootstrapTelegram, startParam, tg } from './shared/telegram/sdk';
 import { initTheme } from './app/theme';
 import './styles/index.css';
 import { installPreloadRecovery, onAppActivityChange } from '../../shared/miniapp';
+import { clearAttachmentCache, recheckVisibleAttachments } from './core/social/attachmentCache';
 
 installPreloadRecovery();
-focusManager.setEventListener(onFocus => onAppActivityChange(onFocus));
+focusManager.setEventListener(onFocus => onAppActivityChange(active => {
+  onFocus(active);
+  if (active) recheckVisibleAttachments();
+}));
+window.addEventListener('pagehide', clearAttachmentCache);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) window.location.reload();
+});
 
 tg?.ready();
 tg?.expand();

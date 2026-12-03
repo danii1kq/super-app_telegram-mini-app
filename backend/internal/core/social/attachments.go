@@ -160,6 +160,22 @@ func (s *Service) storeAttachment(ctx context.Context, tx pgx.Tx, uploaderID, po
 	return saved, err
 }
 
+const readableAttachmentSQL = `
+ FROM social_attachments a
+ LEFT JOIN social_comments c ON c.id = a.comment_id
+ JOIN social_posts p ON p.id = coalesce(a.post_id, c.post_id)
+ WHERE a.id = $2 AND ` + visiblePostSQL + `
+   AND (a.comment_id IS NULL OR (` + visibleCommentSQL + `))`
+
+func (s *Service) checkAttachmentAccess(ctx context.Context, viewerID, attachmentID int64) error {
+	var id int64
+	err := s.pool.QueryRow(ctx, `SELECT a.id`+readableAttachmentSQL, viewerID, attachmentID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpapi.NotFound("Вложение не найдено")
+	}
+	return err
+}
+
 // OpenAttachment selects ciphertext only after checking its post or comment.
 func (s *Service) OpenAttachment(ctx context.Context, viewerID, attachmentID int64) (Attachment, []byte, error) {
 	var attachment Attachment
@@ -167,12 +183,8 @@ func (s *Service) OpenAttachment(ctx context.Context, viewerID, attachmentID int
 	var keyID string
 	var uploaderID int64
 	err := s.pool.QueryRow(ctx,
-		`SELECT a.id, a.uploader_id, a.kind, a.mime, a.width, a.height, a.size_bytes, a.content_sealed, a.key_id
-		   FROM social_attachments a
-		   LEFT JOIN social_comments c ON c.id = a.comment_id
-		   JOIN social_posts p ON p.id = coalesce(a.post_id, c.post_id)
-		  WHERE a.id = $2 AND `+visiblePostSQL+`
-		    AND (a.comment_id IS NULL OR (`+visibleCommentSQL+`))`, viewerID, attachmentID,
+		`SELECT a.id, a.uploader_id, a.kind, a.mime, a.width, a.height, a.size_bytes, a.content_sealed, a.key_id`+
+			readableAttachmentSQL, viewerID, attachmentID,
 	).Scan(&attachment.ID, &uploaderID, &attachment.Kind, &attachment.Mime,
 		&attachment.Width, &attachment.Height, &attachment.Size, &sealed, &keyID)
 	if errors.Is(err, pgx.ErrNoRows) {

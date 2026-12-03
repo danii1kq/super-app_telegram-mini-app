@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { clearAttachmentCache } from '@/core/social/attachmentCache';
 import {
   advanceSessionGeneration, api, ApiError, clearSessionToken, getSessionGeneration,
   setSessionToken, setUnauthorizedHandler,
@@ -77,6 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     deviceStorage.cancelAccountReads();
     lifecycle.current.next();
     advanceSessionGeneration();
+    clearAttachmentCache();
     clearSessionToken();
     clearPrivateQueries(cache);
   }, [cache]);

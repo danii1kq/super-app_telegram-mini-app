@@ -88,7 +88,7 @@ export function setUnauthorizedHandler(handler: ((generation: number) => void) |
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'HEAD' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
   /** Idempotency key for repeatable writes (messages, expenses). */
@@ -107,6 +107,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   const response = await send(path, {
     method: options.method ?? 'GET',
+    cache: options.method === 'HEAD' ? 'no-store' : undefined,
     headers,
     body: form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     signal,
@@ -176,7 +177,7 @@ async function send(path: string, init: RequestInit, autoRetry = true): Promise<
   const until = Math.max(now + wait, holds.get(key)?.until ?? 0);
   holds.set(key, { until, status: response.status });
   // A 503 from a proxy does not prove that the upstream rejected a write.
-  if (autoRetry && until - now <= 10_000 && (response.status === 429 || (init.method ?? 'GET') === 'GET')) {
+  if (autoRetry && until - now <= 10_000 && (response.status === 429 || !init.method || init.method === 'GET' || init.method === 'HEAD')) {
     await response.body?.cancel();
     await abortableDelay(until - now, init.signal ?? undefined);
     return send(path, init, false);

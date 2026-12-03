@@ -222,7 +222,7 @@ function ProfileSkeleton() {
  * of the text otherwise. A small badge tells which is which at a glance.
  */
 function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
-  const { url, holder } = useAttachment(post.attachment);
+  const { url, holder } = useAttachment(post.attachment, undefined, post.audience === 'public' ? 'public' : 'restricted');
   return (
     <button
       type="button"

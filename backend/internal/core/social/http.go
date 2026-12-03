@@ -40,6 +40,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/posts/{id}/attachment", h.auth.Middleware(http.HandlerFunc(h.uploadPostAttachment)))
 	mux.Handle("POST /api/v1/comments/{id}/attachment", h.auth.Middleware(http.HandlerFunc(h.uploadCommentAttachment)))
 	mux.Handle("GET /api/v1/attachments/{id}", h.auth.Middleware(http.HandlerFunc(h.downloadAttachment)))
+	mux.Handle("HEAD /api/v1/attachments/{id}", h.auth.Middleware(http.HandlerFunc(h.downloadAttachment)))
 	h.registerFriends(mux)
 }
 

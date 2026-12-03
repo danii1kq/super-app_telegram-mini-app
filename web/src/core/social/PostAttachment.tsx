@@ -1,4 +1,5 @@
 import { useAttachment, type AttachmentMeta } from './useAttachment';
+import type { Retention } from './attachmentCache';
 import { Skeleton } from '@/shared/ui';
 
 /**
@@ -10,13 +11,14 @@ import { Skeleton } from '@/shared/ui';
  */
 export type DisplayAttachment = Pick<AttachmentMeta, 'id' | 'width' | 'height'> & Partial<Pick<AttachmentMeta, 'kind'>>;
 
-export function PostAttachment({ attachment, onOpen, mediaPath, alt = '' }: {
+export function PostAttachment({ attachment, onOpen, mediaPath, alt = '', retention }: {
   attachment: DisplayAttachment;
   onOpen?: () => void;
   mediaPath?: string;
   alt?: string;
+  retention?: Retention;
 }) {
-  const { url, holder } = useAttachment(attachment, mediaPath);
+  const { url, holder } = useAttachment(attachment, mediaPath, retention);
   // A phone-width card: the height follows the real aspect ratio.
   const ratio = attachment.height / Math.max(attachment.width, 1);
   const height = Math.min(Math.round(320 * ratio), 480);
