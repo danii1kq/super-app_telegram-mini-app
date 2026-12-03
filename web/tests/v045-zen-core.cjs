@@ -142,6 +142,20 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   assert.equal(requests.length, beforePractice);
 
   console.log('STEP consent loads chat once; model failure preserves draft');
+  await page.reload();
+  await page.getByRole('button', { name: 'Согласен и продолжить' }).waitFor();
+  await page.evaluate(() => {
+    const key = 'srunal.zen.draft.v1.42';
+    window.Telegram.WebApp.DeviceStorage = {
+      getItem(name, callback) {
+        const draft = { text: 'Сохранённый текст', clientId: crypto.randomUUID(), at: Date.now() };
+        setTimeout(() => callback(null, name === key ? JSON.stringify(draft) : null), 80);
+        return this;
+      },
+      setItem() {},
+      removeItem(name) { if (name === key) window.legacyDraftRemoved = true; },
+    };
+  });
   await page.getByRole('button', { name: 'Согласен и продолжить' }).click();
   const historyButton = page.getByRole('button', { name: 'Мои чаты', exact: true });
   const historyDrawer = page.getByRole('dialog', { name: 'Мои чаты', exact: true });
@@ -150,10 +164,12 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
     await historyDrawer.waitFor();
   };
   await openHistory();
+  assert.equal(await page.evaluate(() => window.legacyDraftRemoved), undefined, 'keep the draft while there is no destination chat');
   await historyDrawer.getByRole('button', { name: 'Новый чат', exact: true }).click();
   await page.getByRole('textbox', { name: 'Название чата' }).fill('Первый разговор');
   await page.getByRole('button', { name: 'Создать чат' }).click();
   await page.locator('#zen-message').waitFor();
+  await page.waitForFunction(() => document.querySelector('#zen-message')?.value === 'Сохранённый текст' && window.legacyDraftRemoved);
   const firstTitle = page.getByRole('heading', { name: 'Первый разговор', exact: true, level: 1 });
   await firstTitle.waitFor();
   const [launcher, title] = await Promise.all([historyButton.boundingBox(), firstTitle.boundingBox()]);
@@ -188,6 +204,14 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: SruZen core exceede
   const touch = await page.context().newCDPSession(page);
   const x = Math.round(drawer.x + drawer.width * .8);
   const y = Math.round(drawer.y + drawer.height * .5);
+  for (const end of ['touchEnd', 'touchCancel']) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 30, y }] });
+    await page.waitForFunction(node => node.dataset.dragging && node.getBoundingClientRect().left < -12, await historyDrawer.elementHandle());
+    await touch.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
+    await page.waitForFunction(node => node.open && !node.dataset.dragging && Math.abs(node.getBoundingClientRect().left) < 1,
+      await historyDrawer.elementHandle());
+  }
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
   for (let step = 1; step <= 5; step++) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - step * 26, y }] });

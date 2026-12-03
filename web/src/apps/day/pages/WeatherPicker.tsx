@@ -8,8 +8,12 @@ import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 
 const CITY_KEY = 'srunal.weather.city';
 
-export function loadWeatherCity(): WeatherCity | null {
+export function useWeatherCity() {
   useDeviceKeys(CITY_KEY);
+  return useState(readWeatherCity);
+}
+
+function readWeatherCity(): WeatherCity | null {
   try {
     const raw = deviceStorage.get(CITY_KEY);
     if (!raw) return null;

@@ -1,15 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { installPullToRefresh } from '../../../shared/miniapp';
 import { useT } from '@/shared/i18n';
 import { needsRules, useSession } from './session';
 import { useZenAccess } from './zenAccess';
 import { SessionGate } from './SessionGate';
-import { startParam } from '@/shared/telegram/sdk';
 import { BackButton } from '@/shared/telegram/hooks';
 import { AppShell } from './AppShell';
-import { launchDestination } from './launch';
 import { FeedPage } from '@/core/social/FeedPage';
 import { AppHeader, Banner, Screen, ScreenSkeleton, SecondaryButton } from '@/shared/ui';
 import { ZenLoading } from '@/apps/zen/ZenLoading';
@@ -65,14 +63,7 @@ function ZenRoute() {
 export function App() {
   const { me, status, retry } = useSession();
   const navigate = useNavigate();
-  const [launchParam] = useState(startParam);
-  const [destination, setDestination] = useState(() => launchDestination(launchParam));
-  const path = window.location.pathname;
-  const redirect = destination && (path === '/' || path === '/feed') && status === 'ready' && !needsRules(me, 'srunal');
-  useEffect(() => {
-    if (redirect) { navigate(destination, { replace: true }); setDestination(undefined); }
-    else if (path !== '/' && path !== '/feed') setDestination(undefined);
-  }, [redirect, destination, navigate, path]);
+  const { pathname: path, search } = useLocation();
   const queryClient = useQueryClient();
   const t = useT();
   useEffect(() => installPullToRefresh(async () => {
@@ -81,10 +72,9 @@ export function App() {
     await queryClient.invalidateQueries({ refetchType: 'active' }, { throwOnError: true });
   }, { pull: t('pullRefresh'), release: t('releaseRefresh'), loading: t('refreshing'), failed: t('retryConnection') }), [queryClient, status, retry, t]);
   const home = () => navigate('/feed', { replace: true });
-  if (status === 'loading' || redirect) return <ScreenSkeleton path={destination ?? path} />;
+  if (status === 'loading') return <ScreenSkeleton path={path} />;
   if (status === 'blocked') {
-    const query = destination?.split('?')[1] ?? window.location.search;
-    return <Suspense fallback={<ScreenSkeleton />}><BlockedAppealsPage appealId={new URLSearchParams(query).get('appeal') ?? ''} /></Suspense>;
+    return <Suspense fallback={<ScreenSkeleton />}><BlockedAppealsPage appealId={new URLSearchParams(search).get('appeal') ?? ''} /></Suspense>;
   }
   if (status !== 'ready') return <><BackButton onClick={home} /><SessionGate /></>;
   if (needsRules(me, 'srunal')) return <Suspense fallback={<ScreenSkeleton />}><RulesPage scope="srunal" required /></Suspense>;
@@ -93,7 +83,7 @@ export function App() {
     <BackButton onClick={home} />
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<Navigate to={destination ?? '/feed'} replace />} />
+          <Route index element={<Navigate to="/feed" replace />} />
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/today" element={<TodayPage />} />
           <Route path="/feed/new" element={<PostComposerPage />} />

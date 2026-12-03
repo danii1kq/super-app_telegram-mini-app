@@ -41,10 +41,11 @@ function browser() {
       this.callback = callback;
       this.options = options;
       this.targets = new Set();
+      this.observations = [];
       this.disconnected = false;
       IntersectionObserver.instances.push(this);
     }
-    observe(target) { this.targets.add(target); }
+    observe(target) { this.observations.push(target); this.targets.add(target); }
     unobserve(target) { this.targets.delete(target); }
     disconnect() { this.targets.clear(); this.disconnected = true; }
     emit(target, isIntersecting, intersectionRatio) {
@@ -98,6 +99,7 @@ test('feed cards pool intersection and resize observers and release them', () =>
   const seen = [];
   const stopFirst = observeFeedIntersection(first, () => seen.push('first'), { rootMargin: '160px 0px' });
   const stopSecond = observeFeedIntersection(second, () => seen.push('second'), { rootMargin: '160px 0px' });
+  assert.deepEqual(env.IntersectionObserver.instances.at(-1).observations, [first, second]);
   const stopOther = observeFeedIntersection(otherGeometry, () => seen.push('other'), { rootMargin: '160px 0px', threshold: 0.25 });
   assert.equal(env.IntersectionObserver.instances.filter(observer => !observer.disconnected).length, 1);
   const shared = env.IntersectionObserver.instances.at(-1);

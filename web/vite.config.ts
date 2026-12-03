@@ -23,7 +23,7 @@ export default defineConfig({
   server: {
     port: 5173,
     fs: {
-      allow: ['./', '../shared/miniapp.ts', '../shared/fonts.css', '../shared/fonts'].map(path =>
+      allow: ['./', '../shared/miniapp.ts', '../shared/fonts.css', '../shared/fonts', '../backend/internal/apps/skid/sections.json'].map(path =>
         fileURLToPath(new URL(path, import.meta.url))),
     },
     proxy: {

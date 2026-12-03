@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useWeather, useWeatherHourly, type WeatherHour } from '../api';
-import { loadWeatherCity, weatherIcon } from './WeatherPicker';
+import { useWeatherCity, weatherIcon } from './WeatherPicker';
 import { localDayKey } from '../calendar';
 import { AppHeader, Banner, Icon, Screen, Skeleton } from '@/shared/ui';
 import { useI18n, useT } from '@/shared/i18n';
@@ -21,7 +20,7 @@ export function DayWeatherPage() {
   const navigate = useNavigate();
   const { status } = useSession();
   const ready = status === 'ready';
-  const [city] = useState(loadWeatherCity);
+  const [city] = useWeatherCity();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const days = useWeather(city, zone, ready);
   const hours = useWeatherHourly(city, zone, ready);

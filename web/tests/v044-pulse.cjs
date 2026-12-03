@@ -19,6 +19,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG'); process.exit(2); 
   async function account(id) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage(); page.setDefaultTimeout(8000);
+    await page.clock.setFixedTime(new Date('2026-11-30T09:00:00Z'));
     await page.addInitScript(userId => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: Number(userId) } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, showConfirm(_text, callback) { callback(true); }, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } }; }, id);
     await page.route('https://telegram.org/**', r => r.fulfill({ body: '', contentType: 'text/javascript' }));
     await page.route('**/api/v1/**', r => {

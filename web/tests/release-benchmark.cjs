@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } = require('node:fs');
-const { resolve, sep, extname } = require('node:path');
+const { dirname, resolve, sep, extname } = require('node:path');
 const { chromium } = require('playwright');
 
 const root = resolve(__dirname, '../..');
@@ -50,12 +50,13 @@ async function main() {
   const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
   const report = { environment: { browser: await browser.version(), viewport: { width: 390, height: 844 }, network: { latencyMs: 40, downloadKbps: 1600, uploadKbps: 750 }, encoding: 'br/gzip when available', runsPerScenario: sampleCount, posts: posts.length }, versions: {} };
   try {
-    for (const [name, target] of [[values['baseline-label'], baseline], [values['candidate-label'], current]]) {
-      report.versions[name] = {};
-      for (const scenario of ['feed', 'postLink']) {
-        const runs = [];
-        let observerCounts;
-        for (let run = 0; run < sampleCount; run++) {
+    const targets = [[values['baseline-label'], baseline], [values['candidate-label'], current]];
+    for (const [name] of targets) report.versions[name] = {};
+    for (const scenario of ['feed', 'postLink']) {
+      const samples = new Map(targets.map(([name]) => [name, []]));
+      // Alternate order across pairs so browser warm-up and host load affect both versions.
+      for (let run = 0; run < sampleCount; run++) {
+        for (const [name, target] of (run % 2 === 0 ? targets : targets.slice().reverse())) {
           const recordVideo = run === 0 && values.recordings ? { dir: resolve(root, values.recordings, name, scenario), size: { width: 390, height: 844 } } : undefined;
           const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, recordVideo });
           await context.addInitScript(() => {
@@ -71,12 +72,13 @@ async function main() {
             } };
           });
           const page = await context.newPage();
+          page.setDefaultTimeout(15_000);
           const cdp = await context.newCDPSession(page);
           await cdp.send('Network.enable');
           await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 1600 * 1024 / 8, uploadThroughput: 750 * 1024 / 8 });
           await cdp.send('Performance.enable');
           let bytes = 0;
-            let requests = 0;
+          let requests = 0;
           let feedRequests = 0;
           let todayRequests = 0;
           let zenRequests = 0;
@@ -99,21 +101,23 @@ async function main() {
             if (path.includes('/avatar')) return route.fulfill({ status: 404, body: '' });
             return route.fulfill({ json: {} });
           });
-          const started = Date.now();
+          const started = performance.now();
           const path = scenario === 'feed' ? '/feed' : '/feed?srunal_start=feed_post_1';
           await page.goto(target.base + path, { waitUntil: 'domcontentloaded' });
           await page.waitForFunction(({ count, detail }) =>
             document.querySelectorAll('article').length === count && (!detail || location.pathname === '/posts/1'),
             { count: scenario === 'feed' ? 20 : 1, detail: scenario === 'postLink' });
-          const readyMs = Date.now() - started;
+          const readyMs = Math.round(performance.now() - started);
           const preReadyBytes = bytes;
           await page.waitForTimeout(250);
           const metrics = await cdp.send('Performance.getMetrics');
-          const values = Object.fromEntries(metrics.metrics.map(item => [item.name, item.value]));
-          observerCounts = await page.evaluate(() => window.__observerCounts);
-          runs.push({ readyMs, bytes, preReadyBytes, requests, taskDurationMs: (values.TaskDuration || 0) * 1000, scriptDurationMs: (values.ScriptDuration || 0) * 1000, heapUsedBytes: values.JSHeapUsedSize, feedRequests, todayRequests, zenRequests });
+          const timing = Object.fromEntries(metrics.metrics.map(item => [item.name, item.value]));
+          const observerCounts = await page.evaluate(() => window.__observerCounts);
+          samples.get(name).push({ readyMs, bytes, preReadyBytes, requests, observerCounts, taskDurationMs: (timing.TaskDuration || 0) * 1000, scriptDurationMs: (timing.ScriptDuration || 0) * 1000, heapUsedBytes: timing.JSHeapUsedSize, feedRequests, todayRequests, zenRequests });
           await context.close();
         }
+      }
+      for (const [name, runs] of samples) {
         report.versions[name][scenario] = {
           p95OpenMs: percentile(runs.map(run => run.readyMs), .95),
           medianOpenMs: percentile(runs.map(run => run.readyMs), .5),
@@ -126,19 +130,18 @@ async function main() {
           feedRequestsPerRun: [...new Set(runs.map(run => run.feedRequests))],
           todayRequestsPerRun: [...new Set(runs.map(run => run.todayRequests))],
           zenRequestsPerRun: [...new Set(runs.map(run => run.zenRequests))],
-          observerCounts,
+          observerCounts: runs.at(-1).observerCounts,
           runs,
         };
+        const { runs: samples, ...summary } = report.versions[name][scenario];
+        console.log(name, scenario, JSON.stringify({ samples: samples.length, ...summary }));
       }
     }
-    mkdirSync(require('node:path').dirname(output), { recursive: true });
+    mkdirSync(dirname(output), { recursive: true });
     writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
-    for (const [version, scenarios] of Object.entries(report.versions)) {
-      for (const [scenario, result] of Object.entries(scenarios)) {
-        const { runs, ...summary } = result;
-        console.log(version, scenario, JSON.stringify(summary));
-      }
-    }
+    const candidate = report.versions[values['candidate-label']];
+    assert.deepEqual(candidate.feed.feedRequestsPerRun, [1]);
+    assert.deepEqual(candidate.postLink.feedRequestsPerRun, [0]);
   } finally {
     await browser.close();
     await Promise.all([baseline.server, current.server].map(server => new Promise(resolve => server.close(resolve))));

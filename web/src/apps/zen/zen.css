@@ -50,12 +50,14 @@
   from { transform: translateX(-100%); }
 }
 @keyframes zen-drawer-out {
+  from { transform: var(--zen-close-from, none); }
   to { transform: translateX(-100%); }
 }
 @keyframes zen-drawer-scrim-in { from { opacity: 0; } }
 @keyframes zen-drawer-scrim-out { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
+  .zen-drawer { transform: none; transition: none; }
   .zen-drawer[open][data-opening], .zen-drawer[open][data-opening]::backdrop,
   .zen-drawer[open][data-closing], .zen-drawer[open][data-closing]::backdrop { animation: none; transition: none; }
 }

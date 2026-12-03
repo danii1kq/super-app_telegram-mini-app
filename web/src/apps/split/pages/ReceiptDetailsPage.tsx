@@ -54,7 +54,7 @@ export function ReceiptDetailsPage(){
   update.mutate({version:edit.version,totalMinor:String(amounts[0]),discountMinor:String(amounts[1]),serviceMinor:String(amounts[2]),items:edit.items.map(i=>({id:i.id||undefined,name:i.name,quantity:i.quantity,amountMinor:String(parseReceiptMinor(i.price)),unclear:false,units:i.units,allocationMode:i.allocation_mode,parentPosition:i.parent_position}))},{onSuccess:()=>setEdit(null),onError:failed});
  };
  const share=async()=>{setLinkBusy(true);try{const result=await api<{url:string}>(`/split/receipts/${receiptId}/invite`,{method:'POST',body:{}});if(!result.url){feedback(t('splitLinkUnavailable'),'error');return;}setLink(result.url);}catch(error){failed(error);}finally{setLinkBusy(false);}};
- if(unavailable||!receipt)return <ReceiptLoadState unavailable={unavailable} failed={query.isError} retry={()=>void query.refetch()}
+ if(unavailable||!receipt)return <ReceiptLoadState unavailable={unavailable} error={query.error} retry={()=>void query.refetch()}
    back={()=>navigate('/apps/split',{replace:true})} backLabel={t('splitBackToGroups')}/>;
  const canEdit=owner&&(receipt.status==='draft'||receipt.status==='collecting');
  return <Screen header={<AppHeader title={t('receiptTitle')} onBack={leave}/>} bottomSpace>

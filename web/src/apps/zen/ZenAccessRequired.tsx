@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
+import { useSession } from '@/app/session';
+import { deviceStorage } from '@/shared/telegram/sdk';
+import { zenDraftKey } from './draft';
 import { AppHeader, Banner, Card, Screen, SecondaryButton } from '@/shared/ui';
 import { deleteZenData } from './api';
 import { zenCopy } from './copy';
 
 export default function ZenAccessRequired() {
+  const { me } = useSession();
   const { lang, t } = useI18n();
   const copy = zenCopy[lang];
   const navigate = useNavigate();
@@ -22,7 +26,10 @@ export default function ZenAccessRequired() {
     setResult(undefined);
     try {
       await deleteZenData(scope, '', controller.signal);
-      if (!controller.signal.aborted) setResult(scope);
+      if (!controller.signal.aborted) {
+        if (me) deviceStorage.remove(zenDraftKey(me.id));
+        setResult(scope);
+      }
     } catch {
       if (!controller.signal.aborted) setResult('error');
     } finally {

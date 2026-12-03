@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import type { AttachmentMeta } from './useAttachment';
 
@@ -88,8 +88,12 @@ export interface UserProfile extends Person {
   telegram_url: string | null;
 }
 
+export function postOptions(id: string) {
+  return queryOptions({ queryKey: feedKeys.post(id), queryFn: ({ signal }) => api<Post>(`/posts/${id}`, { signal }) });
+}
+
 export function usePost(id: string, enabled = true) {
-  return useQuery({ queryKey: feedKeys.post(id), queryFn: ({ signal }) => api<Post>(`/posts/${id}`, { signal }), enabled: Boolean(id) && enabled });
+  return useQuery({ ...postOptions(id), enabled: Boolean(id) && enabled });
 }
 
 export function useUserProfile(id: string, enabled = true) {

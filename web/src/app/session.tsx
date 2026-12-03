@@ -5,7 +5,7 @@ import {
   setSessionToken, setUnauthorizedHandler,
 } from '@/shared/api/client';
 import { deviceStorage, initData, isMiniApp, startParam, telegramUser } from '@/shared/telegram/sdk';
-import { feedOptions } from '@/core/social/api';
+import { feedOptions, postOptions } from '@/core/social/api';
 import { clearPrivateQueries, SessionGeneration } from './sessionLifecycle';
 import type { AppId } from './registry';
 
@@ -115,9 +115,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         body: { init_data: signed },
       });
       if (!lifecycle.current.isCurrent(generation) || !setSessionToken(response.token, generation)) return;
-      if (!needsRules(response.me, 'srunal') && !startParam() && !window.location.search &&
-        ['/', '/feed'].includes(window.location.pathname)) {
-        void cache.prefetchInfiniteQuery(feedOptions()).catch(() => {});
+      if (!needsRules(response.me, 'srunal')) {
+        const path = window.location.pathname;
+        const detail = /^\/posts\/([1-9][0-9]{0,18})\/?$/.exec(path);
+        if (detail?.[1]) {
+          void cache.prefetchQuery(postOptions(detail[1]));
+        } else if (!startParam() && !window.location.search && (path === '/' || path === '/feed')) {
+          void cache.prefetchInfiniteQuery(feedOptions());
+        }
       }
       setMe(response.me);
       setStatus('ready');

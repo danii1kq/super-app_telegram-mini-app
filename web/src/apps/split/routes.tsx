@@ -41,6 +41,6 @@ function OpenReceipt() {
   if (!unavailable && receipt.isSuccess) {
     return <Navigate replace to={`/apps/split/${receipt.data.group_id}/receipts/${receiptId}`} />;
   }
-  return <ReceiptLoadState unavailable={unavailable} failed={receipt.isError} retry={() => void receipt.refetch()}
+  return <ReceiptLoadState unavailable={unavailable} error={receipt.error} retry={() => void receipt.refetch()}
     back={() => navigate('/apps/split', { replace: true })} backLabel={t('splitBackToGroups')} />;
 }

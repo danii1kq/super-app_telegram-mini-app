@@ -12,7 +12,7 @@ export function ZenHistoryDrawer({ id, title, closeLabel, onClose, children }: {
 }) {
   const heading = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number; horizontal: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; offset: number; horizontal: boolean } | null>(null);
   const skipClick = useRef(false);
   const closeTimer = useRef<number | undefined>(undefined);
   const finish = useRef(onClose);
@@ -34,6 +34,9 @@ export function ZenHistoryDrawer({ id, title, closeLabel, onClose, children }: {
       finish.current();
       return;
     }
+    node.style.setProperty('--zen-close-from', getComputedStyle(node).transform);
+    delete node.dataset.opening;
+    delete node.dataset.dragging;
     node.dataset.closing = 'true';
     closeTimer.current = window.setTimeout(() => finish.current(), 250);
   };
@@ -59,12 +62,13 @@ export function ZenHistoryDrawer({ id, title, closeLabel, onClose, children }: {
       gesture.horizontal = true;
       skipClick.current = true;
       node.setPointerCapture(event.pointerId);
-      const offset = new DOMMatrixReadOnly(getComputedStyle(node).transform === 'none' ? undefined : getComputedStyle(node).transform).m41;
-      gesture.x -= offset;
+      const transform = getComputedStyle(node).transform;
+      gesture.offset = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
+      node.style.setProperty('--zen-drag-x', gesture.offset + 'px');
       delete node.dataset.opening;
       node.dataset.dragging = 'true';
     }
-    node.style.setProperty('--zen-drag-x', Math.min(0, event.clientX - gesture.x) + 'px');
+    node.style.setProperty('--zen-drag-x', Math.min(0, x + gesture.offset) + 'px');
   };
 
   return createPortal(
@@ -90,7 +94,7 @@ export function ZenHistoryDrawer({ id, title, closeLabel, onClose, children }: {
       onPointerDown={event => {
         skipClick.current = false;
         if (event.pointerType === 'mouse' || !event.isPrimary || event.target === event.currentTarget) return;
-        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, offset: 0, horizontal: false };
       }}
       onPointerMove={move}
       onPointerUp={event => {
@@ -101,6 +105,12 @@ export function ZenHistoryDrawer({ id, title, closeLabel, onClose, children }: {
       }}
       onPointerCancel={event => {
         if (!event.currentTarget.dataset.closing) clearDrag(event.currentTarget);
+      }}
+      onLostPointerCapture={event => {
+        // A child loses its implicit touch capture when the dialog takes over.
+        if (event.target === event.currentTarget && drag.current?.id === event.pointerId && !event.currentTarget.dataset.closing) {
+          clearDrag(event.currentTarget);
+        }
       }}>
       <BackButton onClick={close} />
       <div className="zen-drawer-body">

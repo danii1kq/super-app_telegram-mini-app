@@ -5,6 +5,7 @@ import { useSession } from '@/app/session';
 import { useI18n } from '@/shared/i18n';
 import { BackButton } from '@/shared/telegram/hooks';
 import { deviceStorage } from '@/shared/telegram/sdk';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 import { Banner, Icon, PrimaryButton, SecondaryButton, Skeleton } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { createZenSession, deleteZenData, useZenSessions, zenKeys, type ZenConsent, type ZenSession } from '../api';
@@ -38,7 +39,8 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
   const [newTitle, setNewTitle] = useState('');
   const [drafts, setDrafts] = useState<Record<string, ChatDraft | undefined>>({});
   const oldKey = account ? zenDraftKey(account) : '';
-  const [oldDraft, setOldDraft] = useState(() => oldKey ? parseZenDraft(deviceStorage.get(oldKey)) : null);
+  useDeviceKeys(oldKey);
+  const [oldDraft, setOldDraft] = useState(() => parseZenDraft(deviceStorage.get(oldKey)));
   const root = useRef<HTMLElement>(null);
   const operation = useRef<AbortController | null>(null);
   const sessions = list.data?.pages.flatMap(page => page.sessions) ?? [];
@@ -53,12 +55,19 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
   };
 
   useEffect(() => () => operation.current?.abort(), []);
-  useEffect(() => { if (oldKey) deviceStorage.remove(oldKey); }, [oldKey]);
   useEffect(() => {
     if (!active || !oldDraft) return;
-    setDrafts(values => active in values ? values : { ...values, [active]: oldDraft });
-    setOldDraft(null);
-  }, [active, oldDraft]);
+    if (!(active in drafts)) {
+      setDrafts(values => active in values ? values : { ...values, [active]: oldDraft });
+    } else if (drafts[active] === oldDraft) {
+      // Only consume the legacy key after the destination actually holds it.
+      const stored = parseZenDraft(deviceStorage.get(oldKey));
+      if (stored?.clientId === oldDraft.clientId && stored.text === oldDraft.text && stored.at === oldDraft.at) {
+        deviceStorage.remove(oldKey);
+      }
+      setOldDraft(null);
+    }
+  }, [active, drafts, oldDraft, oldKey]);
   useEffect(() => {
     if (!selected && active) setSelected(active);
   }, [active, selected]);
@@ -135,6 +144,7 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
       } else {
         cache.setQueryData<typeof list.data>(sessionsKey, () => ({ pages: [{ sessions: [] }], pageParams: [null] }));
         setDrafts({});
+        deviceStorage.remove(oldKey);
         setOldDraft(null);
       }
       setSelected('');
@@ -197,7 +207,7 @@ export default function ZenChatPage({ consent }: { consent: ZenConsent }) {
     <main ref={root} className="zen-shell screen-content bg-page" data-no-pull-refresh>
       <div className="zen-layout flex min-w-0 flex-col">
         {active && !deleting ? <ZenThread key={active} account={account} sessionId={active} consent={consent} copy={copy}
-          draft={drafts[active] ?? oldDraft ?? undefined}
+          draft={active in drafts ? drafts[active] : oldDraft ?? undefined}
           setDraft={value => setDrafts(values => ({ ...values, [active]: value }))}
           onHelp={() => setPanel('help')} onConsentRequired={() => void forgetConsent()} />
           : <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-4 text-center">

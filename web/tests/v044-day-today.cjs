@@ -30,6 +30,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
     ] } });
     if (path === '/api/v1/day/import/confirm') { confirmations.push(JSON.parse(r.request().postData())); return r.fulfill({ json: { series: [{ id: '1', title: 'Алгебра', first_date: '2026-11-30', last_date: '2026-12-14', timezone: 'Asia/Almaty', occurrences: 3 }] } }); }
     if (path === '/api/v1/split/groups') return r.fulfill({ json: { groups: [] } });
+    if (path === '/api/v1/friends') return r.fulfill({ json: { friends: [], next_before: null } });
     if (path.includes('/avatar')) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({ json: {} });
   });
@@ -58,12 +59,14 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
   await page.getByRole('button', { name: 'Создать группу' }).waitFor();
   assert.equal(requests.filter(path => path === '/api/v1/split/groups').length, before + 1);
   await page.getByRole('button', { name: 'Создать группу' }).click();
-  await page.locator('input:not([type])').first().waitFor();
+  await page.waitForURL('**/apps/split');
+  await page.getByPlaceholder('Название группы, например «Кафе»').waitFor();
   await page.goBack();
   await page.getByRole('button', { name: 'Быстрые действия' }).waitFor();
   await page.getByRole('button', { name: 'Быстрые действия' }).click();
   await page.getByRole('button', { name: 'Создать заявку' }).click();
   await page.getByRole('button', { name: 'Могу сделать' }).click();
+  await page.waitForURL('**/apps/work/new');
   await page.getByRole('button', { name: 'Могу сделать', exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/apps/work/new');
   assert.deepEqual(errors, []);

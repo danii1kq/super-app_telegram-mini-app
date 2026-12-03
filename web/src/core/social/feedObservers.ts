@@ -13,10 +13,7 @@ let sharedResize: ResizeObserver | undefined;
 function syncIntersections(rootMargin: string, group: IntersectionGroup) {
   const thresholds = [...new Set([0, ...[...group.registrations.values()].map(item => item.threshold)])].sort((a, b) => a - b);
   if (thresholds.length === group.thresholds.length && thresholds.every((value, index) => value === group.thresholds[index])) {
-    // A second card can have the same threshold as the first. It still needs to
-    // be attached to the existing native observer.
-    for (const target of group.registrations.keys()) group.observer.observe(target);
-    return;
+    return false;
   }
   const previous = group.observer;
   group.observer = new IntersectionObserver((entries) => {
@@ -25,6 +22,7 @@ function syncIntersections(rootMargin: string, group: IntersectionGroup) {
   group.thresholds = thresholds;
   for (const target of group.registrations.keys()) group.observer.observe(target);
   previous.disconnect();
+  return true;
 }
 
 /**
@@ -47,7 +45,7 @@ export function observeFeedIntersection(
     intersectionGroups.set(rootMargin, group);
   }
   group.registrations.set(target, { callback, threshold });
-  syncIntersections(rootMargin, group);
+  if (!syncIntersections(rootMargin, group)) group.observer.observe(target);
   let active = true;
   return () => {
     if (!active) return;

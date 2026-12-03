@@ -22,6 +22,21 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.9',
+    date: '2026-12-03',
+    fixed: [
+      n('При запуске видна структура нужного экрана. Прямые ссылки открывают нужный раздел, а панель вкладок остаётся на месте при переходах.',
+        'Іске қосылғанда тиісті экранның құрылымы көрінеді. Тікелей сілтемелер керекті бөлімді ашады, ал қойындылар жолағы ауысқанда орнында қалады.',
+        'Startup shows the shape of the destination screen. Direct links open the intended section and the tab bar stays in place during navigation.'),
+      n('Тема, язык, коллекции и черновики восстанавливаются из хранилища Telegram, если данные сохранились там.',
+        'Сақталған тақырып, тіл, жинақтар мен нобайлар Telegram жадынан қалпына келтіріледі.',
+        'Theme, language, collections and drafts can be restored from Telegram storage.'),
+      n('В SruWork можно повторить отправку оставшихся вложений к уже созданному заданию. В SruSplit временную ошибку открытия чека можно повторить с того же экрана.',
+        'SruWork-та қалған тіркемелерді жасалған тапсырмаға қайта жіберуге болады. SruSplit-те уақытша қате болса, чекті сол экраннан қайта ашуға болады.',
+        'In SruWork, retry remaining attachments on the existing task. In SruSplit, retry opening a receipt from the same screen after a temporary error.'),
+    ],
+  },
+  {
     version: '0.4.8',
     date: '2026-12-01',
     added: [

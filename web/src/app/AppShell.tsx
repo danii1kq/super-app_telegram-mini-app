@@ -78,9 +78,9 @@ export function AppShell() {
         {/* The chrome stays mounted while a screen loads: only the content area
             swaps, so the navigation never blinks out from under the finger. */}
         <RouteErrorBoundary>
-        <Suspense fallback={<ScreenSkeleton path={location.pathname} />}>
-          <Outlet />
-        </Suspense>
+          <Suspense fallback={<ScreenSkeleton path={location.pathname} />}>
+            <Outlet />
+          </Suspense>
         </RouteErrorBoundary>
       </div>
 

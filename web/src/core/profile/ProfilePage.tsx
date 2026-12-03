@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
-import { loadWeatherCity, WeatherPicker } from '@/apps/day/pages/WeatherPicker';
+import { useWeatherCity, WeatherPicker } from '@/apps/day/pages/WeatherPicker';
 import { api } from '@/shared/api/client';
 import { AppHeader, Avatar, BetaBadge, Card, Hairline, Icon, Row, Screen, Segmented, SectionLabel, Switch } from '@/shared/ui';
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n, type Lang } from '@/shared/i18n';
-import { saveThemeMode, applyThemeMode, loadThemeMode, type ThemeMode } from '@/app/theme';
+import { saveThemeMode, applyThemeMode, loadThemeMode, THEME_KEY, type ThemeMode } from '@/app/theme';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 import { deviceStorage, openTelegramLink, requestBotWriteAccess, tg } from '@/shared/telegram/sdk';
 import { useAvatar } from '@/core/social/useAvatar';
 import { useActivitySummary } from './ActivityPage';
@@ -24,8 +25,9 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const { lang, setLang, t } = useI18n();
   const feedback = useFeedback();
+  useDeviceKeys(THEME_KEY);
   const [theme, setTheme] = useState<ThemeMode>(loadThemeMode);
-  const [weatherCity, setWeatherCity] = useState(loadWeatherCity);
+  const [weatherCity, setWeatherCity] = useWeatherCity();
   const [friendsVisible, setFriendsVisible] = useState(true);
   const summary = useActivitySummary();
   const cache = useQueryClient();
@@ -52,7 +54,7 @@ export function ProfilePage() {
   // this device has no choice of its own.
   useEffect(() => {
     if (!me?.theme) return;
-    if (deviceStorage.get('srunal.theme')) return;
+    if (deviceStorage.get(THEME_KEY)) return;
     setTheme(me.theme);
     saveThemeMode(me.theme);
     applyThemeMode(me.theme);

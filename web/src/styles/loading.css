@@ -12,12 +12,20 @@
 .load-head { max-width: var(--screen-width, 480px); padding-top: var(--safe-top, 0px); height: calc(56px + var(--safe-top, 0px)); display: flex; align-items: center; }
 .load-head i { width: 6rem; height: 12px; background: var(--load-line); border-radius: 3px; }
 .load-body { max-width: 680px; padding-top: 12px; display: grid; gap: 12px; }
+.load-list, .load-feed-controls { display: grid; gap: 12px; }
+.load-feed-controls i { height: 42px; border: 1px solid var(--load-line); border-radius: 12px; }
 .load-row, .load-post, .load-month { background-color: var(--app-surface, var(--load-line)); border: 1px solid var(--load-line); border-radius: 14px; padding: 16px; }
 .load-row::before, .load-row::after, .load-post::before, .load-post::after {
   content: ''; display: block; height: 8px; width: 42%; border-radius: 3px; background: var(--load-line);
 }
 .load-row::after, .load-post::after { width: 65%; margin-top: 10px; }
-.load-post { padding-block: 24px; }
-.load-post::before { height: 14px; width: 38%; }
+.load-post {
+  min-height: 146px;
+  border-radius: 22px;
+  background-image: radial-gradient(circle at 36px 36px, var(--load-line) 19px, transparent 20px);
+}
+.load-post::before { height: 10px; width: 27%; margin: 8px 0 28px 52px; }
+.load-post::after { width: 76%; }
+.load-post:last-child::after { width: 59%; }
 .load-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
 .load-month i { height: 24px; border-radius: 4px; background: var(--load-line); }

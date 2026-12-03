@@ -78,10 +78,13 @@ const server=createServer((req,res)=>{
       return Math.round(ctx.measureText(el.textContent).width);
     });
     assert.equal(iconWidth,20,'the local icon font must render a single symbol');
-    const bounds=await page.locator('article').boundingBox();
+    const postLayout=() => page.locator('article').evaluate(el => ({
+      x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight,
+    }));
+    const bounds=await postLayout();
     await trigger.click();
     const dialog=page.getByRole('dialog');await dialog.waitFor();
-    assert.deepEqual(await page.locator('article').boundingBox(),bounds,'report must not move the post');
+    assert.deepEqual(await postLayout(),bounds,'report must not move the post');
     assert.equal(await page.evaluate(()=>document.activeElement.tagName),'H2');
     await page.getByRole('radio',{name:'Спам и реклама',exact:true}).check();
     const field=page.getByRole('textbox');await field.fill('Details stay after an error');

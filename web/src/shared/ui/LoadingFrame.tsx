@@ -1,15 +1,23 @@
+import type { ReactNode } from 'react';
+
 export function LoadingFrame({ path, label, children }: {
   path: string;
   label: string;
-  children?: import('react').ReactNode;
+  children?: ReactNode;
 }) {
-  const feed = path === '/' || path === '/feed';
-  return <div className="load-frame" role="status" aria-label={label}>
+  const pathname = path.split('?')[0];
+  const feed = pathname === '/' || pathname === '/feed';
+  const calendar = pathname === '/calendar' || pathname === '/apps/day';
+  return <div className="load-frame" role={children ? undefined : 'status'} aria-label={children ? undefined : label}>
     <div className="load-head" aria-hidden="true"><i /></div>
     <div className="load-body">
-      {children ?? (path.split('?')[0] === '/calendar'
+      {children ?? (calendar
         ? <div className="load-month" aria-hidden="true">{Array.from({ length: 35 }, (_, i) => <i key={i} />)}</div>
-        : <div aria-hidden="true" className="grid gap-3"><div className={feed ? 'load-post' : 'load-row'} /><div className={feed ? 'load-post' : 'load-row'} /></div>)}
+        : <div className="load-list" aria-hidden="true">
+          {feed && <div className="load-feed-controls"><i /><i /></div>}
+          <div className={feed ? 'load-post' : 'load-row'} />
+          <div className={feed ? 'load-post' : 'load-row'} />
+        </div>)}
     </div>
   </div>;
 }

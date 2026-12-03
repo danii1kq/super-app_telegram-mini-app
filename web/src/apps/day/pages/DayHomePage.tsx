@@ -4,7 +4,7 @@ import { useDayEvents, useDayStatus, useWeather, type DayEvent } from '../api';
 import { addDays, eventsOnDay, localDayKey, sortEvents, workEventDraft } from '../calendar';
 import { useConnectDay, useDisconnectDay } from '../mutations';
 import { EventComposer } from './EventComposer';
-import { DayWeather, loadWeatherCity } from './WeatherPicker';
+import { DayWeather, useWeatherCity } from './WeatherPicker';
 import { TimetableImporter } from './TimetableImporter';
 import { EventEditor } from './EventEditor';
 import { MonthGrid } from '../MonthGrid';
@@ -74,7 +74,7 @@ export function DayHomePage() {
   const [composing, setComposing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [weatherCity] = useState(loadWeatherCity);
+  const [weatherCity] = useWeatherCity();
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
 
   // The window covers the visible grid plus a margin, and stays inside the

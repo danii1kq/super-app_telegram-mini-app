@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { usePost } from './api';
 import { PostCard } from './PostCard';
-import { CommentThread } from './CommentThread';
-import { PhotoViewer } from './PhotoViewer';
 import { useSession } from '@/app/session';
+import { ApiError } from '@/shared/api/client';
 import { useT } from '@/shared/i18n';
-import { AppHeader, Banner, Screen, Skeleton } from '@/shared/ui';
+import { AppHeader, Banner, PostSkeleton, Screen } from '@/shared/ui';
+
+const Discussion = lazy(() => import('./Discussion').then(module => ({ default: module.Discussion })));
+const PhotoViewer = lazy(() => import('./PhotoViewer').then(module => ({ default: module.PhotoViewer })));
 
 export function PostPage() {
   const { id = '' } = useParams();
@@ -25,23 +27,32 @@ export function PostPage() {
   };
   const { status } = useSession();
   const post = usePost(id, status === 'ready');
+  const unavailable = post.error instanceof ApiError && [403, 404, 410].includes(post.error.status);
+  const data = unavailable ? undefined : post.data;
   const [viewer, setViewer] = useState(false);
 
   useEffect(() => {
-    if (!post.data || !hash) return;
+    if (!data || !hash) return;
     const frame = requestAnimationFrame(() => document.getElementById(`comments-${id}`)?.scrollIntoView({ block: 'start' }));
     return () => cancelAnimationFrame(frame);
-  }, [id, hash, post.data?.id]);
+  }, [id, hash, data?.id]);
 
   return <Screen header={<AppHeader title={t('postTitle')} onBack={() => back()} />} bottomSpace reading>
     <div className="pt-3">
       {status === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
-      {post.isLoading ? <Skeleton className="h-48 w-full" /> : null}
-      {post.isError && !post.data ? <Banner tone="danger" icon="error" title={t('postUnavailable')} action={<button type="button" onClick={() => void post.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
-      {post.data && status === 'ready' ? <>
-        <PostCard key={post.data.id} post={post.data} detail onDeleted={() => back(true)} onOpenPhoto={() => setViewer(true)} />
-        {viewer && post.data.attachment ? <PhotoViewer photos={[post.data.attachment]} index={0} onClose={() => setViewer(false)} /> : null}
-        <CommentThread key={id} postId={id} enabled />
+      {post.isLoading ? <div role="status" aria-label={t('loading')}><PostSkeleton /></div> : null}
+      {post.isError && !data ? <Banner tone="danger" icon="error" title={t('postUnavailable')} action={<button type="button" onClick={() => void post.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}
+      {data && status === 'ready' ? <>
+        <PostCard key={data.id} post={data} detail onDeleted={() => back(true)} onOpenPhoto={() => setViewer(true)} />
+        {viewer && data.attachment ? <Suspense fallback={null}>
+          <PhotoViewer photos={[data.attachment]} index={0} onClose={() => setViewer(false)} />
+        </Suspense> : null}
+        <section id={`comments-${id}`} aria-label={t('commentsTitle')} className="mt-3 scroll-mt-20 border-t border-line pt-3">
+          <h2 className="pb-3 text-body-strong text-ink">{t('commentsTitle')}</h2>
+          <Suspense fallback={<div role="status" aria-label={t('loading')} />}>
+            <Discussion key={id} source="feed" postId={id} />
+          </Suspense>
+        </section>
       </> : null}
     </div>
   </Screen>;

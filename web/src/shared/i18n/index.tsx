@@ -1,6 +1,4 @@
 import { LoadingFrame } from '../ui/LoadingFrame';
-import { launchDestination } from '@/app/launch';
-import { startParam } from '@/shared/telegram/sdk';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deviceStorage } from '@/shared/telegram/sdk';
 import type ru from './ru';
@@ -99,8 +97,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({ lang: active?.lang ?? initial, setLang, t }), [active?.lang, initial, setLang, t]);
 
   if (!active) {
-    const path = window.location.pathname;
-    return <LoadingFrame path={(path === '/' || path === '/feed') ? launchDestination(startParam()) ?? path : path} label="SruNal">
+    return <LoadingFrame path={window.location.pathname} label="SruNal">
       {failed ? <button type="button" className="min-h-11 rounded-xl bg-surface px-4 text-ink" onClick={() => window.location.reload()}>
         {{ ru: 'Повторить', kk: 'Қайталау', en: 'Retry' }[initial]}
       </button> : undefined}

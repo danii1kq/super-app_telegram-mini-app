@@ -4,18 +4,19 @@ type NativeStore = NonNullable<TelegramWebApp['DeviceStorage']>;
 /** Keep synchronous reads for the WebView copy. A native-only key is restored on demand. */
 export function createDeviceStorage(local: () => LocalStore, native: () => NativeStore | undefined) {
   const fallback = new Map<string, string | null>();
+  const checked = new Set<string>();
   const pending = new Map<string, { promise: Promise<void>; finish: () => void; accountScoped: boolean }>();
 
   function get(key: string): string | null {
+    if (fallback.has(key)) return fallback.get(key) ?? null;
     try {
-      const value = local().getItem(key);
-      if (value !== null) return value;
+      return local().getItem(key);
     } catch { /* A private WebView may disable localStorage. */ }
-    return fallback.get(key) ?? null;
+    return null;
   }
 
   function restore(key: string, accountScoped = true): Promise<void> | undefined {
-    if (!key || get(key) !== null || fallback.has(key)) return;
+    if (!key || get(key) !== null || checked.has(key)) return;
     const store = native();
     if (!store) return;
     const existing = pending.get(key);
@@ -29,7 +30,7 @@ export function createDeviceStorage(local: () => LocalStore, native: () => Nativ
     };
     // An old or interrupted Telegram bridge may never call back.
     const timer = setTimeout(() => {
-      fallback.set(key, null);
+      checked.add(key);
       finish();
     }, 1500);
     pending.set(key, { promise, finish, accountScoped });
@@ -38,13 +39,12 @@ export function createDeviceStorage(local: () => LocalStore, native: () => Nativ
         if (pending.get(key)?.promise !== promise) return;
         if (!error && typeof value === 'string' && get(key) === null) {
           try { local().setItem(key, value); } catch { fallback.set(key, value); }
-        } else {
-          if (get(key) === null) fallback.set(key, null);
         }
+        checked.add(key);
         finish();
       });
     } catch {
-      fallback.set(key, null);
+      checked.add(key);
       finish();
     }
     return promise;
@@ -52,6 +52,7 @@ export function createDeviceStorage(local: () => LocalStore, native: () => Nativ
 
   function set(key: string, value: string) {
     pending.get(key)?.finish();
+    checked.add(key);
     const store = native();
     try {
       local().setItem(key, value);
@@ -64,9 +65,12 @@ export function createDeviceStorage(local: () => LocalStore, native: () => Nativ
 
   function remove(key: string) {
     pending.get(key)?.finish();
-    fallback.set(key, null);
-    try { local().removeItem(key); } catch { /* See get(). */ }
-    try { native()?.removeItem(key); } catch { /* See get(). */ }
+    checked.add(key);
+    try {
+      local().removeItem(key);
+      fallback.delete(key);
+    } catch { fallback.set(key, null); }
+    try { native()?.removeItem(key); } catch { /* Keep the local removal. */ }
   }
 
   function cancelAccountReads() {
