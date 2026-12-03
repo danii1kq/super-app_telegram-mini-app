@@ -86,6 +86,14 @@ jobs:
       - name: Unit tests
         run: node --test "web/src/**/*.test.ts"
 
+      - name: Chromium
+        working-directory: web
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Feed browser tests
+        working-directory: web
+        run: node tests/comment-search.cjs
+
       - name: Dependencies
         working-directory: web
         run: npm audit --audit-level=high

@@ -1,6 +1,7 @@
 package social
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,15 +10,7 @@ import (
 
 func TestCommentSearchVisibilityAndPagination(t *testing.T) {
 	s, ctx := socialTestService(t)
-	for _, file := range []string{"000065_feed_search.up.sql", "000082_comment_search.up.sql"} {
-		sql, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := s.pool.Exec(ctx, string(sql)); err != nil {
-			t.Fatal(err)
-		}
-	}
+	applyCommentSearchIndexes(t, ctx, s)
 	ids := attachmentIDs(t, s, ctx, "Viewer", "Author", "Other", "Blocked", "Blocker", "Hidden post author")
 	viewer, author, other, blocked, blocker, hiddenAuthor := ids[0], ids[1], ids[2], ids[3], ids[4], ids[5]
 	post := func(who int64, audience string) int64 {
@@ -102,5 +95,68 @@ func TestCommentSearchVisibilityAndPagination(t *testing.T) {
 	if len(hits) != 1 || hits[0].ID != oldest || hits[0].Snippet.Match != "ABC%_" ||
 		!strings.HasPrefix(hits[0].Snippet.Before, "…") || !strings.HasSuffix(hits[0].Snippet.After, "…") {
 		t.Fatalf("literal search and snippet: %+v", hits)
+	}
+}
+
+func applyCommentSearchIndexes(t *testing.T, ctx context.Context, s *Service) {
+	t.Helper()
+	for _, file := range []string{"000065_feed_search.up.sql", "000082_comment_search.up.sql"} {
+		sql, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestCommentSearchPlan(t *testing.T) {
+	if os.Getenv("SRUNAL_SEARCH_EXPLAIN") != "1" {
+		t.Skip("set SRUNAL_SEARCH_EXPLAIN=1 to profile the 100,000-comment fixture")
+	}
+	s, ctx := socialTestService(t)
+	applyCommentSearchIndexes(t, ctx, s)
+	users := attachmentIDs(t, s, ctx, "Viewer", "Author")
+	post, err := s.CreatePost(ctx, users[1], NewPost{Body: "Search fixture", Audience: "public"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.pool.Exec(ctx, `INSERT INTO social_comments (post_id, author_id, body_public)
+	  SELECT $1, $2, CASE WHEN i=50001 THEN 'rare phrase' WHEN i%4=0 THEN 'common phrase'
+	                      ELSE 'example discussion' END FROM generate_series(1, 100000) AS g(i)`, post.ID, users[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.pool.Exec(ctx, `ANALYZE social_comments, social_posts, users`); err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []string{"common phrase", "rare phrase"} {
+		pattern, err := feedSearchPattern(query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := s.pool.Query(ctx, `EXPLAIN (ANALYZE, BUFFERS) `+commentSearchSQL,
+			users[0], int64(0), "", pattern, query, commentSearchPageSize+1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var plan []string
+		for rows.Next() {
+			var line string
+			if err := rows.Scan(&line); err != nil {
+				rows.Close()
+				t.Fatal(err)
+			}
+			plan = append(plan, line)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s:\n%s", query, strings.Join(plan, "\n"))
+		if query == "rare phrase" && !strings.Contains(strings.Join(plan, "\n"), "social_comments_public_body_trgm_idx") {
+			t.Fatal("the rare matching phrase did not use the comment trigram index")
+		}
 	}
 }
