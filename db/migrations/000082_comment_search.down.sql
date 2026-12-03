@@ -1,0 +1,1 @@
+DROP INDEX social_comments_public_body_trgm_idx;
