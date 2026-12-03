@@ -8,13 +8,19 @@ afterEach(() => {
   clearAttachmentCache();
 });
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
 function watcher(path: string, retention: 'public' | 'restricted') {
   let current: AttachmentState | undefined;
-  let changed = Promise.withResolvers<AttachmentState>();
+  let changed = deferred<AttachmentState>();
   const lease = watchAttachment(path, retention, state => {
     current = state;
     changed.resolve(state);
-    changed = Promise.withResolvers<AttachmentState>();
+    changed = deferred<AttachmentState>();
   });
   return {
     ...lease,
@@ -25,9 +31,9 @@ function watcher(path: string, retention: 'public' | 'restricted') {
 
 test('public media shares a download and uses the same URL on return', async t => {
   const methods: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (_path, init) => {
-    methods.push(init.method ?? 'GET');
-    return init.method === 'HEAD' ? new Response(null, { status: 204 }) : new Response('image');
+  t.mock.method(globalThis, 'fetch', async (_path: string, init?: RequestInit) => {
+    methods.push(init?.method ?? 'GET');
+    return init?.method === 'HEAD' ? new Response(null, { status: 204 }) : new Response('image');
   });
   const first = watcher('/attachments/1', 'public');
   const other = watcher('/attachments/1', 'public');
@@ -46,7 +52,7 @@ test('public media shares a download and uses the same URL on return', async t =
 test('a restricted cache hit stays hidden until HEAD succeeds and denial revokes the URL', async t => {
   const revoked = t.mock.method(URL, 'revokeObjectURL');
   let status = 204;
-  t.mock.method(globalThis, 'fetch', async (_path, init) => init.method === 'HEAD'
+  t.mock.method(globalThis, 'fetch', async (_path: string, init?: RequestInit) => init?.method === 'HEAD'
     ? new Response(null, { status }) : new Response('image'));
   const path = '/attachments/2';
   const first = watcher(path, 'restricted');
@@ -66,10 +72,10 @@ test('a restricted cache hit stays hidden until HEAD succeeds and denial revokes
 });
 
 test('logout cancels pending requests and late bytes are discarded', async t => {
-  const response = Promise.withResolvers<Response>();
-  let signal: AbortSignal | undefined;
-  t.mock.method(globalThis, 'fetch', (_path, init) => {
-    signal = init.signal;
+  const response = deferred<Response>();
+  let signal: AbortSignal | null | undefined;
+  t.mock.method(globalThis, 'fetch', (_path: string, init?: RequestInit) => {
+    signal = init?.signal;
     return response.promise;
   });
   const photo = watcher('/attachments/3', 'restricted');

@@ -4,6 +4,7 @@ package social
 // $1 is the viewer and p is the post being selected.
 const visiblePostSQL = `p.deleted_at IS NULL
  AND p.hidden_at IS NULL
+ AND EXISTS (SELECT 1 FROM users author WHERE author.id = p.author_id AND author.status = 'active')
  AND NOT EXISTS (SELECT 1 FROM user_restrictions r
    WHERE r.user_id = p.author_id AND r.kind = 'ban' AND r.revoked_at IS NULL
      AND (r.expires_at IS NULL OR r.expires_at > now()))

@@ -1,5 +1,7 @@
 import { useAttachment, type AttachmentMeta } from './useAttachment';
-import type { Retention } from './attachmentCache';
+import { attachmentUnavailable, type Retention } from './attachmentCache';
+import { ApiError } from '@/shared/api/client';
+import { useT } from '@/shared/i18n';
 import { Skeleton } from '@/shared/ui';
 
 /**
@@ -18,12 +20,13 @@ export function PostAttachment({ attachment, onOpen, mediaPath, alt = '', retent
   alt?: string;
   retention?: Retention;
 }) {
-  const { url, holder } = useAttachment(attachment, mediaPath, retention);
+  const { url, holder, error, retry } = useAttachment(attachment, mediaPath, retention);
+  const t = useT();
   // A phone-width card: the height follows the real aspect ratio.
   const ratio = attachment.height / Math.max(attachment.width, 1);
   const height = Math.min(Math.round(320 * ratio), 480);
 
-  const box = (
+  return (
     <div ref={holder} className="relative mt-3 overflow-hidden rounded-xl bg-neutral-soft/60" style={{ height }}>
       {url ? (
         <img
@@ -35,21 +38,27 @@ export function PostAttachment({ attachment, onOpen, mediaPath, alt = '', retent
           loading="lazy"
           decoding="async"
         />
+      ) : error ? (
+        <AttachmentNotice error={error} retry={retry} />
       ) : (
         <Skeleton className="size-full" />
       )}
-      {attachment.kind === 'gif' ? (
+      {url && attachment.kind === 'gif' ? (
         <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">GIF</span>
       ) : null}
+      {url && onOpen ? <button type="button" onClick={onOpen} aria-label={t('photoOpen')}
+        className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent" /> : null}
     </div>
   );
 
-  // In the feed the photo is the way into the post; inside the post it opens the
-  // full-screen viewer. A plain div when neither applies.
-  if (!onOpen) return box;
-  return (
-    <button type="button" onClick={onOpen} className="block w-full text-left" aria-label="open">
-      {box}
-    </button>
-  );
+}
+
+export function AttachmentNotice({ error, retry }: { error: unknown; retry: () => void }) {
+  const t = useT();
+  const unavailable = attachmentUnavailable(error);
+  return <div className="flex size-full flex-wrap content-center items-center justify-center gap-x-3 px-2 text-center text-caption">
+    <span role="status">{error instanceof ApiError && error.retryAt ? error.message : t(unavailable ? 'photoUnavailable' : 'photoLoadFailed')}</span>
+    {unavailable ? null : <button type="button" onClick={event => { event.stopPropagation(); retry(); }}
+      className="min-h-11 shrink-0 font-semibold underline">{t('retry')}</button>}
+  </div>;
 }

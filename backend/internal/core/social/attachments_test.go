@@ -8,10 +8,16 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
+
+	"github.com/danii1kq/srunal/internal/core/auth"
+	"github.com/danii1kq/srunal/internal/platform/secure"
 )
 
 // TestAttachmentRealFormatsAreAccepted checks that a real JPEG, PNG and GIF are
@@ -108,6 +114,97 @@ func TestAttachmentVisibilityFollowsThePost(t *testing.T) {
 	if _, _, err := s.OpenAttachment(ctx, follower, attachment.ID); err == nil {
 		t.Fatal("attachment survived the deleted post")
 	}
+}
+
+func TestAttachmentAccessHeadMatchesGet(t *testing.T) {
+	s, ctx := socialTestService(t)
+	ids := attachmentIDs(t, s, ctx, "Author", "Reader", "Stranger")
+	author, reader, stranger := ids[0], ids[1], ids[2]
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := s.pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range ids {
+		exec(`INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')`,
+			id, secure.TokenHash("media-test-"+itoa(id)))
+	}
+	mux := http.NewServeMux()
+	NewHandler(s, auth.NewService(s.pool, nil, s.content, time.Hour)).Register(mux)
+	request := func(method, path string, viewer int64, status int) {
+		t.Helper()
+		req := httptest.NewRequest(method, path, nil)
+		if viewer != 0 {
+			req.Header.Set("Authorization", "Bearer media-test-"+itoa(viewer))
+		}
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, req)
+		if res.Code != status || res.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatalf("%s %s for %d: %d %s", method, path, viewer, res.Code, res.Body.String())
+		}
+		if status == http.StatusNoContent && res.Body.Len() != 0 {
+			t.Fatal("access check returned content")
+		}
+	}
+	create := func(audience string, community *int64) (Post, string) {
+		t.Helper()
+		post, err := s.CreatePost(ctx, author, NewPost{Body: "Photo", Audience: audience, Community: community})
+		if err != nil {
+			t.Fatal(err)
+		}
+		attachment, err := s.AddAttachment(ctx, author, post.ID, 0, pngBytes(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return post, "/api/v1/attachments/" + itoa(attachment.ID)
+	}
+	check := func(path string, viewer int64, allowed bool) {
+		t.Helper()
+		head, get := http.StatusNotFound, http.StatusNotFound
+		if allowed {
+			head, get = http.StatusNoContent, http.StatusOK
+		}
+		request(http.MethodHead, path, viewer, head)
+		request(http.MethodGet, path, viewer, get)
+	}
+
+	post, public := create("public", nil)
+	_, restricted := create("followers", nil)
+	request(http.MethodHead, public, 0, http.StatusUnauthorized)
+	check(public, reader, true)
+	check(restricted, author, true)
+	check(restricted, stranger, false)
+	if err := s.Follow(ctx, reader, author); err != nil {
+		t.Fatal(err)
+	}
+	check(restricted, reader, true)
+	for _, pair := range [][2]int64{{reader, author}, {author, reader}} {
+		exec(`INSERT INTO social_blocks(blocker_id,blocked_id) VALUES ($1,$2)`, pair[0], pair[1])
+		check(public, reader, false)
+		check(restricted, reader, false)
+		exec(`DELETE FROM social_blocks WHERE blocker_id=$1 AND blocked_id=$2`, pair[0], pair[1])
+	}
+	var group int64
+	if err := s.pool.QueryRow(ctx, `INSERT INTO social_communities (owner_id,name_sealed,key_id)
+		VALUES ($1,''::bytea,'test') RETURNING id`, author).Scan(&group); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO social_members(community_id,user_id) VALUES ($1,$2),($1,$3)`, group, author, reader)
+	_, closed := create("community", &group)
+	check(closed, reader, true)
+	check(closed, stranger, false)
+	exec(`UPDATE social_members SET state='left' WHERE community_id=$1 AND user_id=$2`, group, reader)
+	check(closed, reader, false)
+	for _, status := range []string{"blocked", "deleted"} {
+		exec(`UPDATE users SET status=$1 WHERE id=$2`, status, author)
+		check(public, reader, false)
+		request(http.MethodGet, "/api/v1/posts/"+itoa(post.ID), reader, http.StatusNotFound)
+	}
+	exec(`UPDATE users SET status='active' WHERE id=$1`, author)
+	check(public, reader, true)
+	exec(`UPDATE social_posts SET hidden_at=now() WHERE id=$1`, post.ID)
+	check(public, reader, false)
 }
 
 // TestAttachmentOnlyAuthorUploads checks the ownership rule.

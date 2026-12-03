@@ -16,6 +16,138 @@ const server = createServer((req, res) => {
   res.end(readFileSync(file));
 });
 
+async function checkFeedPhotos(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10000);
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jaxQAAAAASUVORK5CYII=', 'base64');
+  const post = (id, audience) => ({
+    id, author_id: '42', author_name: 'Fixture', audience, body: `Photo post ${id}`,
+    created_at: '2026-12-04T08:00:00Z', likes: 0, comments: 0, liked_by_me: false, views: 0, saved: true,
+    attachment: { id, kind: 'image', mime: 'image/png', width: 320, height: 100, size: image.length },
+  });
+  const posts = [post('1', 'public'), post('2', 'followers'), post('3', 'public')];
+  const requests = [];
+  let denied = false;
+  let account = '42';
+  let expire = false;
+  let offlineOnce = true;
+  let allowPrivate;
+  let gate;
+  await page.addInitScript(() => {
+    localStorage.setItem('srunal.lang', 'en');
+    const revoke = URL.revokeObjectURL;
+    window.__revocations = [];
+    URL.revokeObjectURL = url => {
+      window.__revocations.push(url);
+      sessionStorage.setItem('fixtureRevocations', JSON.stringify(window.__revocations));
+      revoke(url);
+    };
+    window.Telegram = { WebApp: { initData: 'fixture', platform: 'android', version: '9.1', isActive: true,
+      ready() {}, expand() {}, onEvent() {}, offEvent() {}, isVersionAtLeast: () => false } };
+  });
+  await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/auth/telegram') return route.fulfill({ json: { token: account, me: {
+      id: account, public_name: 'Fixture', lang: 'en', theme: 'light', timezone: 'Asia/Almaty', role: 'user',
+      rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 },
+    } } });
+    if (path === '/api/v1/feed') return route.fulfill({ json: { posts, next_before: null } });
+    if (path === '/api/v1/posts/1') return route.fulfill({ json: posts[0] });
+    if (path.endsWith('/comments')) return route.fulfill({ json: { comments: [], next_before: null } });
+    if (path.endsWith('/avatar')) return route.fulfill({ status: 404 });
+    if (path.startsWith('/api/v1/attachments/')) {
+      const id = path.split('/').at(-1);
+      const method = route.request().method();
+      requests.push({ id, method, bytes: 0 });
+      const record = requests.at(-1);
+      if (id === '2' && gate) await gate;
+      if (id === '2' && expire && route.request().headers().authorization === 'Bearer 42') return route.fulfill({ status: 401 });
+      if (id === '2' && denied) return route.fulfill({ status: 404 });
+      if (method === 'HEAD') return route.fulfill({ status: 204 });
+      if (id === '3' && offlineOnce) {
+        offlineOnce = false;
+        return route.fulfill({ status: 503, body: '<html>Retry</html>' });
+      }
+      record.bytes = image.length;
+      return route.fulfill({ body: image, contentType: 'image/png' });
+    }
+    return route.fulfill({ json: {} });
+  });
+  const card = id => page.locator('article').filter({ hasText: `Photo post ${id}` });
+  const photo = id => card(id).locator('img[src^="blob:"]');
+  const count = (id, method) => requests.filter(row => row.id === id && row.method === method).length;
+  const tab = name => page.locator('[data-bottom-navigation]').locator(`a[href="/${name}"]`);
+  try {
+    await page.goto(base + '/profile/collections');
+    await page.waitForURL('**/feed?view=saved');
+    await photo('1').waitFor();
+    await photo('2').waitFor();
+    const firstURL = await photo('1').getAttribute('src');
+    const privateURL = await photo('2').getAttribute('src');
+    const retryCard = card('3');
+    await retryCard.scrollIntoViewIfNeeded();
+    await retryCard.getByText('Could not load photo', { exact: true }).waitFor();
+    await retryCard.getByRole('button', { name: 'Retry', exact: true }).click();
+    await photo('3').waitFor();
+    const beforeReturn = requests.length;
+
+    await tab('calendar').click();
+    await page.waitForURL('**/calendar');
+    gate = new Promise(resolve => { allowPrivate = resolve; });
+    const head = page.waitForRequest(request => request.method() === 'HEAD' && request.url().endsWith('/attachments/2'));
+    await tab('feed').click();
+    await head;
+    await photo('1').waitFor();
+    assert.equal(await photo('1').getAttribute('src'), firstURL);
+    assert.equal(await photo('2').count(), 0);
+    allowPrivate();
+    gate = undefined;
+    await photo('2').waitFor();
+    assert.equal(await photo('2').getAttribute('src'), privateURL);
+
+    await card('1').getByRole('button', { name: 'Open photo' }).click();
+    await page.waitForURL('**/posts/1');
+    await card('1').getByRole('button', { name: 'Open photo' }).click();
+    const viewer = page.getByRole('dialog');
+    await viewer.locator('img[src^="blob:"]').waitFor();
+    assert.equal(await viewer.locator('img').getAttribute('src'), firstURL);
+    await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+    await tab('feed').click();
+    await photo('1').waitFor();
+    assert.equal(count('1', 'GET'), 1);
+    assert.equal(count('2', 'GET'), 1);
+    assert.equal(requests.slice(beforeReturn).reduce((sum, row) => sum + row.bytes, 0), 0);
+    console.log(JSON.stringify({ returnPhotoGETs: 0, returnPhotoBodyBytes: 0, cachedPhotos: 3, fixturePhotoBytes: image.length }));
+
+    await tab('calendar').click();
+    await page.waitForURL('**/calendar');
+    denied = true;
+    await tab('feed').click();
+    await card('2').getByText('Photo unavailable', { exact: true }).waitFor();
+    assert.equal(await photo('2').count(), 0);
+    assert.ok(await page.evaluate(url => window.__revocations.includes(url), privateURL));
+
+    await page.reload();
+    await photo('1').waitFor();
+    assert.equal(count('1', 'GET'), 2);
+    assert.ok(await page.evaluate(url => JSON.parse(sessionStorage.getItem('fixtureRevocations')).includes(url), firstURL));
+
+    await tab('calendar').click();
+    await page.waitForURL('**/calendar');
+    expire = true;
+    denied = false;
+    account = '43';
+    await tab('feed').click();
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await photo('1').waitFor();
+    assert.equal(count('1', 'GET'), 3);
+  } finally {
+    allowPrivate?.();
+    await page.close();
+  }
+}
+
 async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -103,6 +235,7 @@ async function main() {
       assert.deepEqual(errors, []);
       await page.close();
     }
+    await checkFeedPhotos(browser, base);
   } finally {
     await browser.close();
   }

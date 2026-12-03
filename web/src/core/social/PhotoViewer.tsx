@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAttachment, type AttachmentMeta } from './useAttachment';
 import type { Retention } from './attachmentCache';
+import { AttachmentNotice } from './PostAttachment';
 import { Icon } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { BackButton } from '@/shared/telegram/hooks';
@@ -108,11 +109,13 @@ export function PhotoViewer({ photos = [], index = 0, src, label, onClose, reten
 }
 
 function ViewerImage({ photo, retention }: { photo: AttachmentMeta; retention?: Retention }) {
-  const { url, holder } = useAttachment(photo, undefined, retention);
+  const { url, holder, error, retry } = useAttachment(photo, undefined, retention);
   return (
     <div ref={holder} className="flex size-full items-center justify-center">
       {url ? (
         <img src={url} alt="" className="max-h-full max-w-full object-contain" decoding="async" />
+      ) : error ? (
+        <AttachmentNotice error={error} retry={retry} />
       ) : (
         <span className="size-8 animate-spin rounded-full border-2 border-white/30 border-t-white" />
       )}
