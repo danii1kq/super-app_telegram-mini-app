@@ -22,6 +22,15 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.5.0',
+    date: '2026-12-03',
+    added: [
+      n('В поиске ленты появилась вкладка «Комментарии». Найдите фразу, откройте ответ в ветке и вернитесь к тому же месту в результатах.',
+        'Лента іздеуіне «Пікірлер» қойындысы қосылды. Сөз тіркесін тауып, жауапты талқылаудан ашыңыз да, нәтижелердегі сол орынға оралыңыз.',
+        'Feed search has a Comments tab. Find a phrase, open the reply in its thread and return to the same spot in the results.'),
+    ],
+  },
+  {
     version: '0.4.9',
     date: '2026-12-03',
     fixed: [
