@@ -21,10 +21,7 @@ export function PostPage() {
   if (typeof state?.feedQuery === 'string' && state.feedQuery) params.set('q', state.feedQuery);
   const feedPath = params.size ? `/feed?${params}` : '/feed';
   const backPath = state?.fromToday === true ? '/today' : feedPath;
-  const back = (replace = false) => {
-    if (state?.fromCollections === true && window.history.state?.idx > 0) navigate(-1);
-    else navigate(backPath, { replace });
-  };
+  const back = (replace = false) => navigate(backPath, { replace });
   const { status } = useSession();
   const post = usePost(id, status === 'ready');
   const unavailable = post.error instanceof ApiError && [403, 404, 410].includes(post.error.status);

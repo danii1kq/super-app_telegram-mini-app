@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { useT } from '@/shared/i18n';
@@ -14,7 +14,6 @@ import { PostReminderButton } from '@/core/today/PostReminder';
 import { useArtLabels } from './labels';
 
 const feedOffsets = new Map<string, number>();
-const CollectionAction = lazy(() => import('@/core/collections/CollectionAction').then(module => ({ default: module.CollectionAction })));
 
 function ArtworkActions({ post, contest, ended = false, detailed = false }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean }) {
   const t = useT();
@@ -34,11 +33,6 @@ function ArtworkActions({ post, contest, ended = false, detailed = false }: { po
       <button type="button" className={`art-save ${post.saved ? 'selected' : ''}`} aria-label={t(post.saved ? 'artUnsave' : 'artSave')}
         aria-pressed={post.saved} disabled={action.isPending} onClick={() => action.mutate({ path: `/posts/${post.id}/save`, body: { enabled: !post.saved } })}>
         <Icon name="bookmark" filled={post.saved} /></button>
-      {detailed && me && <Suspense fallback={null}>
-        <CollectionAction owner={me.id} item={{ source: 'art', id: post.id }} saved={post.saved} disabled={action.isPending}
-          className="motion-tap focus-visible:ring-2 focus-visible:ring-accent"
-          onSave={() => action.mutateAsync({ path: `/posts/${post.id}/save`, body: { enabled: true } })} />
-      </Suspense>}
     </div>
     <ErrorMessage error={action.error} />
   </>;
@@ -159,10 +153,6 @@ export function ArtFeed() {
           </button>
         ))}
       </div>
-      {mode === 'saved' && <Link to="/profile/collections" state={{ collectionsOrigin: 'art' }}
-        className="art-button art-secondary">
-        <Icon name="collections" size={19} />{t('collectionsTitle')}
-      </Link>}
       <form className="art-search" onSubmit={event => { event.preventDefault(); const value = search.trim(); setParams(value.startsWith('#') ? { mode, tag: value.slice(1) } : { mode, q: value }); }}><Icon name="search" /><label className="sr-only" htmlFor="art-search">{t('artSearch')}</label><input id="art-search" type="search" placeholder={t('artSearch')} maxLength={80} value={search} onChange={e => setSearch(e.target.value)} /><button type="submit" className="art-icon" aria-label={t('artSearch')}><Icon name="arrow_forward" /></button></form>
       {(tag || query) && <div className="art-filter"><span>{tag ? `#${tag}` : query}</span><button type="button" aria-label={t('artReset')} onClick={() => setParams({ mode })}><Icon name="close" size={18} /></button></div>}
       {!!people.data?.items.length && <div className="art-search-artists" aria-label={t('artArtists')}>{people.data.items.map(person => <ArtistLink key={person.id} person={person} />)}</div>}

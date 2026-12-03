@@ -25,7 +25,7 @@ test('private query cleanup removes every account query but preserves public con
   const keys = [
     ['social', 'feed'], ['moderation', 'users'], ['activity', 'me'], ['today', 'me'],
     ['notes', 'list'], ['split', 'groups'], ['day', 'events'], ['art', 'me'],
-    ['tinder', 'deck'], ['work', 'mine'], ['collections', 'me'], ['skid', 'watches'],
+    ['tinder', 'deck'], ['work', 'mine'], ['skid', 'watches'],
     ['public-config'],
   ];
   for (const queryKey of keys) cache.setQueryData(queryKey, { private: queryKey[0] !== 'public-config' });

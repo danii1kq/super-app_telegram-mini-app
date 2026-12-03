@@ -26,12 +26,6 @@ export function useArtAction() {
           cache.setQueryData(key, { ...data, pages: data.pages.map(page => ({ ...page, items: updateReaction(page.items, changed, path.includes('mode=saved')) })) });
         }
         if (variables.path.endsWith('/save')) {
-          if (!changed.saved && me) {
-            try {
-              const { removeSavedFromCollections } = await import('@/core/collections/storage');
-              await removeSavedFromCollections(me.id, { source: 'art', id: changed.id });
-            } catch { /* The bookmark changed even if device storage is unavailable. */ }
-          }
           await cache.invalidateQueries({ predicate: query => query.queryKey[0] === 'art' && String(query.queryKey.at(-1)).includes('mode=saved'), refetchType: 'none' });
         }
         return;

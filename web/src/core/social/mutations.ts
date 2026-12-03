@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api, ApiError, retryQueryOnce } from '@/shared/api/client';
 import { feedKeys, type Post } from './api';
-import { useSession } from '@/app/session';
 
 export function useCreatePost() {
   const queryClient = useQueryClient();
@@ -24,17 +23,10 @@ export function useCreatePost() {
 
 export function useSavePost(postId: string) {
   const cache = useQueryClient();
-  const { me } = useSession();
   return useMutation({
     mutationFn: (saved: boolean) => api<void>(`/posts/${postId}/save`, { method: saved ? 'PUT' : 'DELETE' }),
-    onSuccess: async (_data, saved) => {
+    onSuccess: (_data, saved) => {
       cache.setQueryData<Post>(feedKeys.post(postId), post => post ? { ...post, saved } : post);
-      if (!saved && me) {
-        try {
-          const { removeSavedFromCollections } = await import('@/core/collections/storage');
-          await removeSavedFromCollections(me.id, { source: 'feed', id: postId });
-        } catch { /* The bookmark changed even if device storage is unavailable. */ }
-      }
       return Promise.all([
         cache.invalidateQueries({ queryKey: feedKeys.all }),
         cache.invalidateQueries({ queryKey: feedKeys.authorPostsAll, refetchType: 'none' }),
