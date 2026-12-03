@@ -746,6 +746,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   feedSearchPosts: 'Жарияланымдар',
   feedCommentSearch: 'Пікірлерден іздеу',
   feedCommentSearchEmpty: 'Пікірлер табылмады',
+  feedCommentUnavailable: 'Пікір қолжетімсіз',
   feedSearchClear: 'Іздеуді тазалау',
   feedSearchMinimum: 'Қатарынан кемінде үш әріп немесе цифр енгізіңіз.',
   feedSearchEmpty: 'Жарияланымдар табылмады',

@@ -761,6 +761,7 @@ const dictionary = {
   feedSearchPosts: 'Публикации',
   feedCommentSearch: 'Поиск по комментариям',
   feedCommentSearchEmpty: 'Комментарии не найдены',
+  feedCommentUnavailable: 'Комментарий недоступен',
   feedSearchClear: 'Очистить поиск',
   feedSearchMinimum: 'Введите хотя бы три буквы или цифры подряд.',
   feedSearchEmpty: 'Публикации не найдены',

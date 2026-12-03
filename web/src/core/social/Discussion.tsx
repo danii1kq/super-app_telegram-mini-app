@@ -106,8 +106,12 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
     queryFn: ({ signal }) => readPage(source, url, '', '', signal, false, target),
     enabled: enabled && Boolean(me && target),
     retry: retryQueryOnce,
+    refetchOnMount: source === 'feed' ? 'always' : true,
   });
-  const path = focus.isError ? [] : focus.data?.items ?? [];
+  const focusUnavailable = focus.error instanceof ApiError && (
+    focus.error.status === 404 || source === 'feed' && [403, 410].includes(focus.error.status)
+  );
+  const path = focus.isError || source === 'feed' && focus.isFetching && !focus.isFetchedAfterMount ? [] : focus.data?.items ?? [];
   const focusRoot = path.length > 1 ? path[0]?.id ?? '' : '';
   const focused = path.at(-1)?.id ?? '';
   useEffect(() => {
@@ -220,9 +224,9 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
       className="motion-tap flex min-h-11 w-full items-center gap-2 rounded-xl bg-neutral-soft/60 px-3 text-left text-body text-ink-2">
       <Icon name="edit" size={18} className="text-accent" />{t('commentWrite')}
     </button>}
-    {requested && (!target || focus.error instanceof ApiError && focus.error.status === 404) ?
-      <Banner tone="warning" icon="info" title={t('materialUnavailable')} /> : null}
-    {focus.isError && !(focus.error instanceof ApiError && focus.error.status === 404) ? <Banner tone="danger" icon="error"
+    {requested && (!target || focusUnavailable) ?
+      <Banner tone="warning" icon="info" title={t(source === 'feed' ? 'feedCommentUnavailable' : 'materialUnavailable')} /> : null}
+    {focus.isError && !focusUnavailable ? <Banner tone="danger" icon="error"
       title={t('commentLoadFailed')} action={<button type="button" onClick={() => void focus.refetch()}>{t('retry')}</button>} /> : null}
     <Branch thread={thread} parent="" />
   </>;

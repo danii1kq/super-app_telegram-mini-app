@@ -38,7 +38,8 @@ export function FeedPage() {
   const feed = useFeed(ready && showPosts, mode, query ? settled : '');
 
   function changeParam(name: string, value: string) {
-    const next = new URLSearchParams(params);
+    // Browser history updates before React commits a tab or search change.
+    const next = new URLSearchParams(window.location.search);
     if (value) next.set(name, value);
     else next.delete(name);
     if (name === 'q' && !value.trim()) next.delete('search');

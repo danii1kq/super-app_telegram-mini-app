@@ -746,6 +746,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   feedSearchPosts: 'Posts',
   feedCommentSearch: 'Search comments',
   feedCommentSearchEmpty: 'No comments found',
+  feedCommentUnavailable: 'Comment unavailable',
   feedSearchClear: 'Clear search',
   feedSearchMinimum: 'Enter at least three letters or digits in a row.',
   feedSearchEmpty: 'No posts found',
