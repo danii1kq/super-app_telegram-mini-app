@@ -1,16 +1,17 @@
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api, ApiError, retryQueryOnce } from '@/shared/api/client';
-import { feedKeys, type Post } from './api';
+import { feedKeys, type PollInput, type Post } from './api';
 
 export function useCreatePost() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ clientId, image, ...input }: { body: string; audience: Post['audience']; image: File | null; clientId: string }) => {
+    mutationFn: ({ clientId, image, ...input }: { body: string; audience: Post['audience']; image: File | null; clientId: string; poll?: PollInput }) => {
       if (!image) return api<Post>('/posts', { method: 'POST', body: input, clientId });
       const form = new FormData();
       form.append('body', input.body);
       form.append('audience', input.audience);
       form.append('image', image);
+      if (input.poll) form.append('poll', JSON.stringify(input.poll));
       return api<Post>('/posts', { method: 'POST', body: form, clientId });
     },
     onSuccess: () => Promise.all([

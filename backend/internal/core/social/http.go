@@ -1,6 +1,7 @@
 package social
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -23,6 +24,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/feed/new", h.auth.Middleware(http.HandlerFunc(h.feedNew)))
 	mux.Handle("POST /api/v1/posts", h.auth.Middleware(http.HandlerFunc(h.createPost)))
 	mux.Handle("GET /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.post)))
+	mux.Handle("PUT /api/v1/posts/{id}/poll/vote", h.auth.Middleware(http.HandlerFunc(h.pollVote)))
+	mux.Handle("GET /api/v1/posts/{id}/poll/voters", h.auth.Middleware(http.HandlerFunc(h.pollVoters)))
 	mux.Handle("PATCH /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.editPost)))
 	mux.Handle("PUT /api/v1/posts/{id}/save", h.auth.Middleware(http.HandlerFunc(h.savePost)))
 	mux.Handle("DELETE /api/v1/posts/{id}/save", h.auth.Middleware(http.HandlerFunc(h.savePost)))
@@ -51,20 +54,21 @@ func (h *Handler) Register(mux *http.ServeMux) {
 }
 
 type postDTO struct {
-	ID          string `json:"id"`
-	AuthorID    string `json:"author_id"`
-	AuthorName  string `json:"author_name"`
-	Body        string `json:"body"`
-	Audience    string `json:"audience"`
-	CommunityID string `json:"community_id,omitempty"`
-	CreatedAt   string `json:"created_at"`
-	EditedAt    string `json:"edited_at,omitempty"`
-	Likes       int    `json:"likes"`
-	Comments    int    `json:"comments"`
-	LikedByMe   bool   `json:"liked_by_me"`
-	Views       int    `json:"views"`
-	Shares      int64  `json:"shares"`
-	Saved       bool   `json:"saved"`
+	ID          string    `json:"id"`
+	AuthorID    string    `json:"author_id"`
+	AuthorName  string    `json:"author_name"`
+	Body        string    `json:"body"`
+	Audience    string    `json:"audience"`
+	CommunityID string    `json:"community_id,omitempty"`
+	CreatedAt   string    `json:"created_at"`
+	EditedAt    string    `json:"edited_at,omitempty"`
+	Likes       int       `json:"likes"`
+	Comments    int       `json:"comments"`
+	LikedByMe   bool      `json:"liked_by_me"`
+	Views       int       `json:"views"`
+	Shares      int64     `json:"shares"`
+	Saved       bool      `json:"saved"`
+	Poll        *pollView `json:"poll,omitempty"`
 	// Attachment is metadata only: the bytes are fetched per card when it nears
 	// the viewport, so a feed page never carries image data.
 	Attachment *attachmentDTO `json:"attachment,omitempty"`
@@ -84,6 +88,7 @@ func toDTO(post Post) postDTO {
 		Views:      post.Views,
 		Shares:     post.Shares,
 		Saved:      post.Saved,
+		Poll:       post.Poll,
 	}
 	if post.Attachment != nil {
 		attachment := toAttachmentDTO(*post.Attachment)
@@ -173,9 +178,10 @@ func postIDs(posts []Post) []int64 {
 }
 
 type createPostRequest struct {
-	Body      string `json:"body"`
-	Audience  string `json:"audience"`
-	Community string `json:"community_id"`
+	Body      string   `json:"body"`
+	Audience  string   `json:"audience"`
+	Community string   `json:"community_id"`
+	Poll      *newPoll `json:"poll"`
 }
 
 func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
@@ -202,19 +208,31 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 		}
 		defer release()
 		invalid := httpapi.BadRequest("invalid_post_form", "Проверьте текст и файл публикации")
-		fields, file, err := httpapi.ReadImageForm(w, r, maxAttachmentBytes, invalid, "body", "audience", "community_id")
+		fields, file, err := httpapi.ReadImageForm(w, r, maxAttachmentBytes, invalid, "body", "audience", "community_id", "poll")
 		if err != nil {
 			httpapi.WriteError(w, err)
 			return
 		}
 		body = createPostRequest{Body: fields["body"], Audience: fields["audience"], Community: fields["community_id"]}
+		if raw, exists := fields["poll"]; exists {
+			var poll newPoll
+			if err := json.Unmarshal([]byte(raw), &poll); err != nil {
+				httpapi.WriteError(w, invalid)
+				return
+			}
+			body.Poll = &poll
+		}
 		image = file
 	} else if err := httpapi.DecodeJSON(w, r, &body, 32<<10); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
 
-	input := NewPost{Body: body.Body, Audience: body.Audience, image: image, requestKey: key}
+	if body.Poll != nil && key == "" {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_request_key", "Для опроса нужен ключ отправки"))
+		return
+	}
+	input := NewPost{Body: body.Body, Audience: body.Audience, image: image, requestKey: key, Poll: body.Poll}
 	if body.Community != "" {
 		id, err := strconv.ParseInt(body.Community, 10, 64)
 		if err != nil {

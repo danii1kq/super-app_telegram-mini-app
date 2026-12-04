@@ -7,6 +7,7 @@ import { useFeedback } from '@/shared/ui/toast';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
 import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
+import { emptyPoll, PollFields, pollPayload, type PollDraft } from './PollFields';
 
 function readDraft(key: string): { text: string; requestKey?: string } {
   try {
@@ -45,13 +46,21 @@ function Composer() {
   const [restored] = useState(() => storageKey ? readDraft(storageKey) : { text: '' });
   const [draft, setDraft] = useState(restored.text);
   const [file, setFile] = useState<File | null>(null);
+  const [poll, setPoll] = useState<PollDraft>();
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const requestKey = useRef<string | undefined>(restored.requestKey);
 
-  const dirty = draft.trim().length > 0 || file !== null;
+  const dirty = draft.trim().length > 0 || file !== null || Boolean(poll);
+  const pollInput = poll && pollPayload(poll);
+  const publishable = poll ? Boolean(pollInput) : Boolean(draft.trim() || file);
+  function changePoll(value?: PollDraft) {
+    requestKey.current = undefined;
+    storeDraft(draft);
+    setPoll(value);
+  }
 
   // Telegram asks before closing the app while the draft is unsaved.
   useEffect(() => {
@@ -91,19 +100,19 @@ function Composer() {
 
   const publish = async () => {
     const body = draft.trim();
-    if ((!body && !file) || submitting.current || status !== 'ready') return;
+    if (!publishable || submitting.current || status !== 'ready') return;
     submitting.current = true;
     setBusy(true);
     setError('');
     try {
       requestKey.current ??= crypto.randomUUID();
-      if (!file) storeDraft(draft, requestKey.current);
+      if (!file && !poll) storeDraft(draft, requestKey.current);
       const snapshot = storageKey ? deviceStorage.get(storageKey) : null;
-      await create.mutateAsync({ body, audience: 'public', image: file, clientId: requestKey.current });
+      const created = await create.mutateAsync({ body, audience: 'public', image: file, clientId: requestKey.current, poll: pollInput });
       if (storageKey && deviceStorage.get(storageKey) === snapshot) deviceStorage.remove(storageKey);
       setClosingConfirmation(false);
       feedback(t('published'));
-      navigate('/feed', { replace: true });
+      navigate(created.id ? `/posts/${created.id}` : '/feed', { replace: true });
     } catch (failure) {
       // The draft and the file stay, so a retry is one tap.
       setError(failure instanceof Error ? failure.message : t('publishFailed'));
@@ -160,6 +169,10 @@ function Composer() {
           <span className="text-caption tabular-nums text-ink-2">{draft.length}/4000</span>
         </div>
 
+        <SecondaryButton disabled={busy} onClick={() => changePoll(poll ? undefined : emptyPoll())}>
+          {t(poll ? 'pollRemove' : 'pollAdd')}
+        </SecondaryButton>
+        {poll && <PollFields draft={poll} change={changePoll} disabled={busy} />}
         <p className="px-1 text-caption text-ink-2">{t('publicPostHint')}</p>
         {draft.trim() && <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
           <span className="text-caption text-ink-2">{t('feedDraftDevice')}</span>
@@ -171,7 +184,7 @@ function Composer() {
         <PrimaryButton
           full
           onClick={() => void publish()}
-          disabled={(!draft.trim() && !file) || busy || status !== 'ready'}
+          disabled={!publishable || busy || status !== 'ready'}
           progress={busy}
         >
           {t('publish')}

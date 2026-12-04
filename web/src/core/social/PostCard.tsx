@@ -17,6 +17,7 @@ import { showConfirm } from '@/shared/telegram/sdk';
 const PostEditForm = lazy(() => import('./PostEditForm').then(module => ({ default: module.PostEditForm })));
 const ReportButton = lazy(() => import('@/core/moderation/ReportButton').then(module => ({ default: module.ReportButton })));
 const PostReminderButton = lazy(() => import('@/core/today/PostReminder').then(module => ({ default: module.PostReminderButton })));
+const PollCard = lazy(() => import('./PollCard'));
 
 export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { post: Post; detail?: boolean; onDeleted?: () => void; onOpenPhoto?: () => void }) {
   const t = useT();
@@ -86,6 +87,9 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
       ) : null}
       {post.attachment ? <PostAttachment attachment={post.attachment} retention={post.audience === 'public' ? 'public' : 'restricted'}
         onOpen={detail ? onOpenPhoto : () => navigate(`/posts/${post.id}`, { state: linkState })} /> : null}
+      {post.poll && <Suspense fallback={<div className="mt-3 h-40 animate-pulse rounded-xl bg-neutral-soft/60" />}>
+        <PollCard postId={post.id} poll={post.poll} />
+      </Suspense>}
       <div className="mt-3 -mb-1 flex flex-wrap items-center gap-1 border-t border-line/70 pt-2">
         <button type="button" disabled={reaction.isPending} aria-pressed={post.liked_by_me}
           aria-label={`${post.liked_by_me ? t('unlike') : t('like')}: ${post.likes}`}

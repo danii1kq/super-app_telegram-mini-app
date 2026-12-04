@@ -11,7 +11,8 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, timezoneId: 'UTC' });
+  const viewport = process.argv.includes('--wide') ? { width: 1280, height: 800 } : { width: 390, height: 844 };
+  const page = await browser.newPage({ viewport, timezoneId: 'UTC' });
   await page.clock.setFixedTime(new Date('2026-12-04T12:00:00Z'));
   page.setDefaultTimeout(8000);
   const step = text => console.log('STEP', text);

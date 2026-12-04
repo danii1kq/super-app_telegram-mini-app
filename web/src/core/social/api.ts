@@ -2,6 +2,23 @@ import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery, type In
 import { api } from '@/shared/api/client';
 import type { AttachmentMeta } from './useAttachment';
 
+export interface PollInput {
+  question: string;
+  options: string[];
+  multiple: boolean;
+  voter_visibility: 'anonymous' | 'author' | 'readers';
+  results_after_close: boolean;
+  closes_at: string | null;
+}
+
+export interface Poll extends PollInput {
+  closed: boolean;
+  my_choices: number[];
+  version: number;
+  counts?: number[];
+  can_see_voters: boolean;
+}
+
 export interface Post {
   id: string;
   author_id: string;
@@ -17,6 +34,7 @@ export interface Post {
   views: number;
   shares: number;
   saved: boolean;
+  poll?: Poll;
   /** Metadata only: the bytes are fetched per card when it nears the viewport. */
   attachment?: AttachmentMeta;
 }

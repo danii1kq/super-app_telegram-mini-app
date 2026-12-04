@@ -33,13 +33,13 @@ func (s *Service) updatePostBody(ctx context.Context, authorID, id int64, body s
 	err := s.pool.InTx(ctx, func(tx pgx.Tx) error {
 		var audience string
 		var previous *time.Time
-		var hasAttachment, muted bool
+		var hasContent, muted bool
 		err := tx.QueryRow(ctx, `SELECT p.audience, p.edited_at,
-		 EXISTS (SELECT 1 FROM social_attachments a WHERE a.post_id=p.id),
+		 (EXISTS (SELECT 1 FROM social_attachments a WHERE a.post_id=p.id) OR EXISTS (SELECT 1 FROM social_post_polls poll WHERE poll.post_id=p.id)),
 		 EXISTS (SELECT 1 FROM user_restrictions r WHERE r.user_id=$1 AND r.kind='mute'
 		         AND r.revoked_at IS NULL AND (r.expires_at IS NULL OR r.expires_at > now()))
 		 FROM social_posts p WHERE p.id=$2 AND p.author_id=$1 AND `+visiblePostSQL+` FOR UPDATE OF p`, authorID, id).
-			Scan(&audience, &previous, &hasAttachment, &muted)
+			Scan(&audience, &previous, &hasContent, &muted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpapi.NotFound("Публикация не найдена")
 		}
@@ -52,7 +52,7 @@ func (s *Service) updatePostBody(ctx context.Context, authorID, id int64, body s
 		if (previous == nil) != (expected == nil) || previous != nil && !previous.Equal(*expected) {
 			return httpapi.Conflict("post_changed", "Публикация уже изменена")
 		}
-		if err := validatePostBody(body, hasAttachment); err != nil {
+		if err := validatePostBody(body, hasContent); err != nil {
 			return err
 		}
 		var public, keyID *string

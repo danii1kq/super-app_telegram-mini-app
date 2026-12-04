@@ -316,8 +316,8 @@ async function checkTabScroll(browser, base, viewport) {
   }
 }
 
-async function checkNewPosts(browser, base) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+async function checkNewPosts(browser, base, viewport) {
+  const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
   const post = id => ({ id: String(id), author_id: '42', author_name: 'Fixture', body: 'Post ' + id,
     audience: 'public', created_at: '2026-12-04T08:00:00Z', likes: 0, comments: 0 });
   const initial = Array.from({ length: 20 }, (_, i) => post(20 - i));
@@ -370,8 +370,8 @@ async function checkNewPosts(browser, base) {
   }
 }
 
-async function checkWatchedDiscussion(browser, base) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+async function checkWatchedDiscussion(browser, base, viewport) {
+  const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
   const post = { id: '1', author_id: '90', author_name: 'Author', body: 'Follow this topic', audience: 'public',
     created_at: '2026-12-04T08:00:00Z', likes: 0, comments: 2 };
   const comment = id => ({ id, post_id: '1', author_id: '90', author_name: 'Author', body: 'New reply ' + id, created_at: post.created_at });
@@ -430,13 +430,112 @@ async function checkWatchedDiscussion(browser, base) {
   }
 }
 
+async function checkPoll(browser, base, viewport) {
+  const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem('srunal.lang', 'en');
+    window.Telegram = { WebApp: { initData: 'fixture', platform: 'android', isActive: true, ready() {}, expand() {},
+      onEvent() {}, offEvent() {}, isVersionAtLeast: () => false } };
+  });
+  const post = { id: '1', author_id: '42', author_name: 'Fixture', body: 'Choose a time', audience: 'public',
+    created_at: '2026-12-04T08:00:00Z', likes: 0, comments: 0 };
+  let poll;
+  let votes = 0;
+  let nameFetches = 0;
+  let repeatedKey;
+  let publishRequests = 0;
+  const errors = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'fixture', me: {
+      id: '42', public_name: 'Fixture', lang: 'en', theme: 'light', timezone: 'UTC', role: 'user',
+      rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 },
+    } } });
+    if (path === '/api/v1/posts' && route.request().method() === 'POST') {
+      const req = route.request();
+      assert.match(req.headers()['content-type'], /multipart\/form-data/);
+      const fields = req.postData();
+      assert.match(fields, /name="poll"/);
+      assert.match(fields, /name="image"; filename="fixture.gif"/);
+      assert.match(fields, /"multiple":true/);
+      assert.match(fields, /"voter_visibility":"author"/);
+      assert.match(fields, /"question":"Which days\?"/);
+      const key = req.headers()['idempotency-key'];
+      assert.ok(key);
+      if (++publishRequests === 1) {
+        repeatedKey = key;
+        return route.fulfill({ status: 503 });
+      }
+      assert.equal(key, repeatedKey);
+      poll = { question: 'Which days?', options: ['Friday', 'Monday'], multiple: true, voter_visibility: 'author',
+        closes_at: null, closed: false, my_choices: [], version: 0, can_see_voters: false };
+      return route.fulfill({ json: { ...post, poll }, status: 201 });
+    }
+    if (path === '/api/v1/feed') return route.fulfill({ json: { posts: [{ ...post, poll }], next_before: null } });
+    if (path === '/api/v1/posts/1') return route.fulfill({ json: { ...post, poll } });
+    if (path === '/api/v1/posts/1/poll/vote') {
+      assert.deepEqual(route.request().postDataJSON(), { choices: [1, 2], version: 0 });
+      votes++;
+      poll = { ...poll, my_choices: [1, 2], version: 1, can_see_voters: true, counts: [1, 1] };
+      return route.fulfill({ json: poll });
+    }
+    if (path === '/api/v1/posts/1/poll/voters') {
+      nameFetches++;
+      return route.fulfill({ json: { items: [{ id: '42', name: 'Visible voter' }], next_after: null } });
+    }
+    if (path.endsWith('/comments')) return route.fulfill({ json: { items: [] } });
+    if (path.endsWith('/avatar')) return route.fulfill({ status: 404 });
+    return route.fulfill({ json: {} });
+  });
+  try {
+    await page.goto(base + '/feed/new');
+    await page.getByRole('button', { name: 'Add poll', exact: true }).click();
+    await page.getByLabel('Question', { exact: true }).fill('Which days?');
+    await page.getByLabel('Option 1', { exact: true }).fill('Friday');
+    await page.getByLabel('Option 2', { exact: true }).fill('Monday');
+    await page.getByLabel('Allow multiple answers').check();
+    await page.getByLabel('Who can see names').selectOption('author');
+    await page.locator('input[type="file"]').setInputFiles({ name: 'fixture.gif', mimeType: 'image/gif',
+      buffer: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64') });
+    const publish = page.getByRole('button', { name: 'Publish', exact: true });
+    const firstPublish = page.waitForResponse(response => response.url().endsWith('/posts') && response.status() === 503);
+    await publish.click();
+    await firstPublish;
+    await publish.click();
+    await page.waitForURL('**/posts/1');
+    await page.locator('nav a[href="/feed"]:visible').click();
+    await page.getByRole('heading', { name: 'Which days?' }).waitFor();
+    assert.equal(votes + nameFetches, 0);
+    assert.equal(await page.getByRole('button', { name: /Voters/ }).count(), 0);
+    await page.getByRole('checkbox', { name: 'Friday' }).check();
+    await page.getByRole('checkbox', { name: 'Monday' }).check();
+    await page.getByRole('button', { name: 'Vote', exact: true }).click();
+    const voters = page.getByRole('button', { name: 'Voters · Friday' });
+    await voters.waitFor();
+    assert.equal(nameFetches, 0);
+    assert.equal(await page.getByRole('checkbox', { name: /Friday/ }).isDisabled(), true);
+    await voters.click();
+    await page.getByRole('link', { name: 'Visible voter' }).waitFor();
+    assert.equal(nameFetches, 1);
+    assert.equal(votes, 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
-    await checkNewPosts(browser, base);
-    await checkWatchedDiscussion(browser, base);
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+      await checkNewPosts(browser, base, viewport);
+      await checkWatchedDiscussion(browser, base, viewport);
+      await checkPoll(browser, base, viewport);
+    }
     for (const [lang, theme, retry] of [['ru', 'light', 'Повторить'], ['kk', 'dark', 'Қайталау'], ['en', 'light', 'Retry']]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: lang === 'en' ? 'reduce' : 'no-preference' });
       page.setDefaultTimeout(8000);

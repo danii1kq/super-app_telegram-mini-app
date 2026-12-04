@@ -42,6 +42,7 @@ type Post struct {
 	Shares      int64
 	Saved       bool
 	Attachment  *Attachment
+	Poll        *pollView
 }
 
 // Feed returns posts visible to viewer: own posts, followed authors and the
@@ -78,10 +79,10 @@ func (s *Service) postsThrough(ctx context.Context, viewerID, authorID, beforeID
 		        (SELECT count(*) FROM social_reactions r WHERE r.post_id = p.id) AS likes,
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL) AS comments,
 		        EXISTS (SELECT 1 FROM social_reactions r2 WHERE r2.post_id = p.id AND r2.user_id = $1) AS liked,
-		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views, p.shares, sv.post_id IS NOT NULL
+		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id) AS views, p.shares, sv.post_id IS NOT NULL, `+pollProjection+`
 		   FROM social_posts p
 		   JOIN users u ON u.id = p.author_id
-		   LEFT JOIN social_post_saves sv ON sv.post_id=p.id AND sv.user_id=$1
+		   LEFT JOIN social_post_saves sv ON sv.post_id=p.id AND sv.user_id=$1`+pollJoin+`
 		  WHERE `+visiblePostSQL+`
 		    AND ($2::bigint = 0 OR p.id < $2)
 		    AND ($4::bigint = 0 OR (p.author_id = $4 AND p.community_id IS NULL))
@@ -102,7 +103,7 @@ func (s *Service) postsThrough(ctx context.Context, viewerID, authorID, beforeID
 		var keyID *string
 		if err := rows.Scan(&post.ID, &post.AuthorID, &post.AuthorName,
 			&post.Body, &sealed, &keyID, &post.Audience, &post.CommunityID,
-			&post.CreatedAt, &post.EditedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved,
+			&post.CreatedAt, &post.EditedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved, &post.Poll,
 		); err != nil {
 			return nil, err
 		}
@@ -133,12 +134,18 @@ type NewPost struct {
 	Community  *int64
 	image      []byte
 	requestKey string
+	Poll       *newPoll
 }
 
 func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost) (Post, error) {
 	input.Body = strings.TrimSpace(input.Body)
-	if err := validatePostBody(input.Body, len(input.image) > 0); err != nil {
+	if err := validatePostBody(input.Body, len(input.image) > 0 || input.Poll != nil); err != nil {
 		return Post{}, err
+	}
+	if input.Poll != nil {
+		if err := validatePoll(input.Poll, input.Audience); err != nil {
+			return Post{}, err
+		}
 	}
 	if input.Audience != "public" && input.Audience != "followers" && input.Audience != "community" {
 		return Post{}, httpapi.BadRequest("invalid_audience", "Выберите аудиторию публикации")
@@ -218,8 +225,16 @@ func (s *Service) CreatePost(ctx context.Context, authorID int64, input NewPost)
 			replayed = true
 			return tx.QueryRow(ctx, `SELECT id FROM social_posts WHERE author_id=$1 AND request_key=$2`, authorID, input.requestKey).Scan(&id)
 		}
-		if err != nil || file.Size == 0 {
+		if err != nil {
 			return err
+		}
+		if input.Poll != nil {
+			if err := insertPoll(ctx, tx, id, input.Poll); err != nil {
+				return err
+			}
+		}
+		if file.Size == 0 {
+			return nil
 		}
 		saved, err := s.storeAttachment(ctx, tx, authorID, id, 0, file)
 		attachment = &saved
@@ -256,11 +271,11 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL),
 		        EXISTS (SELECT 1 FROM social_reactions r WHERE r.post_id = p.id AND r.user_id = $1),
 		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id), p.shares,
-		        EXISTS (SELECT 1 FROM social_post_saves sv WHERE sv.user_id=$1 AND sv.post_id=p.id)
-		   FROM social_posts p JOIN users u ON u.id = p.author_id
+		        EXISTS (SELECT 1 FROM social_post_saves sv WHERE sv.user_id=$1 AND sv.post_id=p.id), `+pollProjection+`
+		   FROM social_posts p JOIN users u ON u.id = p.author_id`+pollJoin+`
 		  WHERE `+visiblePostSQL+` AND p.id = $2`, viewerID, id,
 	).Scan(&post.ID, &post.AuthorID, &post.AuthorName, &post.Body, &sealed, &keyID,
-		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.EditedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved)
+		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.EditedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved, &post.Poll)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Post{}, httpapi.NotFound("Публикация не найдена")
 	}

@@ -211,7 +211,7 @@ func socialTestService(t *testing.T) (*Service, context.Context) {
 		_, _ = admin.Exec(context.Background(), `DROP SCHEMA `+name+` CASCADE`)
 		_ = admin.Close(context.Background())
 	})
-	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000012_social_views.up.sql", "000034_friends.up.sql", "000037_feed_attachments.up.sql", "000041_friends_visible.up.sql", "000042_roles_and_moderation.up.sql", "000055_core_comment_replies.up.sql", "000056_comment_request_keys.up.sql", "000060_user_activity.up.sql", "000061_post_request_keys.up.sql", "000046_art.up.sql", "000062_post_shares.up.sql", "000063_feed_saves.up.sql", "000064_feed_post_edits.up.sql"} {
+	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000012_social_views.up.sql", "000034_friends.up.sql", "000037_feed_attachments.up.sql", "000041_friends_visible.up.sql", "000042_roles_and_moderation.up.sql", "000055_core_comment_replies.up.sql", "000056_comment_request_keys.up.sql", "000060_user_activity.up.sql", "000061_post_request_keys.up.sql", "000046_art.up.sql", "000062_post_shares.up.sql", "000063_feed_saves.up.sql", "000064_feed_post_edits.up.sql", "000085_feed_polls.up.sql"} {
 		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
 			t.Fatal(err)
