@@ -68,6 +68,7 @@ export function App() {
   useEffect(() => installPullToRefresh(async () => {
     if (status !== 'ready') { retry(); return; }
     if (queryClient.isMutating()) return;
+    window.dispatchEvent(new Event('srunal:refresh-feed'));
     await queryClient.invalidateQueries({ refetchType: 'active' }, { throwOnError: true });
   }, { pull: t('pullRefresh'), release: t('releaseRefresh'), loading: t('refreshing'), failed: t('retryConnection') }), [queryClient, status, retry, t]);
   const home = () => navigate('/feed', { replace: true });

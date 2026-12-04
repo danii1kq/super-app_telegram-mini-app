@@ -723,6 +723,8 @@ const dictionary: Record<keyof typeof ru, string> = {
   feedAll: 'All',
   feedSavedEmpty: 'Posts you save will appear here.',
   feedSearch: 'Search by text or author',
+  feedNewShow: 'Show new posts',
+  feedNewRetry: 'Retry loading new posts',
   photoOpen: 'Open photo',
   photoUnavailable: 'Photo unavailable',
   photoLoadFailed: 'Could not load photo',

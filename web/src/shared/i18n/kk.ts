@@ -723,6 +723,8 @@ const dictionary: Record<keyof typeof ru, string> = {
   feedAll: 'Барлығы',
   feedSavedEmpty: 'Сақтаған жазбаларың осында шығады.',
   feedSearch: 'Мәтін немесе автор бойынша іздеу',
+  feedNewShow: 'Жаңа жазбаларды көрсету',
+  feedNewRetry: 'Жаңа жазбаларды қайта жүктеу',
   photoOpen: 'Фотосуретті ашу',
   photoUnavailable: 'Фотосурет қолжетімсіз',
   photoLoadFailed: 'Фотосуретті жүктеу мүмкін болмады',

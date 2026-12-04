@@ -316,11 +316,66 @@ async function checkTabScroll(browser, base, viewport) {
   }
 }
 
+async function checkNewPosts(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const post = id => ({ id: String(id), author_id: '42', author_name: 'Fixture', body: 'Post ' + id,
+    audience: 'public', created_at: '2026-12-04T08:00:00Z', likes: 0, comments: 0 });
+  const initial = Array.from({ length: 20 }, (_, i) => post(20 - i));
+  let published = false;
+  let fail = true;
+  let probes = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem('srunal.lang', 'en');
+    window.Telegram = { WebApp: { initData: 'fixture', platform: 'android', isActive: true, ready() {}, expand() {},
+      onEvent() {}, offEvent() {}, isVersionAtLeast: () => false } };
+  });
+  await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
+  await page.route('**/api/v1/**', route => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'fixture', me: {
+      id: '42', public_name: 'Fixture', lang: 'en', theme: 'light', timezone: 'UTC', role: 'user',
+      rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 },
+    } } });
+    if (pathname === '/api/v1/feed/new') {
+      probes++;
+      return route.fulfill({ json: { count: Number(published && searchParams.get('after') === '20') } });
+    }
+    if (pathname === '/api/v1/feed') {
+      if (published && !searchParams.has('through') && fail) return route.fulfill({ status: 503 });
+      const posts = published && !searchParams.has('through') ? [post(21), ...initial] : initial;
+      return route.fulfill({ json: { posts, next_before: null } });
+    }
+    if (pathname.endsWith('/avatar')) return route.fulfill({ status: 404 });
+    return route.fulfill({ json: {} });
+  });
+  try {
+    await page.goto(base + '/feed');
+    await page.locator('[data-feed-post="20"]').waitFor();
+    assert.equal(probes, 0);
+    await page.evaluate(() => window.scrollTo(0, 850));
+    const top = await page.evaluate(() => window.scrollY);
+    published = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('srunal:refresh-feed')));
+    await page.getByRole('button', { name: /Show new posts/ }).waitFor();
+    assert.equal(await page.evaluate(() => window.scrollY), top);
+    await page.getByRole('button', { name: /Show new posts/ }).click();
+    await page.getByRole('button', { name: 'Retry loading new posts' }).waitFor();
+    assert.equal(await page.locator('[data-feed-post="20"]').count(), 1);
+    fail = false;
+    await page.getByRole('button', { name: 'Retry loading new posts' }).click();
+    await page.locator('[data-feed-post="21"]').waitFor();
+    assert.equal(await page.evaluate(() => window.scrollY), 0);
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
+    await checkNewPosts(browser, base);
     for (const [lang, theme, retry] of [['ru', 'light', 'Повторить'], ['kk', 'dark', 'Қайталау'], ['en', 'light', 'Retry']]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: lang === 'en' ? 'reduce' : 'no-preference' });
       page.setDefaultTimeout(8000);

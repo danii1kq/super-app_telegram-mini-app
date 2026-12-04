@@ -738,6 +738,8 @@ const dictionary = {
   feedAll: 'Все',
   feedSavedEmpty: 'Здесь будут посты, которые ты сохранишь.',
   feedSearch: 'Поиск по тексту или автору',
+  feedNewShow: 'Показать новые',
+  feedNewRetry: 'Повторить загрузку новых постов',
   photoOpen: 'Открыть фото',
   photoUnavailable: 'Фото недоступно',
   photoLoadFailed: 'Не удалось загрузить фото',

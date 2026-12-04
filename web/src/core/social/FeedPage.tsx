@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { feedKeys, useFeed, type FeedMode } from './api';
-import { PostCard } from './PostCard';
+import { feedKeys, feedOptions, useFeed, type FeedMode } from './api';
+import { NewPosts } from './NewPosts';
+import { FeedPosts } from './FeedPosts';
 import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen, Segmented } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
@@ -34,6 +35,8 @@ export function FeedPage() {
   const validQuery = !query || /[\p{L}\p{N}]{3}/u.test(query) && [...query].length <= 120;
   const showResults = validQuery && (!query || query === settled);
   const feed = useFeed(ready && showResults, mode, query ? settled : '');
+  const through = !query && mode !== 'saved' && feed.data
+    ? cache.getQueryData(feedOptions(mode).queryKey)?.pages[0]?.through : undefined;
   useEffect(() => {
     if (!ready || !query || !showResults) return;
     cache.removeQueries({
@@ -50,6 +53,7 @@ export function FeedPage() {
   }
 
   return (<>
+    {through !== undefined && mode !== 'saved' ? <NewPosts key={mode + through} mode={mode} through={through} /> : null}
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
@@ -78,7 +82,7 @@ export function FeedPage() {
               text={query ? undefined : t(mode === 'saved' ? 'feedSavedEmpty' : mode === 'friends' ? 'feedFriendsEmpty' : 'feedEmpty')} />
           </div>
         ) : null}
-        {showResults ? feed.data?.map((post) => <PostCard key={post.id} post={post} />) : null}
+        {showResults && feed.data ? <FeedPosts posts={feed.data} through={through} /> : null}
         {showResults && feed.isFetchNextPageError ? <p role="alert" className="text-body-secondary text-danger">{t('retryConnection')}</p> : null}
         {showResults && feed.hasNextPage ? <PrimaryButton full onClick={() => void feed.fetchNextPage()}
           disabled={feed.isFetching} progress={feed.isFetchingNextPage}>{feed.isFetchNextPageError ? t('retry') : t('loadMore')}</PrimaryButton> : null}

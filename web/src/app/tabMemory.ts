@@ -4,11 +4,12 @@ type Position = { top: number; anchor?: { id: string; offset: number } };
 type TabMemory = {
   positions: Map<string, Position>;
   feedTo: string;
+  checkedFeeds: Set<string>;
   calendar?: { selected: Date; month: Date; gridOpen?: boolean };
 };
 
 export function newTabMemory(): TabMemory {
-  return { positions: new Map(), feedTo: '/feed' };
+  return { positions: new Map(), feedTo: '/feed', checkedFeeds: new Set() };
 }
 
 export const TabMemoryContext = createContext<TabMemory | undefined>(undefined);
@@ -27,9 +28,9 @@ export function feedTabLocation(search: string): string {
   return filters.size ? `/feed?${filters}` : '/feed';
 }
 
-function firstVisiblePost(content: HTMLElement) {
+export function firstVisiblePost(content: HTMLElement) {
   const posts = content.querySelectorAll<HTMLElement>('[data-feed-post]');
-  const top = content.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+  const top = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
   let first = 0;
   let end = posts.length;
   while (first < end) {

@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import type { AttachmentMeta } from './useAttachment';
 
@@ -37,16 +37,27 @@ export const feedKeys = {
 
 export type FeedMode = '' | 'saved' | 'friends';
 
+export type FeedPageData = { posts: Post[]; next_before: string | null; through?: string };
+
+export function feedPage(mode: FeedMode, before = '', query = '', through?: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ before, mode });
+  if (query) params.set('q', query);
+  if (through !== undefined) params.set('through', through);
+  return api<FeedPageData>(`/feed?${params}`, { signal });
+}
+
 export function feedOptions(mode: FeedMode = '', query = '') {
+  const queryKey = query ? [...feedKeys.all, mode, query] : mode ? [...feedKeys.all, mode] : feedKeys.all;
   return infiniteQueryOptions({
-    queryKey: query ? [...feedKeys.all, mode, query] : mode ? [...feedKeys.all, mode] : feedKeys.all,
+    queryKey,
     initialPageParam: '',
     // The three filters and the latest search keep their loaded pages for this session.
     gcTime: Infinity,
-    queryFn: ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ before: pageParam, mode });
-      if (query) params.set('q', query);
-      return api<{ posts: Post[]; next_before: string | null }>(`/feed?${params}`, { signal });
+    queryFn: async ({ pageParam, signal, client }) => {
+      const buffered = !query && mode !== 'saved';
+      const through = buffered ? client.getQueryData<InfiniteData<FeedPageData>>(queryKey)?.pages[0]?.through : undefined;
+      const page = await feedPage(mode, pageParam, query, through, signal);
+      return buffered ? { ...page, through: through ?? page.posts[0]?.id ?? '0' } : page;
     },
     getNextPageParam: (last) => last.next_before ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.posts),

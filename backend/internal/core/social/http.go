@@ -20,6 +20,7 @@ func NewHandler(service *Service, authService *auth.Service) *Handler {
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/feed", h.auth.Middleware(http.HandlerFunc(h.feed)))
+	mux.Handle("GET /api/v1/feed/new", h.auth.Middleware(http.HandlerFunc(h.feedNew)))
 	mux.Handle("POST /api/v1/posts", h.auth.Middleware(http.HandlerFunc(h.createPost)))
 	mux.Handle("GET /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.post)))
 	mux.Handle("PATCH /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.editPost)))
@@ -119,7 +120,16 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, err)
 		return
 	}
-	posts, err := h.service.posts(r.Context(), user.ID, 0, before, limit+1, mode, pattern)
+	var through *int64
+	if raw := r.URL.Query().Get("through"); raw != "" {
+		value, err := feedCursor(raw)
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		through = &value
+	}
+	posts, err := h.service.postsThrough(r.Context(), user.ID, 0, before, limit+1, mode, pattern, through)
 	if err != nil {
 		httpapi.WriteError(w, err)
 		return

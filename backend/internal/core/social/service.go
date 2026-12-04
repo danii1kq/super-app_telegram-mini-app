@@ -52,6 +52,15 @@ func (s *Service) Feed(ctx context.Context, viewerID int64, beforeID int64, limi
 }
 
 func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64, limit int, mode, pattern string) ([]Post, error) {
+	return s.postsThrough(ctx, viewerID, authorID, beforeID, limit, mode, pattern, nil)
+}
+
+const friendsFeedSQL = `EXISTS (
+ SELECT 1 FROM social_friends f
+ WHERE f.user_low=LEAST($1,p.author_id) AND f.user_high=GREATEST($1,p.author_id)
+)`
+
+func (s *Service) postsThrough(ctx context.Context, viewerID, authorID, beforeID int64, limit int, mode, pattern string, through *int64) ([]Post, error) {
 	if limit <= 0 || limit > 51 {
 		limit = 20
 	}
@@ -77,10 +86,7 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		    AND ($2::bigint = 0 OR p.id < $2)
 		    AND ($4::bigint = 0 OR (p.author_id = $4 AND p.community_id IS NULL))
 		    AND ($5::text <> 'saved' OR sv.post_id IS NOT NULL)
-		    AND ($5 <> 'friends' OR EXISTS (
-		        SELECT 1 FROM social_friends f
-		        WHERE f.user_low=LEAST($1,p.author_id) AND f.user_high=GREATEST($1,p.author_id)
-		    ))`+searchSQL+`
+		    AND ($5 <> 'friends' OR `+friendsFeedSQL+`)`+searchSQL+feedUpperBound(&args, through)+`
 		  ORDER BY p.id DESC
 		  LIMIT $3`, args...,
 	)
@@ -111,6 +117,14 @@ func (s *Service) posts(ctx context.Context, viewerID, authorID, beforeID int64,
 		posts = append(posts, post)
 	}
 	return posts, rows.Err()
+}
+
+func feedUpperBound(args *[]any, through *int64) string {
+	if through == nil {
+		return ""
+	}
+	*args = append(*args, *through)
+	return " AND p.id <= $" + itoa(int64(len(*args)))
 }
 
 type NewPost struct {
