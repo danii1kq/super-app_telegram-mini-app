@@ -92,7 +92,9 @@ jobs:
 
       - name: Feed browser tests
         working-directory: web
-        run: node tests/v049-shell.cjs
+        run: |
+          node tests/v049-shell.cjs
+          node tests/v044-day-today.cjs
 
       - name: Dependencies
         working-directory: web

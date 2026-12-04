@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDayEvents, useDayStatus, useWeather, type DayEvent } from '../api';
 import { addDays, eventsOnDay, localDayKey, sortEvents, workEventDraft } from '../calendar';
@@ -16,6 +16,8 @@ import { useTabMemory } from '@/app/tabMemory';
 import { useFeedback } from '@/shared/ui/toast';
 import { validShareId } from '@/core/social/shareLinks';
 import { showConfirm } from '@/shared/telegram/sdk';
+
+const ShareWeek = lazy(() => import('./ShareWeek'));
 
 /** One event row: time on the left, the event on the right. */
 function EventRow({ event, onOpen }: { event: DayEvent; onOpen: () => void }) {
@@ -73,6 +75,7 @@ export function DayHomePage() {
     return tabMemory?.calendar?.month ?? new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [gridOpen, setGridOpen] = useState(() => tabMemory?.calendar?.gridOpen ?? true);
+  const [sharingWeek, setSharingWeek] = useState(false);
   const [composing, setComposing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -216,12 +219,17 @@ export function DayHomePage() {
           trailing={
             <>
               {weatherCity ? <Link to="/calendar/weather" aria-label={t('dayWeatherDetails')}><DayWeather date={selected} days={weather.data} loading={weather.isLoading} /></Link> : null}
+              {linked && <button type="button" onClick={() => setSharingWeek(true)} aria-label={t('weekShareTitle')} title={t('weekShareTitle')}
+                className="grid size-11 shrink-0 place-items-center rounded-lg text-accent focus-visible:outline-2 focus-visible:outline-accent">
+                <Icon name="share" size={21} />
+              </button>}
             </>
           }
         />
       }
       bottomSpace
     >
+      {linked && sharingWeek && <Suspense fallback={null}><ShareWeek selected={selected} onClose={() => setSharingWeek(false)} /></Suspense>}
       <div className="day-home mx-auto flex w-full max-w-[1160px] flex-col gap-3 pt-3 md:pt-5"
         data-tab-scroll-ready={!(ready && (status.isPending || linked && events.isPending))}>
         {session === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}

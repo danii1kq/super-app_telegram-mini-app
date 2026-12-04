@@ -11,18 +11,30 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, timezoneId: 'UTC' });
+  await page.clock.setFixedTime(new Date('2026-12-04T12:00:00Z'));
   page.setDefaultTimeout(8000);
   const step = text => console.log('STEP', text);
   const errors = [], requests = [], confirmations = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } }; });
+  await page.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, openTelegramLink(url) { window.__weekShare = url; }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } }; });
   await page.route('https://telegram.org/**', r => r.fulfill({ body: '', contentType: 'text/javascript' }));
   await page.route('**/api/v1/**', async r => {
     const path = new URL(r.request().url()).pathname; requests.push(path);
     if (path === '/api/v1/auth/telegram') return r.fulfill({ json: { token: 'test', me } });
     if (path === '/api/v1/apps/day/status') return r.fulfill({ json: { linked: true, configured: true, builtin: true, import_available: true } });
-    if (path === '/api/v1/apps/day/events') return r.fulfill({ json: { events: [], meetings: [] } });
+    if (path === '/api/v1/apps/day/events') {
+      const { searchParams } = new URL(r.request().url());
+      if (searchParams.get('from') !== '2026-11-30T00:00:00.000Z' || searchParams.get('to') !== '2026-12-07T00:00:00.000Z') {
+        return r.fulfill({ json: { events: [], meetings: [] } });
+      }
+      return r.fulfill({ json: { events: [
+        { id: 'series:1:2026-11-30', series_id: '1', title: 'Алгебра', starts_at: '2026-11-30T09:00:00Z',
+          ends_at: '2026-11-30T10:00:00Z', all_day: false, location: 'A1', source_ref: 'not-for-share' },
+        { id: '40', title: 'Личное событие', starts_at: '2026-12-01T08:00:00Z',
+          ends_at: '2026-12-01T09:00:00Z', all_day: false, location: 'Private room' },
+      ], meetings: [] } });
+    }
     if (path === '/api/v1/me/today') return r.fulfill({ json: { date: '2026-11-29', events: [], meetings: [], deadlines: [], unread: 0, builtin_calendar: true, reminders: [] } });
     if (path === '/api/v1/day/import/preview') return r.fulfill({ json: { items: [
       { title: 'Алгебра', starts_at: '2026-11-30T04:00:00Z', ends_at: '2026-11-30T05:30:00Z', location: 'A1', uncertain: false },
@@ -37,6 +49,21 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
   const base = 'http://127.0.0.1:' + server.address().port;
   step('open calendar');
   await page.goto(base + '/calendar');
+  await page.getByRole('button', { name: 'Поделиться неделей' }).click();
+  const week = page.getByRole('dialog', { name: 'Поделиться неделей' });
+  const preview = week.getByRole('textbox', { name: 'Предпросмотр' });
+  assert.match(await preview.inputValue(), /Алгебра/);
+  assert.doesNotMatch(await preview.inputValue(), /Личное событие|A1|Private room|not-for-share|series:/);
+  await week.getByRole('checkbox', { name: /Личное событие/ }).check();
+  await week.getByRole('checkbox', { name: 'Добавить места проведения' }).check();
+  const confirmedText = await preview.inputValue();
+  assert.match(confirmedText, /Private room/);
+  await week.getByRole('button', { name: 'Поделиться в Telegram' }).click();
+  const shared = new URL(await page.evaluate(() => window.__weekShare));
+  assert.equal(shared.origin, 'https://t.me');
+  assert.equal(shared.searchParams.get('text'), confirmedText);
+  assert.equal(shared.searchParams.get('url'), base + '/');
+  await week.getByRole('button', { name: 'Закрыть' }).click();
   await page.getByRole('button', { name: 'Импорт расписания', exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({ name: 'week.png', mimeType: 'image/png', buffer: Buffer.from('fixture') });
   await page.locator('input[type="checkbox"]').check();
@@ -70,6 +97,6 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
   await page.getByRole('button', { name: 'Могу сделать', exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/apps/work/new');
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ timetable: '2 rows, 5 occurrences, inclusive end, one confirmation', quickActions: 'lazy groups, group creation, offer form', pageErrors: errors }));
+  console.log(JSON.stringify({ timetable: '2 rows, 5 occurrences, inclusive end, one confirmation', weekShare: 'matched preview, private fields excluded by default', quickActions: 'lazy groups, group creation, offer form', pageErrors: errors }));
   await browser.close();
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { clearTimeout(watchdog); if (browser) await browser.close(); server.close(); });
