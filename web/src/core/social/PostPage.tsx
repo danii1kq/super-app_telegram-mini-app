@@ -9,6 +9,7 @@ import { AppHeader, Banner, PostSkeleton, Screen } from '@/shared/ui';
 
 const Discussion = lazy(() => import('./Discussion').then(module => ({ default: module.Discussion })));
 const PhotoViewer = lazy(() => import('./PhotoViewer').then(module => ({ default: module.PhotoViewer })));
+const DiscussionWatch = lazy(() => import('./DiscussionWatch').then(module => ({ default: module.DiscussionWatch })));
 
 export function PostPage() {
   const { id = '' } = useParams();
@@ -20,8 +21,9 @@ export function PostPage() {
   if (view === 'saved' || view === 'friends') params.set('view', view);
   if (typeof state?.feedQuery === 'string' && state.feedQuery) params.set('q', state.feedQuery);
   const feedPath = params.size ? `/feed?${params}` : '/feed';
-  const backPath = state?.fromToday === true ? '/today' : feedPath;
-  const back = (replace = false) => navigate(backPath, { replace });
+  const backPath = state?.fromDiscussions === true ? `/profile/activity?tab=discussions${state.discussionUnread === false ? '&all=1' : ''}`
+    : state?.fromToday === true ? '/today' : feedPath;
+  const back = (replace = false) => navigate(backPath, { replace, state: { fromToday: state?.discussionToday === true } });
   const { status } = useSession();
   const post = usePost(id, status === 'ready');
   const unavailable = post.error instanceof ApiError && [403, 404, 410].includes(post.error.status);
@@ -45,9 +47,12 @@ export function PostPage() {
           <PhotoViewer photos={[data.attachment]} index={0} retention={data.audience === 'public' ? 'public' : 'restricted'} onClose={() => setViewer(false)} />
         </Suspense> : null}
         <section id={`comments-${id}`} aria-label={t('commentsTitle')} className="mt-3 scroll-mt-20 border-t border-line pt-3">
-          <h2 className="pb-3 text-body-strong text-ink">{t('commentsTitle')}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+            <h2 className="text-body-strong text-ink">{t('commentsTitle')}</h2>
+            <Suspense fallback={null}><DiscussionWatch key={id} postId={id} /></Suspense>
+          </div>
           <Suspense fallback={<div role="status" aria-label={t('loading')} />}>
-            <Discussion key={id} source="feed" postId={id} />
+            <Discussion key={id} source="feed" postId={id} markWatched={state?.fromDiscussions === true} />
           </Suspense>
         </section>
       </> : null}

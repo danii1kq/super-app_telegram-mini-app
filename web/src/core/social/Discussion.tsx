@@ -67,6 +67,7 @@ interface DiscussionProps {
   enabled?: boolean;
   renderAuthor?: (author: Author) => ReactNode;
   canDeleteOthers?: boolean;
+  markWatched?: boolean;
 }
 
 interface Thread {
@@ -90,7 +91,7 @@ interface Thread {
   sending: boolean;
 }
 
-export function Discussion({ source, postId, enabled = true, renderAuthor, canDeleteOthers = false }: DiscussionProps) {
+export function Discussion({ source, postId, enabled = true, renderAuthor, canDeleteOthers = false, markWatched = false }: DiscussionProps) {
   const t = useT();
   const { me } = useSession();
   const cache = useQueryClient();
@@ -106,10 +107,12 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
     queryFn: ({ signal }) => readPage(source, url, '', '', signal, false, target),
     enabled: enabled && Boolean(me && target),
     retry: retryQueryOnce,
+    refetchOnMount: markWatched ? 'always' : true,
   });
   const path = focus.isError ? [] : focus.data?.items ?? [];
   const focusRoot = path.length > 1 ? path[0]?.id ?? '' : '';
   const focused = path.at(-1)?.id ?? '';
+  const markRead = markWatched && focus.isFetchedAfterMount && focused === target;
   useEffect(() => {
     if (!focused) return;
     let row: HTMLElement | null = null;
@@ -117,6 +120,11 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
       row = document.getElementById('discussion-comment-' + focused);
       row?.scrollIntoView({ block: 'center' });
       row?.setAttribute('data-highlight', 'true');
+      if (row && markRead && source === 'feed') {
+        void api(`/posts/${postId}/watch/read`, { method: 'POST', body: { comment_id: focused } })
+          .then(() => cache.invalidateQueries({ queryKey: ['watched-discussions', me?.id] }))
+          .catch(() => { /* A failed mark keeps the reply unread. */ });
+      }
     });
     const timer = window.setTimeout(() => row?.removeAttribute('data-highlight'), 3200);
     return () => {
@@ -124,7 +132,7 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
       window.clearTimeout(timer);
       row?.removeAttribute('data-highlight');
     };
-  }, [focused]);
+  }, [cache, focused, markRead, me?.id, postId, source]);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [recent, setRecent] = useState<ReadonlyMap<string, { root: string; entry: Entry }>>(() => new Map());
   const [editor, setEditor] = useState<Editor | null>(null);

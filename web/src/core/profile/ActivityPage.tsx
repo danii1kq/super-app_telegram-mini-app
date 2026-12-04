@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
@@ -33,6 +33,7 @@ const titles = {
   appeal_decision: 'activityAppeal',
 } as const;
 const icons = { feed_reply: 'chat_bubble', art_reply: 'palette', friend_request: 'group_add', appeal_decision: 'shield' } as const;
+const WatchedDiscussions = lazy(() => import('./WatchedDiscussions'));
 
 function destination(item: Entry): string {
   switch (item.kind) {
@@ -44,10 +45,29 @@ function destination(item: Entry): string {
 }
 
 export function ActivityPage() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const discussions = params.get('tab') === 'discussions';
+  return <Screen header={<AppHeader title={t('activityTitle')} leadingIcon="notifications" onBack={() => navigate(state?.fromToday ? '/today' : '/profile')} />} bottomSpace>
+    <section className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-4">
+      <Segmented options={[{ value: 'history', label: t('activityTitle') }, { value: 'discussions', label: t('discussionsTitle') }]}
+        value={discussions ? 'discussions' : 'history'} onChange={value => {
+          setParams(value === 'discussions' ? { tab: value } : {}, { replace: true, state });
+        }} />
+      {discussions ? <Suspense fallback={<Skeleton className="h-24 rounded-xl" />}>
+        <WatchedDiscussions fromToday={state?.fromToday === true} unread={params.get('all') !== '1'}
+          onFilter={unread => setParams(unread ? { tab: 'discussions' } : { tab: 'discussions', all: '1' }, { replace: true, state })} />
+      </Suspense> : <ActivityHistory />}
+    </section>
+  </Screen>;
+}
+
+function ActivityHistory() {
   const { me } = useSession();
   const { t, lang } = useI18n();
   const navigate = useNavigate();
-  const { state } = useLocation();
   const [params] = useSearchParams();
   const cache = useQueryClient();
   const feedback = useFeedback();
@@ -71,8 +91,7 @@ export function ActivityPage() {
     onError: () => feedback(t('saveFailed'), 'error'),
   });
   const items = history.data?.pages.flatMap(page => page.items ?? []) ?? [];
-  return <Screen header={<AppHeader title={t('activityTitle')} leadingIcon="notifications" onBack={() => navigate(state?.fromToday ? '/today' : '/profile')} />} bottomSpace>
-    <section className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-4">
+  return <>
       <Segmented options={[{ value: 'all', label: t('feedAll') }, { value: 'unread', label: t('activityUnreadFilter') }]}
         value={mode} onChange={setMode} />
       {!!summary.data?.unread && <SecondaryButton disabled={readAll.isPending} onClick={() => readAll.mutate()}>
@@ -94,6 +113,5 @@ export function ActivityPage() {
       {history.hasNextPage && <SecondaryButton full disabled={history.isFetching} onClick={() => void history.fetchNextPage()}>
         {t(history.isFetchNextPageError ? 'retry' : 'loadMore')}
       </SecondaryButton>}
-    </section>
-  </Screen>;
+  </>;
 }

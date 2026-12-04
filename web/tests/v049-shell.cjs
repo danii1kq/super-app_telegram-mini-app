@@ -370,12 +370,73 @@ async function checkNewPosts(browser, base) {
   }
 }
 
+async function checkWatchedDiscussion(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const post = { id: '1', author_id: '90', author_name: 'Author', body: 'Follow this topic', audience: 'public',
+    created_at: '2026-12-04T08:00:00Z', likes: 0, comments: 2 };
+  const comment = id => ({ id, post_id: '1', author_id: '90', author_name: 'Author', body: 'New reply ' + id, created_at: post.created_at });
+  let watching = false;
+  let lastRead = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem('srunal.lang', 'en');
+    window.Telegram = { WebApp: { initData: 'fixture', platform: 'android', isActive: true, ready() {}, expand() {},
+      onEvent() {}, offEvent() {}, isVersionAtLeast: () => false } };
+  });
+  await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
+  await page.route('**/api/v1/**', route => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname === '/api/v1/auth/telegram') return route.fulfill({ json: { token: 'fixture', me: {
+      id: '42', public_name: 'Fixture', lang: 'en', theme: 'light', timezone: 'UTC', role: 'user',
+      rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 },
+    } } });
+    if (pathname === '/api/v1/posts/1') return route.fulfill({ json: post });
+    if (pathname === '/api/v1/posts/1/watch') {
+      const method = route.request().method();
+      if (method !== 'GET') watching = method === 'PUT';
+      return route.fulfill({ json: { watching } });
+    }
+    if (pathname === '/api/v1/posts/1/watch/read') {
+      lastRead = Number(route.request().postDataJSON().comment_id);
+      return route.fulfill({ status: 204 });
+    }
+    if (pathname === '/api/v1/me/discussions') return route.fulfill({ json: { items: watching ? [
+      { post_id: '1', author: 'Author', excerpt: post.body, first_unread_id: String(lastRead === 0 ? 11 : 12) },
+    ] : [], next_before: null } });
+    if (pathname === '/api/v1/posts/1/comments') return route.fulfill({ json: {
+      items: searchParams.has('comment_id') ? [comment(searchParams.get('comment_id'))] : [comment('12'), comment('11')],
+    } });
+    if (pathname === '/api/v1/me/activity') return route.fulfill({ json: { items: [] } });
+    if (pathname.endsWith('/avatar')) return route.fulfill({ status: 404 });
+    return route.fulfill({ json: {} });
+  });
+  try {
+    await page.goto(base + '/posts/1');
+    await page.getByRole('button', { name: 'Follow discussion', exact: true }).click();
+    await page.getByRole('button', { name: 'Unfollow discussion', exact: true }).waitFor();
+    await page.goto(base + '/profile/activity');
+    await page.getByRole('button', { name: 'Discussions', exact: true }).click();
+    const read = page.waitForResponse(response => response.url().endsWith('/watch/read') && response.status() === 204);
+    await page.getByRole('button', { name: /Follow this topic/ }).click();
+    await page.waitForURL('**/posts/1?comment=11');
+    await page.locator('#discussion-comment-11[data-highlight=true]').waitFor();
+    await read;
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: /Follow this topic/ }).click();
+    await page.waitForURL('**/posts/1?comment=12');
+    await page.getByRole('button', { name: 'Unfollow discussion', exact: true }).click();
+    await page.getByRole('button', { name: 'Follow discussion', exact: true }).waitFor();
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     await checkNewPosts(browser, base);
+    await checkWatchedDiscussion(browser, base);
     for (const [lang, theme, retry] of [['ru', 'light', 'Повторить'], ['kk', 'dark', 'Қайталау'], ['en', 'light', 'Retry']]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: lang === 'en' ? 'reduce' : 'no-preference' });
       page.setDefaultTimeout(8000);
