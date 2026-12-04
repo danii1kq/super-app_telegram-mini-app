@@ -100,7 +100,7 @@ export function ProfilePage() {
 
   return (
     <Screen header={<AppHeader title={t('settings')} leadingIcon="settings" />}>
-      <section className="mx-auto w-full max-w-[680px] pt-1 md:pt-4">
+      <section data-tab-scroll-ready={!summary.isPending} className="mx-auto w-full max-w-[680px] pt-1 md:pt-4">
       <SectionLabel>{t('account')}</SectionLabel>
       <Card className="rounded-[22px] border border-line/70">
         {me?.id ? (

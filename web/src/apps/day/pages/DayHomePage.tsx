@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDayEvents, useDayStatus, useWeather, type DayEvent } from '../api';
 import { addDays, eventsOnDay, localDayKey, sortEvents, workEventDraft } from '../calendar';
@@ -12,6 +12,7 @@ import { AppHeader, Banner, EmptyState, Icon, PrimaryButton, Screen, Skeleton } 
 import { useT, useI18n } from '@/shared/i18n';
 import { formatDateTime, localeOf } from '@/shared/i18n/date';
 import { useSession } from '@/app/session';
+import { useTabMemory } from '@/app/tabMemory';
 import { useFeedback } from '@/shared/ui/toast';
 import { validShareId } from '@/core/social/shareLinks';
 import { showConfirm } from '@/shared/telegram/sdk';
@@ -53,6 +54,7 @@ export function DayHomePage() {
   const { lang } = useI18n();
   const feedback = useFeedback();
   const { status: session } = useSession();
+  const tabMemory = useTabMemory();
   const ready = session === 'ready';
   const status = useDayStatus(ready);
   const { state } = useLocation();
@@ -65,17 +67,24 @@ export function DayHomePage() {
   const connect = useConnectDay();
   const disconnect = useDisconnectDay();
 
-  const [selected, setSelected] = useState(() => new Date());
+  const [selected, setSelected] = useState(() => tabMemory?.calendar?.selected ?? new Date());
   const [month, setMonth] = useState(() => {
     const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
+    return tabMemory?.calendar?.month ?? new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  const [gridOpen, setGridOpen] = useState(true);
+  const [gridOpen, setGridOpen] = useState(() => tabMemory?.calendar?.gridOpen ?? true);
   const [composing, setComposing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [weatherCity] = useWeatherCity();
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
+  const editId = editing || linkedEvent;
+  const showComposer = composing || Boolean(workDraft) || createFromToday;
+  const showCalendar = !importing && !editId && !showComposer;
+
+  useLayoutEffect(() => {
+    if (showCalendar && tabMemory) tabMemory.calendar = { selected, month, gridOpen };
+  }, [tabMemory, showCalendar, selected, month, gridOpen]);
 
   // The window covers the visible grid plus a margin, and stays inside the
   // server limit of two months: a wider range is refused, and a refused range
@@ -144,7 +153,9 @@ export function DayHomePage() {
   if (importing) {
     return (
       <Screen header={<AppHeader title={t('dayImport')} onBack={() => setImporting(false)} leadingIcon="document_scanner" />} bottomSpace reading>
-        <TimetableImporter week={selected} available={status.data?.import_available === true} onClose={() => setImporting(false)} />
+        <div data-tab-scroll-transient>
+          <TimetableImporter week={selected} available={status.data?.import_available === true} onClose={() => setImporting(false)} />
+        </div>
       </Screen>
     );
   }
@@ -153,20 +164,21 @@ export function DayHomePage() {
     if (linkedEvent && state?.fromToday) navigate('/today', { replace: true });
     else if (linkedEvent) setParams({}, { replace: true });
   };
-  const editId = editing || linkedEvent;
   if (editId) {
     return (
       <Screen header={<AppHeader title={t('dayEventDetails')} onBack={closeEvent} leadingIcon="event" />} bottomSpace reading>
-        <EventEditor
-          id={editId}
-          reminders={status.data?.builtin === true}
-          onClose={closeEvent}
-          onSaved={(date) => { closeEvent(); setSelected(date); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }}
-        />
+        <div data-tab-scroll-transient>
+          <EventEditor
+            id={editId}
+            reminders={status.data?.builtin === true}
+            onClose={closeEvent}
+            onSaved={(date) => { closeEvent(); setSelected(date); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }}
+          />
+        </div>
       </Screen>
     );
   }
-  if (composing || workDraft || createFromToday) {
+  if (showComposer) {
     const cancel = () => {
       setComposing(false);
       if (createFromToday) navigate(-1);
@@ -174,7 +186,7 @@ export function DayHomePage() {
     };
     return (
       <Screen header={<AppHeader title={t('dayCreate')} onBack={cancel} leadingIcon="event" />} bottomSpace reading>
-        <div className="pt-3">
+        <div className="pt-3" data-tab-scroll-transient>
           {workDraft && status.data?.builtin !== true ? (
             status.isPending ? <Skeleton className="h-40" /> :
               <Banner tone="warning" icon="info" title={t(status.isError ? 'error' : 'dayWorkBuiltin')}
@@ -210,7 +222,8 @@ export function DayHomePage() {
       }
       bottomSpace
     >
-      <div className="day-home mx-auto flex w-full max-w-[1160px] flex-col gap-3 pt-3 md:pt-5">
+      <div className="day-home mx-auto flex w-full max-w-[1160px] flex-col gap-3 pt-3 md:pt-5"
+        data-tab-scroll-ready={!(ready && (status.isPending || linked && events.isPending))}>
         {session === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
         {ready && !weatherCity ? (
           <Banner tone="info" icon="partly_cloudy_day" title={t('dayWeatherSetupPrompt')} action={<Link to="/profile#weather" className="inline-flex min-h-11 items-center font-semibold">{t('dayWeatherSetup')}</Link>} />

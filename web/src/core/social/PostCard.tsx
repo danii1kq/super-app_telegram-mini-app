@@ -50,7 +50,7 @@ export function PostCard({ post, detail = false, onDeleted, onOpenPhoto }: { pos
   };
 
   return (
-    <article ref={view} className="relative">
+    <article ref={view} data-feed-post={detail ? undefined : post.id} className="relative">
     <Card className="rounded-[22px] border border-line/70 p-4 md:p-5">
       {!detail ? <Link to={`/posts/${post.id}`} state={linkState} aria-label={`${t('postOpen')}: ${post.author_name}`}
         className="absolute inset-0 z-0 rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-accent" /> : null}

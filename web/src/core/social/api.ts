@@ -41,6 +41,8 @@ export function feedOptions(mode: FeedMode = '', query = '') {
   return infiniteQueryOptions({
     queryKey: query ? [...feedKeys.all, mode, query] : mode ? [...feedKeys.all, mode] : feedKeys.all,
     initialPageParam: '',
+    // The three filters and the latest search keep their loaded pages for this session.
+    gcTime: Infinity,
     queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ before: pageParam, mode });
       if (query) params.set('q', query);

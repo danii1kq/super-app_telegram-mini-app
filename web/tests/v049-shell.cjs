@@ -77,7 +77,7 @@ async function checkFeedPhotos(browser, base) {
   const card = id => page.locator('article').filter({ hasText: `Photo post ${id}` });
   const photo = id => card(id).locator('img[src^="blob:"]');
   const count = (id, method) => requests.filter(row => row.id === id && row.method === method).length;
-  const tab = name => page.locator('[data-bottom-navigation]').locator(`a[href="/${name}"]`);
+  const tab = name => page.locator('[data-bottom-navigation]').getByRole('link', { name, exact: true });
   try {
     await page.goto(base + '/profile/collections');
     await page.waitForURL('**/feed?view=saved');
@@ -92,11 +92,11 @@ async function checkFeedPhotos(browser, base) {
     await photo('3').waitFor();
     const beforeReturn = requests.length;
 
-    await tab('calendar').click();
+    await tab('Calendar').click();
     await page.waitForURL('**/calendar');
     gate = new Promise(resolve => { allowPrivate = resolve; });
     const head = page.waitForRequest(request => request.method() === 'HEAD' && request.url().endsWith('/attachments/2'));
-    await tab('feed').click();
+    await tab('Feed').click();
     await head;
     await photo('1').waitFor();
     assert.equal(await photo('1').getAttribute('src'), firstURL);
@@ -113,17 +113,17 @@ async function checkFeedPhotos(browser, base) {
     await viewer.locator('img[src^="blob:"]').waitFor();
     assert.equal(await viewer.locator('img').getAttribute('src'), firstURL);
     await viewer.getByRole('button', { name: 'Close', exact: true }).click();
-    await tab('feed').click();
+    await tab('Feed').click();
     await photo('1').waitFor();
     assert.equal(count('1', 'GET'), 1);
     assert.equal(count('2', 'GET'), 1);
     assert.equal(requests.slice(beforeReturn).reduce((sum, row) => sum + row.bytes, 0), 0);
     console.log(JSON.stringify({ returnPhotoGETs: 0, returnPhotoBodyBytes: 0, cachedPhotos: 3, fixturePhotoBytes: image.length }));
 
-    await tab('calendar').click();
+    await tab('Calendar').click();
     await page.waitForURL('**/calendar');
     denied = true;
-    await tab('feed').click();
+    await tab('Feed').click();
     await card('2').getByText('Photo unavailable', { exact: true }).waitFor();
     assert.equal(await photo('2').count(), 0);
     assert.ok(await page.evaluate(url => window.__revocations.includes(url), privateURL));
@@ -133,17 +133,185 @@ async function checkFeedPhotos(browser, base) {
     assert.equal(count('1', 'GET'), 2);
     assert.ok(await page.evaluate(url => JSON.parse(sessionStorage.getItem('fixtureRevocations')).includes(url), firstURL));
 
-    await tab('calendar').click();
+    await tab('Calendar').click();
     await page.waitForURL('**/calendar');
     expire = true;
     denied = false;
     account = '43';
-    await tab('feed').click();
+    await tab('Feed').click();
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await photo('1').waitFor();
     assert.equal(count('1', 'GET'), 3);
   } finally {
     allowPrivate?.();
+    await page.close();
+  }
+}
+
+async function checkTabScroll(browser, base, viewport) {
+  const page = await browser.newPage({ viewport, reducedMotion: 'reduce', timezoneId: 'UTC' });
+  page.setDefaultTimeout(10000);
+  await page.clock.setFixedTime(new Date('2026-12-04T12:00:00Z'));
+  await page.addInitScript(() => {
+    localStorage.setItem('srunal.lang', 'en');
+    window.Telegram = { WebApp: {
+      initData: 'fixture', platform: 'android', version: '9.1', isActive: true,
+      ready() {}, expand() {}, onEvent() {}, offEvent() {}, isVersionAtLeast: () => false,
+    } };
+  });
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jaxQAAAAASUVORK5CYII=', 'base64');
+  const posts = Array.from({ length: 24 }, (_, index) => ({
+    id: String(index + 1), author_id: '42', author_name: 'Fixture', audience: 'public',
+    body: `Study post ${index + 1}`, created_at: '2026-12-04T08:00:00Z',
+    likes: 0, comments: 0, liked_by_me: false, views: 0, shares: 0, saved: true,
+    attachment: index === 16 ? { id: '17', kind: 'image', mime: 'image/png', width: 320, height: 100, size: image.length } : undefined,
+  }));
+  const events = Array.from({ length: 18 }, (_, index) => ({
+    id: String(index + 1), title: `January event ${index + 1}`, starts_at: '2027-01-12T09:00:00Z',
+    ends_at: '2027-01-12T10:00:00Z', all_day: false, editable: true, version: 1,
+  }));
+  const linkedEvent = { ...events[0], id: '99', title: 'Linked event fixture', editable: false };
+  const feedRequests = [];
+  let imageDownloads = 0;
+  let account = '42';
+  let removeAnchor = false;
+  let releaseCalendar;
+  const initialCalendar = new Promise(resolve => { releaseCalendar = resolve; });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
+  await page.route('**/api/v1/**', async route => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname === '/api/v1/auth/telegram') return route.fulfill({ json: { token: account, me: {
+      id: account, public_name: 'Fixture', lang: 'en', theme: 'light', timezone: 'UTC', role: 'user',
+      rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 },
+    } } });
+    if (pathname === '/api/v1/feed') {
+      if (route.request().headers().authorization !== `Bearer ${account}`) return route.fulfill({ status: 401 });
+      const before = searchParams.get('before');
+      feedRequests.push([searchParams.get('mode'), searchParams.get('q'), before]);
+      return route.fulfill({ json: before ? { posts: posts.slice(12).filter(post => !removeAnchor || post.id !== '17'), next_before: null } :
+        { posts: posts.slice(0, 12), next_before: '12' } });
+    }
+    if (pathname === '/api/v1/posts/17') return route.fulfill({ json: posts[16] });
+    if (pathname.endsWith('/comments')) return route.fulfill({ json: { comments: [], next_before: null } });
+    if (pathname.endsWith('/avatar')) return route.fulfill({ status: 404 });
+    if (pathname === '/api/v1/attachments/17') {
+      if (route.request().method() === 'HEAD') return route.fulfill({ status: 204 });
+      imageDownloads++;
+      return route.fulfill({ body: image, contentType: 'image/png' });
+    }
+    if (pathname === '/api/v1/apps/day/status') {
+      await initialCalendar;
+      return route.fulfill({ json: { linked: true, builtin: true, configured: true } });
+    }
+    if (pathname === '/api/v1/apps/day/events') return route.fulfill({ json: { events } });
+    if (pathname === '/api/v1/day/events/99') return route.fulfill({ json: linkedEvent });
+    if (pathname === '/api/v1/me/today') return route.fulfill({ json: {
+      date: '2026-12-04', events: [linkedEvent], deadlines: [], unread: 0, builtin_calendar: true,
+    } });
+    return route.fulfill({ json: {} });
+  });
+
+  const nav = viewport.width < 768 ? page.locator('[data-bottom-navigation]') : page.getByRole('navigation', { name: 'Apps' });
+  const tab = name => nav.getByRole('link', { name, exact: true });
+  const feedPage = url => url.pathname === '/feed' && url.searchParams.get('view') === 'saved' && url.searchParams.get('q') === 'study';
+  const anchor = '[data-feed-post="17"]';
+  const scrollTo = selector => page.locator(selector).evaluate(element => {
+    window.scrollBy(0, element.getBoundingClientRect().top - 88);
+    return window.scrollY;
+  });
+  const waitForScroll = (position, selector) => page.waitForFunction(({ position, selector }) =>
+    Math.abs(window.scrollY - position) < 4 && (!selector || Math.abs(document.querySelector(selector)?.getBoundingClientRect().top - 88) < 4),
+  { position, selector });
+  try {
+    await page.goto(base + '/feed?q=study&view=saved');
+    await page.getByRole('button', { name: 'Load more' }).click();
+    const feedOffset = await scrollTo(anchor);
+    assert.ok(feedOffset > 1000);
+    const photo = page.locator(anchor).locator('img[src^="blob:"]');
+    await photo.waitFor();
+    const source = await photo.getAttribute('src');
+
+    const calendarRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/v1/apps/day/status');
+    await tab('Calendar').click();
+    await calendarRequest;
+    await tab('Feed').click();
+    await page.waitForURL(feedPage);
+    await waitForScroll(feedOffset, anchor);
+    releaseCalendar();
+
+    await tab('Calendar').click();
+    await page.waitForURL('**/calendar');
+    await page.getByRole('button', { name: 'Next month' }).click();
+    const day = page.getByRole('button', { name: /^(12 January|January 12)$/ });
+    await day.click();
+    const event = page.getByText('January event 10', { exact: true });
+    const calendarOffset = await event.evaluate(element => {
+      window.scrollBy(0, element.getBoundingClientRect().top - 120);
+      return window.scrollY;
+    });
+    assert.ok(calendarOffset > 100);
+
+    await tab('Feed').click();
+    await page.waitForURL(feedPage);
+    await waitForScroll(feedOffset, anchor);
+    assert.equal(await photo.getAttribute('src'), source);
+    assert.equal(await page.getByRole('searchbox').inputValue(), 'study');
+    assert.equal(await page.getByRole('button', { name: 'Saved', exact: true }).getAttribute('aria-pressed'), 'true');
+
+    await page.goBack();
+    await page.waitForURL('**/calendar');
+    await waitForScroll(calendarOffset);
+    assert.equal(await day.getAttribute('aria-pressed'), 'true');
+    await page.goForward();
+    await page.waitForURL(feedPage);
+    await waitForScroll(feedOffset, anchor);
+
+    await page.locator(anchor).locator('a[href="/posts/17"]').press('Enter');
+    await page.waitForURL('**/posts/17');
+    await page.getByRole('heading', { name: 'Post', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.waitForURL(feedPage);
+    await waitForScroll(feedOffset, anchor);
+    assert.equal(imageDownloads, 1);
+    assert.deepEqual(feedRequests, [['saved', 'study', ''], ['saved', 'study', '12']]);
+
+    await tab('Today').click();
+    await page.getByRole('link', { name: /Linked event fixture/ }).click();
+    await page.waitForURL('**/calendar?event=99');
+    await page.getByText(linkedEvent.title, { exact: true }).waitFor();
+    await waitForScroll(0);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.waitForURL('**/today');
+    await tab('Calendar').click();
+    await page.waitForURL('**/calendar');
+    await waitForScroll(calendarOffset);
+    assert.equal(await day.getAttribute('aria-pressed'), 'true');
+
+    removeAnchor = true;
+    await page.clock.setFixedTime(new Date('2026-12-04T12:01:00Z'));
+    await tab('Feed').click();
+    await page.waitForURL(feedPage);
+    await page.waitForFunction(selector => {
+      const neighbor = document.querySelector('[data-feed-post="18"]')?.getBoundingClientRect();
+      const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      return !document.querySelector(selector) && window.scrollY > 1000 && neighbor &&
+        neighbor.bottom > headerBottom && neighbor.top < window.innerHeight;
+    }, anchor);
+
+    account = '43';
+    await page.getByRole('searchbox').fill('another study');
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await page.getByText('Study post 1', { exact: true }).waitFor();
+    await waitForScroll(0);
+    await tab('Calendar').click();
+    await page.waitForURL('**/calendar');
+    await page.getByRole('button', { name: 'Next month' }).waitFor();
+    assert.equal(await day.count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    releaseCalendar();
     await page.close();
   }
 }
@@ -236,11 +404,13 @@ async function main() {
       await page.close();
     }
     await checkFeedPhotos(browser, base);
+    await checkTabScroll(browser, base, { width: 390, height: 844 });
+    await checkTabScroll(browser, base, { width: 1280, height: 800 });
   } finally {
     await browser.close();
   }
 }
 
-main().then(() => console.log('Startup, proxy error and retry, stable navigation, light and dark, RU/KK/EN: passed'))
+main().then(() => console.log('Startup, photo cache, tab scroll and navigation, light and dark, RU/KK/EN: passed'))
   .catch(error => { console.error(error); process.exitCode = 1; })
   .finally(() => server.close());

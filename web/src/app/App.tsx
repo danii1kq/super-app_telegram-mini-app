@@ -81,7 +81,7 @@ export function App() {
     <>
     <BackButton onClick={home} />
       <Routes>
-        <Route element={<AppShell />}>
+        <Route element={<AppShell key={me?.id} />}>
           <Route index element={<Navigate to="/feed" replace />} />
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/today" element={<TodayPage />} />

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
@@ -88,7 +88,6 @@ function TodayScreen({ userId }: { userId?: string }) {
   const [customizing, setCustomizing] = useState(false);
   const [quick, setQuick] = useState<'closed' | 'menu' | 'receipt' | 'work'>('closed');
   const navigate = useNavigate();
-  const scrollPosition = useRef(0);
   const groups = useSplitGroups(quick === 'receipt');
   const resume = userId ? readResume(userId) : null;
   const visible = layout.order.filter(id => !layout.hidden.includes(id));
@@ -115,17 +114,9 @@ function TodayScreen({ userId }: { userId?: string }) {
   const copy = labels[lang];
   const closeQuick = () => setQuick('closed');
   const openQuick = (target: string, state: Record<string, unknown> = {}) => {
-    scrollPosition.current = window.scrollY;
-    sessionStorage.setItem('srunal.today.scroll', String(scrollPosition.current));
     setQuick('closed');
     navigate(target, { state: { ...origin, ...state } });
   };
-  useEffect(() => {
-    const saved = Number(sessionStorage.getItem('srunal.today.scroll'));
-    if (!Number.isFinite(saved) || saved <= 0) return;
-    sessionStorage.removeItem('srunal.today.scroll');
-    requestAnimationFrame(() => window.scrollTo({ top: saved }));
-  }, []);
   const data = summary.data;
   const plans = data?.meetings?.length
     ? [...data.events, ...data.meetings].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
@@ -241,7 +232,8 @@ function TodayScreen({ userId }: { userId?: string }) {
   };
 
   return <Screen header={<AppHeader title={t('todayNav')} leadingIcon="schedule" />}>
-    <div className="mx-auto grid w-full max-w-[960px] items-start gap-4 pt-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5 md:pt-7">
+    <div className="mx-auto grid w-full max-w-[960px] items-start gap-4 pt-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5 md:pt-7"
+      data-tab-scroll-ready={!(fetchSummary && summary.isPending)}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 pb-1 md:col-span-2">
         <div>
           <p className="text-body-secondary-strong text-ink-2 first-letter:uppercase">{weekday}</p>

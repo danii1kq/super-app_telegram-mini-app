@@ -22,6 +22,15 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.4.11',
+    date: '2026-12-04',
+    fixed: [
+      n('Основные вкладки запоминают положение прокрутки. Лента возвращает к прежнему посту и поиску, а календарь сохраняет выбранный день.',
+        'Негізгі қойындылар айналдыру орнын есте сақтайды. Лента алдыңғы жазба мен іздеуге қайтарады, ал күнтізбе таңдалған күнді сақтайды.',
+        'Main tabs remember your scroll position. The feed returns to the previous post and search, and the calendar remembers the selected day.'),
+    ],
+  },
+  {
     version: '0.4.10',
     date: '2026-12-04',
     fixed: [

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useFeed, type FeedMode } from './api';
+import { feedKeys, useFeed, type FeedMode } from './api';
 import { PostCard } from './PostCard';
 import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen, Segmented } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
@@ -17,6 +18,7 @@ import { useSession } from '@/app/session';
 export function FeedPage() {
   const t = useT();
   const navigate = useNavigate();
+  const cache = useQueryClient();
   const { status } = useSession();
   const ready = status === 'ready';
   const [params, setParams] = useSearchParams();
@@ -32,9 +34,16 @@ export function FeedPage() {
   const validQuery = !query || /[\p{L}\p{N}]{3}/u.test(query) && [...query].length <= 120;
   const showResults = validQuery && (!query || query === settled);
   const feed = useFeed(ready && showResults, mode, query ? settled : '');
+  useEffect(() => {
+    if (!ready || !query || !showResults) return;
+    cache.removeQueries({
+      type: 'inactive', queryKey: feedKeys.all,
+      predicate: ({ queryKey }) => queryKey.length === 4 && (queryKey[2] !== mode || queryKey[3] !== query),
+    });
+  }, [cache, mode, query, ready, showResults]);
 
   function changeParam(name: string, value: string) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(window.location.search);
     if (value) next.set(name, value);
     else next.delete(name);
     setParams(next, { replace: name === 'q' });
@@ -44,7 +53,8 @@ export function FeedPage() {
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 
-      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
+      <div data-tab-scroll-ready={!validQuery || showResults && !feed.isPending}
+        className="mx-auto flex w-full max-w-[680px] flex-col gap-3 pt-3 md:gap-4 md:pt-5">
         {ready && <Segmented options={[{ value: '', label: t('feedAll') }, { value: 'friends', label: t('feedFriends') }, { value: 'saved', label: t('artSaved') }]}
           value={mode} onChange={next => changeParam('view', next)} />}
         {ready ? <div role="search" className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface pl-3 focus-within:border-accent">

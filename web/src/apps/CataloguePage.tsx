@@ -41,7 +41,7 @@ export function CataloguePage() {
 function Catalogue() {
   const { lang, t } = useI18n();
   const { me, savePinnedApps } = useSession();
-  const { allowed: canUseZen } = useZenAccess();
+  const { allowed: canUseZen, pending: checkingApps } = useZenAccess();
   const copy = pinLabels[lang];
   const [draftPins, setDraft] = useState<AppId[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,7 +88,7 @@ function Catalogue() {
 
   return (
     <Screen header={<AppHeader title="SruNal" leadingIcon="apps" onBack={draft ? close : undefined} />}>
-      <section className="catalogue">
+      <section data-tab-scroll-ready={!checkingApps} className="catalogue">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-4">
           <h2>{t('apps')}</h2>
           {me && <button ref={editButton} type="button" aria-expanded={draft !== null}

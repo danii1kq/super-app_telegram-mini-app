@@ -1,10 +1,11 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Suspense, useEffect, type CSSProperties } from 'react';
+import { Suspense, useRef, useState, type CSSProperties } from 'react';
 import { Icon, ScreenSkeleton } from '@/shared/ui';
 import { useT, type DictKey } from '@/shared/i18n';
 import { warmTab } from './warmup';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { useViewport } from '@/shared/useViewport';
+import { feedTabLocation, newTabMemory, TabMemoryContext, useTabScroll } from './tabMemory';
 
 const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
   { to: '/feed', label: 'feed', icon: 'dynamic_feed' },
@@ -18,22 +19,29 @@ const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
  * Core sections keep the tabs; catalogue applications own their screen.
  *
  * A phone gets the bottom bar. A tablet and a desktop get a left rail instead:
- * the same four destinations, but the bottom of a wide window is the worst place
+ * the same destinations, but the bottom of a wide window is the worst place
  * to put navigation, and a rail leaves the full height to the content.
  */
 export function AppShell() {
   const t = useT();
   const location = useLocation();
   const viewport = useViewport();
-  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
+  const [memory] = useState(newTabMemory);
+  const content = useRef<HTMLDivElement>(null);
+  const path = location.pathname;
+  let tab = path === '/feed' ? feedTabLocation(location.search) : TABS.find(item => item.to === path)?.to;
+  if (location.hash || path === '/calendar' && (location.search || location.state?.workDeadline || location.state?.createDayEvent)) tab = undefined;
+  const capture = useTabScroll(memory, tab, path, content);
+  const feedTo = path === '/feed' ? tab ?? path : memory.feedTo;
   const insideApp = location.pathname.startsWith('/apps/');
   const hideTabs = insideApp;
   const rail = !hideTabs && viewport !== 'mobile';
   const wide = viewport === 'desktop';
 
   return (
-    <div
+    <TabMemoryContext.Provider value={memory}><div
       className="flex min-h-screen flex-col bg-page"
+      onClickCapture={() => capture.current?.()}
       style={{
         '--tabbar-space': hideTabs || rail ? '0px' : 'calc(3.5rem + var(--safe-bottom))',
         '--rail-space': rail ? (wide ? '15rem' : '5.5rem') : '0px',
@@ -54,7 +62,7 @@ export function AppShell() {
           {TABS.map((tab) => (
             <NavLink
               key={tab.to}
-              to={tab.to}
+              to={tab.to === '/feed' ? feedTo : tab.to}
               onPointerEnter={event => { if (event.pointerType === 'mouse') warmTab(tab.to); }}
               onFocus={() => warmTab(tab.to)}
               onPointerDown={() => warmTab(tab.to)}
@@ -74,7 +82,7 @@ export function AppShell() {
         </nav>
       ) : null}
 
-      <div className={`flex min-h-screen min-w-0 flex-1 flex-col ${/^\/(posts|people)\/|^\/apps\/(art\/post|work\/task|pulse\/meetings)\//.test(location.pathname) ? 'route-detail' : ''}`} style={{ paddingInlineStart: 'var(--rail-space)' }}>
+      <div ref={content} className={`flex min-h-screen min-w-0 flex-1 flex-col ${/^\/(posts|people)\/|^\/apps\/(art\/post|work\/task|pulse\/meetings)\//.test(path) ? 'route-detail' : ''}`} style={{ paddingInlineStart: 'var(--rail-space)' }}>
         {/* The chrome stays mounted while a screen loads: only the content area
             swaps, so the navigation never blinks out from under the finger. */}
         <RouteErrorBoundary>
@@ -93,7 +101,7 @@ export function AppShell() {
             {TABS.map((tab) => (
               <NavLink
                 key={tab.to}
-                to={tab.to}
+                to={tab.to === '/feed' ? feedTo : tab.to}
                 onPointerEnter={event => { if (event.pointerType === 'mouse') warmTab(tab.to); }}
                 onFocus={() => warmTab(tab.to)}
                 onPointerDown={() => warmTab(tab.to)}
@@ -112,6 +120,6 @@ export function AppShell() {
           </div>
         </nav>
       )}
-    </div>
+    </div></TabMemoryContext.Provider>
   );
 }
