@@ -34,6 +34,7 @@ export interface Post {
   views: number;
   shares: number;
   saved: boolean;
+  watching?: boolean;
   poll?: Poll;
   /** Metadata only: the bytes are fetched per card when it nears the viewport. */
   attachment?: AttachmentMeta;

@@ -22,6 +22,24 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.5.0',
+    date: '2026-12-05',
+    added: [
+      n('Во вкладках «Все» и «Друзья» можно показать новые посты, когда удобно. Пока вы читаете, лента остаётся на месте.',
+        '«Барлығы» және «Достар» қойындыларында жаңа жазбаларды ыңғайлы кезде аша аласыз. Оқып отырған жеріңіз сақталады.',
+        'In All and Friends, show new posts when you are ready. The feed keeps your place while you read.'),
+      n('Следите за обсуждением поста и открывайте первый непрочитанный ответ из «Активности».',
+        'Жазбаның талқылауына жазылып, алғашқы оқылмаған жауапты «Белсенділік» бөлімінен ашыңыз.',
+        'Follow a post’s discussion and open its first unread reply from Activity.'),
+      n('Выберите занятия и события недели в календаре и отправьте расписание в Telegram или скопируйте его.',
+        'Күнтізбеден аптаның сабақтары мен оқиғаларын таңдап, кестені Telegram арқылы жіберіңіз немесе көшіріп алыңыз.',
+        'Choose the week’s classes and events in the calendar, then share the schedule in Telegram or copy it.'),
+      n('Добавляйте в публичные посты опросы с одним или несколькими ответами, анонимным голосованием или видимыми именами.',
+        'Жария жазбаларға бір немесе бірнеше жауап таңдалатын сауалнама қосыңыз. Дауыс берушілердің аты көріне ме, соны өзіңіз шешесіз.',
+        'Add polls to public posts with single or multiple answers. Choose whether voters’ names are visible.'),
+    ],
+  },
+  {
     version: '0.4.11',
     date: '2026-12-04',
     fixed: [

@@ -389,10 +389,11 @@ async function checkWatchedDiscussion(browser, base, viewport) {
       id: '42', public_name: 'Fixture', lang: 'en', theme: 'light', timezone: 'UTC', role: 'user',
       rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 },
     } } });
-    if (pathname === '/api/v1/posts/1') return route.fulfill({ json: post });
+    if (pathname === '/api/v1/posts/1') return route.fulfill({ json: { ...post, watching } });
     if (pathname === '/api/v1/posts/1/watch') {
       const method = route.request().method();
-      if (method !== 'GET') watching = method === 'PUT';
+      assert.notEqual(method, 'GET');
+      watching = method === 'PUT';
       return route.fulfill({ json: { watching } });
     }
     if (pathname === '/api/v1/posts/1/watch/read') {

@@ -1,25 +1,9 @@
 package social
 
-import (
-	"os"
-	"path/filepath"
-	"testing"
-)
-
-func applySocialMigration(t *testing.T, s *Service, name string) {
-	t.Helper()
-	body, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.pool.Exec(t.Context(), string(body)); err != nil {
-		t.Fatal(err)
-	}
-}
+import "testing"
 
 func TestDiscussionWatchVisibilityAndCursor(t *testing.T) {
 	s, ctx := socialTestService(t)
-	applySocialMigration(t, s, "000084_discussion_watches.up.sql")
 	ids := attachmentIDs(t, s, ctx, "Viewer", "Author", "Commenter")
 	viewer, author, commenter := ids[0], ids[1], ids[2]
 	post, err := s.CreatePost(ctx, author, NewPost{Body: "Private discussion", Audience: "followers"})
@@ -54,6 +38,12 @@ func TestDiscussionWatchVisibilityAndCursor(t *testing.T) {
 	reply(author)
 	if err := s.beginWatch(ctx, viewer, post.ID); err != nil {
 		t.Fatal(err)
+	}
+	for _, account := range []int64{viewer, author} {
+		detail, err := s.byID(ctx, post.ID, account)
+		if err != nil || detail.Watching != (account == viewer) {
+			t.Fatalf("incorrect account-specific watch state: %+v %v", detail, err)
+		}
 	}
 	assertUnread(0)
 	reply(viewer)

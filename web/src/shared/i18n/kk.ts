@@ -760,7 +760,6 @@ const dictionary: Record<keyof typeof ru, string> = {
   weekShareCopy: 'Мәтінді көшіру',
   discussionWatch: 'Талқылауды қадағалау',
   discussionUnwatch: 'Талқылауды қадағаламау',
-  discussionWatchRetry: 'Жазылымды қайта тексеру',
   discussionsTitle: 'Талқылаулар',
   discussionNew: 'Жаңа',
   discussionNoNew: 'Жаңа пікірлер жоқ',

@@ -1,12 +1,31 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { feedKeys, feedOptions, useFeed, type FeedMode } from './api';
-import { NewPosts } from './NewPosts';
+import { useTabMemory } from '@/app/tabMemory';
 import { FeedPosts } from './FeedPosts';
 import { AppHeader, Banner, EmptyState, Icon, PostSkeleton, PrimaryButton, Screen, Segmented } from '@/shared/ui';
 import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
+
+const NewPosts = lazy(() => import('./NewPosts').then(module => ({ default: module.NewPosts })));
+
+function FeedNewPosts({ mode, through }: { mode: '' | 'friends'; through: string }) {
+  const memory = useTabMemory();
+  const [enabled, setEnabled] = useState(() => memory?.checkedFeeds.has(mode) ?? false);
+  useEffect(() => {
+    memory?.checkedFeeds.add(mode);
+    if (enabled) return;
+    const enable = () => setEnabled(true);
+    const timer = window.setTimeout(enable, 45_000);
+    window.addEventListener('srunal:refresh-feed', enable);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('srunal:refresh-feed', enable);
+    };
+  }, [enabled, memory, mode]);
+  return enabled ? <Suspense fallback={null}><NewPosts mode={mode} through={through} /></Suspense> : null;
+}
 
 /**
  * The feed.
@@ -53,7 +72,7 @@ export function FeedPage() {
   }
 
   return (<>
-    {through !== undefined && mode !== 'saved' ? <NewPosts key={mode + through} mode={mode} through={through} /> : null}
+    {through !== undefined && mode !== 'saved' ? <FeedNewPosts key={mode + through} mode={mode} through={through} /> : null}
     <Screen header={<AppHeader title="SruNal" leadingIcon="dynamic_feed" />} bottomSpace>
       {status === 'outside' ? <div className="pt-2"><Banner tone="warning" icon="info" title={t('openInTelegram')}>{t('feedOutside')}</Banner></div> : null}
 

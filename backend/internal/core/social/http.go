@@ -68,6 +68,7 @@ type postDTO struct {
 	Views       int       `json:"views"`
 	Shares      int64     `json:"shares"`
 	Saved       bool      `json:"saved"`
+	Watching    bool      `json:"watching,omitempty"`
 	Poll        *pollView `json:"poll,omitempty"`
 	// Attachment is metadata only: the bytes are fetched per card when it nears
 	// the viewport, so a feed page never carries image data.
@@ -88,6 +89,7 @@ func toDTO(post Post) postDTO {
 		Views:      post.Views,
 		Shares:     post.Shares,
 		Saved:      post.Saved,
+		Watching:   post.Watching,
 		Poll:       post.Poll,
 	}
 	if post.Attachment != nil {

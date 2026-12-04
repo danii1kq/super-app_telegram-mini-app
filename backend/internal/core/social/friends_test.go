@@ -404,6 +404,7 @@ func friendTestService(t *testing.T) (*Service, context.Context) {
 		"000034_friends.up.sql",
 		"000042_roles_and_moderation.up.sql",
 		"000060_user_activity.up.sql",
+		"000084_discussion_watches.up.sql",
 		"000085_feed_polls.up.sql",
 	} {
 		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))

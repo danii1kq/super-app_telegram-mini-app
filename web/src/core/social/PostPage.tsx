@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { usePost } from './api';
 import { PostCard } from './PostCard';
+import { DiscussionWatch } from './DiscussionWatch';
 import { useSession } from '@/app/session';
 import { ApiError } from '@/shared/api/client';
 import { useT } from '@/shared/i18n';
@@ -9,7 +10,6 @@ import { AppHeader, Banner, PostSkeleton, Screen } from '@/shared/ui';
 
 const Discussion = lazy(() => import('./Discussion').then(module => ({ default: module.Discussion })));
 const PhotoViewer = lazy(() => import('./PhotoViewer').then(module => ({ default: module.PhotoViewer })));
-const DiscussionWatch = lazy(() => import('./DiscussionWatch').then(module => ({ default: module.DiscussionWatch })));
 
 export function PostPage() {
   const { id = '' } = useParams();
@@ -49,7 +49,7 @@ export function PostPage() {
         <section id={`comments-${id}`} aria-label={t('commentsTitle')} className="mt-3 scroll-mt-20 border-t border-line pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
             <h2 className="text-body-strong text-ink">{t('commentsTitle')}</h2>
-            <Suspense fallback={null}><DiscussionWatch key={id} postId={id} /></Suspense>
+            <DiscussionWatch key={id} postId={id} watching={Boolean(data.watching)} />
           </div>
           <Suspense fallback={<div role="status" aria-label={t('loading')} />}>
             <Discussion key={id} source="feed" postId={id} markWatched={state?.fromDiscussions === true} />

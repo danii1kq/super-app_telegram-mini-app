@@ -41,6 +41,7 @@ type Post struct {
 	Views       int
 	Shares      int64
 	Saved       bool
+	Watching    bool
 	Attachment  *Attachment
 	Poll        *pollView
 }
@@ -271,11 +272,12 @@ func (s *Service) byID(ctx context.Context, id, viewerID int64) (Post, error) {
 		        (SELECT count(*) FROM social_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL),
 		        EXISTS (SELECT 1 FROM social_reactions r WHERE r.post_id = p.id AND r.user_id = $1),
 		        (SELECT count(*) FROM social_post_views v WHERE v.post_id = p.id), p.shares,
-		        EXISTS (SELECT 1 FROM social_post_saves sv WHERE sv.user_id=$1 AND sv.post_id=p.id), `+pollProjection+`
+		        EXISTS (SELECT 1 FROM social_post_saves sv WHERE sv.user_id=$1 AND sv.post_id=p.id),
+		        EXISTS (SELECT 1 FROM social_post_watches w WHERE w.user_id=$1 AND w.post_id=p.id), `+pollProjection+`
 		   FROM social_posts p JOIN users u ON u.id = p.author_id`+pollJoin+`
 		  WHERE `+visiblePostSQL+` AND p.id = $2`, viewerID, id,
 	).Scan(&post.ID, &post.AuthorID, &post.AuthorName, &post.Body, &sealed, &keyID,
-		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.EditedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved, &post.Poll)
+		&post.Audience, &post.CommunityID, &post.CreatedAt, &post.EditedAt, &post.Likes, &post.Comments, &post.LikedByMe, &post.Views, &post.Shares, &post.Saved, &post.Watching, &post.Poll)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Post{}, httpapi.NotFound("Публикация не найдена")
 	}

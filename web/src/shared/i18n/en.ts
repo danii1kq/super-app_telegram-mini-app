@@ -760,7 +760,6 @@ const dictionary: Record<keyof typeof ru, string> = {
   weekShareCopy: 'Copy text',
   discussionWatch: 'Follow discussion',
   discussionUnwatch: 'Unfollow discussion',
-  discussionWatchRetry: 'Retry loading subscription',
   discussionsTitle: 'Discussions',
   discussionNew: 'New',
   discussionNoNew: 'No new replies',

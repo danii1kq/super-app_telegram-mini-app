@@ -775,7 +775,6 @@ const dictionary = {
   weekShareCopy: 'Скопировать текст',
   discussionWatch: 'Следить за обсуждением',
   discussionUnwatch: 'Не следить за обсуждением',
-  discussionWatchRetry: 'Повторить проверку подписки',
   discussionsTitle: 'Обсуждения',
   discussionNew: 'Новые',
   discussionNoNew: 'Новых комментариев нет',
