@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Suspense, useCallback, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Icon, ScreenSkeleton } from '@/shared/ui';
 import { useT, type DictKey } from '@/shared/i18n';
 import { warmTab } from './warmup';
@@ -15,6 +15,8 @@ const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
   { to: '/apps', label: 'apps', icon: 'apps' },
   { to: '/profile', label: 'settings', icon: 'settings' },
 ];
+const tabAt = (path: string) => TABS.findIndex(tab => tab.to === path);
+const tabPosition = (index: number) => `translateX(${index * 100}%)`;
 
 /**
  * Core sections keep the tabs; catalogue applications own their screen.
@@ -31,8 +33,11 @@ export function AppShell() {
   const [memory] = useState(newTabMemory);
   const content = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+  const slide = useRef<Animation>(undefined);
+  const incoming = useRef<{ target: string; step: number }>(undefined);
   const path = location.pathname;
-  const tabIndex = TABS.findIndex(item => item.to === path);
+  const tabIndex = tabAt(path);
   let tab = path === '/feed' ? feedTabLocation(location.search) : TABS[tabIndex]?.to;
   if (location.hash || path === '/calendar' && (location.search || location.state?.workDeadline || location.state?.createDayEvent)) tab = undefined;
   const capture = useTabScroll(memory, tab, path, content);
@@ -41,19 +46,81 @@ export function AppShell() {
   const hideTabs = insideApp;
   const rail = !hideTabs && viewport !== 'mobile';
   const wide = viewport === 'desktop';
-  const swipeTo = useCallback((step: number) => {
-    const target = TABS[tabIndex + step]?.to;
-    if (!target) return;
-    capture.current?.();
-    navigate(target === '/feed' ? feedTo : target);
-  }, [capture, feedTo, navigate, tabIndex]);
-  useTabSwipe(shell, viewport === 'mobile' && Boolean(tab) && tabIndex >= 0, swipeTo);
+  const mobile = viewport === 'mobile';
+  const gesture = useMemo(() => {
+    const warmed = new Set<string>();
+    let origin: number | undefined;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    return {
+      onStart() {
+        slide.current?.cancel();
+        origin = undefined;
+        warmed.clear();
+      },
+      onDrag(dx: number, width: number) {
+        const index = tabAt(window.location.pathname);
+        if (index < 0) return;
+        const neighbor = index + (dx < 0 ? 1 : -1);
+        const target = TABS[neighbor]?.to;
+        if (target && !warmed.has(target)) {
+          warmed.add(target);
+          warmTab(target);
+        }
+        const indicator = marker.current;
+        if (!indicator || reduced.matches) return;
+        if (origin === undefined) {
+          const transform = getComputedStyle(indicator).transform;
+          origin = transform === 'none' ? index : new DOMMatrixReadOnly(transform).m41 / (indicator.offsetWidth || 1);
+          indicator.style.transition = 'none';
+        }
+        const progress = Math.min(1, Math.abs(dx) / (width * .2));
+        indicator.style.transform = tabPosition(origin + ((target ? neighbor : index) - origin) * (target ? progress : 0));
+      },
+      onFinish(step: number) {
+        const index = tabAt(window.location.pathname);
+        const target = step && index >= 0 ? TABS[index + step]?.to : undefined;
+        const indicator = marker.current;
+        if (indicator) {
+          indicator.style.removeProperty('transition');
+          indicator.style.transform = tabPosition(target ? index + step : Math.max(index, 0));
+        }
+        if (!target) return;
+        capture.current?.();
+        incoming.current = { target, step };
+        navigate(target === '/feed' ? feedTo : target);
+      },
+    };
+  }, [capture, feedTo, navigate]);
+  useTabSwipe(shell, mobile && Boolean(tab) && tabIndex >= 0, gesture);
+
+  useLayoutEffect(() => {
+    const indicator = marker.current;
+    if (indicator) {
+      indicator.style.removeProperty('transition');
+      indicator.style.transform = tabPosition(tabIndex);
+    }
+    const transition = incoming.current;
+    incoming.current = undefined;
+    if (!mobile || transition?.target !== path || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const body = content.current?.querySelector(':scope > main, :scope > .load-frame > .load-body');
+    slide.current = body?.animate?.([
+      { transform: `translateX(${transition.step * 12}px)`, opacity: .92 },
+      { transform: 'translateX(0)', opacity: 1 },
+    ], { duration: 150, easing: 'cubic-bezier(.23, 1, .32, 1)' });
+    return () => slide.current?.cancel();
+  }, [location.key, mobile, path, tabIndex]);
 
   return (
     <TabMemoryContext.Provider value={memory}><div
       ref={shell}
       className="flex min-h-screen flex-col bg-page"
-      onClickCapture={() => capture.current?.()}
+      onClickCapture={event => {
+        capture.current?.();
+        if (event.target instanceof Element && event.target.closest('[data-bottom-navigation] a')) {
+          incoming.current = undefined;
+          slide.current?.cancel();
+        }
+      }}
       style={{
         '--tabbar-space': hideTabs || rail ? '0px' : 'calc(3.5rem + var(--safe-bottom))',
         '--rail-space': rail ? (wide ? '15rem' : '5.5rem') : '0px',
@@ -94,11 +161,11 @@ export function AppShell() {
         </nav>
       ) : null}
 
-      <div ref={content} className={`flex min-h-screen min-w-0 flex-1 flex-col ${/^\/(posts|people)\/|^\/apps\/(art\/post|work\/task|pulse\/meetings)\//.test(path) ? 'route-detail' : ''}`} style={{ paddingInlineStart: 'var(--rail-space)' }}>
+      <div ref={content} className={`flex min-h-screen min-w-0 flex-1 flex-col ${mobile && tabIndex >= 0 ? 'overflow-x-clip' : ''} ${/^\/(posts|people)\/|^\/apps\/(art\/post|work\/task|pulse\/meetings)\//.test(path) ? 'route-detail' : ''}`} style={{ paddingInlineStart: 'var(--rail-space)' }}>
         {/* The chrome stays mounted while a screen loads: only the content area
             swaps, so the navigation never blinks out from under the finger. */}
         <RouteErrorBoundary>
-          <Suspense fallback={<ScreenSkeleton path={location.pathname} />}>
+          <Suspense key={TABS[tabIndex]?.to} fallback={<ScreenSkeleton path={location.pathname} />}>
             <Outlet />
           </Suspense>
         </RouteErrorBoundary>
@@ -109,7 +176,10 @@ export function AppShell() {
           className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/90 shadow-[0_-6px_18px_#1725540d] backdrop-blur-xl"
           style={{ paddingBottom: 'var(--safe-bottom)' }}
         >
-          <div className="mx-auto flex w-full max-w-[480px] items-stretch">
+          <div className="relative mx-auto flex w-full max-w-[480px] items-stretch">
+            {tabIndex >= 0 && <span ref={marker} aria-hidden="true" className="tab-swipe-marker pointer-events-none absolute start-0 top-1.5 flex w-1/5 justify-center">
+              <span className="h-6 w-12 rounded-full bg-accent-soft" />
+            </span>}
             {TABS.map((tab) => (
               <NavLink
                 key={tab.to}
@@ -118,12 +188,12 @@ export function AppShell() {
                 onFocus={() => warmTab(tab.to)}
                 onPointerDown={() => warmTab(tab.to)}
                 className={({ isActive }) =>
-                  `group flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
+                  `group relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
                     isActive ? 'text-accent' : 'text-ink/65 hover:text-ink'
                   }`
                 }
               >
-                <span className="motion-tab flex h-6 w-12 items-center justify-center rounded-full group-aria-[current=page]:bg-accent group-aria-[current=page]:text-surface group-aria-[current=page]:shadow-[0_2px_8px_#17255426]">
+                <span className={`motion-tab flex h-6 w-12 items-center justify-center rounded-full ${tabIndex < 0 ? 'group-aria-[current=page]:bg-accent-soft' : ''}`}>
                   <Icon name={tab.icon} size={19} />
                 </span>
                 <span className="max-w-full truncate px-0.5 text-[11px] leading-4 font-medium group-aria-[current=page]:font-semibold">{t(tab.label)}</span>

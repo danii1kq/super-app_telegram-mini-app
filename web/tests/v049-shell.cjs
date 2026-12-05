@@ -255,10 +255,51 @@ async function checkTabScroll(browser, base, viewport) {
       await swipe(290, 355, -160);
       await page.waitForURL('**/today');
       await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
+      await swipe(290, 285, -120, 135);
+      assert.equal(new URL(page.url()).pathname, '/today');
       await swipe(100, 820, 160);
       await page.waitForURL(feedPage);
       await waitForScroll(feedOffset, anchor);
       assert.equal(await photo.getAttribute('src'), source);
+
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const marker = page.locator('.tab-swipe-marker');
+      const position = () => marker.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
+      await touch('touchStart', [{ x: 290, y: 355 }]);
+      await touch('touchMove', [{ x: 260, y: 355 }]);
+      await page.waitForFunction(() => document.querySelector('.tab-swipe-marker')?.style.transition === 'none');
+      const inDrag = await position();
+      assert.ok(inDrag > 0 && inDrag < 78);
+      await touch('touchCancel', []);
+      await page.waitForFunction(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.tab-swipe-marker')).transform).m41 === 0);
+      assert.ok(feedPage(new URL(page.url())));
+
+      await page.evaluate(() => {
+        window.__tabSlides = [];
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (frames, options) {
+          if (this.matches('main, .load-body')) window.__tabSlides.push({ frames, duration: options.duration });
+          return animate.call(this, frames, options);
+        };
+      });
+      await swipe(290, 355, -160);
+      await page.waitForURL('**/today');
+      await page.waitForFunction(() => window.__tabSlides.length === 1);
+      await tab('Calendar').click();
+      await page.waitForURL('**/calendar');
+      await swipe(90, 820, 150);
+      await page.waitForURL('**/today');
+      await page.waitForFunction(() => window.__tabSlides.length === 2);
+      assert.deepEqual(await page.evaluate(() => window.__tabSlides.map(({ frames, duration }) => [frames[0].transform, duration])), [
+        ['translateX(12px)', 150], ['translateX(-12px)', 150],
+      ]);
+
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await swipe(90, 820, 150);
+      await page.waitForURL(feedPage);
+      await waitForScroll(feedOffset, anchor);
+      assert.equal(await page.evaluate(() => window.__tabSlides.length), 2);
+      assert.equal(await position(), 0);
     }
 
     const calendarRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/v1/apps/day/status');

@@ -252,6 +252,7 @@
 
   .motion-tap:active:not(:disabled) { scale: .97; }
   .motion-tab { transition: background-color 150ms ease, color 150ms ease; }
+  .tab-swipe-marker { transition: transform 150ms cubic-bezier(.23, 1, .32, 1); }
 
   .motion-dialog[open],
   .motion-dialog-content {
@@ -271,6 +272,7 @@
   @media (prefers-reduced-motion: reduce) {
     .motion-tap:active:not(:disabled) { scale: 1; }
     .route-detail .motion-screen { animation: none; }
+    .tab-swipe-marker { transition: none; }
   }
 
   .icon {
