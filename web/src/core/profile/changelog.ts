@@ -22,6 +22,18 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.5.1',
+    date: '2026-12-05',
+    added: [
+      n('На телефоне проведите влево или вправо по экрану или нижней панели, чтобы открыть соседнюю вкладку. Свайп по сетке календаря по-прежнему меняет месяц.',
+        'Телефонда экранды немесе төменгі панельді солға не оңға сырғытып, көрші қойындыны ашыңыз. Күнтізбе торын сырғыту айды ауыстырады.',
+        'On a phone, swipe left or right on the screen or bottom bar to open the adjacent tab. Swiping the calendar grid still changes the month.'),
+      n('Подсветка вкладки плавно движется при свайпе. Если на устройстве включено уменьшение движения, вкладка открывается сразу.',
+        'Сырғытқанда қойындының белгісі бірқалыпты жылжиды. Құрылғыда қозғалысты азайту қосылса, қойынды бірден ашылады.',
+        'The tab highlight moves as you swipe. With reduced motion enabled, tabs switch instantly.'),
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-05',
     added: [
