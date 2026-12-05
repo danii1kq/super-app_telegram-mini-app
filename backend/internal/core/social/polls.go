@@ -2,6 +2,7 @@ package social
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -12,7 +13,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/danii1kq/srunal/internal/core/auth"
+	"github.com/danii1kq/srunal/internal/core/botnotice"
 	"github.com/danii1kq/srunal/internal/platform/httpapi"
+	"github.com/danii1kq/srunal/internal/platform/postgres"
+	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -27,11 +31,12 @@ type newPoll struct {
 
 type pollView struct {
 	newPoll
-	Closed       bool    `json:"closed"`
-	MyChoices    []int16 `json:"my_choices"`
-	Version      int     `json:"version"`
-	Counts       []int64 `json:"counts,omitempty"`
-	CanSeeVoters bool    `json:"can_see_voters"`
+	Closed       bool      `json:"closed"`
+	MyChoices    []int16   `json:"my_choices"`
+	Version      int       `json:"version"`
+	Counts       []int64   `json:"counts,omitempty"`
+	CanSeeVoters bool      `json:"can_see_voters"`
+	ServerTime   time.Time `json:"server_time"`
 }
 
 func validatePoll(poll *newPoll, audience string) error {
@@ -81,6 +86,7 @@ const pollProjection = `CASE WHEN poll.post_id IS NOT NULL THEN jsonb_build_obje
   'question',poll.question,'options',poll.options,'multiple',poll.multiple,'voter_visibility',poll.voter_visibility,
   'results_after_close',poll.results_after_close,'closes_at',poll.closes_at,
   'closed',coalesce(poll.closes_at<=statement_timestamp(),false),
+  'server_time',statement_timestamp(),
   'my_choices',coalesce(ballot.choices,'{}'::smallint[]),'version',coalesce(ballot.version,0),
   'can_see_voters',coalesce(` + pollVotersSQL + `,false),
   'counts', CASE WHEN ` + pollResultsSQL + ` THEN (
@@ -95,6 +101,20 @@ const pollProjection = `CASE WHEN poll.post_id IS NOT NULL THEN jsonb_build_obje
 type pollVote struct {
 	Choices []int16 `json:"choices"`
 	Version *int    `json:"version"`
+}
+
+const PollClosedNotice = "feed.poll_closed"
+
+func QueuePollClosed(ctx context.Context, tx pgx.Tx, delivery *secure.Cipher, viewer, post int64, closesAt time.Time) error {
+	return botnotice.Enqueue(ctx, tx, delivery, viewer, PollClosedNotice, "post_poll:"+itoa(post), post, 1, closesAt)
+}
+
+func PollNoticeCurrent(ctx context.Context, pool *postgres.Pool, viewer, post int64) (bool, error) {
+	var allowed bool
+	err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM social_posts p`+pollJoin+`
+	 WHERE p.id=$2 AND poll.closes_at<=statement_timestamp() AND poll.closes_at>statement_timestamp()-interval '7 days'
+	 AND ballot.user_id IS NOT NULL AND `+visiblePostSQL+`)`, viewer, post).Scan(&allowed)
+	return allowed, err
 }
 
 func (s *Service) votePoll(ctx context.Context, viewer, post int64, input pollVote) error {
@@ -120,12 +140,13 @@ func (s *Service) votePoll(ctx context.Context, viewer, post int64, input pollVo
 			return err
 		}
 		var optionCount, version int
-		var multiple, closed, dated bool
+		var multiple, closed bool
+		var closesAt *time.Time
 		var current []int16
-		err = tx.QueryRow(ctx, `SELECT cardinality(poll.options),poll.multiple,poll.closes_at IS NOT NULL,
+		err = tx.QueryRow(ctx, `SELECT cardinality(poll.options),poll.multiple,poll.closes_at,
 		  coalesce(poll.closes_at<=clock_timestamp(),false),coalesce(ballot.version,0),ballot.choices
 		  FROM social_posts p`+pollJoin+` WHERE p.id=$2 AND `+visiblePostSQL, viewer, post).
-			Scan(&optionCount, &multiple, &dated, &closed, &version, &current)
+			Scan(&optionCount, &multiple, &closesAt, &closed, &version, &current)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpapi.NotFound("Опрос не найден")
 		}
@@ -138,7 +159,7 @@ func (s *Service) votePoll(ctx context.Context, viewer, post int64, input pollVo
 		if slices.Equal(current, input.Choices) {
 			return nil
 		}
-		if closed || (!dated && version > 0) {
+		if closed || (closesAt == nil && version > 0) {
 			return httpapi.Conflict("poll_vote_locked", "Голосование закрыто для изменений")
 		}
 		if *input.Version != version {
@@ -147,11 +168,15 @@ func (s *Service) votePoll(ctx context.Context, viewer, post int64, input pollVo
 		_, err = tx.Exec(ctx, `INSERT INTO social_poll_ballots (post_id,user_id,choices,version) VALUES($1,$2,$3,1)
 		   ON CONFLICT (post_id,user_id) DO UPDATE SET choices=excluded.choices,version=social_poll_ballots.version+1`,
 			post, viewer, input.Choices)
-		return err
+		if err != nil || s.delivery == nil || version != 0 || closesAt == nil {
+			return err
+		}
+		return QueuePollClosed(ctx, tx, s.delivery, viewer, post, *closesAt)
 	})
 }
 
 func (h *Handler) pollVote(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	viewer, _ := auth.UserFrom(r.Context())
 	id, err := postRequestID(r)
 	if err != nil {
@@ -173,6 +198,50 @@ func (h *Handler) pollVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, post.Poll)
+}
+
+func (s *Service) pollResults(ctx context.Context, viewer int64, ids []int64) (map[string]json.RawMessage, error) {
+	rows, err := s.pool.Query(ctx, `SELECT p.id,`+pollProjection+` FROM social_posts p`+pollJoin+`
+	 WHERE p.id=ANY($2::bigint[]) AND poll.post_id IS NOT NULL AND `+visiblePostSQL, viewer, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	results := make(map[string]json.RawMessage, len(ids))
+	for rows.Next() {
+		var id int64
+		var poll json.RawMessage
+		if err := rows.Scan(&id, &poll); err != nil {
+			return nil, err
+		}
+		results[itoa(id)] = poll
+	}
+	return results, rows.Err()
+}
+
+func (h *Handler) pollResults(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	viewer, _ := auth.UserFrom(r.Context())
+	values := strings.Split(r.URL.Query().Get("ids"), ",")
+	if len(values) > 20 {
+		httpapi.WriteError(w, httpapi.BadRequest("invalid_poll_ids", "Укажите до 20 опросов"))
+		return
+	}
+	ids := make([]int64, 0, len(values))
+	for _, value := range values {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || id <= 0 {
+			httpapi.WriteError(w, httpapi.BadRequest("invalid_poll_ids", "Некорректный номер опроса"))
+			return
+		}
+		ids = append(ids, id)
+	}
+	results, err := h.service.pollResults(r.Context(), viewer.ID, ids)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, results)
 }
 
 type pollVoter struct {
@@ -206,6 +275,7 @@ func (s *Service) pollVoters(ctx context.Context, viewer, post, after int64, opt
 }
 
 func (h *Handler) pollVoters(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	viewer, _ := auth.UserFrom(r.Context())
 	id, err := postRequestID(r)
 	if err != nil {

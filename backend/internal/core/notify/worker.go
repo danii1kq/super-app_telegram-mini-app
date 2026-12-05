@@ -16,6 +16,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/pulse"
 	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/botnotice"
+	"github.com/danii1kq/srunal/internal/core/social"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/danii1kq/srunal/internal/platform/telegram"
@@ -55,6 +56,7 @@ func (w *Worker) Run(ctx context.Context, interval time.Duration) {
 	defer ticker.Stop()
 	cleanup := time.NewTicker(time.Hour)
 	defer cleanup.Stop()
+	pollsBackfilled := false
 
 	for {
 		select {
@@ -65,6 +67,13 @@ func (w *Worker) Run(ctx context.Context, interval time.Duration) {
 				slog.Error("clean calendar drafts", "err", err)
 			}
 		case <-ticker.C:
+			if !pollsBackfilled {
+				var err error
+				pollsBackfilled, err = w.backfillPollNotices(ctx)
+				if err != nil {
+					slog.Error("poll notice backfill", "err", err)
+				}
+			}
 			if err := w.tick(ctx); err != nil {
 				slog.Error("notify tick", "err", err)
 			}
@@ -155,6 +164,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	isDay := item.kind == day.ReminderKind
 	isPostReminder := item.kind == postReminderKind
 	isMeeting := item.kind == pulse.MeetingInvited || item.kind == pulse.MeetingMoved || item.kind == pulse.MeetingCancelled
+	isPoll := item.kind == social.PollClosedNotice
 	isSplit := strings.HasPrefix(item.kind, "split.")
 	if !allowed || (!enabled && isSplit) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
@@ -272,7 +282,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 
 	aad := noticeAAD(item.userID, item.dedupeKey)
-	if isMeeting {
+	if isMeeting || isPoll {
 		aad = botnotice.AAD(item.userID, item.dedupeKey)
 	} else if isActivity || isReplyDigest {
 		aad = activity.DeliveryAAD(item.userID, item.dedupeKey)
@@ -294,14 +304,18 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 	var body payload
 	var silent bool
-	if isMeeting {
-		body, err = w.meetingNotice(ctx, item, string(raw), lang)
+	if isMeeting || isPoll {
+		if isMeeting {
+			body, err = w.meetingNotice(ctx, item, string(raw), lang)
+		} else {
+			body, err = w.pollNotice(ctx, item, string(raw), lang)
+		}
 		if err != nil {
-			w.fail(ctx, item, "meeting lookup failed", time.Minute)
+			w.fail(ctx, item, "event lookup failed", time.Minute)
 			return
 		}
 		if body.Text == "" {
-			w.mark(ctx, item, "skipped", "meeting unavailable")
+			w.mark(ctx, item, "skipped", "event unavailable")
 			return
 		}
 		var zone string
@@ -402,7 +416,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			body.Text = "SruSplit: an update is available. Open the app for details."
 		}
 	}
-	if !isActivity && !isReplyDigest && !isDay && !isPostReminder && !isMeeting {
+	if !isActivity && !isReplyDigest && !isDay && !isPostReminder && !isMeeting && !isPoll {
 		body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
 	}
 	request := telegram.SendMessageRequest{

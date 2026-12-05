@@ -742,6 +742,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   pollNamedReaders: 'Есімдер мен таңдауды жазба оқырмандары көреді',
   pollDeadline: 'Жабылады',
   pollClosed: 'Жабық',
+  pollCopyResults: 'Нәтиже сілтемесін көшіру',
   pollResultsAtClose: 'Нәтижені жабылғаннан кейін көрсету',
   pollResultsAfterVote: 'Нәтиже дауыс бергеннен кейін көрінеді',
   pollDatedHint: 'Дауыс жабылғанға дейін өзгертіледі.',

@@ -757,6 +757,7 @@ const dictionary = {
   pollNamedReaders: 'Имена и выбор видят читатели поста',
   pollDeadline: 'Закрывается',
   pollClosed: 'Закрыт',
+  pollCopyResults: 'Скопировать ссылку на итог',
   pollResultsAtClose: 'Показать итоги после закрытия',
   pollResultsAfterVote: 'Итоги видны после голосования',
   pollDatedHint: 'Голос можно изменить до закрытия.',

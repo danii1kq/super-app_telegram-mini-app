@@ -742,6 +742,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   pollNamedReaders: 'Readers can see names and choices',
   pollDeadline: 'Closes at',
   pollClosed: 'Closed',
+  pollCopyResults: 'Copy results link',
   pollResultsAtClose: 'Show results after closing',
   pollResultsAfterVote: 'Results appear after you vote',
   pollDatedHint: 'You can change your vote until closing.',

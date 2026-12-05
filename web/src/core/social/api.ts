@@ -17,6 +17,20 @@ export interface Poll extends PollInput {
   version: number;
   counts?: number[];
   can_see_voters: boolean;
+  server_time?: string;
+  local_deadline?: number;
+}
+
+export function stampPoll(poll: Poll): Poll {
+  if (poll.closes_at && poll.server_time) {
+    poll.local_deadline = Date.now() + Date.parse(poll.closes_at) - Date.parse(poll.server_time);
+  }
+  return poll;
+}
+
+function stampPost(post: Post): Post {
+  if (post.poll) stampPoll(post.poll);
+  return post;
 }
 
 export interface Post {
@@ -58,11 +72,13 @@ export type FeedMode = '' | 'saved' | 'friends';
 
 export type FeedPageData = { posts: Post[]; next_before: string | null; through?: string };
 
-export function feedPage(mode: FeedMode, before = '', query = '', through?: string, signal?: AbortSignal) {
+export async function feedPage(mode: FeedMode, before = '', query = '', through?: string, signal?: AbortSignal) {
   const params = new URLSearchParams({ before, mode });
   if (query) params.set('q', query);
   if (through !== undefined) params.set('through', through);
-  return api<FeedPageData>(`/feed?${params}`, { signal });
+  const result = await api<FeedPageData>(`/feed?${params}`, { signal });
+  result.posts.forEach(stampPost);
+  return result;
 }
 
 export function feedOptions(mode: FeedMode = '', query = '') {
@@ -121,7 +137,7 @@ export interface UserProfile extends Person {
 }
 
 export function postOptions(id: string) {
-  return queryOptions({ queryKey: feedKeys.post(id), queryFn: ({ signal }) => api<Post>(`/posts/${id}`, { signal }) });
+  return queryOptions({ queryKey: feedKeys.post(id), queryFn: ({ signal }) => api<Post>(`/posts/${id}`, { signal }).then(stampPost) });
 }
 
 export function usePost(id: string, enabled = true) {
@@ -135,7 +151,11 @@ export function useUserProfile(id: string, enabled = true) {
 export function useAuthorPosts(id: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: feedKeys.authorPosts(id), initialPageParam: '',
-    queryFn: ({ pageParam, signal }) => api<{ posts: Post[]; next_before: string | null }>(`/people/${id}/posts?before=${pageParam}`, { signal }),
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await api<FeedPageData>(`/people/${id}/posts?before=${pageParam}`, { signal });
+      page.posts.forEach(stampPost);
+      return page;
+    },
     getNextPageParam: (page) => page.next_before ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.posts), enabled: Boolean(id) && enabled,
   });

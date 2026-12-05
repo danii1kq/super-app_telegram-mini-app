@@ -1,6 +1,7 @@
 package social
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"sync"
@@ -12,6 +13,7 @@ import (
 
 func TestPollPrivacyVotingAndAtomicPublish(t *testing.T) {
 	s, ctx := socialTestService(t)
+	s.SetDelivery(s.content)
 	ids := attachmentIDs(t, s, ctx, "Author", "Voter", "Reader")
 	author, voter, reader := ids[0], ids[1], ids[2]
 	deadline := time.Now().Add(time.Hour)
@@ -87,6 +89,12 @@ func TestPollPrivacyVotingAndAtomicPublish(t *testing.T) {
 	if read(named.ID, voter).Counts != nil || read(named.ID, author).Counts != nil {
 		t.Fatal("results appeared before close")
 	}
+	results, err := s.pollResults(ctx, voter, []int64{named.ID, anonymous.ID})
+	var batchPoll pollView
+	if err != nil || len(results) != 2 || json.Unmarshal(results[itoa(named.ID)], &batchPoll) != nil ||
+		batchPoll.Closed || batchPoll.Counts != nil || batchPoll.ServerTime.IsZero() {
+		t.Fatalf("batch poll before close: %+v %v", batchPoll, err)
+	}
 	checkNames(author, named.ID, nil)
 	var wg sync.WaitGroup
 	outcomes := make(chan error, 2)
@@ -110,6 +118,10 @@ func TestPollPrivacyVotingAndAtomicPublish(t *testing.T) {
 	if err := vote(reader, named.ID, 0, 1); err != nil {
 		t.Fatal(err)
 	}
+	var queued int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM notification_delivery WHERE kind=$1`, PollClosedNotice).Scan(&queued); err != nil || queued != 2 {
+		t.Fatalf("expected one job per eligible ballot: %d %v", queued, err)
+	}
 	if _, err := s.pool.Exec(ctx, `UPDATE social_post_polls SET closes_at=clock_timestamp()-interval '1 second' WHERE post_id=$1`, named.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -121,6 +133,9 @@ func TestPollPrivacyVotingAndAtomicPublish(t *testing.T) {
 	checkNames(voter, named.ID, nil)
 	if closed := read(named.ID, voter); !closed.Closed || len(closed.Counts) != 3 || closed.Counts[0] != 1 {
 		t.Fatalf("closed poll: %+v", closed)
+	}
+	if ok, err := PollNoticeCurrent(ctx, s.pool, voter, named.ID); err != nil || !ok {
+		t.Fatalf("closed notice access: %v %v", ok, err)
 	}
 
 	settings.VoterVisibility, settings.ResultsAfterClose = "readers", false
@@ -136,6 +151,12 @@ func TestPollPrivacyVotingAndAtomicPublish(t *testing.T) {
 	checkNames(reader, publicNames.ID, []int64{voter, reader})
 	if _, err := s.pool.Exec(ctx, `INSERT INTO social_blocks (blocker_id,blocked_id) VALUES($1,$2)`, author, reader); err != nil {
 		t.Fatal(err)
+	}
+	if results, err := s.pollResults(ctx, reader, []int64{publicNames.ID}); err != nil || len(results) != 0 {
+		t.Fatalf("blocked poll batch: %+v %v", results, err)
+	}
+	if ok, err := PollNoticeCurrent(ctx, s.pool, reader, named.ID); err != nil || ok {
+		t.Fatalf("blocked poll notice: %v %v", ok, err)
 	}
 	checkNames(reader, publicNames.ID, nil)
 	requireHidden(t, vote(reader, publicNames.ID, 1, 2))
