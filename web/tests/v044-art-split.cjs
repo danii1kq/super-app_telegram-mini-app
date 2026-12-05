@@ -71,7 +71,7 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG'); process.exit(2); 
   await artTabs.getByRole('link', { name: 'Лента' }).click();
   await page.waitForURL('**/apps/art?mode=saved&tag=design');
   await page.waitForFunction(offset => Math.abs(document.querySelector('.art-feed-scroll')?.scrollTop - offset) < 3, offset);
-  assert.equal(await page.getByRole('searchbox').inputValue(), '#design');
+  await page.waitForFunction(() => document.querySelector('#art-search')?.value === '#design');
   await page.goBack();
   await page.waitForURL('**/apps/art/gallery/42');
   await page.goBack();
