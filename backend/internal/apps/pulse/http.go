@@ -20,6 +20,7 @@ func NewHandler(service *Service, authService *auth.Service) *Handler {
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/pulse", h.auth.Middleware(http.HandlerFunc(h.feed)))
+	mux.Handle("GET /api/v1/pulse/{id}", h.auth.Middleware(http.HandlerFunc(h.viewStatus)))
 	mux.Handle("POST /api/v1/pulse", h.auth.Middleware(http.HandlerFunc(h.create)))
 	mux.Handle("POST /api/v1/pulse/{id}/responses", h.auth.Middleware(http.HandlerFunc(h.respond)))
 	mux.Handle("GET /api/v1/pulse/{id}/responses", h.auth.Middleware(http.HandlerFunc(h.responders)))
@@ -33,6 +34,22 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("PUT /api/v1/pulse-meetings/{id}/attendance", h.auth.Middleware(http.HandlerFunc(h.setAttendance)))
 	mux.Handle("PUT /api/v1/pulse-meetings/{id}/calendar", h.auth.Middleware(http.HandlerFunc(h.setCalendar)))
 	mux.Handle("DELETE /api/v1/pulse-meetings/{id}", h.auth.Middleware(http.HandlerFunc(h.cancelMeeting)))
+}
+
+func (h *Handler) viewStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	user, _ := auth.UserFrom(r.Context())
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		httpapi.WriteError(w, httpapi.NotFound("Статус не найден"))
+		return
+	}
+	status, err := h.service.ViewStatus(r.Context(), user.ID, id)
+	if err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, statusJSON(status))
 }
 
 func statusJSON(status Status) map[string]any {

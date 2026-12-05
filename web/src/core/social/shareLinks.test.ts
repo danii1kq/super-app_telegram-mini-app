@@ -11,6 +11,7 @@ test('sharing reaches the exact post, profile or nested comment in both feeds', 
     art_gallery_5: '/apps/art/gallery/5',
     art_comment_4_67: '/apps/art/post/4?comment=67',
     pulse_meeting_8: '/apps/pulse/meetings/8',
+    pulse_vote_8: '/apps/pulse/status/8',
   };
   for (const [payload, expected] of Object.entries(destinations)) {
     assert.equal(sharedDestination(payload), expected);

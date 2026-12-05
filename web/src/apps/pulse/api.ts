@@ -45,7 +45,19 @@ export const pulseKeys = {
   feed: ['pulse', 'feed'] as const,
   responses: (id: string) => ['pulse', 'responses', id] as const,
   meeting: (id: string) => ['pulse', 'meeting', id] as const,
+  status: (id: string) => ['pulse', 'status', id] as const,
 };
+
+export function usePulseStatus(id: string, enabled: boolean) {
+  const { me } = useSession();
+  return useQuery({
+    queryKey: [...pulseKeys.status(id), me?.id],
+    queryFn: ({ signal }) => api<PulseStatus>(`/pulse/${id}`, { signal }),
+    enabled,
+    retry: false,
+    refetchOnWindowFocus: 'always',
+  });
+}
 
 export function usePulseFeed(enabled = true) {
   const { me } = useSession();

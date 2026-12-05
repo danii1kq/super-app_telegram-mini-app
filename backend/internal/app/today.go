@@ -60,6 +60,11 @@ func registerToday(mux *http.ServeMux, session *auth.Service, pool *postgres.Poo
 			httpapi.WriteError(w, err)
 			return
 		}
+		actions, moreActions, err := pulseService.PendingActions(ctx, user.ID)
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
 		plans := make([]todayEvent, 0, len(events)+len(meetings))
 		for _, event := range events {
 			plans = append(plans, todayEvent{ID: event.ID, Title: event.Title, StartsAt: event.StartsAt, AllDay: event.AllDay})
@@ -83,6 +88,7 @@ func registerToday(mux *http.ServeMux, session *auth.Service, pool *postgres.Poo
 		httpapi.WriteJSON(w, http.StatusOK, map[string]any{
 			"date": start.Format(time.DateOnly), "events": dayPlans, "meetings": pulsePlans, "deadlines": deadlines,
 			"unread": unread, "builtin_calendar": calendar.Builtin(), "reminders": reminders,
+			"needs_response": actions, "more_responses": moreActions,
 		})
 	})))
 }

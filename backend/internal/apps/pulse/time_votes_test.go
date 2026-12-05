@@ -59,6 +59,15 @@ func TestTimeVotesChangeCloseAndForeignSlot(t *testing.T) {
 	requirePulseError(t, s.ReplaceTimeVotes(ctx, first, status.ID, []int64{status.Slots[0].ID, other.Slots[0].ID}), http.StatusUnprocessableEntity)
 	requirePulseError(t, s.ReplaceTimeVotes(ctx, outsider, status.ID, []int64{status.Slots[0].ID}), http.StatusNotFound)
 	requirePulseError(t, s.Respond(ctx, first, status.ID), http.StatusConflict)
+	actions, more, err := s.PendingActions(ctx, first)
+	if err != nil || more || len(actions) != 2 || actions[0].Kind != "pulse_vote" {
+		t.Fatalf("pending votes: %+v %v %v", actions, more, err)
+	}
+	if detail, err := s.ViewStatus(ctx, first, status.ID); err != nil || len(detail.Slots) != 3 {
+		t.Fatalf("vote detail: %+v %v", detail, err)
+	}
+	_, err = s.ViewStatus(ctx, outsider, status.ID)
+	requirePulseError(t, err, http.StatusNotFound)
 
 	// Both voters replace their choices more than once. Counts must describe the
 	// final state, not accumulate historical selections.
@@ -77,6 +86,10 @@ func TestTimeVotesChangeCloseAndForeignSlot(t *testing.T) {
 		}
 	}
 	feed, err := s.Feed(ctx, first)
+	actions, more, actionErr := s.PendingActions(ctx, first)
+	if actionErr != nil || more || len(actions) != 1 || actions[0].ID != other.ID {
+		t.Fatalf("answered vote in list: %+v %v %v", actions, more, actionErr)
+	}
 	if err != nil || len(feed) != 2 {
 		t.Fatalf("voter feed: %+v %v", feed, err)
 	}

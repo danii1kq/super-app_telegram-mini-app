@@ -29,7 +29,10 @@ export function useTimeVotes(statusId: string) {
     mutationFn: (slotIds: string[]) => api<{ ok: boolean }>(`/pulse/${statusId}/time-votes`, {
       method: 'PUT', body: { slot_ids: slotIds },
     }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
+      queryClient.invalidateQueries({ queryKey: ['today'] }),
+    ]),
   });
 }
 
@@ -43,6 +46,7 @@ export function useSelectFinalSlot(statusId: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
         queryClient.invalidateQueries({ queryKey: pulseKeys.meeting(statusId) }),
+        queryClient.invalidateQueries({ queryKey: pulseKeys.status(statusId) }),
         queryClient.invalidateQueries({ queryKey: ['today'] }),
         queryClient.invalidateQueries({ queryKey: ['day'] }),
       ]);
@@ -55,7 +59,11 @@ export function useCloseStatus() {
   return useMutation({
     mutationFn: (statusId: string) =>
       api<{ ok: boolean }>(`/pulse/${statusId}/close`, { method: 'POST' }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
+    onSuccess: (_, statusId) => Promise.all([
+      queryClient.invalidateQueries({ queryKey: pulseKeys.feed }),
+      queryClient.invalidateQueries({ queryKey: pulseKeys.status(statusId) }),
+      queryClient.invalidateQueries({ queryKey: ['today'] }),
+    ]),
   });
 }
 

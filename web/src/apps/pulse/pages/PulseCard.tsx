@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { type PulseStatus, usePulseResponders } from '../api';
 import { useCancelResponse, useCloseStatus, useRespond } from '../mutations';
@@ -26,10 +26,6 @@ export function PulseCard({ status, now, onCalendar, onSchedule, onRefresh, refr
   const left = minutesLeft(status.expires_at, now);
   const busy = respond.isPending || withdraw.isPending;
   const slotted = Boolean(status.time_slots?.length);
-
-  useEffect(() => {
-    if (slotted) void onRefresh();
-  }, [status.id, slotted]);
 
   const finish = async () => {
     if (confirming || close.isPending) return;

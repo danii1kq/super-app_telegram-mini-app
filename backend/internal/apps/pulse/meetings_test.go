@@ -65,6 +65,10 @@ func TestMeetingAudienceAndCalendarLifecycle(t *testing.T) {
 	if err != nil || viewer.Attendance != "invited" || viewer.Going != 1 || len(viewer.Members) != 0 {
 		t.Fatalf("invitee detail: %+v %v", viewer, err)
 	}
+	actions, more, err := s.PendingActions(ctx, attendee)
+	if err != nil || more || len(actions) != 1 || actions[0].ID != status.ID || actions[0].Kind != "meeting" || actions[0].Title != plan.Title {
+		t.Fatalf("pending meeting: %+v %v %v", actions, more, err)
+	}
 	owner, err := s.Meeting(ctx, author, status.ID)
 	if err != nil || len(owner.Members) != 1 || owner.Members[0].ID != attendee {
 		t.Fatalf("organizer detail: %+v %v", owner, err)

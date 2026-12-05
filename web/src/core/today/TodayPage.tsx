@@ -22,6 +22,8 @@ type Summary = {
   unread: number;
   builtin_calendar: boolean;
   reminders?: PostReminder[] | null;
+  needs_response?: { id: string; kind: 'meeting' | 'pulse_vote'; title: string; deadline: string }[];
+  more_responses?: boolean;
 };
 type TodayEvent = { id: string; title: string; starts_at: string; all_day: boolean; meeting?: boolean };
 
@@ -33,6 +35,7 @@ const labels = {
     customize: 'Настроить', done: 'Готово', reset: 'По умолчанию', up: 'Выше', down: 'Ниже',
     resume: 'Продолжить', resumeWork: 'Черновик заявки', resumeReceipt: 'Незавершённый чек',
     reminders: 'Напоминания', feedPost: 'Публикация в Ленте', artPost: 'Работа в SruArt',
+    responses: 'Нужен мой ответ', invite: 'Приглашение на встречу', vote: 'Голосование за время', moreResponses: 'Все в SruPulse',
     quick: 'Быстрые действия', uploadReceipt: 'Загрузить чек', createTask: 'Создать заявку', needHelp: 'Нужна помощь', canDo: 'Могу сделать', chooseGroup: 'Выберите группу', newGroup: 'Создать группу', close: 'Закрыть',
   },
   kk: {
@@ -42,6 +45,7 @@ const labels = {
     customize: 'Баптау', done: 'Дайын', reset: 'Әдепкі рет', up: 'Жоғары', down: 'Төмен',
     resume: 'Жалғастыру', resumeWork: 'Өтінім нобайы', resumeReceipt: 'Аяқталмаған чек',
     reminders: 'Еске салулар', feedPost: 'Лентадағы жазба', artPost: 'SruArt-тағы жұмыс',
+    responses: 'Жауабым керек', invite: 'Кездесуге шақыру', vote: 'Уақытқа дауыс беру', moreResponses: 'Барлығы SruPulse-та',
     quick: 'Жылдам әрекеттер', uploadReceipt: 'Чекті жүктеу', createTask: 'Өтінім жасау', needHelp: 'Көмек керек', canDo: 'Орындай аламын', chooseGroup: 'Топты таңдаңыз', newGroup: 'Топ құру', close: 'Жабу',
   },
   en: {
@@ -51,13 +55,14 @@ const labels = {
     customize: 'Customize', done: 'Done', reset: 'Reset to default', up: 'Move up', down: 'Move down',
     resume: 'Continue', resumeWork: 'Task draft', resumeReceipt: 'Unfinished receipt',
     reminders: 'Reminders', feedPost: 'Feed post', artPost: 'SruArt artwork',
+    responses: 'Needs my response', invite: 'Meeting invitation', vote: 'Vote for a time', moreResponses: 'See all in SruPulse',
     quick: 'Quick actions', uploadReceipt: 'Upload receipt', createTask: 'Create a task', needHelp: 'Need help', canDo: 'I can do it', chooseGroup: 'Choose a group', newGroup: 'Create a group', close: 'Close',
   },
 };
 const origin = { fromToday: true };
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const textLink = `inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-body-secondary-strong text-accent ${focus}`;
-const defaultOrder = ['plans', 'deadlines', 'reminders', 'activity', 'resume'] as const;
+const defaultOrder = ['responses', 'plans', 'deadlines', 'reminders', 'activity', 'resume'] as const;
 type Block = typeof defaultOrder[number];
 type Layout = { order: Block[]; hidden: Block[] };
 
@@ -67,7 +72,7 @@ function readLayout(key: string): Layout {
     const value = JSON.parse(deviceStorage.get(key) ?? 'null');
     if (!Array.isArray(value?.order) || !Array.isArray(value?.hidden)) return defaults;
     const savedOrder = value.order.filter((id: Block) => defaultOrder.includes(id));
-    return { order: [...new Set<Block>([...savedOrder, ...defaultOrder])],
+    return { order: [...new Set<Block>([...(savedOrder.includes('responses') ? [] : ['responses' as const]), ...savedOrder, ...defaultOrder])],
       hidden: defaultOrder.filter(id => value.hidden.includes(id)) };
   } catch {
     return defaults;
@@ -109,7 +114,7 @@ function TodayScreen({ userId }: { userId?: string }) {
     queryKey: ['today', userId, timezone, day],
     queryFn: ({ signal }) => api<Summary>(`/me/today?${new URLSearchParams({ tz: timezone })}`, { signal }),
     enabled: fetchSummary,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: 'always',
   });
   const copy = labels[lang];
   const closeQuick = () => setQuick('closed');
@@ -118,13 +123,22 @@ function TodayScreen({ userId }: { userId?: string }) {
     navigate(target, { state: { ...origin, ...state } });
   };
   const data = summary.data;
+  const actions = data?.needs_response;
+  const refetchSummary = summary.refetch;
+  useEffect(() => {
+    const now = Date.now();
+    const next = Math.min(...(actions ?? []).map(item => Date.parse(item.deadline)).filter(deadline => deadline > now));
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => { void refetchSummary(); }, Math.min(2_147_483_647, next - now + 200));
+    return () => window.clearTimeout(timer);
+  }, [actions, refetchSummary]);
   const plans = data?.meetings?.length
     ? [...data.events, ...data.meetings].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
     : data?.events ?? [];
   const currentDay = data?.date ?? day;
   const date = new Date(`${currentDay}T12:00:00`);
   const weekday = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long' }).format(date);
-  const names = { plans: copy.plans, deadlines: copy.deadlines, reminders: copy.reminders, activity: t('activityTitle'), resume: copy.resume };
+  const names = { responses: copy.responses, plans: copy.plans, deadlines: copy.deadlines, reminders: copy.reminders, activity: t('activityTitle'), resume: copy.resume };
 
   const saveLayout = (next: Layout) => {
     setLayout(next);
@@ -140,6 +154,28 @@ function TodayScreen({ userId }: { userId?: string }) {
     saveLayout({ ...layout, order });
   };
   const blocks = {
+    responses: Boolean(actions?.length) && <section aria-labelledby="today-responses">
+      <Card className="rounded-[22px] border border-line px-4 py-2 md:px-5">
+        <h2 id="today-responses" className="py-2 text-headline-md font-semibold text-ink">{copy.responses}</h2>
+        <ul className="divide-y divide-line">
+          {actions?.filter(item => Date.parse(item.deadline) > Date.now()).map(item => {
+            const meeting = item.kind === 'meeting';
+            return <li key={`${item.kind}:${item.id}`}>
+              <Link className={`flex min-h-14 items-center gap-3 rounded-xl px-2 py-2 text-ink ${focus}`}
+                to={`/apps/pulse/${meeting ? 'meetings' : 'status'}/${item.id}`} state={origin}>
+                <Icon name={meeting ? 'event' : 'schedule'} size={21} className="shrink-0 text-accent" />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <span className="block text-body-strong">{item.title}</span>
+                  <span className="text-caption text-ink-2">{meeting ? copy.invite : copy.vote} · <time dateTime={item.deadline}>{formatDateTime(item.deadline, lang)}</time></span>
+                </span>
+                <Icon name="chevron_right" size={18} className="shrink-0 text-ink-2" />
+              </Link>
+            </li>;
+          })}
+        </ul>
+        {data?.more_responses && <Link to="/apps/pulse" state={origin} className={textLink}>{copy.moreResponses}<Icon name="chevron_right" size={18} /></Link>}
+      </Card>
+    </section>,
     plans: data && <section aria-labelledby="today-plans">
           {plans.length ? <Card className="rounded-[22px] border border-line px-4 py-2 md:px-5">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">

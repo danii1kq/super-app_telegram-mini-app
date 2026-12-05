@@ -156,6 +156,21 @@ func (s *Service) CreateWithTimeSlots(ctx context.Context, authorID int64, text 
 // Feed returns the active statuses the viewer may see: their own, statuses
 // addressed to them, and statuses of communities they belong to.
 func (s *Service) Feed(ctx context.Context, viewerID int64) ([]Status, error) {
+	return s.statuses(ctx, viewerID, 0)
+}
+
+func (s *Service) ViewStatus(ctx context.Context, viewerID, id int64) (Status, error) {
+	statuses, err := s.statuses(ctx, viewerID, id)
+	if err != nil {
+		return Status{}, err
+	}
+	if len(statuses) == 0 {
+		return Status{}, httpapi.NotFound("Статус не найден")
+	}
+	return statuses[0], nil
+}
+
+func (s *Service) statuses(ctx context.Context, viewerID, id int64) ([]Status, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT p.id, p.author_id, u.public_name, p.text_sealed, p.key_id,
 		        p.expires_at, p.closed_at, p.created_at,
@@ -171,8 +186,9 @@ func (s *Service) Feed(ctx context.Context, viewerID int64) ([]Status, error) {
 		    OR (p.author_id = $1 AND p.expires_at > now() AND EXISTS (
 		      SELECT 1 FROM pulse_time_slots slot WHERE slot.status_id = p.id)))
 		    AND `+visibleStatusSQL+`
+		    AND ($2::bigint=0 OR p.id=$2)
 		  ORDER BY p.expires_at, p.id
-		  LIMIT 100`, viewerID)
+		  LIMIT 100`, viewerID, id)
 	if err != nil {
 		return nil, err
 	}

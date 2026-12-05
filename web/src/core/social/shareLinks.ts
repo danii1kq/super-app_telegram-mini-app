@@ -8,6 +8,7 @@ export function sharedDestination(payload: string): string | undefined {
   const [source, kind, id, comment, extra] = payload.split('_');
   if (extra !== undefined || !id || !validShareId(id)) return;
   if (source === 'pulse' && kind === 'meeting' && comment === undefined) return '/apps/pulse/meetings/' + id;
+  if (source === 'pulse' && kind === 'vote' && comment === undefined) return '/apps/pulse/status/' + id;
   if (source === 'day' && kind === 'event' && comment === undefined) return '/calendar?event=' + id;
   if (source === 'moderation' && kind === 'appeal' && comment === undefined) return '/profile/moderation?appeal=' + id;
   if (source !== 'feed' && source !== 'art') return;
