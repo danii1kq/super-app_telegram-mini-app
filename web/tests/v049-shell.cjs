@@ -149,7 +149,8 @@ async function checkFeedPhotos(browser, base) {
 }
 
 async function checkTabScroll(browser, base, viewport) {
-  const page = await browser.newPage({ viewport, reducedMotion: 'reduce', timezoneId: 'UTC' });
+  const mobile = viewport.width < 768;
+  const page = await browser.newPage({ viewport, hasTouch: mobile, reducedMotion: 'reduce', timezoneId: 'UTC' });
   page.setDefaultTimeout(10000);
   await page.clock.setFixedTime(new Date('2026-12-04T12:00:00Z'));
   await page.addInitScript(() => {
@@ -213,8 +214,17 @@ async function checkTabScroll(browser, base, viewport) {
     return route.fulfill({ json: {} });
   });
 
-  const nav = viewport.width < 768 ? page.locator('[data-bottom-navigation]') : page.getByRole('navigation', { name: 'Apps' });
+  const nav = mobile ? page.locator('[data-bottom-navigation]') : page.getByRole('navigation', { name: 'Apps' });
   const tab = name => nav.getByRole('link', { name, exact: true });
+  const cdp = mobile ? await page.context().newCDPSession(page) : undefined;
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  async function swipe(x, y, dx, dy = 0, end = 'touchEnd') {
+    await touch('touchStart', [{ x, y }]);
+    for (const amount of [.2, .5, .8, 1]) {
+      await touch('touchMove', [{ x: x + dx * amount, y: y + dy * amount }]);
+    }
+    await touch(end, []);
+  }
   const feedPage = url => url.pathname === '/feed' && url.searchParams.get('view') === 'saved' && url.searchParams.get('q') === 'study';
   const anchor = '[data-feed-post="17"]';
   const scrollTo = selector => page.locator(selector).evaluate(element => {
@@ -233,6 +243,24 @@ async function checkTabScroll(browser, base, viewport) {
     await photo.waitFor();
     const source = await photo.getAttribute('src');
 
+    if (mobile) {
+      await swipe(290, 355, -30);
+      assert.ok(feedPage(new URL(page.url())));
+      await swipe(380, 355, -160);
+      assert.ok(feedPage(new URL(page.url())));
+      await swipe(290, 355, -160, 0, 'touchCancel');
+      assert.ok(feedPage(new URL(page.url())));
+      await swipe(100, 355, 160);
+      assert.ok(feedPage(new URL(page.url())));
+      await swipe(290, 355, -160);
+      await page.waitForURL('**/today');
+      await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
+      await swipe(100, 820, 160);
+      await page.waitForURL(feedPage);
+      await waitForScroll(feedOffset, anchor);
+      assert.equal(await photo.getAttribute('src'), source);
+    }
+
     const calendarRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/v1/apps/day/status');
     await tab('Calendar').click();
     await calendarRequest;
@@ -243,7 +271,13 @@ async function checkTabScroll(browser, base, viewport) {
 
     await tab('Calendar').click();
     await page.waitForURL('**/calendar');
-    await page.getByRole('button', { name: 'Next month' }).click();
+    const nextMonth = page.getByRole('button', { name: 'Next month' });
+    if (mobile) {
+      await nextMonth.waitFor();
+      const month = await page.locator('[data-no-tab-swipe]').boundingBox();
+      await swipe(285, month.y + 78, -165);
+      assert.equal(new URL(page.url()).pathname, '/calendar');
+    } else await nextMonth.click();
     const day = page.getByRole('button', { name: /^(12 January|January 12)$/ });
     await day.click();
     const event = page.getByText('January event 10', { exact: true });

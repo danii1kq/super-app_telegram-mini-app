@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, type RefObject } from 'react';
+import { swipeAxis } from './tabSwipe';
 
 type Position = { top: number; anchor?: { id: string; offset: number } };
 type TabMemory = {
@@ -102,6 +103,13 @@ export function useTabScroll(memory: TabMemory, tab: string | undefined, path: s
     }
 
     const cancel = () => { pending = undefined; };
+    let touchStart: Touch | undefined;
+    const startTouch = (event: TouchEvent) => { touchStart = pending && event.touches.length === 1 ? event.touches[0] : undefined; };
+    const moveTouch = (event: TouchEvent) => {
+      const point = event.touches[0];
+      if (!pending || event.defaultPrevented || !touchStart || point?.identifier !== touchStart.identifier) return;
+      if (swipeAxis(point.clientX - touchStart.clientX, point.clientY - touchStart.clientY) === 'vertical') cancel();
+    };
     const onKey = (event: KeyboardEvent) => {
       const target = event.target;
       if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
@@ -114,7 +122,8 @@ export function useTabScroll(memory: TabMemory, tab: string | undefined, path: s
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('popstate', save);
     window.addEventListener('wheel', cancel, { passive: true });
-    window.addEventListener('touchmove', cancel, { passive: true });
+    window.addEventListener('touchstart', startTouch, { passive: true });
+    window.addEventListener('touchmove', moveTouch, { passive: true });
     window.addEventListener('keydown', onKey);
     return () => {
       capture.current = undefined;
@@ -123,7 +132,8 @@ export function useTabScroll(memory: TabMemory, tab: string | undefined, path: s
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('popstate', save);
       window.removeEventListener('wheel', cancel);
-      window.removeEventListener('touchmove', cancel);
+      window.removeEventListener('touchstart', startTouch);
+      window.removeEventListener('touchmove', moveTouch);
       window.removeEventListener('keydown', onKey);
     };
   }, [memory, tab, path, root]);

@@ -91,6 +91,7 @@ export function MonthGrid({ month, selected, counts, onSelectDay, onMonthChange 
 
   return (
     <div
+      data-no-tab-swipe
       className="rounded-[22px] border border-line/70 bg-surface p-3 md:p-4"
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}

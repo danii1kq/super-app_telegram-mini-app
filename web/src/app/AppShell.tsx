@@ -1,11 +1,12 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Suspense, useRef, useState, type CSSProperties } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Suspense, useCallback, useRef, useState, type CSSProperties } from 'react';
 import { Icon, ScreenSkeleton } from '@/shared/ui';
 import { useT, type DictKey } from '@/shared/i18n';
 import { warmTab } from './warmup';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { useViewport } from '@/shared/useViewport';
 import { feedTabLocation, newTabMemory, TabMemoryContext, useTabScroll } from './tabMemory';
+import { useTabSwipe } from './tabSwipe';
 
 const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
   { to: '/feed', label: 'feed', icon: 'dynamic_feed' },
@@ -25,11 +26,14 @@ const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
 export function AppShell() {
   const t = useT();
   const location = useLocation();
+  const navigate = useNavigate();
   const viewport = useViewport();
   const [memory] = useState(newTabMemory);
   const content = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const path = location.pathname;
-  let tab = path === '/feed' ? feedTabLocation(location.search) : TABS.find(item => item.to === path)?.to;
+  const tabIndex = TABS.findIndex(item => item.to === path);
+  let tab = path === '/feed' ? feedTabLocation(location.search) : TABS[tabIndex]?.to;
   if (location.hash || path === '/calendar' && (location.search || location.state?.workDeadline || location.state?.createDayEvent)) tab = undefined;
   const capture = useTabScroll(memory, tab, path, content);
   const feedTo = path === '/feed' ? tab ?? path : memory.feedTo;
@@ -37,9 +41,17 @@ export function AppShell() {
   const hideTabs = insideApp;
   const rail = !hideTabs && viewport !== 'mobile';
   const wide = viewport === 'desktop';
+  const swipeTo = useCallback((step: number) => {
+    const target = TABS[tabIndex + step]?.to;
+    if (!target) return;
+    capture.current?.();
+    navigate(target === '/feed' ? feedTo : target);
+  }, [capture, feedTo, navigate, tabIndex]);
+  useTabSwipe(shell, viewport === 'mobile' && Boolean(tab) && tabIndex >= 0, swipeTo);
 
   return (
     <TabMemoryContext.Provider value={memory}><div
+      ref={shell}
       className="flex min-h-screen flex-col bg-page"
       onClickCapture={() => capture.current?.()}
       style={{

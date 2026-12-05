@@ -271,7 +271,7 @@ export function installPullToRefresh(refresh: () => Promise<unknown>, labels: { 
   const onMove = (event: TouchEvent) => {
     if (!start || busy) return;
     const touch = event.touches[0];
-    if (event.touches.length !== 1 || !touch) { settle(); return; }
+    if (event.defaultPrevented || event.touches.length !== 1 || !touch) { settle(); return; }
     const x = Math.abs(touch.clientX - start.x);
     const y = touch.clientY - start.y;
     if (y < 0 || (x > 12 && x > y) || window.scrollY > 0) { settle(); return; }
