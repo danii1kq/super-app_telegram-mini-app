@@ -1,0 +1,5878 @@
+{
+  "environment": {
+    "browser": "159.0.8154.6",
+    "node": "v26.13.0",
+    "platform": "win32",
+    "arch": "x64",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "network": {
+      "latencyMs": 40,
+      "downloadKbps": 1600,
+      "uploadKbps": 750
+    },
+    "encoding": "br/gzip when available",
+    "runsPerScenario": 50,
+    "posts": 20
+  },
+  "versions": {
+    "v0.5.0": {
+      "feed": {
+        "p95OpenMs": 1231,
+        "medianOpenMs": 1205,
+        "meanTransferredBytes": 219511,
+        "meanBytesToReady": 205125,
+        "meanRequests": 20.9,
+        "meanTaskDurationMs": 138.00668000000007,
+        "meanScriptDurationMs": 61.71036,
+        "meanHeapUsedBytes": 5593406,
+        "feedRequestsPerRun": [
+          1
+        ],
+        "todayRequestsPerRun": [
+          0
+        ],
+        "zenRequestsPerRun": [
+          0
+        ],
+        "observerCounts": {
+          "intersection": 4,
+          "resize": 1
+        },
+        "runs": [
+          {
+            "readyMs": 1231,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 993,
+            "dataResponseMs": 1002,
+            "firstContentfulPaintMs": 1304,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 153.597,
+            "scriptDurationMs": 69.367,
+            "heapUsedBytes": 5569452,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1204,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 982,
+            "dataResponseMs": 992,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 140.287,
+            "scriptDurationMs": 61.924,
+            "heapUsedBytes": 5597528,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1202,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 973,
+            "dataResponseMs": 983,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 146.96,
+            "scriptDurationMs": 66.38900000000001,
+            "heapUsedBytes": 5572716,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1242,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 1032,
+            "dataResponseMs": 1040,
+            "firstContentfulPaintMs": 1252,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 134.72500000000002,
+            "scriptDurationMs": 61.24,
+            "heapUsedBytes": 5563348,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1199,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 976,
+            "dataResponseMs": 985,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.494,
+            "scriptDurationMs": 62.707,
+            "heapUsedBytes": 5602672,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1211,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 973,
+            "dataResponseMs": 983,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 135.903,
+            "scriptDurationMs": 62.11,
+            "heapUsedBytes": 5784048,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1205,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 985,
+            "dataResponseMs": 994,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 131.876,
+            "scriptDurationMs": 60.823,
+            "heapUsedBytes": 5610140,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1214,
+            "bytes": 224025,
+            "preReadyBytes": 205125,
+            "requests": 20,
+            "authResponseMs": 994,
+            "dataResponseMs": 999,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 126.278,
+            "scriptDurationMs": 52.302,
+            "heapUsedBytes": 4894924,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1204,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 961,
+            "dataResponseMs": 972,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.023,
+            "scriptDurationMs": 64.483,
+            "heapUsedBytes": 5807888,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1195,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 968,
+            "dataResponseMs": 978,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 139.682,
+            "scriptDurationMs": 61.449,
+            "heapUsedBytes": 5778912,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1217,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 993,
+            "dataResponseMs": 1003,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 134.447,
+            "scriptDurationMs": 62.260000000000005,
+            "heapUsedBytes": 5795916,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1224,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 1001,
+            "dataResponseMs": 1010,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 140.38600000000002,
+            "scriptDurationMs": 61.267,
+            "heapUsedBytes": 5817108,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1209,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 1004,
+            "dataResponseMs": 1008,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 142.995,
+            "scriptDurationMs": 64.114,
+            "heapUsedBytes": 5578460,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1191,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 953,
+            "dataResponseMs": 962,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.30200000000002,
+            "scriptDurationMs": 61.348,
+            "heapUsedBytes": 5199056,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1210,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 975,
+            "dataResponseMs": 980,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 139.046,
+            "scriptDurationMs": 62.67399999999999,
+            "heapUsedBytes": 5186484,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1220,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 998,
+            "dataResponseMs": 1009,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 135.552,
+            "scriptDurationMs": 61.364000000000004,
+            "heapUsedBytes": 5810496,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1225,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 998,
+            "dataResponseMs": 1008,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 148.333,
+            "scriptDurationMs": 67.386,
+            "heapUsedBytes": 5592632,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1234,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 1039,
+            "dataResponseMs": 1048,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 142.727,
+            "scriptDurationMs": 62.898999999999994,
+            "heapUsedBytes": 5576360,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1219,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 993,
+            "dataResponseMs": 1002,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 148.523,
+            "scriptDurationMs": 64.228,
+            "heapUsedBytes": 5794640,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1197,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 976,
+            "dataResponseMs": 986,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 140.465,
+            "scriptDurationMs": 62.552,
+            "heapUsedBytes": 5796336,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1206,
+            "bytes": 205125,
+            "preReadyBytes": 205125,
+            "requests": 20,
+            "authResponseMs": 987,
+            "dataResponseMs": 997,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 118.598,
+            "scriptDurationMs": 51.312000000000005,
+            "heapUsedBytes": 4903764,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1201,
+            "bytes": 224025,
+            "preReadyBytes": 205125,
+            "requests": 20,
+            "authResponseMs": 966,
+            "dataResponseMs": 970,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 123.435,
+            "scriptDurationMs": 51.077999999999996,
+            "heapUsedBytes": 5160740,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1192,
+            "bytes": 224025,
+            "preReadyBytes": 205125,
+            "requests": 20,
+            "authResponseMs": 988,
+            "dataResponseMs": 992,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 115.68299999999999,
+            "scriptDurationMs": 50.558,
+            "heapUsedBytes": 4884988,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1213,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 989,
+            "dataResponseMs": 994,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 143.33499999999998,
+            "scriptDurationMs": 62.089,
+            "heapUsedBytes": 5785756,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1225,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 1011,
+            "dataResponseMs": 1022,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 151.755,
+            "scriptDurationMs": 65.665,
+            "heapUsedBytes": 5592112,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1197,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 985,
+            "dataResponseMs": 989,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 144.495,
+            "scriptDurationMs": 63.852000000000004,
+            "heapUsedBytes": 5185192,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1208,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 983,
+            "dataResponseMs": 992,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.48,
+            "scriptDurationMs": 64.028,
+            "heapUsedBytes": 5584424,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1194,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 984,
+            "dataResponseMs": 993,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.564,
+            "scriptDurationMs": 63.230999999999995,
+            "heapUsedBytes": 5585420,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1203,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 981,
+            "dataResponseMs": 991,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 134.36200000000002,
+            "scriptDurationMs": 61.192,
+            "heapUsedBytes": 5569156,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1201,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 978,
+            "dataResponseMs": 987,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.377,
+            "scriptDurationMs": 62.455999999999996,
+            "heapUsedBytes": 5782188,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1199,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 974,
+            "dataResponseMs": 984,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 139.157,
+            "scriptDurationMs": 63.373,
+            "heapUsedBytes": 5781556,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1208,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 992,
+            "dataResponseMs": 997,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.997,
+            "scriptDurationMs": 62.568,
+            "heapUsedBytes": 5779312,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1200,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 978,
+            "dataResponseMs": 988,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 144.133,
+            "scriptDurationMs": 63.26800000000001,
+            "heapUsedBytes": 5797012,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1198,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 959,
+            "dataResponseMs": 969,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 145.35799999999998,
+            "scriptDurationMs": 63.355,
+            "heapUsedBytes": 5788452,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1202,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 979,
+            "dataResponseMs": 988,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.828,
+            "scriptDurationMs": 62.356,
+            "heapUsedBytes": 5780488,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1218,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 959,
+            "dataResponseMs": 969,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 144.678,
+            "scriptDurationMs": 62.855,
+            "heapUsedBytes": 5777324,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1202,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 1007,
+            "dataResponseMs": 1011,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.792,
+            "scriptDurationMs": 62.702999999999996,
+            "heapUsedBytes": 5579220,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1197,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 991,
+            "dataResponseMs": 1001,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.274,
+            "scriptDurationMs": 61.423,
+            "heapUsedBytes": 5597908,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1208,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 991,
+            "dataResponseMs": 995,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 144.31,
+            "scriptDurationMs": 62.875,
+            "heapUsedBytes": 5592568,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1224,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 1008,
+            "dataResponseMs": 1012,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 144.15200000000002,
+            "scriptDurationMs": 62.269,
+            "heapUsedBytes": 5797176,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1197,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 986,
+            "dataResponseMs": 995,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 141.964,
+            "scriptDurationMs": 62.572,
+            "heapUsedBytes": 5592112,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1219,
+            "bytes": 224025,
+            "preReadyBytes": 205125,
+            "requests": 20,
+            "authResponseMs": 981,
+            "dataResponseMs": 986,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 125.56899999999999,
+            "scriptDurationMs": 52.909,
+            "heapUsedBytes": 5134536,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1212,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 986,
+            "dataResponseMs": 996,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.644,
+            "scriptDurationMs": 61.434000000000005,
+            "heapUsedBytes": 5795800,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1199,
+            "bytes": 205149,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 988,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 135.448,
+            "scriptDurationMs": 61.689,
+            "heapUsedBytes": 5580616,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1196,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 972,
+            "dataResponseMs": 982,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.024,
+            "scriptDurationMs": 62.021,
+            "heapUsedBytes": 5789080,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1207,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 968,
+            "dataResponseMs": 977,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 134.908,
+            "scriptDurationMs": 62.300000000000004,
+            "heapUsedBytes": 5781376,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1199,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 991,
+            "dataResponseMs": 1001,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 131.438,
+            "scriptDurationMs": 61.66,
+            "heapUsedBytes": 5593064,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1215,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 993,
+            "dataResponseMs": 1002,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.38,
+            "scriptDurationMs": 62.227,
+            "heapUsedBytes": 5775412,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1206,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 963,
+            "dataResponseMs": 973,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 142.036,
+            "scriptDurationMs": 62.023,
+            "heapUsedBytes": 5808828,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1199,
+            "bytes": 224049,
+            "preReadyBytes": 205125,
+            "requests": 21,
+            "authResponseMs": 977,
+            "dataResponseMs": 988,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.559,
+            "scriptDurationMs": 61.291,
+            "heapUsedBytes": 5585616,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          }
+        ]
+      },
+      "postLink": {
+        "p95OpenMs": 1649,
+        "medianOpenMs": 1504,
+        "meanTransferredBytes": 257936,
+        "meanBytesToReady": 222390,
+        "meanRequests": 28,
+        "meanTaskDurationMs": 156.18806,
+        "meanScriptDurationMs": 58.370199999999976,
+        "meanHeapUsedBytes": 4678937,
+        "feedRequestsPerRun": [
+          0
+        ],
+        "todayRequestsPerRun": [
+          0
+        ],
+        "zenRequestsPerRun": [
+          0
+        ],
+        "observerCounts": {
+          "intersection": 13,
+          "resize": 1
+        },
+        "runs": [
+          {
+            "readyMs": 1528,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 1010,
+            "dataResponseMs": 1019,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 149.21499999999997,
+            "scriptDurationMs": 60.241,
+            "heapUsedBytes": 4723224,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1500,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 981,
+            "dataResponseMs": 990,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 149.23600000000002,
+            "scriptDurationMs": 58.986999999999995,
+            "heapUsedBytes": 4743544,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1913,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 1002,
+            "dataResponseMs": 1011,
+            "firstContentfulPaintMs": 1604,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 644.452,
+            "scriptDurationMs": 58.614,
+            "heapUsedBytes": 4741764,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1513,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 982,
+            "dataResponseMs": 991,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 146.15800000000002,
+            "scriptDurationMs": 59.644999999999996,
+            "heapUsedBytes": 4738456,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1505,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 988,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.49200000000002,
+            "scriptDurationMs": 58.275,
+            "heapUsedBytes": 4730036,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1653,
+            "bytes": 257936,
+            "preReadyBytes": 257936,
+            "requests": 28,
+            "authResponseMs": 989,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1656,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.32600000000002,
+            "scriptDurationMs": 57.58,
+            "heapUsedBytes": 4728396,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1498,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 997,
+            "dataResponseMs": 1006,
+            "firstContentfulPaintMs": 1188,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.55200000000002,
+            "scriptDurationMs": 58.796,
+            "heapUsedBytes": 4484712,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1510,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 980,
+            "dataResponseMs": 990,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 138.679,
+            "scriptDurationMs": 57.202000000000005,
+            "heapUsedBytes": 4747076,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1498,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 965,
+            "dataResponseMs": 974,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 144.386,
+            "scriptDurationMs": 58.186,
+            "heapUsedBytes": 4747640,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1490,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 957,
+            "dataResponseMs": 966,
+            "firstContentfulPaintMs": 1188,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.172,
+            "scriptDurationMs": 56.727,
+            "heapUsedBytes": 4689112,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1502,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 1001,
+            "dataResponseMs": 1010,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 147.594,
+            "scriptDurationMs": 61.448,
+            "heapUsedBytes": 4747308,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1494,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 979,
+            "dataResponseMs": 989,
+            "firstContentfulPaintMs": 1184,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 144.47299999999998,
+            "scriptDurationMs": 58.365,
+            "heapUsedBytes": 4694268,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1497,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 996,
+            "dataResponseMs": 1005,
+            "firstContentfulPaintMs": 1188,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 147.34,
+            "scriptDurationMs": 57.045,
+            "heapUsedBytes": 4673288,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1504,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 987,
+            "dataResponseMs": 997,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.747,
+            "scriptDurationMs": 59.936,
+            "heapUsedBytes": 4698480,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1515,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 1029,
+            "dataResponseMs": 1039,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.51,
+            "scriptDurationMs": 56.68,
+            "heapUsedBytes": 4419588,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1485,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 987,
+            "dataResponseMs": 997,
+            "firstContentfulPaintMs": 1176,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 147.791,
+            "scriptDurationMs": 58.446999999999996,
+            "heapUsedBytes": 4723004,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1512,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 999,
+            "dataResponseMs": 1008,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 138.953,
+            "scriptDurationMs": 59.065,
+            "heapUsedBytes": 4724060,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1511,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 1002,
+            "dataResponseMs": 1006,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.797,
+            "scriptDurationMs": 58.729000000000006,
+            "heapUsedBytes": 4719776,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1494,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 965,
+            "dataResponseMs": 970,
+            "firstContentfulPaintMs": 1184,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.125,
+            "scriptDurationMs": 57.734,
+            "heapUsedBytes": 4693948,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1496,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 981,
+            "dataResponseMs": 990,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.608,
+            "scriptDurationMs": 57.956,
+            "heapUsedBytes": 4626728,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1495,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 976,
+            "dataResponseMs": 984,
+            "firstContentfulPaintMs": 1180,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 151.292,
+            "scriptDurationMs": 59.302,
+            "heapUsedBytes": 4730980,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1502,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 967,
+            "dataResponseMs": 976,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 148.16199999999998,
+            "scriptDurationMs": 60.644000000000005,
+            "heapUsedBytes": 4727052,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1649,
+            "bytes": 257936,
+            "preReadyBytes": 257936,
+            "requests": 28,
+            "authResponseMs": 984,
+            "dataResponseMs": 993,
+            "firstContentfulPaintMs": 1652,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.848,
+            "scriptDurationMs": 56.568,
+            "heapUsedBytes": 4757456,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1515,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 1013,
+            "dataResponseMs": 1021,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.647,
+            "scriptDurationMs": 58.672000000000004,
+            "heapUsedBytes": 4767484,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1487,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 990,
+            "dataResponseMs": 993,
+            "firstContentfulPaintMs": 1176,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.845,
+            "scriptDurationMs": 58.784000000000006,
+            "heapUsedBytes": 4751424,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1491,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 981,
+            "dataResponseMs": 985,
+            "firstContentfulPaintMs": 1184,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 148.90300000000002,
+            "scriptDurationMs": 60.019999999999996,
+            "heapUsedBytes": 4744728,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1514,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 999,
+            "dataResponseMs": 1002,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.713,
+            "scriptDurationMs": 58.149,
+            "heapUsedBytes": 4741268,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1497,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 998,
+            "dataResponseMs": 1008,
+            "firstContentfulPaintMs": 1188,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 144.97899999999998,
+            "scriptDurationMs": 59.278,
+            "heapUsedBytes": 4432684,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1522,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 982,
+            "dataResponseMs": 991,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 148.458,
+            "scriptDurationMs": 57.512,
+            "heapUsedBytes": 4703584,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1514,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 1004,
+            "dataResponseMs": 1008,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.035,
+            "scriptDurationMs": 57.581,
+            "heapUsedBytes": 4630960,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1518,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 1019,
+            "dataResponseMs": 1029,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.71200000000002,
+            "scriptDurationMs": 57.336,
+            "heapUsedBytes": 4459112,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1496,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 958,
+            "dataResponseMs": 968,
+            "firstContentfulPaintMs": 1184,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.091,
+            "scriptDurationMs": 58.229000000000006,
+            "heapUsedBytes": 4669148,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1528,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 972,
+            "dataResponseMs": 979,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 254.197,
+            "scriptDurationMs": 57.129,
+            "heapUsedBytes": 4680844,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1504,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 1003,
+            "dataResponseMs": 1012,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.614,
+            "scriptDurationMs": 58.861999999999995,
+            "heapUsedBytes": 4534632,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1497,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 989,
+            "dataResponseMs": 994,
+            "firstContentfulPaintMs": 1188,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.625,
+            "scriptDurationMs": 58.859,
+            "heapUsedBytes": 4656728,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1527,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 1047,
+            "dataResponseMs": 1056,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 148.314,
+            "scriptDurationMs": 58.93,
+            "heapUsedBytes": 4490172,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1636,
+            "bytes": 257936,
+            "preReadyBytes": 257936,
+            "requests": 28,
+            "authResponseMs": 991,
+            "dataResponseMs": 995,
+            "firstContentfulPaintMs": 1640,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 138.238,
+            "scriptDurationMs": 55.352,
+            "heapUsedBytes": 4691172,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1514,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 999,
+            "dataResponseMs": 1008,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.298,
+            "scriptDurationMs": 58.403999999999996,
+            "heapUsedBytes": 4723504,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1492,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 997,
+            "dataResponseMs": 1000,
+            "firstContentfulPaintMs": 1184,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 147.55499999999998,
+            "scriptDurationMs": 56.631,
+            "heapUsedBytes": 4422764,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1491,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 961,
+            "dataResponseMs": 971,
+            "firstContentfulPaintMs": 1180,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.06099999999998,
+            "scriptDurationMs": 57.455,
+            "heapUsedBytes": 4726776,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1516,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 985,
+            "dataResponseMs": 993,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 149.54500000000002,
+            "scriptDurationMs": 58.416999999999994,
+            "heapUsedBytes": 4722848,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1511,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 994,
+            "dataResponseMs": 1003,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.155,
+            "scriptDurationMs": 59.439,
+            "heapUsedBytes": 4686336,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1506,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 995,
+            "dataResponseMs": 999,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 148.574,
+            "scriptDurationMs": 58.558,
+            "heapUsedBytes": 4723012,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1494,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 974,
+            "dataResponseMs": 983,
+            "firstContentfulPaintMs": 1180,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 144.651,
+            "scriptDurationMs": 56.901,
+            "heapUsedBytes": 4689904,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1514,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 997,
+            "dataResponseMs": 1006,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.385,
+            "scriptDurationMs": 58.664,
+            "heapUsedBytes": 4723336,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1503,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 988,
+            "dataResponseMs": 991,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.484,
+            "scriptDurationMs": 57.278000000000006,
+            "heapUsedBytes": 4688176,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1486,
+            "bytes": 257936,
+            "preReadyBytes": 232989,
+            "requests": 28,
+            "authResponseMs": 992,
+            "dataResponseMs": 996,
+            "firstContentfulPaintMs": 1176,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 146.06199999999998,
+            "scriptDurationMs": 58.126,
+            "heapUsedBytes": 4708208,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1491,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 980,
+            "dataResponseMs": 984,
+            "firstContentfulPaintMs": 1184,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.941,
+            "scriptDurationMs": 60.253,
+            "heapUsedBytes": 4744080,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1500,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 976,
+            "dataResponseMs": 984,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.827,
+            "scriptDurationMs": 58.83,
+            "heapUsedBytes": 4723704,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1513,
+            "bytes": 257936,
+            "preReadyBytes": 214089,
+            "requests": 28,
+            "authResponseMs": 1008,
+            "dataResponseMs": 1017,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.58599999999998,
+            "scriptDurationMs": 58.689,
+            "heapUsedBytes": 4700344,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          }
+        ]
+      }
+    },
+    "v0.5.1": {
+      "feed": {
+        "p95OpenMs": 1238,
+        "medianOpenMs": 1216,
+        "meanTransferredBytes": 221762,
+        "meanBytesToReady": 206620,
+        "meanRequests": 20.9,
+        "meanTaskDurationMs": 141.42812,
+        "meanScriptDurationMs": 62.62209999999999,
+        "meanHeapUsedBytes": 5603099,
+        "feedRequestsPerRun": [
+          1
+        ],
+        "todayRequestsPerRun": [
+          0
+        ],
+        "zenRequestsPerRun": [
+          0
+        ],
+        "observerCounts": {
+          "intersection": 4,
+          "resize": 1
+        },
+        "runs": [
+          {
+            "readyMs": 1212,
+            "bytes": 225520,
+            "preReadyBytes": 206620,
+            "requests": 20,
+            "authResponseMs": 987,
+            "dataResponseMs": 997,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 119.783,
+            "scriptDurationMs": 51.803000000000004,
+            "heapUsedBytes": 4926776,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1212,
+            "bytes": 225520,
+            "preReadyBytes": 206620,
+            "requests": 20,
+            "authResponseMs": 992,
+            "dataResponseMs": 1002,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 118.98400000000001,
+            "scriptDurationMs": 49.994,
+            "heapUsedBytes": 4907868,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1240,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1021,
+            "dataResponseMs": 1025,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 140.208,
+            "scriptDurationMs": 62.945,
+            "heapUsedBytes": 5830292,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1224,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1014,
+            "dataResponseMs": 1023,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.959,
+            "scriptDurationMs": 62.705,
+            "heapUsedBytes": 5244168,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1228,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 989,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 147.914,
+            "scriptDurationMs": 64.024,
+            "heapUsedBytes": 5225880,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1210,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 989,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 135.162,
+            "scriptDurationMs": 62.736,
+            "heapUsedBytes": 5816092,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1232,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1031,
+            "dataResponseMs": 1041,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 157.788,
+            "scriptDurationMs": 68.077,
+            "heapUsedBytes": 5819140,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1236,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1038,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.006,
+            "scriptDurationMs": 63.789,
+            "heapUsedBytes": 5635212,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1232,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1020,
+            "dataResponseMs": 1029,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 148.4,
+            "scriptDurationMs": 65.728,
+            "heapUsedBytes": 5607568,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1221,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 982,
+            "dataResponseMs": 991,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.77800000000002,
+            "scriptDurationMs": 64.00200000000001,
+            "heapUsedBytes": 5837960,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1218,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 984,
+            "dataResponseMs": 993,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 148.918,
+            "scriptDurationMs": 65.107,
+            "heapUsedBytes": 5831684,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1210,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 999,
+            "dataResponseMs": 1009,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.6,
+            "scriptDurationMs": 64.07000000000001,
+            "heapUsedBytes": 5621104,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1206,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 983,
+            "dataResponseMs": 992,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 144.67,
+            "scriptDurationMs": 62.943,
+            "heapUsedBytes": 5831644,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1200,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 994,
+            "dataResponseMs": 1004,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 135.78799999999998,
+            "scriptDurationMs": 61.981,
+            "heapUsedBytes": 5637500,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1238,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1046,
+            "dataResponseMs": 1055,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 140.35,
+            "scriptDurationMs": 62.243,
+            "heapUsedBytes": 5648088,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1219,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 996,
+            "dataResponseMs": 1006,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.17399999999998,
+            "scriptDurationMs": 61.707,
+            "heapUsedBytes": 5827612,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1208,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 997,
+            "dataResponseMs": 1007,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 148.356,
+            "scriptDurationMs": 63.24399999999999,
+            "heapUsedBytes": 5623540,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1267,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1062,
+            "dataResponseMs": 1066,
+            "firstContentfulPaintMs": 1280,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 139.03199999999998,
+            "scriptDurationMs": 64.134,
+            "heapUsedBytes": 5658652,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1215,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1008,
+            "dataResponseMs": 1017,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 147.292,
+            "scriptDurationMs": 63.17399999999999,
+            "heapUsedBytes": 5660064,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1210,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1011,
+            "dataResponseMs": 1015,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 147.219,
+            "scriptDurationMs": 64.52199999999999,
+            "heapUsedBytes": 5827564,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1215,
+            "bytes": 225520,
+            "preReadyBytes": 206620,
+            "requests": 20,
+            "authResponseMs": 1006,
+            "dataResponseMs": 1015,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 121.286,
+            "scriptDurationMs": 50.858,
+            "heapUsedBytes": 5132132,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1216,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 995,
+            "dataResponseMs": 999,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 155.035,
+            "scriptDurationMs": 65.633,
+            "heapUsedBytes": 5825700,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1215,
+            "bytes": 225520,
+            "preReadyBytes": 206620,
+            "requests": 20,
+            "authResponseMs": 1003,
+            "dataResponseMs": 1013,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 117.993,
+            "scriptDurationMs": 50.925,
+            "heapUsedBytes": 4925512,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1228,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1023,
+            "dataResponseMs": 1027,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 150.946,
+            "scriptDurationMs": 65.231,
+            "heapUsedBytes": 5830108,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1219,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 995,
+            "dataResponseMs": 1004,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 145.506,
+            "scriptDurationMs": 62.617000000000004,
+            "heapUsedBytes": 5820552,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1219,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 996,
+            "dataResponseMs": 1007,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 141.868,
+            "scriptDurationMs": 66.341,
+            "heapUsedBytes": 5814088,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1220,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 991,
+            "dataResponseMs": 996,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 148.49,
+            "scriptDurationMs": 64.513,
+            "heapUsedBytes": 5829904,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1214,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 997,
+            "dataResponseMs": 1005,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 151.557,
+            "scriptDurationMs": 68.449,
+            "heapUsedBytes": 5625236,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1207,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 998,
+            "dataResponseMs": 1007,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 147.19299999999998,
+            "scriptDurationMs": 63.788,
+            "heapUsedBytes": 5812544,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1220,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1012,
+            "dataResponseMs": 1022,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 146.49699999999999,
+            "scriptDurationMs": 62.091,
+            "heapUsedBytes": 5642316,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1231,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 990,
+            "dataResponseMs": 994,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 167.972,
+            "scriptDurationMs": 68.08200000000001,
+            "heapUsedBytes": 5834200,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1213,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1007,
+            "dataResponseMs": 1018,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 149.29899999999998,
+            "scriptDurationMs": 65.54899999999999,
+            "heapUsedBytes": 5625048,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1209,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1014,
+            "dataResponseMs": 1023,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.03199999999998,
+            "scriptDurationMs": 62.582,
+            "heapUsedBytes": 5641124,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1212,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 988,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 146.96300000000002,
+            "scriptDurationMs": 63.227000000000004,
+            "heapUsedBytes": 5828500,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1219,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 993,
+            "dataResponseMs": 1001,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 141.471,
+            "scriptDurationMs": 61.436,
+            "heapUsedBytes": 5608152,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1211,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1005,
+            "dataResponseMs": 1014,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 143.88899999999998,
+            "scriptDurationMs": 63.582,
+            "heapUsedBytes": 5839036,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1223,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1016,
+            "dataResponseMs": 1026,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 145.21300000000002,
+            "scriptDurationMs": 64.107,
+            "heapUsedBytes": 5646848,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1215,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1012,
+            "dataResponseMs": 1017,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 145.656,
+            "scriptDurationMs": 61.668,
+            "heapUsedBytes": 5644628,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1233,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1041,
+            "dataResponseMs": 1051,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.34,
+            "scriptDurationMs": 63.254000000000005,
+            "heapUsedBytes": 5651556,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1226,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1041,
+            "dataResponseMs": 1045,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 135.548,
+            "scriptDurationMs": 62.867999999999995,
+            "heapUsedBytes": 5613384,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1214,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 988,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 142.53199999999998,
+            "scriptDurationMs": 66.455,
+            "heapUsedBytes": 5632704,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1207,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 993,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.046,
+            "scriptDurationMs": 63.251000000000005,
+            "heapUsedBytes": 5659644,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1202,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1006,
+            "dataResponseMs": 1016,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 135.77900000000002,
+            "scriptDurationMs": 65.084,
+            "heapUsedBytes": 5635404,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1216,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 997,
+            "dataResponseMs": 1001,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.72,
+            "scriptDurationMs": 63.75899999999999,
+            "heapUsedBytes": 5847612,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1201,
+            "bytes": 206644,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 978,
+            "dataResponseMs": 987,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.01,
+            "scriptDurationMs": 63.035999999999994,
+            "heapUsedBytes": 5839816,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1226,
+            "bytes": 225520,
+            "preReadyBytes": 206620,
+            "requests": 20,
+            "authResponseMs": 1004,
+            "dataResponseMs": 1014,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 117.324,
+            "scriptDurationMs": 49.685,
+            "heapUsedBytes": 5146880,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1209,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 986,
+            "dataResponseMs": 990,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 146.08499999999998,
+            "scriptDurationMs": 63.598,
+            "heapUsedBytes": 5026012,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1226,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1002,
+            "dataResponseMs": 1011,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 143.868,
+            "scriptDurationMs": 63.334,
+            "heapUsedBytes": 5254660,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1237,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1050,
+            "dataResponseMs": 1054,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 146.104,
+            "scriptDurationMs": 63.472,
+            "heapUsedBytes": 5645504,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1231,
+            "bytes": 225544,
+            "preReadyBytes": 206620,
+            "requests": 21,
+            "authResponseMs": 1026,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 144.803,
+            "scriptDurationMs": 63.702,
+            "heapUsedBytes": 5257760,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          }
+        ]
+      },
+      "postLink": {
+        "p95OpenMs": 1684,
+        "medianOpenMs": 1512,
+        "meanTransferredBytes": 259434,
+        "meanBytesToReady": 221242,
+        "meanRequests": 28,
+        "meanTaskDurationMs": 155.22057999999998,
+        "meanScriptDurationMs": 58.547979999999995,
+        "meanHeapUsedBytes": 4678962,
+        "feedRequestsPerRun": [
+          0
+        ],
+        "todayRequestsPerRun": [
+          0
+        ],
+        "zenRequestsPerRun": [
+          0
+        ],
+        "observerCounts": {
+          "intersection": 13,
+          "resize": 1
+        },
+        "runs": [
+          {
+            "readyMs": 1523,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1002,
+            "dataResponseMs": 1011,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.666,
+            "scriptDurationMs": 59.822,
+            "heapUsedBytes": 4711644,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1533,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1037,
+            "dataResponseMs": 1041,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 138.399,
+            "scriptDurationMs": 58.811,
+            "heapUsedBytes": 4639420,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1552,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1067,
+            "dataResponseMs": 1077,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.90200000000002,
+            "scriptDurationMs": 60.111,
+            "heapUsedBytes": 4484672,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1508,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 996,
+            "dataResponseMs": 1000,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.661,
+            "scriptDurationMs": 57.475,
+            "heapUsedBytes": 4652412,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1511,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 995,
+            "dataResponseMs": 1004,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.18900000000002,
+            "scriptDurationMs": 58.663,
+            "heapUsedBytes": 4652288,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1507,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1020,
+            "dataResponseMs": 1029,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.40099999999998,
+            "scriptDurationMs": 57.07,
+            "heapUsedBytes": 4500156,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1511,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 990,
+            "dataResponseMs": 999,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 149.164,
+            "scriptDurationMs": 60.016,
+            "heapUsedBytes": 4709972,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1510,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 992,
+            "dataResponseMs": 1001,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.942,
+            "scriptDurationMs": 56.711,
+            "heapUsedBytes": 4665908,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1503,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 984,
+            "dataResponseMs": 993,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 138.731,
+            "scriptDurationMs": 58.301,
+            "heapUsedBytes": 4709052,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1512,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 999,
+            "dataResponseMs": 1003,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.04500000000002,
+            "scriptDurationMs": 57.108,
+            "heapUsedBytes": 4686088,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1514,
+            "bytes": 259434,
+            "preReadyBytes": 234487,
+            "requests": 28,
+            "authResponseMs": 994,
+            "dataResponseMs": 1003,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.821,
+            "scriptDurationMs": 55.809,
+            "heapUsedBytes": 4752736,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1507,
+            "bytes": 259434,
+            "preReadyBytes": 234487,
+            "requests": 28,
+            "authResponseMs": 973,
+            "dataResponseMs": 983,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.234,
+            "scriptDurationMs": 58.835,
+            "heapUsedBytes": 4719372,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1521,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1011,
+            "dataResponseMs": 1020,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.81199999999998,
+            "scriptDurationMs": 56.819,
+            "heapUsedBytes": 4669152,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1501,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 998,
+            "dataResponseMs": 1006,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.46,
+            "scriptDurationMs": 57.664,
+            "heapUsedBytes": 4640304,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1513,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 995,
+            "dataResponseMs": 1004,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.681,
+            "scriptDurationMs": 58.908,
+            "heapUsedBytes": 4710436,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1505,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1004,
+            "dataResponseMs": 1014,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 146.991,
+            "scriptDurationMs": 59.718,
+            "heapUsedBytes": 4733936,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1498,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1023,
+            "dataResponseMs": 1028,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.794,
+            "scriptDurationMs": 59.011,
+            "heapUsedBytes": 4498560,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1517,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1003,
+            "dataResponseMs": 1014,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.125,
+            "scriptDurationMs": 58.437999999999995,
+            "heapUsedBytes": 4664456,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1528,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1027,
+            "dataResponseMs": 1036,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 146.816,
+            "scriptDurationMs": 57.655,
+            "heapUsedBytes": 4761368,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1502,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 997,
+            "dataResponseMs": 1001,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.334,
+            "scriptDurationMs": 57.105999999999995,
+            "heapUsedBytes": 4747460,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1501,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 988,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.073,
+            "scriptDurationMs": 60.778,
+            "heapUsedBytes": 4731976,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1514,
+            "bytes": 259434,
+            "preReadyBytes": 234487,
+            "requests": 28,
+            "authResponseMs": 1012,
+            "dataResponseMs": 1021,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 134.36,
+            "scriptDurationMs": 56.638,
+            "heapUsedBytes": 4668912,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1509,
+            "bytes": 259434,
+            "preReadyBytes": 234487,
+            "requests": 28,
+            "authResponseMs": 1009,
+            "dataResponseMs": 1017,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.602,
+            "scriptDurationMs": 59.397999999999996,
+            "heapUsedBytes": 4715368,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1510,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1011,
+            "dataResponseMs": 1020,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 135.74800000000002,
+            "scriptDurationMs": 56.883,
+            "heapUsedBytes": 4657856,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1500,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 987,
+            "dataResponseMs": 991,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.34,
+            "scriptDurationMs": 57.847,
+            "heapUsedBytes": 4710336,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1517,
+            "bytes": 259434,
+            "preReadyBytes": 234487,
+            "requests": 28,
+            "authResponseMs": 1003,
+            "dataResponseMs": 1012,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 146.228,
+            "scriptDurationMs": 59.332,
+            "heapUsedBytes": 4719528,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1512,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 996,
+            "dataResponseMs": 1004,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 149.15200000000002,
+            "scriptDurationMs": 58.302,
+            "heapUsedBytes": 4747584,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1915,
+            "bytes": 259434,
+            "preReadyBytes": 234487,
+            "requests": 28,
+            "authResponseMs": 1011,
+            "dataResponseMs": 1014,
+            "firstContentfulPaintMs": 1612,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 645.636,
+            "scriptDurationMs": 59.024,
+            "heapUsedBytes": 4740604,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1508,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 996,
+            "dataResponseMs": 1005,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 147.695,
+            "scriptDurationMs": 58.992999999999995,
+            "heapUsedBytes": 4762012,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1518,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 999,
+            "dataResponseMs": 1008,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 151.406,
+            "scriptDurationMs": 59.332,
+            "heapUsedBytes": 4726560,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1528,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 995,
+            "dataResponseMs": 1004,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.626,
+            "scriptDurationMs": 58.105999999999995,
+            "heapUsedBytes": 4710400,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1701,
+            "bytes": 259434,
+            "preReadyBytes": 259434,
+            "requests": 28,
+            "authResponseMs": 987,
+            "dataResponseMs": 997,
+            "firstContentfulPaintMs": 1700,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 147.52,
+            "scriptDurationMs": 58.393,
+            "heapUsedBytes": 4733884,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1502,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 998,
+            "dataResponseMs": 1007,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.733,
+            "scriptDurationMs": 61.924,
+            "heapUsedBytes": 4742900,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1530,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1048,
+            "dataResponseMs": 1057,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.888,
+            "scriptDurationMs": 59.455,
+            "heapUsedBytes": 4466576,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1545,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1048,
+            "dataResponseMs": 1058,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.10899999999998,
+            "scriptDurationMs": 57.369,
+            "heapUsedBytes": 4477912,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1506,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 988,
+            "dataResponseMs": 998,
+            "firstContentfulPaintMs": 1200,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.46,
+            "scriptDurationMs": 63.028,
+            "heapUsedBytes": 4747052,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1492,
+            "bytes": 259434,
+            "preReadyBytes": 234487,
+            "requests": 28,
+            "authResponseMs": 976,
+            "dataResponseMs": 985,
+            "firstContentfulPaintMs": 1184,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 135.47899999999998,
+            "scriptDurationMs": 58.367000000000004,
+            "heapUsedBytes": 4700816,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1520,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1003,
+            "dataResponseMs": 1007,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.65900000000002,
+            "scriptDurationMs": 59.365,
+            "heapUsedBytes": 4719828,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1524,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1022,
+            "dataResponseMs": 1032,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.48,
+            "scriptDurationMs": 58.444,
+            "heapUsedBytes": 4679464,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1536,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1015,
+            "dataResponseMs": 1024,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.314,
+            "scriptDurationMs": 58.458000000000006,
+            "heapUsedBytes": 4713452,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1684,
+            "bytes": 259434,
+            "preReadyBytes": 259434,
+            "requests": 28,
+            "authResponseMs": 1040,
+            "dataResponseMs": 1044,
+            "firstContentfulPaintMs": 1688,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.373,
+            "scriptDurationMs": 57.762,
+            "heapUsedBytes": 4529808,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1516,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1014,
+            "dataResponseMs": 1023,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.673,
+            "scriptDurationMs": 59.995,
+            "heapUsedBytes": 4747152,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1521,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1041,
+            "dataResponseMs": 1044,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.824,
+            "scriptDurationMs": 57.804,
+            "heapUsedBytes": 4486372,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1578,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 977,
+            "dataResponseMs": 984,
+            "firstContentfulPaintMs": 1272,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 303.86400000000003,
+            "scriptDurationMs": 58.304,
+            "heapUsedBytes": 4753512,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1510,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1015,
+            "dataResponseMs": 1019,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.411,
+            "scriptDurationMs": 58.611000000000004,
+            "heapUsedBytes": 4679748,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1495,
+            "bytes": 259434,
+            "preReadyBytes": 234487,
+            "requests": 28,
+            "authResponseMs": 972,
+            "dataResponseMs": 981,
+            "firstContentfulPaintMs": 1188,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 152.075,
+            "scriptDurationMs": 59.623000000000005,
+            "heapUsedBytes": 4720276,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1497,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 981,
+            "dataResponseMs": 990,
+            "firstContentfulPaintMs": 1196,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.79600000000002,
+            "scriptDurationMs": 57.319,
+            "heapUsedBytes": 4664292,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1502,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 989,
+            "dataResponseMs": 993,
+            "firstContentfulPaintMs": 1192,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.109,
+            "scriptDurationMs": 58.914,
+            "heapUsedBytes": 4710064,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1509,
+            "bytes": 259434,
+            "preReadyBytes": 215587,
+            "requests": 28,
+            "authResponseMs": 1009,
+            "dataResponseMs": 1018,
+            "firstContentfulPaintMs": 1204,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.83200000000002,
+            "scriptDurationMs": 58.335,
+            "heapUsedBytes": 4710012,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1679,
+            "bytes": 259434,
+            "preReadyBytes": 259434,
+            "requests": 28,
+            "authResponseMs": 983,
+            "dataResponseMs": 992,
+            "firstContentfulPaintMs": 1680,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.396,
+            "scriptDurationMs": 57.245,
+            "heapUsedBytes": 4764476,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          }
+        ]
+      }
+    },
+    "v0.5.2": {
+      "feed": {
+        "p95OpenMs": 1252,
+        "medianOpenMs": 1234,
+        "meanTransferredBytes": 216130,
+        "meanBytesToReady": 202504,
+        "meanRequests": 20.74,
+        "meanTaskDurationMs": 130.74036,
+        "meanScriptDurationMs": 56.502399999999994,
+        "meanHeapUsedBytes": 5448829,
+        "feedRequestsPerRun": [
+          1
+        ],
+        "todayRequestsPerRun": [
+          0
+        ],
+        "zenRequestsPerRun": [
+          0
+        ],
+        "observerCounts": {
+          "intersection": 4,
+          "resize": 1
+        },
+        "runs": [
+          {
+            "readyMs": 1250,
+            "bytes": 202504,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1044,
+            "dataResponseMs": 1054,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 117.04199999999999,
+            "scriptDurationMs": 49.678,
+            "heapUsedBytes": 4912280,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1236,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1031,
+            "dataResponseMs": 1041,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 116.699,
+            "scriptDurationMs": 49.124,
+            "heapUsedBytes": 4920896,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1236,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1032,
+            "dataResponseMs": 1042,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 132.88,
+            "scriptDurationMs": 58.906,
+            "heapUsedBytes": 5626104,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1235,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1032,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 139.598,
+            "scriptDurationMs": 61.379999999999995,
+            "heapUsedBytes": 5633400,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1224,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1025,
+            "dataResponseMs": 1029,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 131.643,
+            "scriptDurationMs": 59.332,
+            "heapUsedBytes": 5648676,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1234,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.86599999999999,
+            "scriptDurationMs": 57.745,
+            "heapUsedBytes": 5609108,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1231,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1018,
+            "dataResponseMs": 1028,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 139.97899999999998,
+            "scriptDurationMs": 60.864000000000004,
+            "heapUsedBytes": 5614900,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1227,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1020,
+            "dataResponseMs": 1030,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 116.309,
+            "scriptDurationMs": 49.532,
+            "heapUsedBytes": 4917788,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1250,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1044,
+            "dataResponseMs": 1054,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 117.8,
+            "scriptDurationMs": 50.495,
+            "heapUsedBytes": 4921644,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1231,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1023,
+            "dataResponseMs": 1033,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.017,
+            "scriptDurationMs": 57.645,
+            "heapUsedBytes": 5633188,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1232,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1027,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.86,
+            "scriptDurationMs": 59.627,
+            "heapUsedBytes": 5645956,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1248,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1040,
+            "dataResponseMs": 1050,
+            "firstContentfulPaintMs": 1256,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 131.006,
+            "scriptDurationMs": 58.819,
+            "heapUsedBytes": 5630788,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1230,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1023,
+            "dataResponseMs": 1032,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 139.857,
+            "scriptDurationMs": 58.984,
+            "heapUsedBytes": 5610400,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1238,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1252,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 128.871,
+            "scriptDurationMs": 56.76,
+            "heapUsedBytes": 5641472,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1250,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1057,
+            "dataResponseMs": 1061,
+            "firstContentfulPaintMs": 1264,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 139.452,
+            "scriptDurationMs": 59.099,
+            "heapUsedBytes": 5609048,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1238,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1030,
+            "dataResponseMs": 1040,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 129.69,
+            "scriptDurationMs": 57.505,
+            "heapUsedBytes": 5641032,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1244,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1038,
+            "dataResponseMs": 1049,
+            "firstContentfulPaintMs": 1252,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 135.796,
+            "scriptDurationMs": 59.662,
+            "heapUsedBytes": 5629032,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1229,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1018,
+            "dataResponseMs": 1028,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 141.3,
+            "scriptDurationMs": 59.666999999999994,
+            "heapUsedBytes": 5628816,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1252,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1045,
+            "dataResponseMs": 1055,
+            "firstContentfulPaintMs": 1264,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.115,
+            "scriptDurationMs": 58.522,
+            "heapUsedBytes": 5654008,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1231,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1030,
+            "dataResponseMs": 1034,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 130.217,
+            "scriptDurationMs": 59.233000000000004,
+            "heapUsedBytes": 5624752,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1252,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1047,
+            "dataResponseMs": 1057,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 117.81899999999999,
+            "scriptDurationMs": 51.005,
+            "heapUsedBytes": 4920388,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1232,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1022,
+            "dataResponseMs": 1032,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 119.274,
+            "scriptDurationMs": 49.8,
+            "heapUsedBytes": 4947448,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1226,
+            "bytes": 202504,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1017,
+            "dataResponseMs": 1027,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 116.67,
+            "scriptDurationMs": 49.827999999999996,
+            "heapUsedBytes": 4948124,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1237,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 116.414,
+            "scriptDurationMs": 49.806000000000004,
+            "heapUsedBytes": 4899716,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1237,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1038,
+            "dataResponseMs": 1042,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 128.247,
+            "scriptDurationMs": 58.317,
+            "heapUsedBytes": 5632372,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1237,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1029,
+            "dataResponseMs": 1039,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.178,
+            "scriptDurationMs": 60.498000000000005,
+            "heapUsedBytes": 5640396,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1238,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1031,
+            "dataResponseMs": 1040,
+            "firstContentfulPaintMs": 1252,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.80800000000002,
+            "scriptDurationMs": 57.729,
+            "heapUsedBytes": 5627012,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1233,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1027,
+            "dataResponseMs": 1038,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 134.72899999999998,
+            "scriptDurationMs": 60.742,
+            "heapUsedBytes": 5645916,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1229,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1025,
+            "dataResponseMs": 1029,
+            "firstContentfulPaintMs": 1240,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.939,
+            "scriptDurationMs": 58.005,
+            "heapUsedBytes": 5627016,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1235,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1032,
+            "dataResponseMs": 1041,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 136.211,
+            "scriptDurationMs": 59.35,
+            "heapUsedBytes": 5638812,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1251,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1048,
+            "dataResponseMs": 1053,
+            "firstContentfulPaintMs": 1264,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 145.446,
+            "scriptDurationMs": 58.024,
+            "heapUsedBytes": 5650564,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1232,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1038,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 142.187,
+            "scriptDurationMs": 59.206,
+            "heapUsedBytes": 5642956,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1261,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1056,
+            "dataResponseMs": 1061,
+            "firstContentfulPaintMs": 1272,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 142.102,
+            "scriptDurationMs": 60.683,
+            "heapUsedBytes": 5654912,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1228,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1022,
+            "dataResponseMs": 1032,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 131.30700000000002,
+            "scriptDurationMs": 58.05,
+            "heapUsedBytes": 5614548,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1225,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1021,
+            "dataResponseMs": 1031,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.64999999999998,
+            "scriptDurationMs": 59.769999999999996,
+            "heapUsedBytes": 5649168,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1236,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1031,
+            "dataResponseMs": 1040,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 143.017,
+            "scriptDurationMs": 59.843,
+            "heapUsedBytes": 5633812,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1240,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1036,
+            "dataResponseMs": 1041,
+            "firstContentfulPaintMs": 1256,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 137.37099999999998,
+            "scriptDurationMs": 59.616,
+            "heapUsedBytes": 5624840,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1234,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1027,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1248,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 132.436,
+            "scriptDurationMs": 59.376,
+            "heapUsedBytes": 5642476,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1229,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1033,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.267,
+            "scriptDurationMs": 57.874,
+            "heapUsedBytes": 5649100,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1228,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1018,
+            "dataResponseMs": 1028,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 129.237,
+            "scriptDurationMs": 57.603,
+            "heapUsedBytes": 5661012,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1229,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1024,
+            "dataResponseMs": 1036,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 120.401,
+            "scriptDurationMs": 50.878,
+            "heapUsedBytes": 4930204,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1227,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1020,
+            "dataResponseMs": 1031,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 114.20700000000001,
+            "scriptDurationMs": 48.025999999999996,
+            "heapUsedBytes": 4929112,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1249,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1040,
+            "dataResponseMs": 1050,
+            "firstContentfulPaintMs": 1264,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.89399999999998,
+            "scriptDurationMs": 58.15,
+            "heapUsedBytes": 5629276,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1225,
+            "bytes": 202504,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1024,
+            "dataResponseMs": 1029,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 116.979,
+            "scriptDurationMs": 49.173,
+            "heapUsedBytes": 4899616,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1228,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1021,
+            "dataResponseMs": 1032,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 112.542,
+            "scriptDurationMs": 48.253,
+            "heapUsedBytes": 4914148,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1245,
+            "bytes": 221404,
+            "preReadyBytes": 202504,
+            "requests": 20,
+            "authResponseMs": 1038,
+            "dataResponseMs": 1050,
+            "firstContentfulPaintMs": 0,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 115.908,
+            "scriptDurationMs": 49.081,
+            "heapUsedBytes": 4899780,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1242,
+            "bytes": 202528,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1034,
+            "dataResponseMs": 1044,
+            "firstContentfulPaintMs": 1256,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 133.828,
+            "scriptDurationMs": 59.489,
+            "heapUsedBytes": 5627372,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1227,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1026,
+            "dataResponseMs": 1030,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 140.826,
+            "scriptDurationMs": 58.29,
+            "heapUsedBytes": 5633508,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1228,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1033,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 138.036,
+            "scriptDurationMs": 57.949,
+            "heapUsedBytes": 5637744,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1224,
+            "bytes": 221428,
+            "preReadyBytes": 202504,
+            "requests": 21,
+            "authResponseMs": 1026,
+            "dataResponseMs": 1031,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 4,
+              "resize": 1
+            },
+            "taskDurationMs": 130.091,
+            "scriptDurationMs": 58.126999999999995,
+            "heapUsedBytes": 5636812,
+            "feedRequests": 1,
+            "todayRequests": 0,
+            "zenRequests": 0
+          }
+        ]
+      },
+      "postLink": {
+        "p95OpenMs": 1652,
+        "medianOpenMs": 1531,
+        "meanTransferredBytes": 255681,
+        "meanBytesToReady": 216476,
+        "meanRequests": 28,
+        "meanTaskDurationMs": 141.39104,
+        "meanScriptDurationMs": 57.96579999999999,
+        "meanHeapUsedBytes": 4487006,
+        "feedRequestsPerRun": [
+          0
+        ],
+        "todayRequestsPerRun": [
+          0
+        ],
+        "zenRequestsPerRun": [
+          0
+        ],
+        "observerCounts": {
+          "intersection": 13,
+          "resize": 1
+        },
+        "runs": [
+          {
+            "readyMs": 1532,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1030,
+            "dataResponseMs": 1041,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.833,
+            "scriptDurationMs": 57.444,
+            "heapUsedBytes": 4463848,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1526,
+            "bytes": 255681,
+            "preReadyBytes": 230734,
+            "requests": 28,
+            "authResponseMs": 1033,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.113,
+            "scriptDurationMs": 56.827000000000005,
+            "heapUsedBytes": 4486284,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1520,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1023,
+            "dataResponseMs": 1033,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.496,
+            "scriptDurationMs": 58.895,
+            "heapUsedBytes": 4488524,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1533,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1027,
+            "dataResponseMs": 1036,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.127,
+            "scriptDurationMs": 56.745999999999995,
+            "heapUsedBytes": 4447788,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1532,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1030,
+            "dataResponseMs": 1039,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.03,
+            "scriptDurationMs": 57.332,
+            "heapUsedBytes": 4513672,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1518,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1024,
+            "dataResponseMs": 1029,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.57500000000002,
+            "scriptDurationMs": 59.009,
+            "heapUsedBytes": 4417048,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1526,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1032,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.80599999999998,
+            "scriptDurationMs": 56.249,
+            "heapUsedBytes": 4475932,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1537,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1032,
+            "dataResponseMs": 1042,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 152.884,
+            "scriptDurationMs": 59.25,
+            "heapUsedBytes": 4464340,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1533,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1030,
+            "dataResponseMs": 1039,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.107,
+            "scriptDurationMs": 57.692,
+            "heapUsedBytes": 4540856,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1515,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1014,
+            "dataResponseMs": 1022,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 140.212,
+            "scriptDurationMs": 57.774,
+            "heapUsedBytes": 4511320,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1547,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1045,
+            "dataResponseMs": 1056,
+            "firstContentfulPaintMs": 1244,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.467,
+            "scriptDurationMs": 57.145,
+            "heapUsedBytes": 4487272,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1523,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1026,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.90800000000002,
+            "scriptDurationMs": 59.367999999999995,
+            "heapUsedBytes": 4444604,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1520,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1018,
+            "dataResponseMs": 1027,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.28,
+            "scriptDurationMs": 56.103,
+            "heapUsedBytes": 4510520,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1527,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1021,
+            "dataResponseMs": 1030,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 144.262,
+            "scriptDurationMs": 57.641,
+            "heapUsedBytes": 4533096,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1530,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1027,
+            "dataResponseMs": 1036,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.416,
+            "scriptDurationMs": 57.589,
+            "heapUsedBytes": 4527468,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1534,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1032,
+            "dataResponseMs": 1042,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.85500000000002,
+            "scriptDurationMs": 57.488,
+            "heapUsedBytes": 4517676,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1518,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1019,
+            "dataResponseMs": 1028,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.581,
+            "scriptDurationMs": 58.189,
+            "heapUsedBytes": 4463836,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1529,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1038,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.66799999999998,
+            "scriptDurationMs": 58.028000000000006,
+            "heapUsedBytes": 4511096,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1523,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1020,
+            "dataResponseMs": 1029,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.444,
+            "scriptDurationMs": 56.839,
+            "heapUsedBytes": 4564608,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1635,
+            "bytes": 255681,
+            "preReadyBytes": 255681,
+            "requests": 28,
+            "authResponseMs": 1023,
+            "dataResponseMs": 1027,
+            "firstContentfulPaintMs": 1644,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.169,
+            "scriptDurationMs": 55.449,
+            "heapUsedBytes": 4462116,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1531,
+            "bytes": 255681,
+            "preReadyBytes": 230734,
+            "requests": 28,
+            "authResponseMs": 1029,
+            "dataResponseMs": 1038,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.972,
+            "scriptDurationMs": 57.175,
+            "heapUsedBytes": 4454880,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1526,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1030,
+            "dataResponseMs": 1035,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.612,
+            "scriptDurationMs": 58.111999999999995,
+            "heapUsedBytes": 4533348,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1531,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1036,
+            "dataResponseMs": 1041,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.897,
+            "scriptDurationMs": 55.620000000000005,
+            "heapUsedBytes": 4384460,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1525,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1025,
+            "dataResponseMs": 1034,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.602,
+            "scriptDurationMs": 58.86,
+            "heapUsedBytes": 4490672,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1542,
+            "bytes": 255681,
+            "preReadyBytes": 230734,
+            "requests": 28,
+            "authResponseMs": 1035,
+            "dataResponseMs": 1045,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 131.803,
+            "scriptDurationMs": 55.994,
+            "heapUsedBytes": 4419240,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1520,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1017,
+            "dataResponseMs": 1026,
+            "firstContentfulPaintMs": 1208,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 144.068,
+            "scriptDurationMs": 61.233000000000004,
+            "heapUsedBytes": 4498660,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1542,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1039,
+            "dataResponseMs": 1051,
+            "firstContentfulPaintMs": 1232,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.685,
+            "scriptDurationMs": 59.204,
+            "heapUsedBytes": 4494572,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1544,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1049,
+            "dataResponseMs": 1053,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.667,
+            "scriptDurationMs": 59.379,
+            "heapUsedBytes": 4511028,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1524,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1022,
+            "dataResponseMs": 1032,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 138.891,
+            "scriptDurationMs": 57.507999999999996,
+            "heapUsedBytes": 4516920,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1652,
+            "bytes": 255681,
+            "preReadyBytes": 255681,
+            "requests": 28,
+            "authResponseMs": 1023,
+            "dataResponseMs": 1033,
+            "firstContentfulPaintMs": 1660,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.108,
+            "scriptDurationMs": 57.141999999999996,
+            "heapUsedBytes": 4443744,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1695,
+            "bytes": 255681,
+            "preReadyBytes": 255681,
+            "requests": 28,
+            "authResponseMs": 1053,
+            "dataResponseMs": 1057,
+            "firstContentfulPaintMs": 1696,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.439,
+            "scriptDurationMs": 55.668,
+            "heapUsedBytes": 4510484,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1690,
+            "bytes": 255681,
+            "preReadyBytes": 255681,
+            "requests": 28,
+            "authResponseMs": 1042,
+            "dataResponseMs": 1052,
+            "firstContentfulPaintMs": 1692,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 135.898,
+            "scriptDurationMs": 56.286,
+            "heapUsedBytes": 4528520,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1547,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1045,
+            "dataResponseMs": 1055,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 148.892,
+            "scriptDurationMs": 58.249,
+            "heapUsedBytes": 4449384,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1559,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1050,
+            "dataResponseMs": 1054,
+            "firstContentfulPaintMs": 1252,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 145.374,
+            "scriptDurationMs": 59.396,
+            "heapUsedBytes": 4543756,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1536,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1038,
+            "dataResponseMs": 1049,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 144.269,
+            "scriptDurationMs": 59.173,
+            "heapUsedBytes": 4511232,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1528,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1030,
+            "dataResponseMs": 1040,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.967,
+            "scriptDurationMs": 58.499,
+            "heapUsedBytes": 4503644,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1547,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1050,
+            "dataResponseMs": 1056,
+            "firstContentfulPaintMs": 1236,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 142.588,
+            "scriptDurationMs": 56.437,
+            "heapUsedBytes": 4471080,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1530,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1027,
+            "dataResponseMs": 1037,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 151.54000000000002,
+            "scriptDurationMs": 61.744,
+            "heapUsedBytes": 4514496,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1523,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1029,
+            "dataResponseMs": 1033,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 137.992,
+            "scriptDurationMs": 58.04,
+            "heapUsedBytes": 4487752,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1532,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1029,
+            "dataResponseMs": 1040,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.523,
+            "scriptDurationMs": 57.761,
+            "heapUsedBytes": 4487844,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1526,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1025,
+            "dataResponseMs": 1034,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.687,
+            "scriptDurationMs": 57.105000000000004,
+            "heapUsedBytes": 4417216,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1528,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1032,
+            "dataResponseMs": 1036,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.13,
+            "scriptDurationMs": 57.082,
+            "heapUsedBytes": 4511040,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1542,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1038,
+            "dataResponseMs": 1047,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 151.485,
+            "scriptDurationMs": 60.822,
+            "heapUsedBytes": 4516432,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1525,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1029,
+            "dataResponseMs": 1033,
+            "firstContentfulPaintMs": 1212,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 144.091,
+            "scriptDurationMs": 60.19,
+            "heapUsedBytes": 4417604,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1535,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1031,
+            "dataResponseMs": 1041,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.107,
+            "scriptDurationMs": 57.998,
+            "heapUsedBytes": 4494952,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1523,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1025,
+            "dataResponseMs": 1034,
+            "firstContentfulPaintMs": 1220,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 141.27100000000002,
+            "scriptDurationMs": 58.988,
+            "heapUsedBytes": 4508536,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1532,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1035,
+            "dataResponseMs": 1039,
+            "firstContentfulPaintMs": 1224,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 132.576,
+            "scriptDurationMs": 56.556000000000004,
+            "heapUsedBytes": 4416948,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1526,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1028,
+            "dataResponseMs": 1031,
+            "firstContentfulPaintMs": 1216,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 136.105,
+            "scriptDurationMs": 56.81,
+            "heapUsedBytes": 4487172,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1539,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1049,
+            "dataResponseMs": 1053,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 143.225,
+            "scriptDurationMs": 61.905,
+            "heapUsedBytes": 4506224,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          },
+          {
+            "readyMs": 1536,
+            "bytes": 255681,
+            "preReadyBytes": 211834,
+            "requests": 28,
+            "authResponseMs": 1034,
+            "dataResponseMs": 1044,
+            "firstContentfulPaintMs": 1228,
+            "observerCounts": {
+              "intersection": 13,
+              "resize": 1
+            },
+            "taskDurationMs": 139.85500000000002,
+            "scriptDurationMs": 58.297000000000004,
+            "heapUsedBytes": 4486564,
+            "feedRequests": 0,
+            "todayRequests": 0,
+            "zenRequests": 0
+          }
+        ]
+      }
+    }
+  }
+}

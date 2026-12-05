@@ -4,7 +4,7 @@
 
 SruNal source code is available under the [MIT License](LICENSE). Third-party materials keep their own terms, including [bundled fonts](shared/fonts/README.md) and the [Docgen presentation skill](services/docgen/backend/skills/pptx/LICENSE.txt).
 
-SruNal v0.5.1 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+SruNal v0.5.2 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
 **Today** shows upcoming calendar events, SruWork deadlines and unread activity in one private screen. Its quick actions open event creation, receipt upload and SruWork forms. Imported SruDay timetables can repeat weekly until a chosen semester end, with individual class exceptions. SruPulse supports voting for two or three meeting times, SruArt compares the final image with a process stage, and SruSplit reuses per-account expense templates stored on the device. The feed is the starting tab. Settings let you choose the light theme, the dark theme or follow Telegram.
 
@@ -38,6 +38,10 @@ On phones, swipe sideways across the content or bottom bar to switch between the
 In **All** and **Friends**, **Show new posts** lets you open fresh posts when you are ready. Follow a discussion and open its first unread reply from **Activity**. Publish public polls with one or more answers, an optional closing date and a choice of who can see voters' names.
 
 In the calendar, **Share week** previews the selected classes and events before sending them to a Telegram chat or copying the text. Include personal events and locations when you choose to share them.
+
+**When shall we meet?** finds free time on the selected day. Choose two or three slots and invite people to vote in SruPulse. The calendar passes only the selected time slots to the vote.
+
+Post authors can pin one top-level comment. A post draft keeps its poll and photo when you switch tabs while SruNal is open. SruArt restores the feed position, filter and search when you return to the feed.
 
 ## Stack and layout
 
@@ -76,10 +80,11 @@ From the repository root, run `npm run build --prefix web` and `go -C backend te
 
 ## Documentation
 
-In 25 paired cold starts per scenario, v0.5.0 transferred 1.1% fewer bytes before showing the feed and 1.6% fewer before showing a direct post link. The p95 times were 1,527 ms for the feed and 1,637 ms for a direct link, compared with 1,523 ms and 1,672 ms in v0.4.11. A browser test verified that returning to the feed and opening the photo viewer transferred zero additional photo bytes.
+In 50 cold starts per version and scenario, v0.5.2 reached a p95 of 1,252 ms for the feed and 1,652 ms for a direct post link. The v0.5.0 baseline was 1,231 ms and 1,649 ms. The new release transferred 1.3% fewer bytes before showing the feed and 2.7% fewer before showing the post. Returning to the feed reused downloaded photos in the browser test.
 
 - [Product and architecture](docs/README.md)
 - [Startup benchmark for v0.5.0](docs/performance-v0.5.0.json)
+- [Startup benchmark for v0.5.2](docs/performance-v0.5.2.json)
 - [Startup benchmark for v0.4.10](docs/performance-v0.4.10.json)
 - [SruSkid sources, catalogue refresh and price alerts](docs/16-sruskid.md)
 - [SruArt galleries, publishing and contests](docs/17-sruart.md)

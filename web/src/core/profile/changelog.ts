@@ -22,6 +22,26 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.5.2',
+    date: '2026-12-05',
+    added: [
+      n('Подберите свободное время в календаре и предложите друзьям два или три варианта в SruPulse.',
+        'Күнтізбеден бос уақытты тауып, достарыңызға SruPulse арқылы екі не үш нұсқа ұсыныңыз.',
+        'Find free time in your calendar and propose two or three options to friends in SruPulse.'),
+      n('Автор поста может закрепить один комментарий верхнего уровня над обсуждением.',
+        'Жазба авторы талқылаудың үстіне бір негізгі пікірді бекіте алады.',
+        'Post authors can pin one top-level comment above the discussion.'),
+    ],
+    fixed: [
+      n('Черновик сохраняет опрос и фото при смене вкладки, пока открыт SruNal.',
+        'SruNal ашық тұрғанда қойынды ауысса да сауалнама мен сурет нобайда сақталады.',
+        'Drafts keep the poll and photo when you switch tabs while SruNal is open.'),
+      n('SruArt запоминает место в ленте, фильтр и поиск при возврате из галереи или работы.',
+        'SruArt галереядан немесе жұмыстан оралғанда лентадағы орынды, сүзгіні және іздеуді есте сақтайды.',
+        'SruArt restores your feed position, filter and search when you return from a gallery or artwork.'),
+    ],
+  },
+  {
     version: '0.5.1',
     date: '2026-12-05',
     added: [
