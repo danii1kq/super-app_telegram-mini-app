@@ -17,6 +17,8 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
   page.setDefaultTimeout(8000);
   const step = text => console.log('STEP', text);
   const errors = [], requests = [], confirmations = [];
+  let dayChecks = 0;
+  let pulsePost;
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, openTelegramLink(url) { window.__weekShare = url; }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } }; });
   await page.route('https://telegram.org/**', r => r.fulfill({ body: '', contentType: 'text/javascript' }));
@@ -26,6 +28,14 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
     if (path === '/api/v1/apps/day/status') return r.fulfill({ json: { linked: true, configured: true, builtin: true, import_available: true } });
     if (path === '/api/v1/apps/day/events') {
       const { searchParams } = new URL(r.request().url());
+      if (searchParams.get('from') === '2026-12-04T00:00:00.000Z' && searchParams.get('to') === '2026-12-05T00:00:00.000Z') {
+        if (++dayChecks <= 2) return r.fulfill({ status: 503 });
+        return r.fulfill({ json: {
+          events: [{ id: 'series:4:2026-12-04', title: 'Перенесённое занятие', starts_at: '2026-12-04T15:00:00Z',
+            ends_at: '2026-12-04T16:00:00Z', all_day: false, location: 'Private', source_ref: 'not-for-pulse' }],
+          meetings: [{ id: '34', title: 'Private meeting', starts_at: '2026-12-04T18:00:00Z', ends_at: '2026-12-04T19:00:00Z' }],
+        } });
+      }
       if (searchParams.get('from') !== '2026-11-30T00:00:00.000Z' || searchParams.get('to') !== '2026-12-07T00:00:00.000Z') {
         return r.fulfill({ json: { events: [], meetings: [] } });
       }
@@ -44,6 +54,19 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
     if (path === '/api/v1/day/import/confirm') { confirmations.push(JSON.parse(r.request().postData())); return r.fulfill({ json: { series: [{ id: '1', title: 'Алгебра', first_date: '2026-11-30', last_date: '2026-12-14', timezone: 'Asia/Almaty', occurrences: 3 }] } }); }
     if (path === '/api/v1/split/groups') return r.fulfill({ json: { groups: [] } });
     if (path === '/api/v1/friends') return r.fulfill({ json: { friends: [], next_before: null } });
+    if (path === '/api/v1/people') return r.fulfill({ json: { people: [{ id: '43', public_name: 'Мария' }] } });
+    if (path === '/api/v1/pulse') {
+      if (r.request().method() === 'POST') {
+        assert.equal(pulsePost, undefined, 'ambiguous response must not trigger another publish');
+        pulsePost = r.request().postDataJSON();
+        return r.fulfill({ status: 503 });
+      }
+      return r.fulfill({ json: { statuses: pulsePost ? [{
+        id: '23', author_id: '42', author_name: 'Test', text: pulsePost.text, mine: true, responded: false,
+        created_at: '2026-12-04T12:00:00Z', expires_at: pulsePost.expires_at, responses: 0,
+        time_slots: pulsePost.time_slots.map((slot, i) => ({ ...slot, id: String(i + 1), votes: 0, voted: false })),
+      }] : [] } });
+    }
     if (path.includes('/avatar')) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({ json: {} });
   });
@@ -76,6 +99,25 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG: browser scenario ex
   await page.getByRole('button', { name: 'Сохранить расписание' }).click();
   await page.getByText('Расписание сохранено', { exact: true }).waitFor();
   assert.equal(confirmations.length, 1); assert.equal(confirmations[0].items.length, 2); assert.equal(confirmations[0].last_date, '2026-12-14'); assert.equal(confirmations[0].repeat, true);
+
+  await page.getByRole('button', { name: 'К календарю' }).click();
+  await page.getByRole('button', { name: 'Когда встретимся?' }).click();
+  const finder = page.getByRole('dialog', { name: 'Когда встретимся?' });
+  await finder.getByRole('button', { name: 'Повторить' }).click();
+  await finder.getByRole('button', { name: '14:00–15:00' }).click();
+  assert.equal(await finder.getByRole('button', { name: '15:00–16:00' }).count(), 0);
+  assert.equal(await finder.getByRole('button', { name: '18:00–19:00' }).count(), 0);
+  await finder.getByRole('button', { name: '16:00–17:00' }).click();
+  await finder.getByRole('button', { name: 'Продолжить в SruPulse' }).click();
+  await page.waitForURL('**/apps/pulse');
+  await page.getByRole('textbox', { name: 'Название встречи' }).fill('Кофе');
+  await page.getByRole('checkbox', { name: /Мария/ }).click();
+  await page.getByRole('button', { name: 'Отправить', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Название встречи' }).waitFor({ state: 'detached' });
+  assert.deepEqual(pulsePost, { text: 'Кофе', expires_at: '2026-12-04T13:00:00.000Z', audience: ['43'], time_slots: [
+    { starts_at: '2026-12-04T14:00:00.000Z', ends_at: '2026-12-04T15:00:00.000Z' },
+    { starts_at: '2026-12-04T16:00:00.000Z', ends_at: '2026-12-04T17:00:00.000Z' },
+  ] });
 
   step('timetable saved; open today');
   await page.goto(base + '/today');

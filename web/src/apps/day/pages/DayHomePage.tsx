@@ -8,7 +8,7 @@ import { DayWeather, useWeatherCity } from './WeatherPicker';
 import { TimetableImporter } from './TimetableImporter';
 import { EventEditor } from './EventEditor';
 import { MonthGrid } from '../MonthGrid';
-import { AppHeader, Banner, EmptyState, Icon, PrimaryButton, Screen, Skeleton } from '@/shared/ui';
+import { AppHeader, Banner, EmptyState, Icon, PrimaryButton, Screen, SecondaryButton, Skeleton } from '@/shared/ui';
 import { useT, useI18n } from '@/shared/i18n';
 import { formatDateTime, localeOf } from '@/shared/i18n/date';
 import { useSession } from '@/app/session';
@@ -18,6 +18,7 @@ import { validShareId } from '@/core/social/shareLinks';
 import { showConfirm } from '@/shared/telegram/sdk';
 
 const ShareWeek = lazy(() => import('./ShareWeek'));
+const MeetingSlots = lazy(() => import('./MeetingSlots'));
 
 /** One event row: time on the left, the event on the right. */
 function EventRow({ event, onOpen }: { event: DayEvent; onOpen: () => void }) {
@@ -76,6 +77,7 @@ export function DayHomePage() {
   });
   const [gridOpen, setGridOpen] = useState(() => tabMemory?.calendar?.gridOpen ?? true);
   const [sharingWeek, setSharingWeek] = useState(false);
+  const [findingMeeting, setFindingMeeting] = useState(false);
   const [composing, setComposing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -230,6 +232,12 @@ export function DayHomePage() {
       bottomSpace
     >
       {linked && sharingWeek && <Suspense fallback={null}><ShareWeek selected={selected} onClose={() => setSharingWeek(false)} /></Suspense>}
+      {linked && tabMemory && findingMeeting && <Suspense fallback={null}>
+        <MeetingSlots selected={selected} onClose={() => setFindingMeeting(false)} onContinue={slots => {
+          tabMemory.meetingSlots = slots;
+          navigate('/apps/pulse', { state: { fromMeetingFinder: true } });
+        }} />
+      </Suspense>}
       <div className="day-home mx-auto flex w-full max-w-[1160px] flex-col gap-3 pt-3 md:pt-5"
         data-tab-scroll-ready={!(ready && (status.isPending || linked && events.isPending))}>
         {session === 'outside' ? <Banner tone="warning" icon="info" title={t('openInTelegram')} /> : null}
@@ -293,6 +301,9 @@ export function DayHomePage() {
                 </button>
               </div>
             ) : null}
+            {linked && tabMemory && <SecondaryButton onClick={() => setFindingMeeting(true)}>
+              <Icon name="schedule" size={18} />{t('dayFindMeeting')}
+            </SecondaryButton>}
 
             {events.isLoading ? <><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></> : null}
             {events.isError ? <Banner tone="danger" icon="error" title={t('dayUnavailable')} action={<button type="button" onClick={() => void events.refetch()} className="min-h-11 font-semibold">{t('retry')}</button>} /> : null}

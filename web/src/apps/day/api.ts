@@ -45,7 +45,7 @@ export function useDayStatus(enabled = true) {
   });
 }
 
-export function useDayEvents(from: string, to: string, enabled: boolean) {
+export function useDayEvents(from: string, to: string, enabled: boolean, options?: { refetchOnMount: 'always' }) {
   const { me } = useSession();
   return useQuery({
     queryKey: [...dayKeys.events(from, to), me?.id],
@@ -53,6 +53,7 @@ export function useDayEvents(from: string, to: string, enabled: boolean) {
     select: calendarEvents,
     enabled,
     refetchOnWindowFocus: 'always',
+    ...options,
   });
 }
 
