@@ -124,7 +124,18 @@ func (h *Handler) comments(w http.ResponseWriter, r *http.Request) {
 	for _, comment := range comments {
 		out = append(out, commentToDTO(comment))
 	}
-	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"comments": out, "next_before": next})
+	result := map[string]any{"comments": out, "next_before": next}
+	if before == 0 && (thread == nil || *thread == 0) {
+		pinned, err := h.service.pinnedComment(r.Context(), user.ID, postID)
+		if err != nil {
+			httpapi.WriteError(w, err)
+			return
+		}
+		if pinned != nil {
+			result["pinned_comment"] = pinned
+		}
+	}
+	httpapi.WriteJSON(w, http.StatusOK, result)
 }
 
 func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {

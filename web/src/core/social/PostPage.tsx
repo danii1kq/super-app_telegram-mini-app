@@ -24,7 +24,7 @@ export function PostPage() {
   const backPath = state?.fromDiscussions === true ? `/profile/activity?tab=discussions${state.discussionUnread === false ? '&all=1' : ''}`
     : state?.fromToday === true ? '/today' : feedPath;
   const back = (replace = false) => navigate(backPath, { replace, state: { fromToday: state?.discussionToday === true } });
-  const { status } = useSession();
+  const { status, me } = useSession();
   const post = usePost(id, status === 'ready');
   const unavailable = post.error instanceof ApiError && [403, 404, 410].includes(post.error.status);
   const data = unavailable ? undefined : post.data;
@@ -52,7 +52,7 @@ export function PostPage() {
             <DiscussionWatch key={id} postId={id} watching={Boolean(data.watching)} />
           </div>
           <Suspense fallback={<div role="status" aria-label={t('loading')} />}>
-            <Discussion key={id} source="feed" postId={id} markWatched={state?.fromDiscussions === true} />
+            <Discussion key={id} source="feed" postId={id} markWatched={state?.fromDiscussions === true} canPin={data.author_id === me?.id} />
           </Suspense>
         </section>
       </> : null}

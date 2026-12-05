@@ -24,6 +24,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/feed/new", h.auth.Middleware(http.HandlerFunc(h.feedNew)))
 	mux.Handle("POST /api/v1/posts", h.auth.Middleware(http.HandlerFunc(h.createPost)))
 	mux.Handle("GET /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.post)))
+	mux.Handle("PUT /api/v1/posts/{id}/pinned-comment", h.auth.Middleware(http.HandlerFunc(h.setPinnedComment)))
+	mux.Handle("DELETE /api/v1/posts/{id}/pinned-comment", h.auth.Middleware(http.HandlerFunc(h.setPinnedComment)))
 	mux.Handle("PUT /api/v1/posts/{id}/poll/vote", h.auth.Middleware(http.HandlerFunc(h.pollVote)))
 	mux.Handle("GET /api/v1/posts/{id}/poll/voters", h.auth.Middleware(http.HandlerFunc(h.pollVoters)))
 	mux.Handle("PATCH /api/v1/posts/{id}", h.auth.Middleware(http.HandlerFunc(h.editPost)))

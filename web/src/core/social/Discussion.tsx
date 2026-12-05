@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { Comment as ArtComment, Page as ArtPage } from '@/apps/art/model';
 import { useSession } from '@/app/session';
 import { api, ApiError, retryQueryOnce } from '@/shared/api/client';
@@ -30,6 +30,7 @@ type Entry = {
 };
 type Draft = { body: string; file: File | null; key?: string };
 type Editor = { parent: Entry | null; listing: string };
+type PinnedComment = { id: string; author_name: string; body: string };
 
 async function readPage(source: Source, url: string, parent: string, cursor: string, signal?: AbortSignal, direct = false, focus = '') {
   const branch = Boolean(parent) && !direct;
@@ -50,9 +51,10 @@ async function readPage(source: Source, url: string, parent: string, cursor: str
       })),
     };
   }
-  const page = await api<{ comments?: Comment[]; items?: Comment[]; next_before?: string; next_after?: string }>(`${url}?${query}`, { signal });
+  const page = await api<{ comments?: Comment[]; items?: Comment[]; next_before?: string; next_after?: string; pinned_comment?: PinnedComment }>(`${url}?${query}`, { signal });
   return {
     next: branch ? page.next_after : page.next_before,
+    pinned: page.pinned_comment,
     items: (page.items ?? page.comments ?? []).map((row): Entry => ({
       id: row.id, author: { id: row.author_id, name: row.author_name }, body: row.body, created: row.created_at,
       replies: row.reply_count ?? 0, attachment: row.attachment,
@@ -68,6 +70,7 @@ interface DiscussionProps {
   renderAuthor?: (author: Author) => ReactNode;
   canDeleteOthers?: boolean;
   markWatched?: boolean;
+  canPin?: boolean;
 }
 
 interface Thread {
@@ -89,9 +92,11 @@ interface Thread {
   remove: (id: string) => void;
   removing: boolean;
   sending: boolean;
+  pin?: (id?: string) => void;
+  pinPending: boolean;
 }
 
-export function Discussion({ source, postId, enabled = true, renderAuthor, canDeleteOthers = false, markWatched = false }: DiscussionProps) {
+export function Discussion({ source, postId, enabled = true, renderAuthor, canDeleteOthers = false, markWatched = false, canPin = false }: DiscussionProps) {
   const t = useT();
   const { me } = useSession();
   const cache = useQueryClient();
@@ -99,6 +104,7 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
   const url = `${source === 'art' ? '/art' : ''}/posts/${postId}/comments`;
   const key = source === 'art' ? ['art', me?.id, 'discussion', postId] : [...feedKeys.comments(postId), me?.id];
   const [params] = useSearchParams();
+  const { state } = useLocation();
   const requested = params.get('comment') ?? '';
   const target = validShareId(requested) ? requested : '';
   const [dismissedFocus, setDismissedFocus] = useState('');
@@ -112,7 +118,7 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
   const path = focus.isError ? [] : focus.data?.items ?? [];
   const focusRoot = path.length > 1 ? path[0]?.id ?? '' : '';
   const focused = path.at(-1)?.id ?? '';
-  const markRead = markWatched && focus.isFetchedAfterMount && focused === target;
+  const markRead = markWatched && state?.pinnedJump !== true && focus.isFetchedAfterMount && focused === target;
   useEffect(() => {
     if (!focused) return;
     let row: HTMLElement | null = null;
@@ -185,6 +191,12 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
     },
     onError: () => feedback(t('error'), 'error'),
   });
+  const pin = useMutation({
+    mutationFn: (id?: string) => api<void>(`/posts/${postId}/pinned-comment`,
+      id ? { method: 'PUT', body: { comment_id: id } } : { method: 'DELETE' }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: [...key, ''], exact: true }),
+    onError: () => feedback(t('error'), 'error'),
+  });
 
   const editing = editor?.parent?.id ?? '';
   const form = editor ? <Composer key={editing} source={source} url={url} target={editor}
@@ -212,6 +224,8 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
     open: focusRoot && dismissedFocus !== target ? new Set([...open, focusRoot]) : open,
     canDelete: authorId => authorId === me?.id || canDeleteOthers, viewer: me?.id,
     removing: remove.isPending, sending, remove: id => remove.mutate(id),
+    pin: source === 'feed' && canPin ? id => pin.mutate(id) : undefined,
+    pinPending: pin.isPending,
     toggle: id => {
       const closingFocus = id === focusRoot && dismissedFocus !== target;
       if (closingFocus) setDismissedFocus(target);
@@ -238,6 +252,7 @@ export function Discussion({ source, postId, enabled = true, renderAuthor, canDe
 
 function Branch({ thread, parent }: { thread: Thread; parent: string }) {
   const t = useT();
+  const { state } = useLocation();
   const page = useInfiniteQuery({
     queryKey: [...thread.key, parent],
     queryFn: ({ pageParam, signal }) => readPage(thread.source, thread.url, parent, pageParam, signal),
@@ -252,6 +267,7 @@ function Branch({ thread, parent }: { thread: Thread; parent: string }) {
       action={<button type="button" onClick={() => void page.refetch()}>{t('retry')}</button>} />;
   }
   const entries = page.data?.pages.flatMap(part => part.items) ?? [];
+  const pinned = !parent && !page.isError ? page.data?.pages[0]?.pinned : undefined;
   const known = new Set(entries.map(item => item.id));
   for (const entry of shared) {
     if (!known.has(entry.id)) {
@@ -275,8 +291,17 @@ function Branch({ thread, parent }: { thread: Thread; parent: string }) {
 
   return <div id={parent ? `replies-${parent}` : undefined}
     className="flex min-w-0 flex-col gap-2 pt-2">
+    {pinned && <aside aria-label={t('commentPinned')} className="rounded-xl border border-line bg-surface p-3">
+      <div className="flex items-center gap-2 text-caption font-semibold text-accent"><Icon name="push_pin" size={17} />{t('commentPinned')}</div>
+      <p className="break-words text-body-secondary-strong">{pinned.author_name}</p>
+      <p className="line-clamp-2 break-words text-body-secondary">{pinned.body || t('postPhoto')}</p>
+      <Link to={`?comment=${pinned.id}`} state={{ ...state, pinnedJump: true }} className="inline-flex min-h-11 items-center text-accent"
+        onClick={() => document.getElementById('discussion-comment-' + pinned.id)?.scrollIntoView({ block: 'center' })}>{t('commentOpenPinned')}</Link>
+      {thread.pin && <button type="button" disabled={thread.pinPending} className="ms-3 min-h-11 text-accent"
+        onClick={() => thread.pin?.()}>{t('commentUnpin')}</button>}
+    </aside>}
     {parent ? <ReplyGroup thread={thread} childrenById={children} parent={parent} root={parent} depth={1} /> : entries.map(entry => <div key={entry.id} className="min-w-0">
-      <CommentRow entry={entry} thread={thread} root="" />
+      <CommentRow entry={entry} thread={thread} root="" pinAvailable={entry.id !== pinned?.id} />
       {thread.editor?.parent?.id === entry.id ? thread.form : null}
       {entry.replies > 0 && thread.open.has(entry.id) ? <Branch thread={thread} parent={entry.id} /> : null}
     </div>)}
@@ -308,7 +333,7 @@ function FeedAuthor({ author }: { author: Author }) {
   </Link>;
 }
 
-function CommentRow({ entry, thread, root }: { entry: Entry; thread: Thread; root: string }) {
+function CommentRow({ entry, thread, root, pinAvailable = false }: { entry: Entry; thread: Thread; root: string; pinAvailable?: boolean }) {
   const t = useT();
   const { lang } = useI18n();
   const expanded = thread.open.has(entry.id);
@@ -330,6 +355,8 @@ function CommentRow({ entry, thread, root }: { entry: Entry; thread: Thread; roo
       </button> : null}
       {thread.canDelete(entry.author.id) ? <button type="button" disabled={thread.removing || thread.sending} className="min-h-11 text-danger"
         onClick={() => thread.remove(entry.id)}>{t('delete')}</button> : null}
+      {thread.pin && pinAvailable && !entry.parentId && <button type="button" disabled={thread.pinPending} className="min-h-11 text-accent"
+        onClick={() => thread.pin?.(entry.id)}>{t('commentPin')}</button>}
       <ShareButton payload={`${thread.source}_comment_${thread.postId}_${entry.id}`} />
       {thread.viewer && thread.viewer !== entry.author.id &&
         <ReportButton compact kind={thread.source === 'art' ? 'art_comment' : 'comment'} targetId={entry.id} targetName={entry.author.name} />}

@@ -447,11 +447,12 @@ async function checkNewPosts(browser, base, viewport) {
 
 async function checkWatchedDiscussion(browser, base, viewport) {
   const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
-  const post = { id: '1', author_id: '90', author_name: 'Author', body: 'Follow this topic', audience: 'public',
+  const post = { id: '1', author_id: '42', author_name: 'Author', body: 'Follow this topic', audience: 'public',
     created_at: '2026-12-04T08:00:00Z', likes: 0, comments: 2 };
   const comment = id => ({ id, post_id: '1', author_id: '90', author_name: 'Author', body: 'New reply ' + id, created_at: post.created_at });
   let watching = false;
   let lastRead = 0;
+  let pinned = '';
   await page.addInitScript(() => {
     localStorage.setItem('srunal.lang', 'en');
     window.Telegram = { WebApp: { initData: 'fixture', platform: 'android', isActive: true, ready() {}, expand() {},
@@ -475,11 +476,16 @@ async function checkWatchedDiscussion(browser, base, viewport) {
       lastRead = Number(route.request().postDataJSON().comment_id);
       return route.fulfill({ status: 204 });
     }
+    if (pathname === '/api/v1/posts/1/pinned-comment') {
+      pinned = route.request().method() === 'DELETE' ? '' : route.request().postDataJSON().comment_id;
+      return route.fulfill({ status: 204 });
+    }
     if (pathname === '/api/v1/me/discussions') return route.fulfill({ json: { items: watching ? [
       { post_id: '1', author: 'Author', excerpt: post.body, first_unread_id: String(lastRead === 0 ? 11 : 12) },
     ] : [], next_before: null } });
     if (pathname === '/api/v1/posts/1/comments') return route.fulfill({ json: {
       items: searchParams.has('comment_id') ? [comment(searchParams.get('comment_id'))] : [comment('12'), comment('11')],
+      pinned_comment: pinned && !searchParams.has('comment_id') ? { id: pinned, author_name: 'Author', body: 'New reply ' + pinned } : undefined,
     } });
     if (pathname === '/api/v1/me/activity') return route.fulfill({ json: { items: [] } });
     if (pathname.endsWith('/avatar')) return route.fulfill({ status: 404 });
@@ -487,6 +493,16 @@ async function checkWatchedDiscussion(browser, base, viewport) {
   });
   try {
     await page.goto(base + '/posts/1');
+    await page.locator('#discussion-comment-11').getByRole('button', { name: 'Pin comment', exact: true }).click();
+    const pin = page.getByRole('complementary', { name: 'Pinned comment' });
+    await pin.getByText('New reply 11').waitFor();
+    await page.locator('#discussion-comment-12').getByRole('button', { name: 'Pin comment', exact: true }).click();
+    await pin.getByText('New reply 12').waitFor();
+    await pin.getByRole('link', { name: 'Go to comment' }).click();
+    await page.locator('#discussion-comment-12[data-highlight=true]').waitFor();
+    assert.equal(lastRead, 0);
+    await pin.getByRole('button', { name: 'Unpin comment' }).click();
+    await pin.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Follow discussion', exact: true }).click();
     await page.getByRole('button', { name: 'Unfollow discussion', exact: true }).waitFor();
     await page.goto(base + '/profile/activity');
