@@ -38,12 +38,17 @@ type Handler struct {
 	// appURL is the HTTPS Mini App address or a configured Telegram app link.
 	appURL string
 	// botName is used for the plain t.me link when appURL is empty.
-	botName string
-	binder  OperatorBinder
-	forward func(context.Context, int64, int64, string, string) (string, string, error)
+	botName       string
+	binder        OperatorBinder
+	forward       func(context.Context, int64, int64, string, string) (string, string, error)
+	chatAvailable func(context.Context, int64) error
 }
 
 func (h *Handler) SetOperatorBinder(binder OperatorBinder) { h.binder = binder }
+
+func (h *Handler) SetChatAvailable(callback func(context.Context, int64) error) {
+	h.chatAvailable = callback
+}
 
 func (h *Handler) SetCalendarForward(forward func(context.Context, int64, int64, string, string) (string, string, error)) {
 	h.forward = forward
@@ -80,9 +85,10 @@ type update struct {
 			Username  string `json:"username"`
 			Language  string `json:"language_code"`
 		} `json:"from"`
-		Text          string          `json:"text"`
-		Caption       string          `json:"caption"`
-		ForwardOrigin json.RawMessage `json:"forward_origin"`
+		Text               string           `json:"text"`
+		Caption            string           `json:"caption"`
+		ForwardOrigin      json.RawMessage  `json:"forward_origin"`
+		WriteAccessAllowed *json.RawMessage `json:"write_access_allowed"`
 	} `json:"message"`
 }
 
@@ -126,6 +132,17 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	// A command may carry a mention: /start@srunal_bot.
 	if index := strings.IndexByte(text, '@'); index > 0 {
 		text = text[:index]
+	}
+	if h.chatAvailable != nil && (text == "/start" || body.Message.WriteAccessAllowed != nil) &&
+		body.Message.From != nil && body.Message.From.ID == body.Message.Chat.ID {
+		if err := h.chatAvailable(r.Context(), body.Message.Chat.ID); err != nil {
+			httpapi.WriteError(w, httpapi.Internal(err))
+			return
+		}
+	}
+	if body.Message.WriteAccessAllowed != nil {
+		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
 	}
 
 	switch text {

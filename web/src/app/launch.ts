@@ -8,6 +8,7 @@ export function launchDestination(value: string): string | undefined {
   if (value === 'friends_requests') return '/friends/requests';
   if (value === 'friends') return '/friends';
   if (value === 'skid') return '/apps/skid';
+  if (/^work_task_[1-9][0-9]{0,18}$/.test(value)) return '/apps/work/task/' + value.slice(10);
   if (/^skid_offer_[A-Za-z0-9_-]{1,150}$/.test(value)) return '/apps/skid?source=all&offer=' + value.slice(11);
   if (/^skid_[a-z]{2,20}$/.test(value)) return '/apps/skid?section=' + value.slice(5);
   if (/^docgen_(orders|support|new)$/.test(value)) return '/apps/doc/' + value.slice(7);

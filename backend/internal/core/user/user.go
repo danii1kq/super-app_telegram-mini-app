@@ -126,13 +126,14 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		     pinned_apps = coalesce($5, pinned_apps),
 		     friends_visible = coalesce($6, friends_visible),
 		     bot_notifications_opt_in = coalesce($7, bot_notifications_opt_in),
+		     bot_chat_available = CASE WHEN $7 IS TRUE THEN true ELSE bot_chat_available END,
 		     activity_bot_notifications = coalesce($8, activity_bot_notifications),
 		     activity_quiet_start = CASE WHEN $9 THEN $10 ELSE activity_quiet_start END,
 		     activity_quiet_end = CASE WHEN $9 THEN $11 ELSE activity_quiet_end END,
 		     updated_at = now()
 		   WHERE user_id = $1 RETURNING user_id)
 		 UPDATE notification_delivery d SET next_attempt_at=least(d.next_attempt_at,now())
-		  FROM settings s WHERE d.user_id=s.user_id AND d.kind='activity.reply_digest' AND d.state='pending'
+		  FROM settings s WHERE d.user_id=s.user_id AND (d.kind='activity.reply_digest' OR d.last_error='quiet hours') AND d.state='pending'
 		    AND ($9 OR $4::text IS NOT NULL)`,
 		userID, patch.Lang, patch.Theme, patch.Timezone, patch.Pinned, patch.FriendsVisible, patch.BotNotifications, patch.ActivityBot,
 		patch.QuietHours != nil, quietStart, quietEnd,

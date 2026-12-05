@@ -247,7 +247,7 @@ func (s *Service) Submit(ctx context.Context, doerID, taskID int64) (Task, error
 		if err := recordEvent(ctx, tx, taskID, doerID, "submitted", ""); err != nil {
 			return err
 		}
-		return s.notifySubmitted(ctx, tx, task.authorID, doerID, taskID)
+		return s.notifySubmitted(ctx, tx, task.authorID, doerID, taskID, task.version+1)
 	})
 	if err != nil {
 		return Task{}, err
@@ -315,7 +315,7 @@ func (s *Service) RequestRework(ctx context.Context, authorID, taskID int64, rea
 			return err
 		}
 		if task.assigneeID != nil {
-			return s.notifyRework(ctx, tx, *task.assigneeID, authorID, taskID, reason)
+			return s.notifyRework(ctx, tx, *task.assigneeID, authorID, taskID, task.version+1)
 		}
 		return nil
 	})

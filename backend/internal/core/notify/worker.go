@@ -14,6 +14,7 @@ import (
 
 	"github.com/danii1kq/srunal/internal/apps/day"
 	"github.com/danii1kq/srunal/internal/apps/pulse"
+	"github.com/danii1kq/srunal/internal/apps/work"
 	"github.com/danii1kq/srunal/internal/core/activity"
 	"github.com/danii1kq/srunal/internal/core/botnotice"
 	"github.com/danii1kq/srunal/internal/core/social"
@@ -40,6 +41,7 @@ type Worker struct {
 	// now is injectable so tests can control retry timing.
 	now        func() time.Time
 	miniAppURL string
+	retryUntil time.Time
 }
 
 func NewWorker(pool *postgres.Pool, bot Sender, delivery, identity *secure.Cipher, base ...string) *Worker {
@@ -113,12 +115,21 @@ type job struct {
 // A row is marked sent, skipped or failed; a temporary failure is retried with
 // a delay Telegram asked for.
 func (w *Worker) tick(ctx context.Context) error {
+	if w.now().Before(w.retryUntil) {
+		return nil
+	}
 	jobs, err := w.claim(ctx)
 	if err != nil {
 		return err
 	}
 	for _, item := range jobs {
 		w.deliver(ctx, item)
+		if w.now().Before(w.retryUntil) {
+			_, err := w.pool.Exec(ctx, `UPDATE notification_delivery
+			 SET next_attempt_at=greatest(next_attempt_at,$2),claim_token=NULL,lease_until=NULL
+			 WHERE claim_token=$1 AND state='pending'`, item.claimToken, w.retryUntil)
+			return err
+		}
 	}
 	return nil
 }
@@ -153,9 +164,9 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	if err := w.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM notification_delivery WHERE id=$1 AND state='pending' AND claim_token=$2 AND lease_until>now())`, item.id, item.claimToken).Scan(&owned); err != nil || !owned {
 		return
 	}
-	var allowed, enabled, showAmounts bool
+	var allowed, enabled, showAmounts, chatAvailable bool
 	var lang string
-	if err := w.pool.QueryRow(ctx, `SELECT bot_notifications_opt_in,split_debt_notifications,split_debt_show_amounts,lang FROM user_settings WHERE user_id=$1`, item.userID).Scan(&allowed, &enabled, &showAmounts, &lang); err != nil {
+	if err := w.pool.QueryRow(ctx, `SELECT bot_notifications_opt_in,split_debt_notifications,split_debt_show_amounts,lang,bot_chat_available FROM user_settings WHERE user_id=$1`, item.userID).Scan(&allowed, &enabled, &showAmounts, &lang, &chatAvailable); err != nil {
 		w.fail(ctx, item, "settings lookup failed", time.Minute)
 		return
 	}
@@ -165,8 +176,9 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	isPostReminder := item.kind == postReminderKind
 	isMeeting := item.kind == pulse.MeetingInvited || item.kind == pulse.MeetingMoved || item.kind == pulse.MeetingCancelled
 	isPoll := item.kind == social.PollClosedNotice
+	isWork := strings.HasPrefix(item.kind, "work.")
 	isSplit := strings.HasPrefix(item.kind, "split.")
-	if !allowed || (!enabled && isSplit) {
+	if !allowed || !chatAvailable || (!enabled && isSplit) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
 		return
 	}
@@ -228,7 +240,9 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			return
 		}
 		var current int64
-		if err = w.pool.QueryRow(ctx, `SELECT version FROM split_debts WHERE id=$1`, debtID).Scan(&current); err != nil {
+		if err = w.pool.QueryRow(ctx, `SELECT d.version FROM split_debts d
+		 JOIN split_members m ON m.group_id=d.group_id AND m.user_id=$2 AND m.state='active'
+		 WHERE d.id=$1 AND $2 IN (d.debtor_id,d.creditor_id)`, debtID, item.userID).Scan(&current); err != nil {
 			w.mark(ctx, item, "skipped", "debt unavailable")
 			return
 		}
@@ -290,6 +304,8 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		aad = day.ReminderAAD(item.userID, item.dedupeKey)
 	} else if isPostReminder {
 		aad = postReminderAAD(item.userID, item.dedupeKey)
+	} else if isWork {
+		aad = work.NoticeAAD(item.userID, item.dedupeKey)
 	} else if strings.HasPrefix(item.kind, "tinder.") {
 		aad = "tinder_notice:" + strconv.FormatInt(item.userID, 10) + ":" + item.dedupeKey
 	} else if strings.HasPrefix(item.kind, "friend.") {
@@ -304,11 +320,13 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 	var body payload
 	var silent bool
-	if isMeeting || isPoll {
+	if isMeeting || isPoll || isWork {
 		if isMeeting {
 			body, err = w.meetingNotice(ctx, item, string(raw), lang)
-		} else {
+		} else if isPoll {
 			body, err = w.pollNotice(ctx, item, string(raw), lang)
+		} else {
+			body, err = w.workNotice(ctx, item, lang)
 		}
 		if err != nil {
 			w.fail(ctx, item, "event lookup failed", time.Minute)
@@ -354,6 +372,10 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			w.fail(ctx, item, "day reminder lookup failed", time.Minute)
 			return
 		}
+		if body.Text == "" {
+			w.mark(ctx, item, "skipped", "day event changed or expired")
+			return
+		}
 	} else if isPostReminder {
 		body, err = w.postReminder(ctx, item, string(raw), lang)
 		if err != nil {
@@ -362,10 +384,6 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		}
 		if body.Text == "" {
 			w.mark(ctx, item, "skipped", "post reminder unavailable")
-			return
-		}
-		if body.Text == "" {
-			w.mark(ctx, item, "skipped", "day event changed or expired")
 			return
 		}
 	} else if err := json.Unmarshal(raw, &body); err != nil {
@@ -416,7 +434,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			body.Text = "SruSplit: an update is available. Open the app for details."
 		}
 	}
-	if !isActivity && !isReplyDigest && !isDay && !isPostReminder && !isMeeting && !isPoll {
+	if !isActivity && !isReplyDigest && !isDay && !isPostReminder && !isMeeting && !isPoll && !isWork {
 		body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
 	}
 	request := telegram.SendMessageRequest{
@@ -434,6 +452,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 
 	sendCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
+	started := w.now()
 	_, err = w.bot.SendMessage(sendCtx, request)
 	if err == nil {
 		w.mark(ctx, item, "sent", "")
@@ -444,11 +463,17 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	if errors.As(err, &apiErr) {
 		if apiErr.RetryAfter > 0 {
 			// Telegram asked to slow down: honour it instead of hammering.
-			w.fail(ctx, item, "rate limited", time.Duration(apiErr.RetryAfter)*time.Second)
+			delay := time.Duration(apiErr.RetryAfter) * time.Second
+			w.retryUntil = w.now().Add(delay)
+			w.fail(ctx, item, "rate limited", delay)
 			return
 		}
 		if isPermanent(apiErr.Description) {
 			// The bot is blocked or the chat does not exist: retrying is pointless.
+			if _, err := w.pool.Exec(ctx, `UPDATE user_settings SET bot_chat_available=false WHERE user_id=$1 AND updated_at<=$2`, item.userID, started); err != nil {
+				w.fail(ctx, item, "chat settings update failed", time.Minute)
+				return
+			}
 			w.mark(ctx, item, "skipped", "telegram refused")
 			return
 		}

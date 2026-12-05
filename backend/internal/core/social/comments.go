@@ -194,8 +194,9 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 			}
 		}
 		var audience string
-		if err := tx.QueryRow(ctx, `SELECT p.audience FROM social_posts p
-		 WHERE `+visiblePostSQL+` AND p.id = $2 FOR UPDATE OF p`, authorID, postID).Scan(&audience); err != nil {
+		var postAuthorID int64
+		if err := tx.QueryRow(ctx, `SELECT p.audience,p.author_id FROM social_posts p
+		 WHERE `+visiblePostSQL+` AND p.id = $2 FOR UPDATE OF p`, authorID, postID).Scan(&audience, &postAuthorID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return httpapi.NotFound("Публикация не найдена")
 			}
@@ -254,8 +255,12 @@ func (s *Service) CreateComment(ctx context.Context, authorID, postID int64, inp
 			}
 			comment.Attachment = &attachment
 		}
-		if parentAuthorID != authorID {
-			if err := activity.Record(ctx, tx, s.delivery, parentAuthorID, activity.FeedReply, comment.ID, postID); err != nil {
+		recipient := parentAuthorID
+		if input.ReplyToID == 0 {
+			recipient = postAuthorID
+		}
+		if recipient != authorID {
+			if err := activity.Record(ctx, tx, s.delivery, recipient, activity.FeedReply, comment.ID, postID); err != nil {
 				return err
 			}
 		}

@@ -72,12 +72,14 @@ func leaseFixture(t *testing.T) (*Worker, *leasedBot, func(string) int64) {
 			t.Fatal(err)
 		}
 	}
-	rawPrices, err := os.ReadFile("../../../../db/migrations/000045_skid_price_tools.up.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = pool.Exec(ctx, string(rawPrices)); err != nil {
-		t.Fatal(err)
+	for _, file := range []string{"000045_skid_price_tools.up.sql", "000089_bot_chat_availability.up.sql"} {
+		raw, err := os.ReadFile("../../../../db/migrations/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = pool.Exec(ctx, string(raw)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := pool.Exec(ctx, `ALTER TABLE users ADD COLUMN sruzen_access boolean NOT NULL DEFAULT false`); err != nil {
 		t.Fatal(err)

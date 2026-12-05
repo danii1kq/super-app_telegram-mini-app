@@ -195,12 +195,21 @@ export function ProfilePage() {
             : summary.isError ? <button type="button" className="min-h-11 text-accent" onClick={() => void summary.refetch()}>{t('retry')}</button> : undefined}
         />
         {summary.data?.bot_enabled && <>
+          {summary.data.bot_chat_available === false && <>
+            <Hairline />
+            <Row icon="notifications_off" title={t('botReconnect')} subtitle={t('botReconnectHint')}
+              onClick={() => {
+                if (notificationSettings.isPending) return;
+                if (tg?.requestWriteAccess) notificationSettings.mutate({ bot_notifications_opt_in: true });
+                else openTelegramLink('https://t.me/srunal_bot');
+              }} />
+          </>}
           <Hairline />
           <Row icon="chat_bubble" title={t('activityBotTitle')} trailing={
             <Switch checked={summary.data.activity_bot_enabled} label={t('activityBotTitle')}
               onChange={next => { if (!notificationSettings.isPending) notificationSettings.mutate({ activity_bot_notifications: next }); }} />
           } />
-          {summary.data.activity_bot_enabled && summary.data.quiet_hours && <QuietHoursFields
+          {summary.data.quiet_hours && <QuietHoursFields
             key={`${summary.data.quiet_hours.start}-${summary.data.quiet_hours.end}`}
             value={summary.data.quiet_hours} pending={notificationSettings.isPending}
             save={quiet_hours => notificationSettings.mutate({ quiet_hours })} />}

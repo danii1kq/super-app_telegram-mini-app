@@ -43,7 +43,7 @@ func localized(lang, ru, kk, en string) string {
 }
 
 func (w *Worker) deferUntil(ctx context.Context, item job, until time.Time) error {
-	_, err := w.pool.Exec(ctx, `UPDATE notification_delivery SET next_attempt_at=$2,lease_until=NULL,claim_token=NULL
+	_, err := w.pool.Exec(ctx, `UPDATE notification_delivery SET next_attempt_at=$2,lease_until=NULL,claim_token=NULL,last_error='quiet hours'
 	 WHERE id=$1 AND claim_token=$3`, item.id, until, item.claimToken)
 	return err
 }

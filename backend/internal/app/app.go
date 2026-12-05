@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -259,6 +260,14 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		cfg.BotUsername,
 	)
 	botHandler.SetOperatorBinder(docClient)
+	if pool != nil {
+		botHandler.SetChatAvailable(func(ctx context.Context, telegramID int64) error {
+			_, err := pool.Exec(ctx, `UPDATE user_settings s SET bot_chat_available=true,updated_at=now()
+			 FROM users u WHERE u.id=s.user_id AND u.telegram_id_lookup=$1 AND NOT s.bot_chat_available`,
+				index.Of(strconv.FormatInt(telegramID, 10)))
+			return err
+		})
+	}
 	if pool != nil && dayService.Builtin() {
 		botHandler.SetCalendarForward(func(ctx context.Context, telegramID, updateID int64, text, lang string) (string, string, error) {
 			return dayService.SaveForward(ctx, index, telegramID, updateID, text, lang)

@@ -43,7 +43,7 @@ type notice struct {
 	ButtonText string `json:"button_text"`
 }
 
-func workNoticeAAD(userID int64, dedupeKey string) string {
+func NoticeAAD(userID int64, dedupeKey string) string {
 	return "work_notice:" + strconv.FormatInt(userID, 10) + ":" + dedupeKey
 }
 
@@ -58,7 +58,7 @@ func (s *Service) enqueueNotice(ctx context.Context, tx pgx.Tx, userID int64, ki
 	if err != nil {
 		return err
 	}
-	sealed, err := s.delivery.Seal(payload, workNoticeAAD(userID, dedupeKey))
+	sealed, err := s.delivery.Seal(payload, NoticeAAD(userID, dedupeKey))
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func (s *Service) notifyAssigned(ctx context.Context, tx pgx.Tx, doerID, authorI
 		})
 }
 
-func (s *Service) notifySubmitted(ctx context.Context, tx pgx.Tx, authorID, doerID, taskID int64) error {
+func (s *Service) notifySubmitted(ctx context.Context, tx pgx.Tx, authorID, doerID, taskID int64, version int) error {
 	enabled, err := s.notificationsEnabled(ctx, tx, authorID)
 	if err != nil || !enabled {
 		return err
@@ -137,7 +137,7 @@ func (s *Service) notifySubmitted(ctx context.Context, tx pgx.Tx, authorID, doer
 		return err
 	}
 	return s.enqueueNotice(ctx, tx, authorID, "work.submitted",
-		"work_submitted:"+strconv.FormatInt(taskID, 10)+":"+strconv.FormatInt(authorID, 10),
+		"work_submitted:"+strconv.FormatInt(taskID, 10)+":"+strconv.FormatInt(authorID, 10)+":"+strconv.Itoa(version),
 		notice{
 			Text:       "SruWork: " + name + " отметил работу готовой. Проверьте результат.",
 			ButtonURL:  "/apps/work/task/" + strconv.FormatInt(taskID, 10),
@@ -163,7 +163,7 @@ func (s *Service) notifyCompleted(ctx context.Context, tx pgx.Tx, doerID, author
 		})
 }
 
-func (s *Service) notifyRework(ctx context.Context, tx pgx.Tx, doerID, authorID, taskID int64, reason string) error {
+func (s *Service) notifyRework(ctx context.Context, tx pgx.Tx, doerID, authorID, taskID int64, version int) error {
 	enabled, err := s.notificationsEnabled(ctx, tx, doerID)
 	if err != nil || !enabled {
 		return err
@@ -173,7 +173,7 @@ func (s *Service) notifyRework(ctx context.Context, tx pgx.Tx, doerID, authorID,
 		return err
 	}
 	return s.enqueueNotice(ctx, tx, doerID, "work.rework",
-		"work_rework:"+strconv.FormatInt(taskID, 10)+":"+strconv.FormatInt(doerID, 10)+":"+reason,
+		"work_rework:"+strconv.FormatInt(taskID, 10)+":"+strconv.FormatInt(doerID, 10)+":v"+strconv.Itoa(version),
 		notice{
 			Text:       "SruWork: " + name + " вернул работу на доработку. Откройте задание, чтобы увидеть причину.",
 			ButtonURL:  "/apps/work/task/" + strconv.FormatInt(taskID, 10),
