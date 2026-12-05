@@ -72,7 +72,7 @@ func leaseFixture(t *testing.T) (*Worker, *leasedBot, func(string) int64) {
 			t.Fatal(err)
 		}
 	}
-	for _, file := range []string{"000045_skid_price_tools.up.sql", "000089_bot_chat_availability.up.sql"} {
+	for _, file := range []string{"000045_skid_price_tools.up.sql", "000089_bot_chat_availability.up.sql", "000090_announcements.up.sql"} {
 		raw, err := os.ReadFile("../../../../db/migrations/" + file)
 		if err != nil {
 			t.Fatal(err)

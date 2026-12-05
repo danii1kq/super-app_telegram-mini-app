@@ -28,6 +28,7 @@ const ModPage = lazy(() => import('@/core/moderation/ModPage').then(module => ({
 const PersonalModerationPage = lazy(() => import('@/core/moderation/PersonalModerationPage').then(module => ({ default: module.PersonalModerationPage })));
 const BlockedAppealsPage = lazy(() => import('@/core/moderation/BlockedAppealsPage').then(module => ({ default: module.BlockedAppealsPage })));
 const AdminPage = lazy(() => import('@/core/moderation/AdminPage').then(module => ({ default: module.AdminPage })));
+const NewsPage = lazy(() => import('@/core/profile/NewsPage').then(module => ({ default: module.NewsPage })));
 const DocApp = lazy(() => import('@/apps/doc/routes'));
 const DayApp = lazy(() => import('@/apps/day/routes'));
 const PulseApp = lazy(() => import('@/apps/pulse/routes'));
@@ -119,6 +120,7 @@ export function App() {
           <Route path="/changelog" element={<ChangelogPage />} />
           <Route path="/mod" element={<ModPage />} />
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/profile/news/:id?" element={<NewsPage />} />
           <Route path="*" element={<Navigate to="/feed" replace />} />
         </Route>
       </Routes>

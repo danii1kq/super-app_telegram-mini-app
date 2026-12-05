@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { useAdminUsers, useAudit, useBan, useSetRole, useSetZenAccess } from './api';
@@ -8,8 +8,10 @@ import { AppHeader, Banner, Card, Chip, EmptyState, Icon, Screen, Segmented, Ske
 import { useFeedback } from '@/shared/ui/toast';
 import { useI18n } from '@/shared/i18n';
 import { AdminZenReports } from '@/apps/zen/AdminReports';
+import { newsCopy } from '@/core/profile/newsCopy';
 
-type Tab = 'users' | 'audit' | 'zen';
+type Tab = 'users' | 'audit' | 'zen' | 'news';
+const PublishAnnouncement = lazy(() => import('./PublishAnnouncement'));
 
 /**
  * The admin panel: roles, bans and the audit log. A moderator cannot reach it,
@@ -37,7 +39,8 @@ export function AdminPage() {
           options={[
             { value: 'users', label: t('adminUsers') },
             { value: 'audit', label: t('adminAudit') },
-            ...(me?.role === 'admin' ? [{ value: 'zen' as const, label: 'SruZen' }] : []),
+            ...(me?.role === 'admin' ? [{ value: 'zen' as const, label: 'SruZen' },
+              { value: 'news' as const, label: newsCopy[lang].title }] : []),
           ]}
           value={tab}
           onChange={setTab}
@@ -46,7 +49,9 @@ export function AdminPage() {
         {tab === 'zen' && me?.role === 'admin' ? <>
           <DeepSeekCheck />
           <AdminZenReports />
-        </> : tab === 'users' ? (
+        </> : tab === 'news' && me?.role === 'admin' ? <Suspense fallback={<Skeleton className="h-32 rounded-xl" />}>
+          <PublishAnnouncement />
+        </Suspense> : tab === 'users' ? (
           <>
             <input
               value={query}

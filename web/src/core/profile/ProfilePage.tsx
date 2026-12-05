@@ -13,6 +13,7 @@ import { deviceStorage, openTelegramLink, requestBotWriteAccess, tg } from '@/sh
 import { useAvatar } from '@/core/social/useAvatar';
 import { useActivitySummary } from './ActivityPage';
 import { QuietHoursFields, type QuietHoursInput } from './QuietHoursFields';
+import { newsCopy } from './newsCopy';
 
 /** The build the user is running. Shown in the profile, not hidden in a menu. */
 export const APP_VERSION = `v${__APP_VERSION__}`;
@@ -32,7 +33,7 @@ export function ProfilePage() {
   const summary = useActivitySummary();
   const cache = useQueryClient();
   const notificationSettings = useMutation({
-    mutationFn: async (body: { bot_notifications_opt_in?: boolean; activity_bot_notifications?: boolean; quiet_hours?: QuietHoursInput }) => {
+    mutationFn: async (body: { bot_notifications_opt_in?: boolean; activity_bot_notifications?: boolean; news_bot_notifications?: boolean; quiet_hours?: QuietHoursInput }) => {
       if (body.bot_notifications_opt_in && tg?.requestWriteAccess && !await requestBotWriteAccess()) return false;
       await api('/me/settings', { method: 'PATCH', body });
       return true;
@@ -209,6 +210,11 @@ export function ProfilePage() {
             <Switch checked={summary.data.activity_bot_enabled} label={t('activityBotTitle')}
               onChange={next => { if (!notificationSettings.isPending) notificationSettings.mutate({ activity_bot_notifications: next }); }} />
           } />
+          <Hairline />
+          <Row icon="notifications" title={newsCopy[lang].bot} trailing={
+            <Switch checked={Boolean(summary.data.news_bot_enabled)} label={newsCopy[lang].bot}
+              onChange={next => { if (!notificationSettings.isPending) notificationSettings.mutate({ news_bot_notifications: next }); }} />
+          } />
           {summary.data.quiet_hours && <QuietHoursFields
             key={`${summary.data.quiet_hours.start}-${summary.data.quiet_hours.end}`}
             value={summary.data.quiet_hours} pending={notificationSettings.isPending}
@@ -224,6 +230,7 @@ export function ProfilePage() {
       <SectionLabel>{t('version')}</SectionLabel>
       <Card>
         <Row icon="info" title={APP_VERSION} subtitle="SruNal" value={<BetaBadge />} iconTone="ink-2" onClick={() => navigate('/changelog')} />
+        <Row icon="notifications" title={newsCopy[lang].title} onClick={() => navigate('/profile/news')} />
         <Row icon="info" title={t('srunalRules')} onClick={() => navigate('/profile/rules')} />
       </Card>
 

@@ -76,6 +76,9 @@ func (w *Worker) Run(ctx context.Context, interval time.Duration) {
 					slog.Error("poll notice backfill", "err", err)
 				}
 			}
+			if err := w.queueAnnouncements(ctx); err != nil {
+				slog.Error("queue announcements", "err", err)
+			}
 			if err := w.tick(ctx); err != nil {
 				slog.Error("notify tick", "err", err)
 			}
@@ -177,6 +180,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	isMeeting := item.kind == pulse.MeetingInvited || item.kind == pulse.MeetingMoved || item.kind == pulse.MeetingCancelled
 	isPoll := item.kind == social.PollClosedNotice
 	isWork := strings.HasPrefix(item.kind, "work.")
+	isAnnouncement := item.kind == announcementKind
 	isSplit := strings.HasPrefix(item.kind, "split.")
 	if !allowed || !chatAvailable || (!enabled && isSplit) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
@@ -296,7 +300,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 
 	aad := noticeAAD(item.userID, item.dedupeKey)
-	if isMeeting || isPoll {
+	if isMeeting || isPoll || isAnnouncement {
 		aad = botnotice.AAD(item.userID, item.dedupeKey)
 	} else if isActivity || isReplyDigest {
 		aad = activity.DeliveryAAD(item.userID, item.dedupeKey)
@@ -320,11 +324,13 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 	var body payload
 	var silent bool
-	if isMeeting || isPoll || isWork {
+	if isMeeting || isPoll || isWork || isAnnouncement {
 		if isMeeting {
 			body, err = w.meetingNotice(ctx, item, string(raw), lang)
 		} else if isPoll {
 			body, err = w.pollNotice(ctx, item, string(raw), lang)
+		} else if isAnnouncement {
+			body, err = w.announcementNotice(ctx, item, string(raw), lang)
 		} else {
 			body, err = w.workNotice(ctx, item, lang)
 		}
@@ -434,7 +440,7 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			body.Text = "SruSplit: an update is available. Open the app for details."
 		}
 	}
-	if !isActivity && !isReplyDigest && !isDay && !isPostReminder && !isMeeting && !isPoll && !isWork {
+	if !isActivity && !isReplyDigest && !isDay && !isPostReminder && !isMeeting && !isPoll && !isWork && !isAnnouncement {
 		body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
 	}
 	request := telegram.SendMessageRequest{

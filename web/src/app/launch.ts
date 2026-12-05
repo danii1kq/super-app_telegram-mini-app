@@ -1,4 +1,4 @@
-import { sharedDestination } from '../core/social/shareLinks.ts';
+import { sharedDestination, validShareId } from '../core/social/shareLinks.ts';
 
 export function launchDestination(value: string): string | undefined {
   const destination = sharedDestination(value);
@@ -7,6 +7,7 @@ export function launchDestination(value: string): string | undefined {
   if (destination) return destination;
   if (value === 'friends_requests') return '/friends/requests';
   if (value === 'friends') return '/friends';
+  if (value.startsWith('announcement_') && validShareId(value.slice(13))) return '/profile/news/' + value.slice(13);
   if (value === 'skid') return '/apps/skid';
   if (/^work_task_[1-9][0-9]{0,18}$/.test(value)) return '/apps/work/task/' + value.slice(10);
   if (/^skid_offer_[A-Za-z0-9_-]{1,150}$/.test(value)) return '/apps/skid?source=all&offer=' + value.slice(11);

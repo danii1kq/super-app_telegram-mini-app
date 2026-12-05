@@ -71,6 +71,7 @@ type SettingsPatch struct {
 	Pinned           *[]string `json:"pinned_apps"`
 	BotNotifications *bool     `json:"bot_notifications_opt_in"`
 	ActivityBot      *bool     `json:"activity_bot_notifications"`
+	NewsBot          *bool     `json:"news_bot_notifications"`
 	FriendsVisible   *bool     `json:"friends_visible"`
 	QuietHours       *struct {
 		Enabled bool   `json:"enabled"`
@@ -128,6 +129,8 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		     bot_notifications_opt_in = coalesce($7, bot_notifications_opt_in),
 		     bot_chat_available = CASE WHEN $7 IS TRUE THEN true ELSE bot_chat_available END,
 		     activity_bot_notifications = coalesce($8, activity_bot_notifications),
+		     news_subscribed_at = CASE WHEN $12 IS TRUE THEN coalesce(news_subscribed_at, clock_timestamp())
+		                              WHEN $12 IS FALSE THEN NULL ELSE news_subscribed_at END,
 		     activity_quiet_start = CASE WHEN $9 THEN $10 ELSE activity_quiet_start END,
 		     activity_quiet_end = CASE WHEN $9 THEN $11 ELSE activity_quiet_end END,
 		     updated_at = now()
@@ -136,7 +139,7 @@ func (s *Service) UpdateSettings(ctx context.Context, userID int64, patch Settin
 		  FROM settings s WHERE d.user_id=s.user_id AND (d.kind='activity.reply_digest' OR d.last_error='quiet hours') AND d.state='pending'
 		    AND ($9 OR $4::text IS NOT NULL)`,
 		userID, patch.Lang, patch.Theme, patch.Timezone, patch.Pinned, patch.FriendsVisible, patch.BotNotifications, patch.ActivityBot,
-		patch.QuietHours != nil, quietStart, quietEnd,
+		patch.QuietHours != nil, quietStart, quietEnd, patch.NewsBot,
 	)
 	return err
 }

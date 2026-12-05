@@ -27,6 +27,7 @@ import (
 	"github.com/danii1kq/srunal/internal/apps/tinder"
 	"github.com/danii1kq/srunal/internal/apps/work"
 	"github.com/danii1kq/srunal/internal/core/activity"
+	"github.com/danii1kq/srunal/internal/core/announcements"
 	"github.com/danii1kq/srunal/internal/core/auth"
 	"github.com/danii1kq/srunal/internal/core/bot"
 	"github.com/danii1kq/srunal/internal/core/moderation"
@@ -125,6 +126,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		moderationHandler := moderation.NewHandler(moderationService, authService)
 		moderationHandler.Register(mux)
 		moderationHandler.RegisterBlocked(mux, telegramAuth)
+		announcements.Register(mux, pool, authService, moderationService)
 	}
 
 	var zenPool *postgres.Pool
