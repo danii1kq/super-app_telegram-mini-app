@@ -51,7 +51,7 @@ function schedule(cache: QueryClient) {
     if (watch.state === 'closed' && watch.visible) next = now;
   }
   if (Number.isFinite(next)) {
-    timer = window.setTimeout(() => void refresh(cache), Math.min(2_147_483_647, Math.max(75, next - now)));
+    timer = window.setTimeout(() => void refresh(cache), Math.min(2_147_483_647, Math.max(0, next - now) + 75));
   }
 }
 
@@ -134,5 +134,6 @@ export function retryPollDeadline(cache: QueryClient, element: Element) {
   const watch = watches.get(element);
   if (watch?.state !== 'failed') return;
   setState(watch, 'closed');
+  for (const other of watches.values()) if (other.visible && other.state === 'failed') setState(other, 'closed');
   schedule(cache);
 }

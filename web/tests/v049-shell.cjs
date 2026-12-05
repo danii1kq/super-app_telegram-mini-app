@@ -16,6 +16,134 @@ const server = createServer((req, res) => {
   res.end(readFileSync(file));
 });
 
+async function checkReleaseNotifications(browser, base, viewport) {
+  const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10_000);
+  const time = hours => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const localTime = hours => {
+    const value = new Date(time(hours));
+    return new Date(+value - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  };
+  const expiry = time(1);
+  const meeting = { id: '7', title: 'Coffee fixture', starts_at: time(3), ends_at: time(4), mine: true, attendance: 'going',
+    in_calendar: true, going: 1, revision: 1 };
+  const vote = { id: '8', author_id: '12', author_name: 'Organizer', text: 'Choose a time fixture', expires_at: expiry,
+    created_at: time(0), mine: false, responses: 0, responded: false,
+    time_slots: [{ id: '81', starts_at: time(3), ends_at: time(4), votes: 0, voted: false },
+      { id: '82', starts_at: time(5), ends_at: time(6), votes: 0, voted: false }] };
+  const announcement = { id: '1', title: 'Maintenance fixture', body: 'The app will return shortly.', published_at: time(0) };
+  let answered = false, published = 0, feedRequests = 0, pollRequests = 0, moved = 0;
+  let polls = {};
+  await page.addInitScript(() => {
+    localStorage.setItem('srunal.lang', 'en');
+    window.Telegram = { WebApp: { initData: 'fixture', platform: 'android', version: '9.1', isActive: true,
+      ready() {}, expand() {}, onEvent() {}, offEvent() {}, isVersionAtLeast: () => false } };
+  });
+  await page.route('https://telegram.org/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
+  await page.route('**/api/v1/**', route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace('/api/v1', '');
+    const method = route.request().method();
+    if (path === '/auth/telegram') return route.fulfill({ json: { token: 'user', me: {
+      id: '42', public_name: 'Fixture', lang: 'en', theme: 'light', timezone: 'Asia/Almaty', role: 'admin',
+      rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 },
+    } } });
+    if (path === '/me/today') return route.fulfill({ json: { date: '2026-12-06', events: [], deadlines: [], unread: 0, builtin_calendar: true,
+      needs_response: answered ? [] : [{ id: vote.id, kind: 'pulse_vote', title: vote.text, deadline: expiry }],
+    } });
+    if (path === '/pulse/8') return route.fulfill({ json: vote });
+    if (path === '/pulse/8/time-votes') {
+      assert.deepEqual(route.request().postDataJSON(), { slot_ids: ['81'] });
+      answered = true;
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === '/pulse-meetings/7') {
+      if (method === 'PATCH') {
+        const body = route.request().postDataJSON();
+        assert.equal(body.revision, 1);
+        Object.assign(meeting, body, { revision: 2 });
+        moved++;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ json: meeting });
+    }
+    if (path === '/announcements/1') return route.fulfill({ json: announcement });
+    if (path === '/admin/announcements') {
+      published++;
+      const payload = route.request().postDataJSON();
+      assert.match(payload.request_id, /^[a-f0-9-]{36}$/);
+      assert.equal(payload.title, announcement.title);
+      assert.equal(payload.body, announcement.body);
+      return route.fulfill({ json: announcement, status: 201 });
+    }
+    if (path === '/feed') {
+      feedRequests++;
+      const close = new Date(Date.now() + 2_500).toISOString();
+      const posts = ['10', '11'].map(id => {
+        const poll = { question: 'Deadline fixture ' + id, options: ['First', 'Second'], voter_visibility: 'anonymous',
+          multiple: false, results_after_close: true, closes_at: close, server_time: time(0), closed: false,
+          version: 1, my_choices: [1], can_see_voters: false };
+        polls[id] = poll;
+        return { id, author_id: '43', author_name: 'Fixture', audience: 'public', body: '', created_at: time(0),
+          likes: 0, comments: 0, liked_by_me: false, views: 0, shares: 0, poll };
+      });
+      return route.fulfill({ json: { posts, next_before: null } });
+    }
+    if (path === '/polls/results') {
+      pollRequests++;
+      const ids = url.searchParams.get('ids').split(',').sort();
+      assert.deepEqual(ids, ['10', '11']);
+      if (pollRequests === 1) return route.fulfill({ status: 500, json: {} });
+      return route.fulfill({ json: Object.fromEntries(ids.map(id => [id, { ...polls[id], server_time: time(0), closed: true, counts: [2, 1] }])) });
+    }
+    return route.fulfill({ json: {} });
+  });
+  try {
+    await page.goto(base + '/today');
+    await page.getByRole('heading', { name: 'Needs my response' }).waitFor();
+    await page.getByRole('link', { name: /Choose a time fixture/ }).click();
+    await page.waitForURL('**/apps/pulse/status/8');
+    await page.getByRole('checkbox').first().click();
+    await page.getByRole('button', { name: 'Save selection' }).click();
+    await page.getByText('Selection saved', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.waitForURL('**/today');
+    await page.getByRole('heading', { name: 'Needs my response' }).waitFor({ state: 'hidden' });
+
+    await page.goto(base + '/apps/pulse/meetings/7');
+    await page.getByRole('button', { name: 'Reschedule meeting' }).click();
+    const fields = page.locator('input[type="datetime-local"]');
+    await fields.first().fill(localTime(7));
+    await fields.nth(1).fill(localTime(8));
+    await page.getByRole('button', { name: 'Reschedule meeting' }).click();
+    await fields.first().waitFor({ state: 'hidden' });
+    assert.equal(moved, 1);
+
+    await page.goto(base + '/feed?srunal_start=announcement_1');
+    await page.waitForURL('**/profile/news/1');
+    await page.getByText(announcement.body, { exact: true }).waitFor();
+    assert.equal(feedRequests, 0);
+    await page.goto(base + '/admin');
+    await page.getByRole('button', { name: 'SruNal news' }).click();
+    await page.getByLabel('Title').fill(announcement.title);
+    await page.getByLabel('Announcement text').fill(announcement.body);
+    await page.getByRole('button', { name: 'Preview' }).click();
+    assert.equal(published, 0);
+    await page.getByRole('button', { name: 'Publish and send' }).click();
+    await page.getByText('Announcement published', { exact: true }).waitFor();
+    assert.equal(published, 1);
+
+    await page.goto(base + '/feed');
+    await page.getByRole('heading', { name: 'Deadline fixture 11' }).waitFor();
+    await page.getByRole('button', { name: 'Retry', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Copy results link' }).first().waitFor();
+    assert.equal(pollRequests, 2);
+    assert.equal(feedRequests, 1);
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkFeedPhotos(browser, base) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(10000);
@@ -731,11 +859,13 @@ async function main() {
     await checkFeedPhotos(browser, base);
     await checkTabScroll(browser, base, { width: 390, height: 844 });
     await checkTabScroll(browser, base, { width: 1280, height: 800 });
+    await checkReleaseNotifications(browser, base, { width: 390, height: 844 });
+    await checkReleaseNotifications(browser, base, { width: 1280, height: 800 });
   } finally {
     await browser.close();
   }
 }
 
-main().then(() => console.log('Startup, photo cache, tab scroll and navigation, light and dark, RU/KK/EN: passed'))
+main().then(() => console.log('Startup, photos, tab navigation, meeting responses, poll results and announcements: passed'))
   .catch(error => { console.error(error); process.exitCode = 1; })
   .finally(() => server.close());

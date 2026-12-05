@@ -4,7 +4,7 @@
 
 SruNal source code is available under the [MIT License](LICENSE). Third-party materials keep their own terms, including [bundled fonts](shared/fonts/README.md) and the [Docgen presentation skill](services/docgen/backend/skills/pptx/LICENSE.txt).
 
-SruNal v0.5.2 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+SruNal v0.5.3 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
 **Today** shows upcoming calendar events, SruWork deadlines and unread activity in one private screen. Its quick actions open event creation, receipt upload and SruWork forms. Imported SruDay timetables can repeat weekly until a chosen semester end, with individual class exceptions. SruPulse supports voting for two or three meeting times, SruArt compares the final image with a process stage, and SruSplit reuses per-account expense templates stored on the device. The feed is the starting tab. Settings let you choose the light theme, the dark theme or follow Telegram.
 
@@ -40,6 +40,10 @@ In **All** and **Friends**, **Show new posts** lets you open fresh posts when yo
 In the calendar, **Share week** previews the selected classes and events before sending them to a Telegram chat or copying the text. Include personal events and locations when you choose to share them.
 
 **When shall we meet?** finds free time on the selected day. Choose two or three slots and invite people to vote in SruPulse. The calendar passes only the selected time slots to the vote.
+
+Organizers can reschedule a meeting before it starts. Invitees receive the new invitation in the SruNal bot and can confirm again from **Today → Needs my response**. That section also shows SruPulse votes that need a response.
+
+Feed polls refresh their results at closing time. Voters with bot notifications enabled receive a link to the results. Open **SruNal news** in Settings to read official announcements, or turn on the separate Telegram subscription. [Notification settings and delivery](docs/08-bot-notifications.md)
 
 Post authors can pin one top-level comment. A post draft keeps its poll and photo when you switch tabs while SruNal is open. SruArt restores the feed position, filter and search when you return to the feed.
 

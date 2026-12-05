@@ -22,6 +22,29 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.5.3',
+    date: '2026-12-06',
+    added: [
+      n('Организатор может перенести встречу. Участники получат новое приглашение от бота и смогут подтвердить участие.',
+        'Ұйымдастырушы кездесуді басқа уақытқа ауыстыра алады. Қатысушылар боттан жаңа шақыру алып, қатысуын растай алады.',
+        'Organizers can reschedule meetings. Invitees receive a new message from the bot and can confirm again.'),
+      n('В разделе «Сегодня» видны встречи и голосования за время, которые ждут вашего ответа.',
+        '«Бүгін» бөлімінде жауабыңызды күткен кездесулер мен уақытқа дауыс берулер көрінеді.',
+        'Today shows meeting invitations and time votes that still need your response.'),
+      n('Опросы показывают итоги при закрытии. Проголосовавшим приходит ссылка от бота, если включены уведомления.',
+        'Сауалнама аяқталғанда нәтижесі көрсетіледі. Хабарламалар қосылса, бот дауыс бергендерге сілтеме жібереді.',
+        'Poll results refresh at closing time. Voters with bot notifications enabled get a link to the results.'),
+      n('В настройках появились новости SruNal и отдельная подписка на объявления в Telegram.',
+        'Баптауларда SruNal жаңалықтары мен Telegram хабарландыруларына бөлек жазылым бар.',
+        'Settings now includes SruNal news and a separate subscription for Telegram announcements.'),
+    ],
+    fixed: [
+      n('Бот сообщает о новых комментариях к вашим постам и открывает нужное задание из уведомлений SruWork.',
+        'Бот жазбаларыңызға жаңа пікір түскенін хабарлап, SruWork хабарландыруынан тиісті тапсырманы ашады.',
+        'The bot tells you about comments on your posts and opens the right task from SruWork notifications.'),
+    ],
+  },
+  {
     version: '0.5.2',
     date: '2026-12-05',
     added: [
