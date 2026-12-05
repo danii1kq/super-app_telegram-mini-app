@@ -181,7 +181,7 @@ export function AppShell() {
 
       {hideTabs || rail ? null : (
         <nav data-bottom-navigation
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/90 shadow-[0_-6px_18px_#1725540d] backdrop-blur-xl"
+          className="fixed inset-x-0 bottom-0 z-40 touch-pan-y border-t border-line bg-surface/90 shadow-[0_-6px_18px_#1725540d] backdrop-blur-xl"
           style={{ paddingBottom: 'var(--safe-bottom)' }}
         >
           <div className="relative mx-auto flex w-full max-w-[480px] items-stretch">

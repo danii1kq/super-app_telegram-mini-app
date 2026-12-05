@@ -287,7 +287,9 @@ async function checkTabScroll(browser, base, viewport) {
       await page.waitForFunction(() => window.__tabSlides.length === 1);
       await tab('Calendar').click();
       await page.waitForURL('**/calendar');
-      await swipe(90, 820, 150);
+      await tab('Calendar').and(nav.locator('[aria-current="page"]')).waitFor();
+      const bar = await nav.boundingBox();
+      await swipe(90, bar.y + bar.height / 2, 150);
       await page.waitForURL('**/today');
       await page.waitForFunction(() => window.__tabSlides.length === 2);
       assert.deepEqual(await page.evaluate(() => window.__tabSlides.map(({ frames, duration }) => [frames[0].transform, duration])), [
@@ -295,7 +297,7 @@ async function checkTabScroll(browser, base, viewport) {
       ]);
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await swipe(90, 820, 150);
+      await swipe(90, bar.y + bar.height / 2, 150);
       await page.waitForURL(feedPage);
       await waitForScroll(feedOffset, anchor);
       assert.equal(await page.evaluate(() => window.__tabSlides.length), 2);
