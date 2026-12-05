@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { readFileSync, existsSync, statSync, writeFileSync, mkdirSync } = require('node:fs');
 const { dirname, resolve, sep, extname } = require('node:path');
+const { platform, arch } = require('node:os');
 const { chromium } = require('playwright');
 
 const root = resolve(__dirname, '../..');
@@ -11,12 +12,15 @@ const { values } = require('node:util').parseArgs({ options: {
   candidate: { type: 'string', default: 'web/dist' },
   'baseline-label': { type: 'string', default: 'v0.4.8' },
   'candidate-label': { type: 'string', default: 'v0.4.9' },
+  reference: { type: 'string' },
+  'reference-label': { type: 'string' },
   output: { type: 'string', default: 'docs/performance-v0.4.9.json' },
   runs: { type: 'string', default: '25' },
   recordings: { type: 'string' },
 } });
 const sampleCount = Number(values.runs);
 assert.ok(Number.isInteger(sampleCount) && sampleCount > 0);
+assert.equal(Boolean(values.reference), Boolean(values['reference-label']));
 const output = resolve(root, values.output);
 const me = { id: '42', public_name: 'Benchmark', lang: 'ru', theme: 'light', timezone: 'Asia/Almaty', friends_visible: true, role: 'user', pinned_apps: [], rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 } };
 const posts = Array.from({ length: 20 }, (_, i) => ({ id: String(i + 1), author_id: '99', author_name: 'Author', body: 'Same benchmark post ' + (i + 1), audience: 'public', created_at: '2026-11-28T08:00:00Z', likes: 0, comments: 0, liked_by_me: false, views: 0, shares: 0, saved: false }));
@@ -47,16 +51,19 @@ function percentile(values, p) {
 async function main() {
   const baseline = await serve(resolve(root, values.baseline));
   const current = await serve(resolve(root, values.candidate));
+  const reference = values.reference && await serve(resolve(root, values.reference));
   const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
-  const report = { environment: { browser: await browser.version(), viewport: { width: 390, height: 844 }, network: { latencyMs: 40, downloadKbps: 1600, uploadKbps: 750 }, encoding: 'br/gzip when available', runsPerScenario: sampleCount, posts: posts.length }, versions: {} };
+  const report = { environment: { browser: await browser.version(), node: process.version, platform: platform(), arch: arch(), viewport: { width: 390, height: 844 }, network: { latencyMs: 40, downloadKbps: 1600, uploadKbps: 750 }, encoding: 'br/gzip when available', runsPerScenario: sampleCount, posts: posts.length }, versions: {} };
   try {
     const targets = [[values['baseline-label'], baseline], [values['candidate-label'], current]];
+    if (reference) targets.splice(1, 0, [values['reference-label'], reference]);
     for (const [name] of targets) report.versions[name] = {};
     for (const scenario of ['feed', 'postLink']) {
       const samples = new Map(targets.map(([name]) => [name, []]));
-      // Alternate order across pairs so browser warm-up and host load affect both versions.
+      // Rotate order so browser warm-up and host load affect every build.
       for (let run = 0; run < sampleCount; run++) {
-        for (const [name, target] of (run % 2 === 0 ? targets : targets.slice().reverse())) {
+        const offset = run % targets.length;
+        for (const [name, target] of [...targets.slice(offset), ...targets.slice(0, offset)]) {
           const recordVideo = run === 0 && values.recordings ? { dir: resolve(root, values.recordings, name, scenario), size: { width: 390, height: 844 } } : undefined;
           const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, recordVideo });
           await context.addInitScript(() => {
@@ -112,8 +119,14 @@ async function main() {
           await page.waitForTimeout(250);
           const metrics = await cdp.send('Performance.getMetrics');
           const timing = Object.fromEntries(metrics.metrics.map(item => [item.name, item.value]));
-          const observerCounts = await page.evaluate(() => window.__observerCounts);
-          samples.get(name).push({ readyMs, bytes, preReadyBytes, requests, observerCounts, taskDurationMs: (timing.TaskDuration || 0) * 1000, scriptDurationMs: (timing.ScriptDuration || 0) * 1000, heapUsedBytes: timing.JSHeapUsedSize, feedRequests, todayRequests, zenRequests });
+          const phases = await page.evaluate(path => {
+            const resources = performance.getEntriesByType('resource');
+            const end = route => Math.round(resources.find(item => new URL(item.name).pathname === route)?.responseEnd || 0);
+            return { authResponseMs: end('/api/v1/auth/telegram'), dataResponseMs: end(path),
+              firstContentfulPaintMs: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0),
+              observerCounts: window.__observerCounts };
+          }, scenario === 'feed' ? '/api/v1/feed' : '/api/v1/posts/1');
+          samples.get(name).push({ readyMs, bytes, preReadyBytes, requests, ...phases, taskDurationMs: (timing.TaskDuration || 0) * 1000, scriptDurationMs: (timing.ScriptDuration || 0) * 1000, heapUsedBytes: timing.JSHeapUsedSize, feedRequests, todayRequests, zenRequests });
           await context.close();
         }
       }
@@ -144,7 +157,7 @@ async function main() {
     assert.deepEqual(candidate.postLink.feedRequestsPerRun, [0]);
   } finally {
     await browser.close();
-    await Promise.all([baseline.server, current.server].map(server => new Promise(resolve => server.close(resolve))));
+    await Promise.all([baseline, current, reference].filter(Boolean).map(({ server }) => new Promise(resolve => server.close(resolve))));
   }
 }
 main().then(() => process.exit(0)).catch(error => { console.error(error); process.exit(1); });

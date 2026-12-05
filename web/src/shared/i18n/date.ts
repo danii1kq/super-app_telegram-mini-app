@@ -26,6 +26,7 @@ const KK_MONTHS_LONG = [
 ];
 
 const KK_WEEKDAYS_SHORT = ['жс', 'дс', 'сс', 'ср', 'бс', 'жм', 'сн'];
+const dateTimeFormats: Partial<Record<Lang, Intl.DateTimeFormat>> = {};
 
 export function localeOf(lang: Lang): string {
   return LOCALE[lang];
@@ -45,17 +46,20 @@ export function formatDayMonth(value: string | Date, lang: Lang): string {
 }
 
 export function formatDateTime(value: string | Date, lang: Lang): string {
+  const date = new Date(value);
+  const locale = LOCALE[lang];
+  if (Number.isNaN(date.getTime())) return date.toLocaleString(locale);
   if (lang === 'kk') {
-    const { date, day, month } = parts(value);
-    const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    return `${day} ${KK_MONTHS_SHORT[month]}, ${time}`;
+    const format = dateTimeFormats.kk ??= new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    return `${date.getDate()} ${KK_MONTHS_SHORT[date.getMonth()]}, ${format.format(date)}`;
   }
-  return new Date(value).toLocaleString(localeOf(lang), {
+  const format = dateTimeFormats[lang] ??= new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
   });
+  return format.format(date);
 }
 
 export function formatWeekday(value: string | Date, lang: Lang): string {
