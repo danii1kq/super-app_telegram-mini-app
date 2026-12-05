@@ -179,7 +179,7 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 	docService := doc.NewService(pool, docClient)
 	doc.NewHandler(docService, authService).Register(mux)
 
-	pulseService := pulse.NewService(pool, content)
+	pulseService := pulse.NewService(pool, content, delivery)
 	pulse.NewHandler(pulseService, authService).Register(mux)
 	dayClient := day.NewClient(cfg.DayAPIURL, cfg.DayAPIToken)
 	dayService := day.NewService(pool, dayClient, content)

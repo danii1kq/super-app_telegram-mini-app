@@ -32,10 +32,11 @@ func (c *Client) SetBaseURL(url string) {
 }
 
 type SendMessageRequest struct {
-	ChatID      int64         `json:"chat_id"`
-	Text        string        `json:"text"`
-	ParseMode   string        `json:"parse_mode,omitempty"`
-	ReplyMarkup *InlineMarkup `json:"reply_markup,omitempty"`
+	ChatID              int64         `json:"chat_id"`
+	Text                string        `json:"text"`
+	ParseMode           string        `json:"parse_mode,omitempty"`
+	ReplyMarkup         *InlineMarkup `json:"reply_markup,omitempty"`
+	DisableNotification bool          `json:"disable_notification,omitempty"`
 }
 
 type InlineMarkup struct {

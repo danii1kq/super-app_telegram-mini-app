@@ -22,6 +22,7 @@ type Meeting struct {
 	Attendance  string               `json:"attendance"`
 	InCalendar  bool                 `json:"in_calendar"`
 	Going       int                  `json:"going"`
+	Revision    int                  `json:"revision"`
 	Members     []MeetingParticipant `json:"members,omitempty"`
 }
 
@@ -52,7 +53,7 @@ const meetingAccessSQL = ` FROM pulse_meeting_members member
  WHERE member.user_id=$1 AND ` + visibleStatusSQL
 
 const meetingViewSQL = `SELECT m.status_id,m.title_sealed,m.key_id,m.starts_at,m.ends_at,m.cancelled_at,
- p.author_id=$1,member.attendance,member.in_calendar,
+ p.author_id=$1,member.attendance,member.in_calendar,m.revision,
  (SELECT count(*) FROM pulse_meeting_members r JOIN users u ON u.id=r.user_id
   WHERE r.meeting_id=m.status_id AND r.attendance='going' AND u.status='active' AND ` + meetingMemberVisible + `)` + meetingAccessSQL
 
@@ -175,8 +176,8 @@ func (s *Service) scheduleMeeting(ctx context.Context, authorID, statusID int64,
 				return err
 			}
 		}
-		meeting = Meeting{ID: statusID, Title: plan.Title, StartsAt: plan.StartsAt, EndsAt: plan.EndsAt, Mine: true, Attendance: "going", Going: 1}
-		return nil
+		meeting = Meeting{ID: statusID, Title: plan.Title, StartsAt: plan.StartsAt, EndsAt: plan.EndsAt, Mine: true, Attendance: "going", Going: 1, Revision: 1}
+		return s.queueMeetingNotices(ctx, tx, statusID, authorID, 1, MeetingInvited)
 	})
 	return meeting, err
 }
@@ -185,7 +186,7 @@ func (s *Service) readMeeting(row pgx.Row) (Meeting, error) {
 	var meeting Meeting
 	var sealed secure.Sealed
 	err := row.Scan(&meeting.ID, &sealed.Ciphertext, &sealed.KeyID, &meeting.StartsAt, &meeting.EndsAt, &meeting.CancelledAt,
-		&meeting.Mine, &meeting.Attendance, &meeting.InCalendar, &meeting.Going)
+		&meeting.Mine, &meeting.Attendance, &meeting.InCalendar, &meeting.Revision, &meeting.Going)
 	if err != nil {
 		return meeting, err
 	}
@@ -220,7 +221,7 @@ func (s *Service) UpcomingMeetings(ctx context.Context, viewerID int64) ([]Meeti
 // MeetingWindow is shared by Today and the optional overlay in SruDay.
 func (s *Service) MeetingWindow(ctx context.Context, viewerID int64, from, to time.Time, calendarOnly bool, limit int) ([]Meeting, error) {
 	return s.meetings(ctx, `SELECT m.status_id,m.title_sealed,m.key_id,m.starts_at,m.ends_at,m.cancelled_at,
-	 p.author_id=$1,member.attendance,member.in_calendar,0`+meetingAccessSQL+` AND m.cancelled_at IS NULL AND member.attendance='going'
+	 p.author_id=$1,member.attendance,member.in_calendar,m.revision,0`+meetingAccessSQL+` AND m.cancelled_at IS NULL AND member.attendance='going'
 	 AND (NOT $4 OR member.in_calendar) AND m.starts_at>$2::timestamptz-interval '24 hours' AND m.starts_at<$3 AND m.ends_at>$2
 	 ORDER BY m.starts_at,m.status_id LIMIT $5`, viewerID, from, to, calendarOnly, limit)
 }
@@ -242,50 +243,60 @@ func (s *Service) meetings(ctx context.Context, query string, args ...any) ([]Me
 	return out, rows.Err()
 }
 
-func (s *Service) changeMeeting(ctx context.Context, viewerID, id int64, change func(pgx.Tx, bool, string, time.Time, *time.Time) error) error {
+func (s *Service) changeMeeting(ctx context.Context, viewerID, id int64, change func(pgx.Tx, Meeting) error) error {
 	return s.pool.InTx(ctx, func(tx pgx.Tx) error {
-		var mine bool
-		var state string
-		var startsAt time.Time
-		var cancelled *time.Time
-		err := tx.QueryRow(ctx, `SELECT p.author_id=$1,member.attendance,m.starts_at,m.cancelled_at
-		 FROM pulse_meeting_members member JOIN pulse_meetings m ON m.status_id=member.meeting_id
-		 JOIN pulse_statuses p ON p.id=m.status_id
-		 WHERE member.user_id=$1 AND m.status_id=$2 AND `+visibleStatusSQL+` FOR UPDATE OF m,member`,
-			viewerID, id).Scan(&mine, &state, &startsAt, &cancelled)
+		var locked int64
+		err := tx.QueryRow(ctx, `SELECT m.status_id`+meetingAccessSQL+` AND m.status_id=$2 FOR UPDATE OF m`, viewerID, id).Scan(&locked)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpapi.NotFound("Встреча не найдена")
 		}
 		if err != nil {
 			return err
 		}
-		return change(tx, mine, state, startsAt, cancelled)
+		// Read the member after acquiring the meeting lock. A concurrent transfer
+		// may have updated the member while the locking statement was waiting.
+		meeting, err := s.readMeeting(tx.QueryRow(ctx, meetingViewSQL+` AND m.status_id=$2`, viewerID, id))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httpapi.NotFound("Встреча не найдена")
+		}
+		if err != nil {
+			return err
+		}
+		return change(tx, meeting)
 	})
 }
 
-func (s *Service) SetAttendance(ctx context.Context, viewerID, id int64, state string) error {
+func (s *Service) SetAttendance(ctx context.Context, viewerID, id int64, state string, revision ...int) error {
 	if state != "going" && state != "declined" {
 		return httpapi.BadRequest("meeting_invalid_attendance", "Выберите ответ на приглашение")
 	}
-	return s.changeMeeting(ctx, viewerID, id, func(tx pgx.Tx, mine bool, current string, startsAt time.Time, cancelled *time.Time) error {
-		if mine {
+	return s.changeMeeting(ctx, viewerID, id, func(tx pgx.Tx, m Meeting) error {
+		if m.Mine {
 			return httpapi.Forbidden("Организатор может отменить встречу")
 		}
-		if current == state {
+		expected := 0
+		if len(revision) > 0 {
+			expected = revision[0]
+		}
+		if expected != m.Revision && (expected != 0 || m.Revision != 1) {
+			return meetingChanged()
+		}
+		if m.Attendance == state {
 			return nil
 		}
-		if cancelled != nil || !startsAt.After(time.Now()) {
+		if m.CancelledAt != nil || !m.StartsAt.After(time.Now()) {
 			return httpapi.Conflict("meeting_closed", "Ответы на приглашение закрыты")
 		}
 		_, err := tx.Exec(ctx, `UPDATE pulse_meeting_members SET attendance=$3,
-		 in_calendar=in_calendar AND $3='going' WHERE meeting_id=$1 AND user_id=$2`, id, viewerID, state)
+		 in_calendar=(in_calendar OR restore_to_calendar) AND $3='going',restore_to_calendar=false
+		 WHERE meeting_id=$1 AND user_id=$2`, id, viewerID, state)
 		return err
 	})
 }
 
 func (s *Service) SetCalendar(ctx context.Context, viewerID, id int64, enabled bool) error {
-	return s.changeMeeting(ctx, viewerID, id, func(tx pgx.Tx, _ bool, current string, _ time.Time, cancelled *time.Time) error {
-		if enabled && (cancelled != nil || current != "going") {
+	return s.changeMeeting(ctx, viewerID, id, func(tx pgx.Tx, m Meeting) error {
+		if enabled && (m.CancelledAt != nil || m.Attendance != "going") {
 			return httpapi.Conflict("meeting_not_attending", "Сначала подтвердите участие")
 		}
 		_, err := tx.Exec(ctx, `UPDATE pulse_meeting_members SET in_calendar=$3
@@ -295,14 +306,63 @@ func (s *Service) SetCalendar(ctx context.Context, viewerID, id int64, enabled b
 }
 
 func (s *Service) CancelMeeting(ctx context.Context, viewerID, id int64) error {
-	return s.changeMeeting(ctx, viewerID, id, func(tx pgx.Tx, mine bool, _ string, _ time.Time, cancelled *time.Time) error {
-		if !mine {
+	return s.changeMeeting(ctx, viewerID, id, func(tx pgx.Tx, m Meeting) error {
+		if !m.Mine {
 			return httpapi.NotFound("Встреча не найдена")
 		}
-		if cancelled != nil {
+		if m.CancelledAt != nil {
 			return nil
 		}
-		_, err := tx.Exec(ctx, `UPDATE pulse_meetings SET cancelled_at=now() WHERE status_id=$1`, id)
-		return err
+		if _, err := tx.Exec(ctx, `UPDATE pulse_meetings SET cancelled_at=clock_timestamp(),revision=revision+1 WHERE status_id=$1`, id); err != nil {
+			return err
+		}
+		if !m.EndsAt.After(time.Now()) {
+			return nil
+		}
+		return s.queueMeetingNotices(ctx, tx, id, viewerID, m.Revision+1, MeetingCancelled)
+	})
+}
+
+type MeetingChange struct {
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
+	Revision int       `json:"revision"`
+}
+
+func meetingChanged() error {
+	return httpapi.Conflict("meeting_changed", "Время встречи обновилось. Проверьте новое приглашение")
+}
+
+func (s *Service) RescheduleMeeting(ctx context.Context, viewerID, id int64, input MeetingChange) error {
+	return s.changeMeeting(ctx, viewerID, id, func(tx pgx.Tx, m Meeting) error {
+		if !m.Mine {
+			return httpapi.NotFound("Встреча не найдена")
+		}
+		now := time.Now()
+		if m.CancelledAt != nil {
+			return httpapi.Conflict("meeting_closed", "Встреча отменена")
+		}
+		plan := normalizeMeetingPlan(MeetingPlan{Title: m.Title, StartsAt: input.StartsAt, EndsAt: input.EndsAt})
+		sameTime := plan.StartsAt.Equal(m.StartsAt) && plan.EndsAt.Equal(m.EndsAt)
+		if sameTime && input.Revision > 0 && (input.Revision == m.Revision || input.Revision+1 == m.Revision) {
+			return nil
+		}
+		if input.Revision != m.Revision {
+			return meetingChanged()
+		}
+		if !m.StartsAt.After(now) {
+			return httpapi.Conflict("meeting_closed", "Встреча уже началась")
+		}
+		if !validMeetingPlan(plan, now) {
+			return httpapi.Validation(nil, "Проверьте время встречи")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE pulse_meetings SET starts_at=$2,ends_at=$3,revision=revision+1 WHERE status_id=$1`, id, plan.StartsAt, plan.EndsAt); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE pulse_meeting_members SET restore_to_calendar=(in_calendar OR restore_to_calendar),
+		 in_calendar=false,attendance='invited' WHERE meeting_id=$1 AND user_id<>$2 AND attendance<>'declined'`, id, viewerID); err != nil {
+			return err
+		}
+		return s.queueMeetingNotices(ctx, tx, id, viewerID, m.Revision+1, MeetingMoved)
 	})
 }

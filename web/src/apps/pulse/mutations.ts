@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/shared/api/client';
+import { ApiError, api } from '@/shared/api/client';
 import { pulseKeys, type Attendance, type PulseMeeting, type PulseStatus } from './api';
 
 export function useCreateStatus() {
@@ -90,7 +90,9 @@ export function useScheduleMeeting(statusId: string) {
   });
 }
 
-type MeetingAction = { attendance: Exclude<Attendance, 'invited'> } | { enabled: boolean } | { cancel: true };
+type MeetingAction = { attendance: Exclude<Attendance, 'invited'>; revision: number }
+  | { enabled: boolean } | { cancel: true }
+  | { starts_at: string; ends_at: string; revision: number };
 
 export function useChangeMeeting(id: string) {
   const cache = useQueryClient();
@@ -98,7 +100,13 @@ export function useChangeMeeting(id: string) {
     mutationFn: (action: MeetingAction) => {
       const path = `/pulse-meetings/${id}`;
       if ('cancel' in action) return api<void>(path, { method: 'DELETE' });
+      if ('starts_at' in action) return api<void>(path, { method: 'PATCH', body: action });
       return api<void>(path + ('attendance' in action ? '/attendance' : '/calendar'), { method: 'PUT', body: action });
+    },
+    onError: error => {
+      if (error instanceof ApiError && error.code === 'meeting_changed') {
+        return cache.invalidateQueries({ queryKey: pulseKeys.meeting(id) });
+      }
     },
     onSuccess: async () => {
       await Promise.all([

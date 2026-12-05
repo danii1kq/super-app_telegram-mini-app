@@ -29,6 +29,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("PUT /api/v1/pulse/{id}/time-votes", h.auth.Middleware(http.HandlerFunc(h.replaceTimeVotes)))
 	mux.Handle("POST /api/v1/pulse/{id}/final-slot", h.auth.Middleware(http.HandlerFunc(h.selectFinalSlot)))
 	mux.Handle("GET /api/v1/pulse-meetings/{id}", h.auth.Middleware(http.HandlerFunc(h.viewMeeting)))
+	mux.Handle("PATCH /api/v1/pulse-meetings/{id}", h.auth.Middleware(http.HandlerFunc(h.rescheduleMeeting)))
 	mux.Handle("PUT /api/v1/pulse-meetings/{id}/attendance", h.auth.Middleware(http.HandlerFunc(h.setAttendance)))
 	mux.Handle("PUT /api/v1/pulse-meetings/{id}/calendar", h.auth.Middleware(http.HandlerFunc(h.setCalendar)))
 	mux.Handle("DELETE /api/v1/pulse-meetings/{id}", h.auth.Middleware(http.HandlerFunc(h.cancelMeeting)))

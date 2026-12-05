@@ -103,11 +103,46 @@ func TestMeetingAudienceAndCalendarLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertWindow(attendee, true, 0)
+	if err := s.SetCalendar(ctx, attendee, status.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	move := MeetingChange{StartsAt: now.Add(3 * time.Hour), EndsAt: now.Add(4 * time.Hour), Revision: 1}
+	requirePulseError(t, s.RescheduleMeeting(ctx, attendee, status.ID, move), http.StatusNotFound)
+	for range 2 {
+		if err := s.RescheduleMeeting(ctx, author, status.ID, move); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertWindow(attendee, true, 0)
+	assertWindow(attendee, false, 0)
+	requirePulseError(t, s.SetAttendance(ctx, attendee, status.ID, "going", 1), http.StatusConflict)
+	move = MeetingChange{StartsAt: now.Add(5 * time.Hour), EndsAt: now.Add(6 * time.Hour), Revision: 2}
+	if err := s.RescheduleMeeting(ctx, author, status.ID, move); err != nil {
+		t.Fatal(err)
+	}
+	requirePulseError(t, s.SetAttendance(ctx, attendee, status.ID, "going", 2), http.StatusConflict)
+	current, err := MeetingNoticeCurrent(ctx, s.pool, attendee, status.ID, 3, MeetingMoved)
+	if err != nil || !current {
+		t.Fatalf("current transfer notice: %v, %v", current, err)
+	}
+	var queued int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM notification_delivery WHERE user_id=$1 AND kind=$2`, attendee, MeetingMoved).Scan(&queued); err != nil || queued != 2 {
+		t.Fatalf("deduplicated transfers: %d, %v", queued, err)
+	}
+	for range 2 {
+		if err := s.SetAttendance(ctx, attendee, status.ID, "going", 3); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertWindow(attendee, true, 1)
 	if _, err := s.pool.Exec(ctx, `INSERT INTO social_blocks(blocker_id,blocked_id) VALUES($1,$2)`, author, attendee); err != nil {
 		t.Fatal(err)
 	}
 	_, err = s.Meeting(ctx, attendee, status.ID)
 	requirePulseError(t, err, http.StatusNotFound)
+	if current, err := MeetingNoticeCurrent(ctx, s.pool, attendee, status.ID, 3, MeetingMoved); err != nil || current {
+		t.Fatalf("revoked notice access: %v, %v", current, err)
+	}
 	assertWindow(attendee, false, 0)
 	requirePulseError(t, s.CancelMeeting(ctx, outsider, status.ID), http.StatusNotFound)
 	for range 2 {

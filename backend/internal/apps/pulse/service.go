@@ -18,12 +18,13 @@ import (
 )
 
 type Service struct {
-	pool    *postgres.Pool
-	content *secure.Cipher
+	pool     *postgres.Pool
+	content  *secure.Cipher
+	delivery *secure.Cipher
 }
 
-func NewService(pool *postgres.Pool, content *secure.Cipher) *Service {
-	return &Service{pool: pool, content: content}
+func NewService(pool *postgres.Pool, content, delivery *secure.Cipher) *Service {
+	return &Service{pool: pool, content: content, delivery: delivery}
 }
 
 type Status struct {

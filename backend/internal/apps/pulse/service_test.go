@@ -20,7 +20,7 @@ import (
 )
 
 func TestCreateValidation(t *testing.T) {
-	s := NewService(nil, nil)
+	s := NewService(nil, nil, nil)
 	valid := Audience{Users: []int64{2}}
 	for _, input := range []struct {
 		text     string
@@ -210,7 +210,9 @@ func pulseTestService(t *testing.T) (*Service, context.Context) {
 		_, _ = admin.Exec(context.Background(), `DROP SCHEMA `+name+` CASCADE`)
 		_ = admin.Close(context.Background())
 	})
-	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000007_pulse.up.sql", "000070_pulse_meetings.up.sql", "000074_pulse_time_votes.up.sql"} {
+	for _, file := range []string{"000001_core_identity.up.sql", "000002_social_chat.up.sql", "000006_split.up.sql",
+		"000007_pulse.up.sql", "000009_split_receipts_debts.up.sql", "000010_split_report_media_notify.up.sql",
+		"000070_pulse_meetings.up.sql", "000074_pulse_time_votes.up.sql", "000087_meeting_revision.up.sql"} {
 		migration, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", file))
 		if err != nil {
 			t.Fatal(err)
@@ -223,5 +225,5 @@ func pulseTestService(t *testing.T) (*Service, context.Context) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewService(&postgres.Pool{Pool: pool}, cipher), ctx
+	return NewService(&postgres.Pool{Pool: pool}, cipher, cipher), ctx
 }

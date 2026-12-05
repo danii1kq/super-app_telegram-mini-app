@@ -37,6 +37,7 @@ export type PulseMeeting = {
   attendance: Attendance;
   in_calendar: boolean;
   going: number;
+  revision: number;
   members?: (PulseResponder & { attendance: Attendance })[];
 };
 

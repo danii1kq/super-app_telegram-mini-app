@@ -61,12 +61,30 @@ func (h *Handler) setAttendance(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Attendance string `json:"attendance"`
+		Revision   int    `json:"revision"`
 	}
 	if err := httpapi.DecodeJSON(w, r, &body, 1024); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}
-	if err := h.service.SetAttendance(r.Context(), viewer, id, body.Attendance); err != nil {
+	if err := h.service.SetAttendance(r.Context(), viewer, id, body.Attendance, body.Revision); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) rescheduleMeeting(w http.ResponseWriter, r *http.Request) {
+	viewer, id, ok := meetingIDs(w, r)
+	if !ok {
+		return
+	}
+	var body MeetingChange
+	if err := httpapi.DecodeJSON(w, r, &body, 1024); err != nil {
+		httpapi.WriteError(w, err)
+		return
+	}
+	if err := h.service.RescheduleMeeting(r.Context(), viewer, id, body); err != nil {
 		httpapi.WriteError(w, err)
 		return
 	}

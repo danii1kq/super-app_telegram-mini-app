@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSession } from '@/app/session';
 import { ShareButton } from '@/core/social/ShareButton';
@@ -12,6 +12,8 @@ import { useNow } from '@/shared/useNow';
 import { usePulseMeeting, type PulseMeeting } from '../api';
 import { meetingCopy } from '../meetingCopy';
 import { useChangeMeeting } from '../mutations';
+import { localDateTime, scheduledMeetingInput } from '../time';
+import { inputClass } from './ScheduleMeetingForm';
 
 function MeetingTime({ meeting, lang }: { meeting: PulseMeeting; lang: Lang }) {
   return <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-ink-2">
@@ -65,11 +67,14 @@ function MeetingDetails({ meeting }: { meeting: PulseMeeting }) {
   const { lang, t } = useI18n();
   const copy = meetingCopy[lang];
   const mutation = useChangeMeeting(meeting.id);
+  const [editing, setEditing] = useState(false);
   const now = useNow();
   const confirming = useRef(false);
   const cancelled = Boolean(meeting.cancelled_at);
   const canRespond = !meeting.mine && !cancelled && Date.parse(meeting.starts_at) > now;
   const conflict = mutation.error instanceof ApiError && mutation.error.status === 409;
+  const changed = mutation.error instanceof ApiError && mutation.error.code === 'meeting_changed';
+  const canMove = meeting.mine && !cancelled && Date.parse(meeting.starts_at) > now;
   const cancel = async () => {
     if (confirming.current || mutation.isPending) return;
     confirming.current = true;
@@ -94,11 +99,15 @@ function MeetingDetails({ meeting }: { meeting: PulseMeeting }) {
         </p>
         {canRespond ? <div className="flex flex-wrap gap-2">
           <PrimaryButton disabled={mutation.isPending || meeting.attendance === 'going'}
-            onClick={() => mutation.mutate({ attendance: 'going' })}>{copy.confirm}</PrimaryButton>
+            onClick={() => mutation.mutate({ attendance: 'going', revision: meeting.revision })}>{copy.confirm}</PrimaryButton>
           <SecondaryButton disabled={mutation.isPending || meeting.attendance === 'declined'}
-            onClick={() => mutation.mutate({ attendance: 'declined' })}>{copy.decline}</SecondaryButton>
+            onClick={() => mutation.mutate({ attendance: 'declined', revision: meeting.revision })}>{copy.decline}</SecondaryButton>
         </div> : !meeting.mine && <p className="text-caption text-ink-2">{copy.started}</p>}
         <div className="flex flex-wrap gap-2">
+          {canMove && !editing && <SecondaryButton disabled={mutation.isPending} onClick={() => {
+            mutation.reset();
+            setEditing(true);
+          }}>{copy.move}</SecondaryButton>}
           {meeting.attendance === 'going' && <SecondaryButton disabled={mutation.isPending}
             onClick={() => mutation.mutate({ enabled: !meeting.in_calendar })}>
             {meeting.in_calendar ? copy.removeCalendar : copy.addCalendar}
@@ -107,8 +116,11 @@ function MeetingDetails({ meeting }: { meeting: PulseMeeting }) {
             className="min-h-11 px-2 text-body-secondary-strong text-danger disabled:opacity-50">{copy.cancelMeeting}</button>}
         </div>
       </>}
-      {mutation.isError && <Banner tone="danger" icon="error" title={conflict ? copy.started : t('saveFailed')} />}
+      {mutation.isError && <Banner tone="danger" icon="error" title={changed ? copy.changed :
+        conflict ? copy.started : t('saveFailed')} />}
     </Card>
+    {editing && canMove && <MoveMeetingForm key={meeting.revision} meeting={meeting} pending={mutation.isPending}
+      onClose={() => setEditing(false)} onSave={input => mutation.mutate(input, { onSuccess: () => setEditing(false) })} />}
     {meeting.mine && Boolean(meeting.members?.length) && <Card className="gap-2 p-4">
       <h3 className="text-body-strong text-ink">{copy.attendees}</h3>
       <ul className="divide-y divide-line">
@@ -119,4 +131,37 @@ function MeetingDetails({ meeting }: { meeting: PulseMeeting }) {
       </ul>
     </Card>}
   </>;
+}
+
+function MoveMeetingForm({ meeting, pending, onClose, onSave }: {
+  meeting: PulseMeeting; pending: boolean; onClose: () => void;
+  onSave: (input: { starts_at: string; ends_at: string; revision: number }) => void;
+}) {
+  const { lang, t } = useI18n();
+  const copy = meetingCopy[lang];
+  const [start, setStart] = useState(() => localDateTime(new Date(meeting.starts_at)));
+  const [end, setEnd] = useState(() => localDateTime(new Date(meeting.ends_at)));
+  const input = scheduledMeetingInput('Pulse', start, end);
+  const changed = start !== localDateTime(new Date(meeting.starts_at)) || end !== localDateTime(new Date(meeting.ends_at));
+  return <Card className="gap-3 p-4">
+    <p className="text-body-secondary text-ink-2">{copy.moveHint}</p>
+    <form className="grid gap-3" onSubmit={event => {
+      event.preventDefault();
+      if (changed && input && !pending) onSave({ starts_at: input.starts_at, ends_at: input.ends_at, revision: meeting.revision });
+    }}>
+      <label className="grid gap-1 text-caption text-ink-2">{t('pulseCalendarStart')}
+        <input type="datetime-local" className={inputClass} value={start} required disabled={pending}
+          onChange={event => setStart(event.target.value)} />
+      </label>
+      <label className="grid gap-1 text-caption text-ink-2">{t('pulseCalendarEnd')}
+        <input type="datetime-local" className={inputClass} value={end} required disabled={pending}
+          onChange={event => setEnd(event.target.value)} />
+      </label>
+      {!input && <p className="text-body-secondary text-danger">{copy.invalidTime}</p>}
+      <div className="flex flex-wrap gap-2">
+        <SecondaryButton onClick={onClose} disabled={pending}>{t('cancel')}</SecondaryButton>
+        <PrimaryButton type="submit" progress={pending} disabled={!changed || !input}>{copy.move}</PrimaryButton>
+      </div>
+    </form>
+  </Card>;
 }

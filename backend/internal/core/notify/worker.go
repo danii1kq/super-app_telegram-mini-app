@@ -13,7 +13,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/danii1kq/srunal/internal/apps/day"
+	"github.com/danii1kq/srunal/internal/apps/pulse"
 	"github.com/danii1kq/srunal/internal/core/activity"
+	"github.com/danii1kq/srunal/internal/core/botnotice"
 	"github.com/danii1kq/srunal/internal/platform/postgres"
 	"github.com/danii1kq/srunal/internal/platform/secure"
 	"github.com/danii1kq/srunal/internal/platform/telegram"
@@ -152,7 +154,8 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	isReplyDigest := item.kind == activity.DigestKind
 	isDay := item.kind == day.ReminderKind
 	isPostReminder := item.kind == postReminderKind
-	isSplit := !isActivity && !isReplyDigest && !isDay && !isPostReminder && !strings.HasPrefix(item.kind, "tinder.") && !strings.HasPrefix(item.kind, "friend.") && !strings.HasPrefix(item.kind, "skid.")
+	isMeeting := item.kind == pulse.MeetingInvited || item.kind == pulse.MeetingMoved || item.kind == pulse.MeetingCancelled
+	isSplit := strings.HasPrefix(item.kind, "split.")
 	if !allowed || (!enabled && isSplit) {
 		w.mark(ctx, item, "skipped", "notifications disabled")
 		return
@@ -269,7 +272,9 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 	}
 
 	aad := noticeAAD(item.userID, item.dedupeKey)
-	if isActivity || isReplyDigest {
+	if isMeeting {
+		aad = botnotice.AAD(item.userID, item.dedupeKey)
+	} else if isActivity || isReplyDigest {
 		aad = activity.DeliveryAAD(item.userID, item.dedupeKey)
 	} else if isDay {
 		aad = day.ReminderAAD(item.userID, item.dedupeKey)
@@ -288,7 +293,34 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 		return
 	}
 	var body payload
-	if isActivity || isReplyDigest {
+	var silent bool
+	if isMeeting {
+		body, err = w.meetingNotice(ctx, item, string(raw), lang)
+		if err != nil {
+			w.fail(ctx, item, "meeting lookup failed", time.Minute)
+			return
+		}
+		if body.Text == "" {
+			w.mark(ctx, item, "skipped", "meeting unavailable")
+			return
+		}
+		var zone string
+		var start, end *int16
+		err = w.pool.QueryRow(ctx, `SELECT timezone,activity_quiet_start,activity_quiet_end FROM user_settings WHERE user_id=$1`, item.userID).Scan(&zone, &start, &end)
+		if err != nil {
+			w.fail(ctx, item, "quiet hours lookup failed", time.Minute)
+			return
+		}
+		if until := activity.QuietEnd(w.now(), zone, start, end); !until.IsZero() {
+			silent = item.kind == pulse.MeetingMoved || item.kind == pulse.MeetingCancelled
+			if !silent {
+				if err := w.deferUntil(ctx, item, until); err != nil {
+					w.fail(ctx, item, "quiet hours deferral failed", time.Minute)
+				}
+				return
+			}
+		}
+	} else if isActivity || isReplyDigest {
 		if isReplyDigest {
 			body, err = w.activityDigest(ctx, item, lang)
 		} else {
@@ -370,12 +402,13 @@ func (w *Worker) deliver(ctx context.Context, item job) {
 			body.Text = "SruSplit: an update is available. Open the app for details."
 		}
 	}
-	if !isActivity && !isReplyDigest && !isDay && !isPostReminder {
+	if !isActivity && !isReplyDigest && !isDay && !isPostReminder && !isMeeting {
 		body.ButtonURL = telegram.NotificationLink(w.miniAppURL, body.ButtonURL)
 	}
 	request := telegram.SendMessageRequest{
-		ChatID: chatID,
-		Text:   body.Text,
+		ChatID:              chatID,
+		Text:                body.Text,
+		DisableNotification: silent,
 	}
 	if body.ButtonURL != "" {
 		request.ReplyMarkup = &telegram.InlineMarkup{

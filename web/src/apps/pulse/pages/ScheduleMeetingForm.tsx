@@ -7,7 +7,7 @@ import { meetingCopy } from '../meetingCopy';
 import { useScheduleMeeting } from '../mutations';
 import { localDateTime, scheduledMeetingInput } from '../time';
 
-const inputClass = 'h-12 min-w-0 w-full rounded-xl bg-neutral-soft/60 px-3 text-body-lg text-ink outline-none focus:ring-2 focus:ring-accent';
+export const inputClass = 'h-12 min-w-0 w-full rounded-xl bg-neutral-soft/60 px-3 text-body-lg text-ink outline-none focus:ring-2 focus:ring-accent';
 
 export function ScheduleMeetingForm({ status, onClose, onCreated }: {
   status: PulseStatus; onClose: () => void; onCreated: (id: string) => void;
