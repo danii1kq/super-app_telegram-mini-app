@@ -7,6 +7,7 @@ import { RulesContent, RulesPage } from '@/core/profile/RulesPage';
 import { ArtFeed, ArtPostPage } from './Feed';
 import { artPath } from './model';
 import { ArtDirtyContext } from './unsaved';
+import { useTabMemory } from '@/app/tabMemory';
 import './art.css';
 import './profile.css';
 
@@ -23,6 +24,8 @@ const ContestPage = lazy(() => import('./Contests').then(module => ({ default: m
 function Layout() {
   const { me } = useSession(); const t = useT(); const navigate = useNavigate(); const location = useLocation();
   const [dirty, setDirty] = useState(false);
+  const memory = useTabMemory();
+  const feedTo = location.pathname === artPath ? artPath + location.search : memory?.artFeed?.to ?? artPath;
   const mayLeave = () => !dirty || window.confirm(t('artDiscard'));
   return <ArtDirtyContext.Provider value={setDirty}><div className="art-shell" onClickCapture={event => { if ((event.target as Element).closest('a') && !mayLeave()) { event.preventDefault(); event.stopPropagation(); } }}>
     <AppHeader title="SruArt" leadingIcon="palette" onBack={() => {
@@ -33,7 +36,7 @@ function Layout() {
       <button type="button" className="art-icon" onClick={() => { if (mayLeave()) navigate(`${artPath}/rules`); }} aria-label={t('artRules')}><Icon name="info" /></button>
       <button type="button" className="art-icon" onClick={() => { if (mayLeave()) navigate(`${artPath}/contests`); }} aria-label={t('artContests')}><Icon name="star" /></button>
     </>} />
-    <main className="art-main motion-screen"><Suspense fallback={<div role="status" aria-label={t('loading')}><Skeleton className="h-24" /></div>}><Outlet /></Suspense></main><nav className="art-nav" aria-label="SruArt"><NavLink to={artPath} end><Icon name="dynamic_feed" /><span>{t('artFeed')}</span></NavLink><NavLink to={`${artPath}/new`} className="art-nav-new" aria-label={t('artNew')}><Icon name="add" size={28} /></NavLink><NavLink to={`${artPath}/gallery/${me!.id}`}><Icon name="palette" /><span>{t('artGallery')}</span></NavLink></nav>
+    <main className="art-main motion-screen"><Suspense fallback={<div role="status" aria-label={t('loading')}><Skeleton className="h-24" /></div>}><Outlet /></Suspense></main><nav className="art-nav" aria-label="SruArt"><NavLink to={feedTo} state={{ restoreArtFeed: true }} end><Icon name="dynamic_feed" /><span>{t('artFeed')}</span></NavLink><NavLink to={`${artPath}/new`} className="art-nav-new" aria-label={t('artNew')}><Icon name="add" size={28} /></NavLink><NavLink to={`${artPath}/gallery/${me!.id}`}><Icon name="palette" /><span>{t('artGallery')}</span></NavLink></nav>
   </div></ArtDirtyContext.Provider>;
 }
 export default function ArtRoutes() {

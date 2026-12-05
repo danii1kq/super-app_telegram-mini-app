@@ -3,7 +3,7 @@ import { swipeAxis } from './tabSwipe';
 import type { MeetingSlot } from '@/apps/day/meetingSlots';
 import type { PostDraftStore } from '@/core/social/postDraft';
 
-type Position = { top: number; anchor?: { id: string; offset: number } };
+export type Position = { top: number; anchor?: { id: string; offset: number } };
 type TabMemory = {
   positions: Map<string, Position>;
   feedTo: string;
@@ -11,6 +11,7 @@ type TabMemory = {
   calendar?: { selected: Date; month: Date; gridOpen?: boolean };
   meetingSlots?: MeetingSlot[];
   postDraft?: PostDraftStore;
+  artFeed?: { to: string; last?: Position; history: Map<string, Position> };
 };
 
 export function newTabMemory(): TabMemory {

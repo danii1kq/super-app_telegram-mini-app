@@ -12,8 +12,7 @@ import { ArtworkViewer } from './ArtworkViewer';
 import { ReportButton } from '@/core/moderation/ReportButton';
 import { PostReminderButton } from '@/core/today/PostReminder';
 import { useArtLabels } from './labels';
-
-const feedOffsets = new Map<string, number>();
+import { useTabMemory, type Position } from '@/app/tabMemory';
 
 function ArtworkActions({ post, contest, ended = false, detailed = false }: { post: Post; contest?: string; ended?: boolean; detailed?: boolean }) {
   const t = useT();
@@ -44,7 +43,7 @@ function FeedArtwork({ post }: { post: Post }) {
   const path = `${artPath}/post/${post.id}`;
   const cover = post.pictures[0];
   const ratio = cover?.width && cover.height ? Math.min(1.65, Math.max(.82, cover.width / cover.height)) : 1.25;
-  return <article className="art-feed-card" aria-label={title}>
+  return <article className="art-feed-card" data-art-feed-card={post.id} aria-label={title}>
     <Link className="art-feed-cover" to={path} aria-label={`${t('postOpen')} · ${title}`}
       style={{ '--art-cover-ratio': ratio } as CSSProperties}>
       <ArtImage id={post.nsfw ? undefined : cover?.id} alt={title} spoiler={post.nsfw ? 'badge' : undefined} />
@@ -130,19 +129,71 @@ export function ArtFeed() {
   const [search, setSearch] = useState(query); const data = useArtPages<Post>(`/feed?mode=${encodeURIComponent(mode)}&tag=${encodeURIComponent(tag)}&q=${encodeURIComponent(query)}`);
   const end = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const historyKey = useLocation().key;
+  const location = useLocation();
+  const memory = useTabMemory();
+  const historyKey = location.key;
+  const to = artPath + location.search;
+  const interrupted = useRef('');
+  const restored = useRef('');
+  const waitingForScroll = useRef(false);
+  const capture = useRef<() => void>(undefined);
   const people = useArtQuery<Page<Person>>(`/people?q=${encodeURIComponent(query)}`, !!query);
   const items = data.data?.pages.flatMap(page => page.items) ?? [];
   useLayoutEffect(() => {
-    if (data.isSuccess && scroller.current) scroller.current.scrollTop = feedOffsets.get(historyKey) ?? 0;
-  }, [data.isSuccess, historyKey]);
+    const node = scroller.current;
+    if (!memory || !node) return;
+    memory.artFeed ??= { to, history: new Map() };
+    const saved = memory.artFeed;
+    const previous = saved.history.get(historyKey) ?? (location.state?.restoreArtFeed && saved.to === to ? saved.last : undefined);
+    saved.to = to;
+    if (previous) saved.last = previous;
+    else saved.last = undefined;
+    if (!data.isSuccess) return;
+    const bounds = node.getBoundingClientRect();
+    if (restored.current !== historyKey && interrupted.current !== historyKey) {
+      const anchor = previous?.anchor;
+      const card = anchor && node.querySelector(`[data-art-feed-card="${CSS.escape(anchor.id)}"]`);
+      waitingForScroll.current = Boolean(anchor && !card);
+      node.scrollTop = card && anchor ? node.scrollTop + card.getBoundingClientRect().top - bounds.top - anchor.offset : previous?.top ?? 0;
+    }
+    restored.current = historyKey;
+    const save = () => {
+      const view = node.getBoundingClientRect();
+      const first = Array.from(node.querySelectorAll<HTMLElement>('[data-art-feed-card]')).find(card => {
+        const box = card.getBoundingClientRect();
+        return box.bottom > view.top && box.top < view.bottom;
+      });
+      const position: Position = { top: node.scrollTop, anchor: first?.dataset.artFeedCard
+        ? { id: first.dataset.artFeedCard, offset: first.getBoundingClientRect().top - view.top } : undefined };
+      saved.history.delete(historyKey);
+      saved.history.set(historyKey, position);
+      if (saved.history.size > 24) saved.history.delete(saved.history.keys().next().value!);
+      saved.last = position;
+    };
+    capture.current = save;
+    save();
+    let frame = 0;
+    const scroll = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; save(); });
+    };
+    node.addEventListener('scroll', scroll, { passive: true });
+    return () => {
+      node.removeEventListener('scroll', scroll);
+      cancelAnimationFrame(frame);
+      capture.current = undefined;
+    };
+  }, [data.isSuccess, historyKey, location.state, memory, to]);
   useEffect(() => setSearch(tag ? `#${tag}` : query), [query, tag]);
   useEffect(() => {
     if (!end.current || !data.hasNextPage || data.isFetchingNextPage || data.isFetchNextPageError || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(entries => { if (entries[0]?.isIntersecting) void data.fetchNextPage(); },
+    const observer = new IntersectionObserver(entries => { if (entries[0]?.isIntersecting && !waitingForScroll.current) void data.fetchNextPage(); },
       { root: scroller.current, rootMargin: '350px' });
     observer.observe(end.current); return () => observer.disconnect();
   }, [data.hasNextPage, data.isFetchingNextPage, data.isFetchNextPageError, data.fetchNextPage]);
+  const continueScrolling = () => {
+    interrupted.current = historyKey;
+    waitingForScroll.current = false;
+  };
   const kind = mode === 'following' ? 'Following' : mode === 'saved' ? 'Saved' : '';
   return <>
     <div className="art-feed-tools">
@@ -158,11 +209,8 @@ export function ArtFeed() {
       {!!people.data?.items.length && <div className="art-search-artists" aria-label={t('artArtists')}>{people.data.items.map(person => <ArtistLink key={person.id} person={person} />)}</div>}
     </div>
     <div className="art-feed-scroll" ref={scroller} key={historyKey} tabIndex={0} aria-label={t('artFeed')}
-      onScroll={event => {
-        feedOffsets.delete(historyKey);
-        feedOffsets.set(historyKey, event.currentTarget.scrollTop);
-        if (feedOffsets.size > 24) feedOffsets.delete(feedOffsets.keys().next().value!);
-      }}>
+      onClickCapture={() => capture.current?.()}
+      onWheel={continueScrolling} onTouchMove={continueScrolling} onKeyDown={continueScrolling}>
       <ErrorMessage error={data.error} />{data.error && <button type="button" className="art-button" onClick={() => void data.refetch()}>{t('artRetry')}</button>}
       {data.isPending && <div className="art-feed-grid" role="status" aria-label={t('artLoading')}>
         {[0, 1, 2].map(index => <div key={index} className="art-feed-placeholder" />)}

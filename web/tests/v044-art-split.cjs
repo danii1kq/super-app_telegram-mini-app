@@ -13,7 +13,8 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG'); process.exit(2); 
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); page.setDefaultTimeout(8000);
+  const viewport = process.argv.includes('--wide') ? { width: 1280, height: 800 } : { width: 390, height: 844 };
+  const page = await browser.newPage({ viewport, hasTouch: true }); page.setDefaultTimeout(8000);
   const errors = [], expenses = []; page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => { window.Telegram = { WebApp: { initData: 'fixture', initDataUnsafe: { user: { id: 42 } }, platform: 'android', version: '9.1', isActive: true, isVersionAtLeast: () => true, ready() {}, expand() {}, showConfirm(_text, callback) { callback(true); }, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, disableVerticalSwipes() {}, enableVerticalSwipes() {}, BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, HapticFeedback: { impactOccurred() {}, selectionChanged() {}, notificationOccurred() {} } } }; });
   await page.route('https://telegram.org/**', r => r.fulfill({ body: '', contentType: 'text/javascript' }));
@@ -21,6 +22,13 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG'); process.exit(2); 
     const path = new URL(r.request().url()).pathname;
     if (path === '/api/v1/auth/telegram') return r.fulfill({ json: { token: 'test', me } });
     if (path === '/api/v1/art/posts/1') return r.fulfill({ json: post });
+    if (path === '/api/v1/art/profiles/42') return r.fulfill({ json: { id: '42', followers: 0, following: 0, posts: 0,
+      settings: { name: 'Artist', blocks: ['gallery'], sections: [], tags: [] } } });
+    if (path === '/api/v1/art/feed') {
+      const { searchParams } = new URL(r.request().url());
+      const items = searchParams.has('author') ? [] : Array.from({ length: 24 }, (_, i) => ({ ...post, id: String(i + 1), title: 'Work ' + (i + 1) }));
+      return r.fulfill({ json: { items, next: '' } });
+    }
     if (path.startsWith('/api/v1/art/media/')) return r.fulfill({ body: pixel, contentType: 'image/png' });
     if (path === '/api/v1/art/posts/1/comments') return r.fulfill({ json: { items: [], next: '' } });
     if (path === '/api/v1/split/groups/7/members') return r.fulfill({ json: { members: ['42', '43'], people: [{ id: '42', public_name: 'Test' }, { id: '43', public_name: 'Friend' }] } });
@@ -46,6 +54,30 @@ const watchdog = setTimeout(() => { console.error('WATCHDOG'); process.exit(2); 
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   assert.ok(Number(await range.inputValue()) >= 65 && Number(await range.inputValue()) <= 85);
   await page.getByRole('button', { name: 'Закрыть' }).click();
+
+  await page.goto(base + '/apps/art?mode=saved&tag=design');
+  const card = page.locator('[data-art-feed-card="9"]');
+  const scroller = page.locator('.art-feed-scroll');
+  const artTabs = page.getByRole('navigation', { name: 'SruArt' });
+  await card.waitFor();
+  const offset = await card.evaluate(node => {
+    const parent = node.closest('.art-feed-scroll');
+    parent.scrollTop += node.getBoundingClientRect().top - parent.getBoundingClientRect().top - 12;
+    return parent.scrollTop;
+  });
+  assert.ok(offset > 300);
+  await artTabs.getByRole('link', { name: 'Моя галерея' }).click();
+  await page.waitForURL('**/apps/art/gallery/42');
+  await artTabs.getByRole('link', { name: 'Лента' }).click();
+  await page.waitForURL('**/apps/art?mode=saved&tag=design');
+  await page.waitForFunction(offset => Math.abs(document.querySelector('.art-feed-scroll')?.scrollTop - offset) < 3, offset);
+  assert.equal(await page.getByRole('searchbox').inputValue(), '#design');
+  await page.goBack();
+  await page.waitForURL('**/apps/art/gallery/42');
+  await page.goBack();
+  await page.waitForURL('**/apps/art?mode=saved&tag=design');
+  await scroller.waitFor();
+  await page.waitForFunction(offset => Math.abs(document.querySelector('.art-feed-scroll')?.scrollTop - offset) < 3, offset);
 
   await page.goto(base + '/apps/split/7');
   await page.getByRole('button', { name: 'Добавить расход' }).click();

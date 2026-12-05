@@ -95,6 +95,7 @@ jobs:
         run: |
           node tests/v049-shell.cjs
           node tests/v044-day-today.cjs
+          node tests/v044-art-split.cjs
 
       - name: Dependencies
         working-directory: web
