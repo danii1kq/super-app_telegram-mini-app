@@ -590,11 +590,18 @@ async function checkPoll(browser, base, viewport) {
     await page.getByLabel('Allow multiple answers').check();
     await page.getByLabel('Who can see names').selectOption('author');
     await page.locator('input[type="file"]').setInputFiles({ name: 'fixture.gif', mimeType: 'image/gif',
-      buffer: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64') });
+      buffer: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') });
     const publish = page.getByRole('button', { name: 'Publish', exact: true });
     const firstPublish = page.waitForResponse(response => response.url().endsWith('/posts') && response.status() === 503);
     await publish.click();
     await firstPublish;
+    await page.locator('nav a[href="/feed"]:visible').click();
+    await page.waitForURL('**/feed');
+    await page.getByRole('button', { name: 'Create a post' }).click();
+    await page.waitForURL('**/feed/new');
+    assert.equal(await page.getByLabel('Question', { exact: true }).inputValue(), 'Which days?');
+    assert.equal(await page.getByLabel('Who can see names').inputValue(), 'author');
+    await page.locator('main img[src^="blob:"]').waitFor();
     await publish.click();
     await page.waitForURL('**/posts/1');
     await page.locator('nav a[href="/feed"]:visible').click();
@@ -612,6 +619,15 @@ async function checkPoll(browser, base, viewport) {
     await page.getByRole('link', { name: 'Visible voter' }).waitFor();
     assert.equal(nameFetches, 1);
     assert.equal(votes, 1);
+    await page.getByRole('button', { name: 'Create a post' }).click();
+    await page.getByRole('button', { name: 'Add poll', exact: true }).click();
+    await page.getByLabel('Question', { exact: true }).fill('Past deadline');
+    await page.getByLabel('Option 1', { exact: true }).fill('First');
+    await page.getByLabel('Option 2', { exact: true }).fill('Second');
+    await page.getByLabel('Closes at').fill('2020-01-01T10:00');
+    assert.equal(await publish.isDisabled(), true);
+    await page.getByRole('button', { name: 'Clear draft' }).click();
+    await page.getByRole('button', { name: 'Add poll', exact: true }).waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

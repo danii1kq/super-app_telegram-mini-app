@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCreatePost } from './mutations';
 import { deviceStorage, setClosingConfirmation } from '@/shared/telegram/sdk';
@@ -8,6 +8,9 @@ import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
 import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 import { emptyPoll, PollFields, pollPayload, type PollDraft } from './PollFields';
+import { createPostDraftStore, emptyPostDraft, type PostDraft } from './postDraft';
+import { useTabMemory } from '@/app/tabMemory';
+import { getSessionGeneration, isCurrentSession } from '@/shared/api/client';
 
 function readDraft(key: string): { text: string; requestKey?: string } {
   try {
@@ -39,27 +42,30 @@ function Composer() {
   const navigate = useNavigate();
   const feedback = useFeedback();
   const { me, status } = useSession();
+  const memory = useTabMemory();
   const storageKey = me ? 'srunal.feed.draft.' + me.id : '';
   useDeviceKeys(storageKey);
   const create = useCreatePost();
 
-  const [restored] = useState(() => storageKey ? readDraft(storageKey) : { text: '' });
-  const [draft, setDraft] = useState(restored.text);
-  const [file, setFile] = useState<File | null>(null);
-  const [poll, setPoll] = useState<PollDraft>();
+  const [store] = useState(() => memory?.postDraft ?? createPostDraftStore({
+    ...emptyPostDraft, ...(storageKey ? readDraft(storageKey) : undefined),
+  }));
+  const { text: draft, file, poll, pending: busy = false } = useSyncExternalStore(store.subscribe, store.get);
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
-  const requestKey = useRef<string | undefined>(restored.requestKey);
+  const mounted = useRef(false);
+
+  useLayoutEffect(() => {
+    if (memory) memory.postDraft = store;
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, [memory, store]);
 
   const dirty = draft.trim().length > 0 || file !== null || Boolean(poll);
   const pollInput = poll && pollPayload(poll);
   const publishable = poll ? Boolean(pollInput) : Boolean(draft.trim() || file);
   function changePoll(value?: PollDraft) {
-    requestKey.current = undefined;
-    storeDraft(draft);
-    setPoll(value);
+    editDraft({ poll: value });
   }
 
   // Telegram asks before closing the app while the draft is unsaved.
@@ -85,40 +91,48 @@ function Composer() {
     else deviceStorage.remove(storageKey);
   };
 
-  const changeDraft = (text: string) => {
-    requestKey.current = undefined;
-    setDraft(text);
-    storeDraft(text);
+  const editDraft = (patch: Partial<PostDraft>) => {
+    if (store.get().pending) return;
+    const next = { ...store.get(), ...patch, requestKey: undefined };
+    store.set(next);
+    storeDraft(next.text);
+    setError('');
   };
 
   const pick = (picked: File | null) => {
-    setError('');
-    requestKey.current = undefined;
-    setFile(picked);
-    storeDraft(draft);
+    if (picked && (!picked.size || picked.size > 20 * 1024 * 1024)) {
+      setError(t('feedDraftFileLimit'));
+      return;
+    }
+    editDraft({ file: picked });
   };
 
   const publish = async () => {
-    const body = draft.trim();
-    if (!publishable || submitting.current || status !== 'ready') return;
-    submitting.current = true;
-    setBusy(true);
+    const current = store.get();
+    const poll = current.poll && pollPayload(current.poll);
+    if (!publishable || current.pending || status !== 'ready') return;
+    if (current.poll && !poll) {
+      setError(t('feedDraftPollDeadline'));
+      return;
+    }
+    const snapshot = { ...current, requestKey: current.requestKey ?? crypto.randomUUID(), pending: true };
+    const generation = getSessionGeneration();
+    store.set(snapshot);
     setError('');
+    if (!snapshot.file && !snapshot.poll) storeDraft(snapshot.text, snapshot.requestKey);
     try {
-      requestKey.current ??= crypto.randomUUID();
-      if (!file && !poll) storeDraft(draft, requestKey.current);
-      const snapshot = storageKey ? deviceStorage.get(storageKey) : null;
-      const created = await create.mutateAsync({ body, audience: 'public', image: file, clientId: requestKey.current, poll: pollInput });
-      if (storageKey && deviceStorage.get(storageKey) === snapshot) deviceStorage.remove(storageKey);
-      setClosingConfirmation(false);
-      feedback(t('published'));
-      navigate(created.id ? `/posts/${created.id}` : '/feed', { replace: true });
+      const created = await create.mutateAsync({ body: snapshot.text.trim(), audience: 'public', image: snapshot.file, clientId: snapshot.requestKey, poll });
+      if (!isCurrentSession(generation) || store.get() !== snapshot) return;
+      store.set(emptyPostDraft);
+      if (storageKey) deviceStorage.remove(storageKey);
+      if (mounted.current) {
+        feedback(t('published'));
+        navigate(created.id ? `/posts/${created.id}` : '/feed', { replace: true });
+      }
     } catch (failure) {
-      // The draft and the file stay, so a retry is one tap.
-      setError(failure instanceof Error ? failure.message : t('publishFailed'));
+      if (mounted.current && isCurrentSession(generation)) setError(failure instanceof Error ? failure.message : t('publishFailed'));
     } finally {
-      submitting.current = false;
-      setBusy(false);
+      if (store.get() === snapshot) store.set(isCurrentSession(generation) ? { ...snapshot, pending: false } : emptyPostDraft);
     }
   };
 
@@ -129,7 +143,7 @@ function Composer() {
       <div className="flex flex-col gap-3 pt-2">
         <textarea
           value={draft}
-          onChange={(event) => changeDraft(event.target.value)}
+          onChange={event => editDraft({ text: event.target.value })}
           autoFocus
           placeholder={t('postPlaceholder')}
           aria-label={t('postPlaceholder')}
@@ -161,7 +175,11 @@ function Composer() {
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={(event) => pick(event.target.files?.[0] ?? null)}
+              onChange={event => {
+                const next = event.target.files?.[0];
+                event.target.value = '';
+                if (next) pick(next);
+              }}
               disabled={busy}
               className="hidden"
             />
@@ -174,10 +192,10 @@ function Composer() {
         </SecondaryButton>
         {poll && <PollFields draft={poll} change={changePoll} disabled={busy} />}
         <p className="px-1 text-caption text-ink-2">{t('publicPostHint')}</p>
-        {draft.trim() && <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
-          <span className="text-caption text-ink-2">{t('feedDraftDevice')}</span>
+        {dirty && <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
+          <span className="text-caption text-ink-2">{t(file || poll ? 'feedDraftSession' : 'feedDraftDevice')}</span>
           <button type="button" disabled={busy} className="min-h-11 text-body-secondary text-accent"
-            onClick={() => { setFile(null); setError(''); changeDraft(''); }}>{t('feedDraftClear')}</button>
+            onClick={() => editDraft({ ...emptyPostDraft, poll: undefined })}>{t('feedDraftClear')}</button>
         </div>}
         {error ? <FieldError>{error}</FieldError> : null}
 

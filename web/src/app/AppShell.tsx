@@ -46,6 +46,14 @@ export function AppShell() {
   const hideTabs = insideApp;
   const rail = !hideTabs && viewport !== 'mobile';
   const wide = viewport === 'desktop';
+  useLayoutEffect(() => {
+    const release = () => {
+      if (memory.postDraft) memory.postDraft.set({ text: '', file: null });
+      memory.postDraft = undefined;
+    };
+    window.addEventListener('pagehide', release);
+    return () => window.removeEventListener('pagehide', release);
+  }, [memory]);
   const mobile = viewport === 'mobile';
   const gesture = useMemo(() => {
     const warmed = new Set<string>();

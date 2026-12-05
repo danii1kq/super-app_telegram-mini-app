@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, type RefObject } from 'react';
 import { swipeAxis } from './tabSwipe';
 import type { MeetingSlot } from '@/apps/day/meetingSlots';
+import type { PostDraftStore } from '@/core/social/postDraft';
 
 type Position = { top: number; anchor?: { id: string; offset: number } };
 type TabMemory = {
@@ -9,6 +10,7 @@ type TabMemory = {
   checkedFeeds: Set<string>;
   calendar?: { selected: Date; month: Date; gridOpen?: boolean };
   meetingSlots?: MeetingSlot[];
+  postDraft?: PostDraftStore;
 };
 
 export function newTabMemory(): TabMemory {

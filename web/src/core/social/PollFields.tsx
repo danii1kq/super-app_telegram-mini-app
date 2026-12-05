@@ -15,7 +15,7 @@ export function pollPayload(draft: PollDraft): PollInput | undefined {
   const question = input.question.trim();
   const options = input.options.map(value => value.trim());
   if (!question || options.some(value => !value) || new Set(options.map(value => value.toLowerCase())).size !== options.length ||
-      deadline && !date) return;
+      deadline && (!date || date.getTime() <= Date.now())) return;
   return { ...input, question, options, closes_at: date?.toISOString() ?? null, results_after_close: Boolean(date && input.results_after_close) };
 }
 
