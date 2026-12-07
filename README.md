@@ -1,16 +1,16 @@
-# SruNal
+# @srunal_bot
 
 [Русская версия](readme-ru.md)
 
-SruNal source code is available under the [MIT License](LICENSE). Third-party materials keep their own terms, including [bundled fonts](shared/fonts/README.md) and the [Docgen presentation skill](services/docgen/backend/skills/pptx/LICENSE.txt).
+Source code is available under the [MIT License](LICENSE). Third-party materials keep their own terms, including [bundled fonts](shared/fonts/README.md) and the [Docgen presentation skill](services/docgen/backend/skills/pptx/LICENSE.txt).
 
-SruNal v0.5.3 is a Telegram Mini App with a social feed, profiles, friends and a personal calendar. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
+A super app made for friends: a Telegram Mini App with a social feed, profiles, friends, a personal calendar, shared expenses, games, art and more. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
 **Today** shows upcoming calendar events, SruWork deadlines and unread activity in one private screen. Its quick actions open event creation, receipt upload and SruWork forms. Imported SruDay timetables can repeat weekly until a chosen semester end, with individual class exceptions. SruPulse supports voting for two or three meeting times, SruArt compares the final image with a process stage, and SruSplit reuses per-account expense templates stored on the device. The feed is the starting tab. Settings let you choose the light theme, the dark theme or follow Telegram.
 
 Open **My restrictions** in Settings to see your hidden posts, comments and penalties or submit an appeal. In the feed and SruArt, one button opens the whole reply branch.
 
-Share posts, comments and profiles from the SruNal feed and SruArt. Comment links open the exact reply. **Activity** in Settings shows replies, friend requests and appeal decisions.
+Share posts, comments and profiles from the feed and SruArt. Comment links open the exact reply. **Activity** in Settings shows replies, friend requests and appeal decisions.
 
 | App | What it does |
 | --- | --- |
@@ -29,9 +29,9 @@ SruZen is available to administrators and invited accounts. It keeps new chats e
 
 Switch the feed between all posts, friends and private bookmarks. Find public posts by text or author name, and edit the text of your own posts. Post text drafts resume on the same device. Add a SruWork deadline to your personal SruDay calendar and choose an optional Telegram reminder.
 
-Loaded feed photos are kept in memory while SruNal is open. When you return, available photos reuse the downloaded bytes. Access to restricted photos is checked before display.
+Loaded feed photos are kept in memory while the app is open. When you return, available photos reuse the downloaded bytes. Access to restricted photos is checked before display.
 
-Main tabs remember where you left off while SruNal is open. The feed keeps your filter and search, and the calendar keeps your selected day and month.
+Main tabs remember where you left off while the app is open. The feed keeps your filter and search, and the calendar keeps your selected day and month.
 
 On phones, swipe sideways across the content or bottom bar to switch between the five main tabs. Swiping the calendar grid changes the month. When your device uses reduced motion, tabs switch instantly.
 
@@ -41,11 +41,11 @@ In the calendar, **Share week** previews the selected classes and events before 
 
 **When shall we meet?** finds free time on the selected day. Choose two or three slots and invite people to vote in SruPulse. The calendar passes only the selected time slots to the vote.
 
-Organizers can reschedule a meeting before it starts. Invitees receive the new invitation in the SruNal bot and can confirm again from **Today → Needs my response**. That section also shows SruPulse votes that need a response.
+Organizers can reschedule a meeting before it starts. Invitees receive the new invitation from [@srunal_bot](https://t.me/srunal_bot) and can confirm again from **Today → Needs my response**. That section also shows SruPulse votes that need a response.
 
-Feed polls refresh their results at closing time. Voters with bot notifications enabled receive a link to the results. Open **SruNal news** in Settings to read official announcements, or turn on the separate Telegram subscription. [Notification settings and delivery](docs/08-bot-notifications.md)
+Feed polls refresh their results at closing time. Voters with bot notifications enabled receive a link to the results. Open the news section in Settings to read official announcements, or turn on the separate Telegram subscription. [Notification settings and delivery](docs/08-bot-notifications.md)
 
-Post authors can pin one top-level comment. A post draft keeps its poll and photo when you switch tabs while SruNal is open. SruArt restores the feed position, filter and search when you return to the feed.
+Post authors can pin one top-level comment. A post draft keeps its poll and photo when you switch tabs while the app is open. SruArt restores the feed position, filter and search when you return to the feed.
 
 ## Stack and layout
 
