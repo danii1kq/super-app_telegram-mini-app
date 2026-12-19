@@ -100,6 +100,63 @@ func (c *Client) SendMessage(ctx context.Context, req SendMessageRequest) (int64
 	return parsed.Result.MessageID, nil
 }
 
+func (c *Client) postBot(ctx context.Context, method string, payload any) error {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("telegram: marshal: %w", err)
+	}
+	url := fmt.Sprintf("%s/bot%s/%s", c.baseURL, c.token, method)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("telegram: request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(httpReq)
+	if err != nil {
+		return fmt.Errorf("telegram: send: %w", err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return fmt.Errorf("telegram: read: %w", err)
+	}
+	var parsed struct {
+		OK          bool   `json:"ok"`
+		Description string `json:"description"`
+		Parameters  struct {
+			RetryAfter int `json:"retry_after"`
+		} `json:"parameters"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return fmt.Errorf("telegram: decode: %w", err)
+	}
+	if !parsed.OK {
+		return &APIError{Description: parsed.Description, RetryAfter: parsed.Parameters.RetryAfter}
+	}
+	return nil
+}
+
+// AnswerCallbackQuery stops the Telegram button spinner and optionally shows a toast.
+func (c *Client) AnswerCallbackQuery(ctx context.Context, callbackID, text string, showAlert bool) error {
+	return c.postBot(ctx, "answerCallbackQuery", map[string]any{
+		"callback_query_id": callbackID,
+		"text":              text,
+		"show_alert":        showAlert,
+	})
+}
+
+// EditMessageReplyMarkup replaces or removes inline buttons on a bot message.
+func (c *Client) EditMessageReplyMarkup(ctx context.Context, chatID, messageID int64, markup *InlineMarkup) error {
+	payload := map[string]any{
+		"chat_id":    chatID,
+		"message_id": messageID,
+	}
+	if markup != nil {
+		payload["reply_markup"] = markup
+	}
+	return c.postBot(ctx, "editMessageReplyMarkup", payload)
+}
+
 // APIError is a non-ok Bot API answer. RetryAfter is set when Telegram asked to
 // slow down.
 type APIError struct {
