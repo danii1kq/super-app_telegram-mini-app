@@ -85,11 +85,17 @@ services:
       SRUNAL_DAY_API_TOKEN: ${SRUNAL_DAY_API_TOKEN:-}
       SRUNAL_DOC_API_URL: http://docgen:8080
       SRUNAL_DOC_API_TOKEN: ${SRUNAL_WEBHOOK_SECRET}
+      SRUNAL_FORUMST_ENABLED: ${SRUNAL_FORUMST_ENABLED:-false}
+      SRUNAL_FORUMST_URL: ${SRUNAL_FORUMST_URL:-}
+      SRUNAL_FORUMST_BOT_SECRET: ${SRUNAL_FORUMST_BOT_SECRET:-}
     volumes:
       - ../web/public/skid:/app/web/skid:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
+    networks:
+      - default
+      - forumst-net
     restart: unless-stopped
 
   worker:
@@ -180,7 +186,15 @@ services:
       - caddy_config:/config
     depends_on:
       - api
+    networks:
+      - default
+      - forumst-net
     restart: unless-stopped
+
+networks:
+  default:
+  forumst-net:
+    external: true
 
 volumes:
   pgdata:

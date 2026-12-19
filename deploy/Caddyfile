@@ -33,3 +33,31 @@
 	@shell path / /index.html
 	header @shell Cache-Control "no-cache"
 }
+
+olx-hunter.srunal-kz.duckdns.org {
+	encode zstd gzip
+	reverse_proxy olx-hunter:8765 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+forumst.srunal-kz.duckdns.org {
+	encode zstd gzip
+
+	@metrics path /api/metrics
+	handle @metrics {
+		respond 404
+	}
+
+	handle /api/* {
+		header Cache-Control "no-store"
+		reverse_proxy forumst:3000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}
