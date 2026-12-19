@@ -262,6 +262,9 @@ func NewAPI(ctx context.Context, cfg config.Config, pool *postgres.Pool) (http.H
 		cfg.BotUsername,
 	)
 	botHandler.SetOperatorBinder(docClient)
+	if cfg.ForumstEnabled {
+		botHandler.SetForumst(bot.NewForumstClient(cfg.ForumstURL, cfg.ForumstBotSecret))
+	}
 	if pool != nil {
 		botHandler.SetChatAvailable(func(ctx context.Context, telegramID int64) error {
 			_, err := pool.Exec(ctx, `UPDATE user_settings s SET bot_chat_available=true,updated_at=now()

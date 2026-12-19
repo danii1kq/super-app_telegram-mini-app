@@ -29,6 +29,16 @@ type OperatorBinder interface {
 	BindOperator(context.Context, int64, string, string) error
 }
 
+// CallbackAnswerer is implemented by the Bot API client; tests may omit it.
+type CallbackAnswerer interface {
+	AnswerCallbackQuery(ctx context.Context, callbackID, text string, showAlert bool) error
+}
+
+// MessageEditor removes inline buttons after a callback decision.
+type MessageEditor interface {
+	EditMessageReplyMarkup(ctx context.Context, chatID, messageID int64, markup *telegram.InlineMarkup) error
+}
+
 // Handler answers Telegram updates.
 type Handler struct {
 	bot Sender
@@ -42,7 +52,10 @@ type Handler struct {
 	binder        OperatorBinder
 	forward       func(context.Context, int64, int64, string, string) (string, string, error)
 	chatAvailable func(context.Context, int64) error
+	forumst       *ForumstClient
 }
+
+func (h *Handler) SetForumst(client *ForumstClient) { h.forumst = client }
 
 func (h *Handler) SetOperatorBinder(binder OperatorBinder) { h.binder = binder }
 
@@ -90,6 +103,23 @@ type update struct {
 		ForwardOrigin      json.RawMessage  `json:"forward_origin"`
 		WriteAccessAllowed *json.RawMessage `json:"write_access_allowed"`
 	} `json:"message"`
+	CallbackQuery *struct {
+		ID   string `json:"id"`
+		From *struct {
+			ID           int64  `json:"id"`
+			Username     string `json:"username"`
+			FirstName    string `json:"first_name"`
+			LanguageCode string `json:"language_code"`
+		} `json:"from"`
+		Message *struct {
+			MessageID int64 `json:"message_id"`
+			Chat      struct {
+				ID   int64  `json:"id"`
+				Type string `json:"type"`
+			} `json:"chat"`
+		} `json:"message"`
+		Data string `json:"data"`
+	} `json:"callback_query"`
 }
 
 // update answers one update.
@@ -106,6 +136,12 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	var body update
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
 		httpapi.WriteError(w, httpapi.BadRequest("update", "Некорректное обновление"))
+		return
+	}
+
+	if body.CallbackQuery != nil {
+		h.handleCallback(r.Context(), body.CallbackQuery)
+		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
 
@@ -144,6 +180,11 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
+	if strings.HasPrefix(launch, "FORUMST") && h.forumst != nil && h.forumst.Enabled() {
+		h.forumstStart(r.Context(), body.Message.Chat.ID, launch)
+		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
 
 	switch text {
 	case "/bind":
@@ -156,6 +197,147 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func validForumstStart(start string) bool {
+	if len(start) < len("FORUMST")+32 || len(start) > 64 || !strings.HasPrefix(start, "FORUMST") {
+		return false
+	}
+	for _, ch := range start[len("FORUMST"):] {
+		if !((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')) {
+			return false
+		}
+	}
+	return len(start) == len("FORUMST")+32
+}
+
+func (h *Handler) forumstStart(ctx context.Context, chatID int64, start string) {
+	text := "Не удалось открыть запрос FORUMST. Попробуйте начать заново на сайте."
+	var keyboard [][]telegram.InlineButton
+	if validForumstStart(start) {
+		prompt, status, err := h.forumst.Lookup(ctx, start)
+		switch {
+		case err != nil && status == http.StatusGone:
+			text = "Запрос FORUMST уже обработан или истёк. Начните действие заново на сайте."
+		case err != nil && status == http.StatusNotFound:
+			text = "Запрос FORUMST не найден. Начните действие заново на сайте."
+		case err != nil:
+			slog.Warn("bot: forumst lookup failed", "err", err)
+			text = "Сервис FORUMST временно недоступен. Попробуйте ещё раз позже."
+		case prompt != nil:
+			text = "FORUMST · " + prompt.Title + "\n\n" + prompt.Detail
+			if strings.TrimSpace(prompt.Nickname) != "" {
+				text += "\n\nПрофиль: " + prompt.Nickname
+			}
+			confirm := prompt.Confirm
+			if confirm == "" {
+				confirm = "Подтвердить"
+			}
+			deny := prompt.Deny
+			if deny == "" {
+				deny = "Отклонить"
+			}
+			token := strings.TrimPrefix(start, "FORUMST")
+			keyboard = [][]telegram.InlineButton{{
+				{Text: confirm, CallbackData: "fs:c:" + token},
+				{Text: deny, CallbackData: "fs:d:" + token},
+			}}
+		}
+	}
+	request := telegram.SendMessageRequest{ChatID: chatID, Text: text}
+	if len(keyboard) > 0 {
+		request.ReplyMarkup = &telegram.InlineMarkup{InlineKeyboard: keyboard}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if _, err := h.bot.SendMessage(ctx, request); err != nil {
+		slog.Warn("bot: forumst prompt failed", "err", err)
+	}
+}
+
+func (h *Handler) answerCallback(ctx context.Context, callbackID, text string, alert bool) {
+	if answerer, ok := h.bot.(CallbackAnswerer); ok {
+		if err := answerer.AnswerCallbackQuery(ctx, callbackID, text, alert); err != nil {
+			slog.Warn("bot: answer callback failed", "err", err)
+		}
+	}
+}
+
+func (h *Handler) handleCallback(ctx context.Context, callback *struct {
+	ID   string `json:"id"`
+	From *struct {
+		ID           int64  `json:"id"`
+		Username     string `json:"username"`
+		FirstName    string `json:"first_name"`
+		LanguageCode string `json:"language_code"`
+	} `json:"from"`
+	Message *struct {
+		MessageID int64 `json:"message_id"`
+		Chat      struct {
+			ID   int64  `json:"id"`
+			Type string `json:"type"`
+		} `json:"chat"`
+	} `json:"message"`
+	Data string `json:"data"`
+}) {
+	if callback == nil || callback.From == nil || callback.Message == nil ||
+		callback.Message.Chat.Type != "private" || callback.From.ID != callback.Message.Chat.ID {
+		return
+	}
+	data := strings.TrimSpace(callback.Data)
+	if !strings.HasPrefix(data, "fs:") {
+		h.answerCallback(ctx, callback.ID, "Кнопка устарела.", true)
+		return
+	}
+	if h.forumst == nil || !h.forumst.Enabled() {
+		h.answerCallback(ctx, callback.ID, "Интеграция FORUMST выключена.", true)
+		return
+	}
+	parts := strings.Split(data, ":")
+	if len(parts) != 3 || (parts[1] != "c" && parts[1] != "d") {
+		h.answerCallback(ctx, callback.ID, "Некорректная кнопка FORUMST.", true)
+		return
+	}
+	start := "FORUMST" + parts[2]
+	if !validForumstStart(start) {
+		h.answerCallback(ctx, callback.ID, "Некорректная кнопка FORUMST.", true)
+		return
+	}
+	decision := "confirm"
+	if parts[1] == "d" {
+		decision = "deny"
+	}
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	result, status, err := h.forumst.Decision(ctx, start, callback.From.ID, callback.From.Username, decision)
+	text := "Готово."
+	alert := false
+	switch {
+	case err != nil && status == http.StatusGone:
+		text = "Запрос уже обработан или истёк."
+	case err != nil && status == http.StatusConflict:
+		text = "Запрос уже обработан другим действием."
+	case err != nil && (status == http.StatusUnauthorized || status == http.StatusNotFound):
+		text = "Запрос не найден."
+	case err != nil:
+		slog.Warn("bot: forumst decision failed", "err", err)
+		text = "Сервис FORUMST временно недоступен. Попробуйте ещё раз."
+		alert = true
+	case result != nil:
+		if result.Already {
+			text = "Этот запрос уже обработан."
+		} else if result.State == "confirmed" {
+			text = "Подтверждено"
+		} else if result.State == "denied" {
+			text = "Отклонено"
+		}
+		if editor, ok := h.bot.(MessageEditor); ok && (result.State == "confirmed" || result.State == "denied" || result.Already) {
+			if err := editor.EditMessageReplyMarkup(ctx, callback.Message.Chat.ID, callback.Message.MessageID, &telegram.InlineMarkup{InlineKeyboard: [][]telegram.InlineButton{}}); err != nil {
+				slog.Warn("bot: edit forumst message failed", "err", err)
+			}
+		}
+	}
+	h.answerCallback(ctx, callback.ID, text, alert)
 }
 
 // greet sends the welcome message with the button that opens the Mini App.

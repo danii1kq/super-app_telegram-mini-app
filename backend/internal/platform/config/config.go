@@ -45,6 +45,11 @@ type Config struct {
 	DayAPIURL   string
 	DayAPIToken string
 
+	// Optional FORUMST bot confirmation integration over the private Docker network.
+	ForumstEnabled   bool
+	ForumstURL       string
+	ForumstBotSecret string
+
 	// Image imports use a dedicated DeepSeek credential, never a frontend key.
 	DeepSeekBaseURL   string
 	DeepSeekAPIKey    string
@@ -107,6 +112,9 @@ func load(worker bool) (Config, error) {
 		DocAPIToken:              env("SRUNAL_DOC_API_TOKEN", ""),
 		DayAPIURL:                env("SRUNAL_DAY_API_URL", ""),
 		DayAPIToken:              env("SRUNAL_DAY_API_TOKEN", ""),
+		ForumstEnabled:           envBool("SRUNAL_FORUMST_ENABLED", false),
+		ForumstURL:               env("SRUNAL_FORUMST_URL", ""),
+		ForumstBotSecret:         env("SRUNAL_FORUMST_BOT_SECRET", ""),
 		DeepSeekBaseURL:          env("SRUNAL_DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
 		DeepSeekAPIKey:           env("SRUNAL_DEEPSEEK_API_KEY", ""),
 		DayDeepSeekAPIKey:        env("SRUNAL_DAY_DEEPSEEK_API_KEY", env("SRUNAL_DEEPSEEK_API_KEY", "")),
@@ -138,6 +146,15 @@ func load(worker bool) (Config, error) {
 		address, err := url.Parse(cfg.PublicURL)
 		if err != nil || address.Scheme != "https" || address.Hostname() == "" || address.User != nil || address.Fragment != "" {
 			return Config{}, fmt.Errorf("SRUNAL_PUBLIC_URL must be an HTTPS URL without credentials or fragment")
+		}
+	}
+	if cfg.ForumstEnabled {
+		address, err := url.Parse(cfg.ForumstURL)
+		if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" || address.User != nil {
+			return Config{}, fmt.Errorf("SRUNAL_FORUMST_URL must be an http(s) URL when SRUNAL_FORUMST_ENABLED=1")
+		}
+		if cfg.ForumstBotSecret == "" {
+			return Config{}, fmt.Errorf("SRUNAL_FORUMST_BOT_SECRET is required when SRUNAL_FORUMST_ENABLED=1")
 		}
 	}
 
