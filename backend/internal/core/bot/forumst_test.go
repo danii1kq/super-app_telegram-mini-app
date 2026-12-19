@@ -251,6 +251,38 @@ func TestNormalStartAndMiniAppAreUnchangedWithForumstConfigured(t *testing.T) {
 	}
 }
 
+func TestForumstPayloadIgnoresNonStartMessages(t *testing.T) {
+	lookups := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lookups++
+		http.Error(w, "must not be called", http.StatusInternalServerError)
+	}))
+	defer server.Close()
+	recorder := &fullRecorder{}
+	handler := NewHandler(recorder, "test-secret", "https://srunal.example/", "srunal_bot")
+	handler.SetForumst(NewForumstClient(server.URL, "forumst-secret"))
+
+	for _, text := range []string{"привет FORUMST" + forumstToken, "/app FORUMST" + forumstToken} {
+		if code := postWith(t, handler, forumstUpdate(text)); code != http.StatusOK {
+			t.Fatalf("status %d", code)
+		}
+	}
+	if lookups != 0 {
+		t.Fatalf("FORUMST lookup called %d times outside /start", lookups)
+	}
+	if len(recorder.sent) != 2 {
+		t.Fatalf("sent %d messages", len(recorder.sent))
+	}
+	for _, message := range recorder.sent {
+		if strings.Contains(message.Text, "FORUMST") {
+			t.Fatalf("non-start message leaked FORUMST prompt: %+v", message)
+		}
+		if message.ReplyMarkup == nil || message.ReplyMarkup.InlineKeyboard[0][0].WebApp == nil {
+			t.Fatalf("expected the normal SruNal Mini App greeting: %+v", message)
+		}
+	}
+}
+
 func TestForumstLookupFailureShowsServiceMessage(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "down", http.StatusInternalServerError)

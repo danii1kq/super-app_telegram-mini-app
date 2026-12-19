@@ -180,7 +180,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
-	if strings.HasPrefix(launch, "FORUMST") && h.forumst != nil && h.forumst.Enabled() {
+	if text == "/start" && strings.HasPrefix(launch, "FORUMST") && h.forumst != nil && h.forumst.Enabled() {
 		h.forumstStart(r.Context(), body.Message.Chat.ID, launch)
 		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return

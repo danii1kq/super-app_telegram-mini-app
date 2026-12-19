@@ -75,11 +75,45 @@ func TestZenProviderConfiguration(t *testing.T) {
 func TestPublicURLRequiresHTTPS(t *testing.T) {
 	t.Setenv("SRUNAL_DATABASE_URL", "postgres://localhost/test")
 	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "true")
+	t.Setenv("SRUNAL_PUBLIC_URL", "")
+	t.Setenv("SRUNAL_FORUMST_ENABLED", "")
+	t.Setenv("SRUNAL_FORUMST_URL", "")
+	t.Setenv("SRUNAL_FORUMST_BOT_SECRET", "")
 	for _, address := range []string{"https://srunal.example/", "http://srunal.example", "https://user:secret@srunal.example", "https://srunal.example/#bad"} {
 		t.Setenv("SRUNAL_PUBLIC_URL", address)
 		_, err := Load()
 		if (address == "https://srunal.example/") != (err == nil) {
 			t.Fatalf("URL validation: %q: %v", address, err)
 		}
+	}
+}
+
+func TestForumstConfigValidation(t *testing.T) {
+	t.Setenv("SRUNAL_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("SRUNAL_DEV_INSECURE_KEYS", "true")
+	t.Setenv("SRUNAL_FORUMST_ENABLED", "1")
+	t.Setenv("SRUNAL_FORUMST_URL", "")
+	t.Setenv("SRUNAL_FORUMST_BOT_SECRET", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("enabled FORUMST integration accepted missing URL and secret")
+	}
+	t.Setenv("SRUNAL_FORUMST_URL", "http://forumst:3000")
+	if _, err := Load(); err == nil {
+		t.Fatal("enabled FORUMST integration accepted missing secret")
+	}
+	t.Setenv("SRUNAL_FORUMST_BOT_SECRET", "shared-secret")
+	for _, address := range []string{"ftp://forumst:3000", "http://user:secret@forumst:3000", "forumst:3000"} {
+		t.Setenv("SRUNAL_FORUMST_URL", address)
+		if _, err := Load(); err == nil {
+			t.Fatalf("FORUMST URL accepted invalid address %q", address)
+		}
+	}
+	t.Setenv("SRUNAL_FORUMST_URL", "http://forumst:3000")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.ForumstEnabled || cfg.ForumstURL != "http://forumst:3000" || cfg.ForumstBotSecret != "shared-secret" {
+		t.Fatal("unexpected FORUMST configuration")
 	}
 }
