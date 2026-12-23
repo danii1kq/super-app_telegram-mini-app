@@ -8,9 +8,9 @@ COPY shared/ /app/shared/
 COPY backend/internal/apps/skid/sections.json /app/backend/internal/apps/skid/sections.json
 RUN npm run build
 
-# Go version follows go.mod, and the patch level is pinned: 1.27.4 carries the
-# net/http fix for GO-2026-6859, so a rebuild cannot silently reintroduce it.
-FROM golang:1.27.4-alpine AS backend
+# Go version follows go.mod, and the patch level is pinned: 1.27.5 carries the
+# stdlib fixes for GO-2026-6859 and GO-2026-7037..7052, so a rebuild cannot silently reintroduce them.
+FROM golang:1.27.5-alpine AS backend
 WORKDIR /app
 COPY backend/go.mod backend/go.sum* ./
 RUN go mod download
