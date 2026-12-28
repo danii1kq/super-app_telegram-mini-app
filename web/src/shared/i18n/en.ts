@@ -706,6 +706,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   themeLight: 'Light',
   themeDark: 'Dark',
   winterTheme: 'New Year theme',
+  newYearWish: 'Here’s to more time with friends in the new year!',
   winterDates: 'December 15 to January 10',
   language: 'Language',
   notifications: 'Notifications',

@@ -721,6 +721,7 @@ const dictionary = {
   themeLight: 'Светлая',
   themeDark: 'Тёмная',
   winterTheme: 'Новогоднее оформление',
+  newYearWish: 'Пусть в новом году будет больше встреч с друзьями!',
   winterDates: 'С 15 декабря по 10 января',
   language: 'Язык',
   notifications: 'Уведомления',

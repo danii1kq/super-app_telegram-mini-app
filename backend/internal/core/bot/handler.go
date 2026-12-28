@@ -194,6 +194,13 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	case "/bind":
 		h.bindOperator(r.Context(), body, parts)
 	case "/start", "/app", "/menu":
+		if text == "/start" && len(parts) == 1 && body.Message.From != nil {
+			from := body.Message.From
+			if greeting, button := newYearGreeting(time.Now(), from.FirstName, from.Language); greeting != "" {
+				h.openApp(r.Context(), body.Message.Chat.ID, greeting, button)
+				break
+			}
+		}
 		h.greet(r.Context(), body.Message.Chat.ID, body.Message.From, launch)
 	default:
 		// Any other message gets the same door: the app is the product.
@@ -343,6 +350,34 @@ func (h *Handler) handleCallback(ctx context.Context, callback *struct {
 		}
 	}
 	h.answerCallback(ctx, callback.ID, text, alert)
+}
+
+// The release greeting is a reply to a plain /start. Telegram provides no device time zone.
+func newYearGreeting(now time.Time, name, lang string) (string, string) {
+	local := now.In(time.FixedZone("Almaty", 5*60*60))
+	before := local.Year() == 2026 && local.Month() == time.December && local.Day() >= 28
+	if !before && !(local.Year() == 2027 && local.Month() == time.January && local.Day() <= 10) {
+		return "", ""
+	}
+	if name = strings.TrimSpace(name); name != "" {
+		name = ", " + name
+	}
+	switch strings.SplitN(lang, "-", 2)[0] {
+	case "kk":
+		title := "Жаңа жылыңызбен"
+		if before {
+			title = "Келе жатқан Жаңа жылыңызбен"
+		}
+		return title + name + "! 🎄\n\nЖаңа жылда достарыңызбен жиі кездесіп, қуанышты сәттеріңіз көп болсын!\n\nSruNal v0.5.4 шықты. «Бүгін» бөліміндегі қысқы ашықхатты көріңіз.", "SruNal ашу"
+	case "en":
+		return "Happy New Year" + name + "! 🎄\n\nHere's to more time with friends in 2027!\n\nSruNal v0.5.4 is here. Open Today to see your winter postcard.", "Open SruNal"
+	default:
+		title := "С Новым годом"
+		if before {
+			title = "С наступающим"
+		}
+		return title + name + "! 🎄\n\nЖелаем в новом году почаще собираться с друзьями и пореже переносить встречи на потом.\n\nУ нас вышло обновление SruNal v0.5.4. Загляни в «Сегодня», там тебя ждёт зимняя открытка.", "Открыть SruNal"
+	}
 }
 
 // greet sends the welcome message with the button that opens the Mini App.

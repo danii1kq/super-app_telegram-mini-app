@@ -1,6 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { WinterContext } from '@/app/winterTheme';
+import { deviceStorage } from '@/shared/telegram/sdk';
+import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 import { feedKeys, feedOptions, useFeed, type FeedMode } from './api';
 import { useTabMemory } from '@/app/tabMemory';
 import { FeedPosts } from './FeedPosts';
@@ -9,6 +12,30 @@ import { useT } from '@/shared/i18n';
 import { useSession } from '@/app/session';
 
 const NewPosts = lazy(() => import('./NewPosts').then(module => ({ default: module.NewPosts })));
+
+function ReleaseGreeting({ userId }: { userId: string }) {
+  const t = useT();
+  const key = `srunal.greeting.2027.${userId}`;
+  useDeviceKeys(key);
+  const [hidden, setHidden] = useState(() => deviceStorage.get(key) === 'seen');
+  if (hidden) return null;
+  const dismiss = () => {
+    deviceStorage.set(key, 'seen');
+    setHidden(true);
+  };
+  return <aside className="flex items-center gap-1 rounded-2xl border border-accent/20 bg-accent-soft px-1">
+    <Link to="/changelog" onClick={dismiss} className="min-w-0 flex-1 rounded-xl px-3 py-2.5 focus-visible:ring-2 focus-visible:ring-accent">
+      <span className="block text-body-secondary-strong text-ink">{t('newYearWish')}</span>
+      <span className="inline-flex items-center gap-1 text-caption font-semibold text-accent">
+        {t('changelogTitle')} · SruNal v{__APP_VERSION__} <Icon name="chevron_right" size={16} />
+      </span>
+    </Link>
+    <button type="button" onClick={dismiss} aria-label={t('close')}
+      className="grid size-11 shrink-0 place-items-center rounded-xl text-accent focus-visible:ring-2 focus-visible:ring-accent">
+      <Icon name="close" size={20} />
+    </button>
+  </aside>;
+}
 
 function FeedNewPosts({ mode, through }: { mode: '' | 'friends'; through: string }) {
   const memory = useTabMemory();
@@ -39,7 +66,8 @@ export function FeedPage() {
   const t = useT();
   const navigate = useNavigate();
   const cache = useQueryClient();
-  const { status } = useSession();
+  const { status, me } = useSession();
+  const winter = useContext(WinterContext);
   const ready = status === 'ready';
   const [params, setParams] = useSearchParams();
   const view = params.get('view');
@@ -88,6 +116,8 @@ export function FeedPage() {
           {input ? <button type="button" aria-label={t('feedSearchClear')} onClick={() => changeParam('q', '')}
             className="grid size-11 shrink-0 place-items-center text-ink-2 focus-visible:text-accent"><Icon name="close" size={18} /></button> : null}
         </div> : null}
+        {ready && me && winter?.year === 2027 && winter.enabled && !mode && !input &&
+          <Suspense fallback={null}><ReleaseGreeting userId={me.id} /></Suspense>}
         {ready && !validQuery ? <p className="px-1 text-body-secondary text-ink-2">{t('feedSearchMinimum')}</p> : null}
         {showResults && feed.isLoading ? <><PostSkeleton /><PostSkeleton /></> : null}
         {showResults && feed.isError && !feed.isFetchNextPageError ? (

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danii1kq/srunal/internal/platform/telegram"
 )
@@ -91,6 +92,31 @@ func TestStartUsesWebAppButtonForPublicURL(t *testing.T) {
 	button := sender.sent[0].ReplyMarkup.InlineKeyboard[0][0]
 	if button.URL != "" || button.WebApp == nil || button.WebApp.URL != "https://srunal.example/" {
 		t.Fatalf("must open a real Mini App without requiring a BotFather short name: %+v", button)
+	}
+}
+
+func TestNewYearGreetingUsesAlmatyTimeAndExpires(t *testing.T) {
+	for _, tc := range []struct{ at, lang, want string }{
+		{"2026-12-27T18:59:59Z", "ru", ""},
+		{"2026-12-31T18:59:59Z", "ru", "С наступающим, Дима!"},
+		{"2026-12-31T19:00:00Z", "ru", "С Новым годом, Дима!"},
+		{"2026-12-31T19:00:00Z", "kk-KZ", "Жаңа жылыңызбен, Дима!"},
+		{"2027-01-10T18:59:59Z", "en", "Happy New Year, Дима!"},
+		{"2027-01-10T19:00:00Z", "ru", ""},
+		{"2027-12-30T12:00:00Z", "ru", ""},
+	} {
+		now, err := time.Parse(time.RFC3339, tc.at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, button := newYearGreeting(now, "Дима", tc.lang)
+		if tc.want == "" {
+			if text != "" || button != "" {
+				t.Errorf("unexpected campaign at %s", tc.at)
+			}
+		} else if !strings.Contains(text, tc.want) || !strings.Contains(text, "SruNal v0.5.4") || button == "" {
+			t.Errorf("unexpected greeting at %s: %s", tc.at, text)
+		}
 	}
 }
 

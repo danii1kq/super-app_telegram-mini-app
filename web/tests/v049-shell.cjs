@@ -824,7 +824,13 @@ async function checkWinter(browser, base, width, lang, theme) {
     await toggle.click();
     await page.locator('nav a[href="/feed"]').click();
     await page.locator('[data-winter="feed"] input[type=search]').waitFor();
+    const notice = page.locator('aside a[href="/changelog"]');
+    await notice.waitFor();
     await capture('feed');
+    await page.locator('aside button').click();
+    await page.reload();
+    await page.locator('[data-winter="feed"] input[type=search]').waitFor();
+    assert.equal(await notice.count(), 0);
     await page.clock.setFixedTime(new Date('2027-01-10T19:00:00Z'));
     await page.evaluate(() => {
       window.Telegram.WebApp.isActive = false;

@@ -706,6 +706,7 @@ const dictionary: Record<keyof typeof ru, string> = {
   themeLight: 'Ашық',
   themeDark: 'Қараңғы',
   winterTheme: 'Жаңа жылдық безендіру',
+  newYearWish: 'Жаңа жылда достарыңызбен жиі кездесіңіз!',
   winterDates: '15 желтоқсаннан 10 қаңтарға дейін',
   language: 'Тіл',
   notifications: 'Хабарламалар',
