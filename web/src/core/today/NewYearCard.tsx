@@ -21,13 +21,12 @@ function Clock({ year }: { year: number }) {
   const copy = labels[lang];
   const now = useNow(1000, Date.now() < +new Date(year, 0, 1));
   const left = countdown(year, now);
-  const offset = left && 'days' in left ? 0 : 1;
   return <section className="new-year md:col-span-2">
     <h2>{left ? copy.until : copy.greeting}</h2>
-    {left ? <div role="timer" className="flex gap-4">
-      {Object.values(left).map((value, i) => <div key={i} className="text-center">
+    {left ? <div role="timer" className="grid grid-cols-4 gap-[clamp(6px,2.5vw,16px)]">
+      {[left.days, left.hours, left.minutes, left.seconds].map((value, i) => <div key={i} className="text-center">
         <strong>{String(value).padStart(2, '0')}</strong>
-        <span className="block text-caption">{copy.units[i + offset]}</span>
+        <span className="block text-caption">{copy.units[i]}</span>
       </div>)}
     </div> : <strong>{year}</strong>}
   </section>;

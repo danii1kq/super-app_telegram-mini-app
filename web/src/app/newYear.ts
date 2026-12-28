@@ -10,5 +10,5 @@ export function countdown(year: number, now: number) {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor(seconds / 3600) % 24;
   const minutes = Math.floor(seconds / 60) % 60;
-  return days ? { days, hours, minutes } : { hours, minutes, seconds: seconds % 60 };
+  return { days, hours, minutes, seconds: seconds % 60 };
 }

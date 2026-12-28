@@ -809,12 +809,17 @@ async function checkWinter(browser, base, width, lang, theme) {
     await page.goto(base + '/today');
     const clock = page.getByRole('timer');
     await clock.waitFor();
-    assert.deepEqual(await clock.locator('strong').allTextContents(), ['03', '09', '25']);
+    const digits = clock.locator('strong');
+    assert.deepEqual(await digits.allTextContents(), ['03', '09', '25', '00']);
+    await page.clock.setFixedTime(new Date('2026-12-28T09:35:01Z'));
+    await clock.getByText('59', { exact: true }).waitFor();
+    assert.deepEqual(await digits.allTextContents(), ['03', '09', '24', '59']);
     if (theme === 'dark') assert.equal(await page.locator('.new-year').evaluate(el => getComputedStyle(el, '::after').animationName), 'none');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await capture('winter');
     await page.clock.setFixedTime(new Date('2026-12-31T18:59:59Z'));
     await clock.getByText('01', { exact: true }).waitFor();
+    assert.deepEqual(await digits.allTextContents(), ['00', '00', '00', '01']);
     await page.clock.setFixedTime(new Date('2026-12-31T19:00:00Z'));
     await page.getByText(greeting).waitFor();
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
