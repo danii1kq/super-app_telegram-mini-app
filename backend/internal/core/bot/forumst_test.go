@@ -106,7 +106,7 @@ func TestForumstStartShowsPromptAndCallbackButtons(t *testing.T) {
 	if message.ChatID != 42 {
 		t.Fatalf("chat %d", message.ChatID)
 	}
-	for _, part := range []string{"FORUMST · Вход в FORUMST", "Подтвердите вход", "Профиль: alice"} {
+	for _, part := range []string{"FORUMST · Вход в FORUMST", "Подтвердите вход", "Профиль: alice", "отклоните его"} {
 		if !strings.Contains(message.Text, part) {
 			t.Fatalf("text %q missing %q", message.Text, part)
 		}
@@ -262,7 +262,7 @@ func TestForumstPayloadIgnoresNonStartMessages(t *testing.T) {
 	handler := NewHandler(recorder, "test-secret", "https://srunal.example/", "srunal_bot")
 	handler.SetForumst(NewForumstClient(server.URL, "forumst-secret"))
 
-	for _, text := range []string{"привет FORUMST" + forumstToken, "/app FORUMST" + forumstToken} {
+	for _, text := range []string{"привет FORUMST" + forumstToken, "/app FORUMST" + forumstToken, "/menu FORUMST" + forumstToken} {
 		if code := postWith(t, handler, forumstUpdate(text)); code != http.StatusOK {
 			t.Fatalf("status %d", code)
 		}
@@ -270,7 +270,7 @@ func TestForumstPayloadIgnoresNonStartMessages(t *testing.T) {
 	if lookups != 0 {
 		t.Fatalf("FORUMST lookup called %d times outside /start", lookups)
 	}
-	if len(recorder.sent) != 2 {
+	if len(recorder.sent) != 3 {
 		t.Fatalf("sent %d messages", len(recorder.sent))
 	}
 	for _, message := range recorder.sent {
@@ -280,6 +280,39 @@ func TestForumstPayloadIgnoresNonStartMessages(t *testing.T) {
 		if message.ReplyMarkup == nil || message.ReplyMarkup.InlineKeyboard[0][0].WebApp == nil {
 			t.Fatalf("expected the normal SruNal Mini App greeting: %+v", message)
 		}
+		if message.ReplyMarkup.InlineKeyboard[0][0].WebApp.URL != "https://srunal.example/" {
+			t.Fatal("FORUMST challenge included in Mini App URL")
+		}
+	}
+}
+
+func TestForumstRejectsRedirectAndInvalidReplies(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("redirect followed outside FORUMST")
+	}))
+	defer target.Close()
+	for _, reply := range []string{"redirect", "", "null", "{}", `{"ok":false,"state":"confirmed"}`, `{"ok":true,"state":"pending"}`} {
+		t.Run(reply, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if reply == "redirect" {
+					http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
+					return
+				}
+				_, _ = w.Write([]byte(reply))
+			}))
+			defer server.Close()
+			recorder := &fullRecorder{}
+			handler := NewHandler(recorder, "test-secret", "https://srunal.example/", "srunal_bot")
+			handler.SetForumst(NewForumstClient(server.URL, "forumst-secret"))
+			postWith(t, handler, forumstUpdate("/start FORUMST"+forumstToken))
+			postWith(t, handler, callbackUpdate("fs:c:"+forumstToken))
+			if len(recorder.sent) != 1 || recorder.sent[0].ReplyMarkup != nil {
+				t.Fatal("offered to confirm an invalid prompt")
+			}
+			if len(recorder.answers) != 1 || !recorder.answers[0].alert || len(recorder.edits) != 0 {
+				t.Fatal("reported an unacknowledged decision as successful")
+			}
+		})
 	}
 }
 

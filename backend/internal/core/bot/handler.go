@@ -180,10 +180,14 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
-	if text == "/start" && strings.HasPrefix(launch, "FORUMST") && h.forumst != nil && h.forumst.Enabled() {
-		h.forumstStart(r.Context(), body.Message.Chat.ID, launch)
-		httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
-		return
+	if strings.HasPrefix(launch, "FORUMST") {
+		if text == "/start" && h.forumst.Enabled() {
+			h.forumstStart(r.Context(), body.Message.Chat.ID, launch)
+			httpapi.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+			return
+		}
+		// A one-time FORUMST challenge is never a Mini App launch parameter.
+		launch = ""
 	}
 
 	switch text {
@@ -229,6 +233,7 @@ func (h *Handler) forumstStart(ctx context.Context, chatID int64, start string) 
 			if strings.TrimSpace(prompt.Nickname) != "" {
 				text += "\n\nПрофиль: " + prompt.Nickname
 			}
+			text += "\n\nЕсли вы не отправляли этот запрос на сайте FORUMST, отклоните его."
 			confirm := prompt.Confirm
 			if confirm == "" {
 				confirm = "Подтвердить"

@@ -17,7 +17,7 @@ import (
 type ForumstClient struct {
 	BaseURL string
 	Secret  string
-	HTTP    *http.Client
+	http    http.Client
 }
 
 type ForumstPrompt struct {
@@ -42,7 +42,11 @@ func NewForumstClient(baseURL, secret string) *ForumstClient {
 	return &ForumstClient{
 		BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		Secret:  strings.TrimSpace(secret),
-		HTTP:    &http.Client{Timeout: 8 * time.Second},
+		http: http.Client{
+			Timeout: 8 * time.Second,
+			// The private header and the confirmation payload must stay on this endpoint.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}
 }
 
@@ -61,32 +65,24 @@ func (c *ForumstClient) post(ctx context.Context, path string, payload any, out 
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Forumst-Bot-Secret", c.Secret)
-	client := c.HTTP
-	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second}
-	}
-	resp, err := client.Do(req)
+	resp, err := c.http.Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("forumst: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		return resp.StatusCode, fmt.Errorf("forumst: status %d", resp.StatusCode)
+	}
+	const limit = 1 << 20
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return resp.StatusCode, fmt.Errorf("forumst: read: %w", err)
 	}
-	if resp.StatusCode != http.StatusOK {
-		var apiError struct {
-			Error string `json:"error"`
-		}
-		if json.Unmarshal(raw, &apiError) == nil && apiError.Error != "" {
-			return resp.StatusCode, fmt.Errorf("%s", apiError.Error)
-		}
-		return resp.StatusCode, fmt.Errorf("forumst: status %d", resp.StatusCode)
+	if len(raw) > limit {
+		return resp.StatusCode, fmt.Errorf("forumst: response too large")
 	}
-	if out != nil && len(raw) > 0 {
-		if err := json.Unmarshal(raw, out); err != nil {
-			return resp.StatusCode, fmt.Errorf("forumst: decode: %w", err)
-		}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return resp.StatusCode, fmt.Errorf("forumst: decode: %w", err)
 	}
 	return resp.StatusCode, nil
 }
@@ -96,6 +92,9 @@ func (c *ForumstClient) Lookup(ctx context.Context, start string) (*ForumstPromp
 	status, err := c.post(ctx, "/internal/telegram/lookup", map[string]string{"start": start}, &prompt)
 	if err != nil {
 		return nil, status, err
+	}
+	if strings.TrimSpace(prompt.Title) == "" {
+		return nil, status, fmt.Errorf("forumst: missing prompt title")
 	}
 	return &prompt, status, nil
 }
@@ -110,6 +109,9 @@ func (c *ForumstClient) Decision(ctx context.Context, start string, telegramID i
 	}, &result)
 	if err != nil {
 		return nil, status, err
+	}
+	if !result.OK || (!result.Already && result.State != "confirmed" && result.State != "denied") {
+		return nil, status, fmt.Errorf("forumst: decision not acknowledged")
 	}
 	return &result, status, nil
 }
