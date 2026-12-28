@@ -134,7 +134,15 @@ async function checkReleaseNotifications(browser, base, viewport) {
     assert.equal(published, 1);
 
     await page.goto(base + '/feed');
-    await page.getByRole('heading', { name: 'Deadline fixture 11' }).waitFor();
+    // The release notice and retry controls can otherwise push the second poll off-screen.
+    // Only visible polls are included in the results request.
+    await page.getByRole('heading', { name: 'Deadline fixture 11' }).evaluate(el => el.scrollIntoView({ block: 'center' }));
+    for (const id of ['10', '11']) {
+      assert(await page.locator('[data-feed-post="' + id + '"] section:has(h3)').evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.bottom > 0 && rect.top < innerHeight;
+      }));
+    }
     await page.getByRole('button', { name: 'Retry', exact: true }).first().click();
     await page.getByRole('button', { name: 'Copy results link' }).first().waitFor();
     assert.equal(pollRequests, 2);
