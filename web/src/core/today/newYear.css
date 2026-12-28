@@ -1,0 +1,57 @@
+.new-year {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: .375rem;
+  min-height: 124px;
+  padding: 1rem clamp(14px, 5%, 36px);
+  border-radius: 22px;
+  color: #d2e9ed;
+  background: #092c40 url('./midnight.svg') right bottom / auto 100% no-repeat;
+}
+
+.new-year::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #092c40 0%, #092c40ec min(40%, 210px), transparent min(77%, 410px));
+}
+
+.new-year h2 {
+  max-width: 56%;
+  color: #ffe3a2;
+  font-size: 1rem;
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.new-year strong {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.75rem, 8vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  color: white;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .new-year::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -32px 0 0 60%;
+    background: radial-gradient(1.6px 1.6px at 20% 50%, white, transparent) 0 0 / 51px 47px,
+      radial-gradient(2px 2px at 60% 30%, white, transparent) 0 0 / 73px 66px;
+    animation: winter-snow 4.5s ease-out both;
+  }
+  @keyframes winter-snow {
+    from { opacity: 0; }
+    20% { opacity: .9; }
+    to { transform: translate(-9px, 32px); opacity: 0; }
+  }
+}

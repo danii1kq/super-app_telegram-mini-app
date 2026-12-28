@@ -11,7 +11,7 @@ const server = createServer((req, res) => {
   let file = resolve(dist, '.' + path);
   if (file !== dist && !file.startsWith(dist + sep)) return res.writeHead(403).end();
   if (!existsSync(file) || statSync(file).isDirectory()) file = resolve(dist, 'index.html');
-  const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2' };
+  const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
   res.setHeader('Content-Type', mime[extname(file)] || 'application/octet-stream');
   res.end(readFileSync(file));
 });
@@ -764,11 +764,89 @@ async function checkPoll(browser, base, viewport) {
   }
 }
 
+async function checkWinter(browser, base, width, lang, theme) {
+  const page = await browser.newPage({ viewport: { width, height: 844 }, timezoneId: 'Asia/Almaty',
+    reducedMotion: theme === 'dark' ? 'reduce' : 'no-preference' });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const capture = async name => {
+    if (!screenshots) return;
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: resolve(screenshots, name + '-' + lang + '-' + width + '.png') });
+  };
+  const title = { ru: 'Новогоднее оформление', kk: 'Жаңа жылдық безендіру', en: 'New Year theme' }[lang];
+  const greeting = { ru: 'С Новым годом!', kk: 'Жаңа жыл құтты болсын!', en: 'Happy New Year!' }[lang];
+  await page.clock.setFixedTime(new Date('2026-12-28T09:35:00Z'));
+  await page.addInitScript(({ lang, theme }) => {
+    localStorage.setItem('srunal.lang', lang);
+    localStorage.setItem('srunal.theme', theme);
+    window.Telegram = { WebApp: { initData: 'fixture', version: '9.1', isActive: true, platform: 'android',
+      isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {},
+      BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} } } };
+  }, { lang, theme });
+  await page.route('https://telegram.org/**', r => r.fulfill({ body: '', contentType: 'text/javascript' }));
+  await page.route('**/api/v1/**', r => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === '/api/v1/auth/telegram') return r.fulfill({ json: { token: 'test', me: {
+      id: '42', public_name: 'Daniil', lang, theme, timezone: 'Asia/Almaty', role: 'user',
+      rules: { srunal: 1, art: 1, required_srunal: 1, required_art: 1 },
+    } } });
+    if (path === '/api/v1/me/today') return r.fulfill({ json: { events: [], deadlines: [], unread: 0, builtin_calendar: true } });
+    if (path === '/api/v1/feed') return r.fulfill({ json: { posts: [], next_before: null } });
+    if (path.endsWith('/avatar')) return r.fulfill({ status: 404 });
+    return r.fulfill({ json: {} });
+  });
+  try {
+    await page.goto(base + '/today');
+    const clock = page.getByRole('timer');
+    await clock.waitFor();
+    assert.deepEqual(await clock.locator('strong').allTextContents(), ['03', '09', '25']);
+    if (theme === 'dark') assert.equal(await page.locator('.new-year').evaluate(el => getComputedStyle(el, '::after').animationName), 'none');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await capture('winter');
+    await page.clock.setFixedTime(new Date('2026-12-31T18:59:59Z'));
+    await clock.getByText('01', { exact: true }).waitFor();
+    await page.clock.setFixedTime(new Date('2026-12-31T19:00:00Z'));
+    await page.getByText(greeting).waitFor();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.locator('time[datetime="2027-01-01"]').waitFor();
+    await capture('midnight');
+    await page.locator('nav a[href="/profile"]').click();
+    const toggle = page.getByRole('switch', { name: title });
+    await toggle.waitFor();
+    await capture('settings');
+    await toggle.click();
+    assert.equal(await page.locator('[data-winter]').count(), 0);
+    await page.reload();
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    await toggle.click();
+    await page.locator('nav a[href="/feed"]').click();
+    await page.locator('[data-winter="feed"] input[type=search]').waitFor();
+    await capture('feed');
+    await page.clock.setFixedTime(new Date('2027-01-10T19:00:00Z'));
+    await page.evaluate(() => {
+      window.Telegram.WebApp.isActive = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.Telegram.WebApp.isActive = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.locator('[data-winter]').waitFor({ state: 'detached' });
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
+    for (const [width, lang, theme] of [[390, 'ru', 'light'], [320, 'kk', 'dark'], [1280, 'en', 'dark']]) {
+      await checkWinter(browser, base, width, lang, theme);
+    }
     for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
       await checkNewPosts(browser, base, viewport);
       await checkWatchedDiscussion(browser, base, viewport);

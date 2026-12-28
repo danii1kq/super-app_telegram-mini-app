@@ -705,6 +705,8 @@ const dictionary: Record<keyof typeof ru, string> = {
   themeAuto: 'Telegram',
   themeLight: 'Light',
   themeDark: 'Dark',
+  winterTheme: 'New Year theme',
+  winterDates: 'December 15 to January 10',
   language: 'Language',
   notifications: 'Notifications',
   notificationsTitle: 'Bot chat messages',

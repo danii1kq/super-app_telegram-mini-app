@@ -720,6 +720,8 @@ const dictionary = {
   themeAuto: 'Telegram',
   themeLight: 'Светлая',
   themeDark: 'Тёмная',
+  winterTheme: 'Новогоднее оформление',
+  winterDates: 'С 15 декабря по 10 января',
   language: 'Язык',
   notifications: 'Уведомления',
   notificationsTitle: 'Сообщения в чате бота',

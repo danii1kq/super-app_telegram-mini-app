@@ -26,6 +26,7 @@ const KK_MONTHS_LONG = [
 ];
 
 const KK_WEEKDAYS_SHORT = ['жс', 'дс', 'сс', 'ср', 'бс', 'жм', 'сн'];
+const KK_WEEKDAYS = ['жексенбі', 'дүйсенбі', 'сейсенбі', 'сәрсенбі', 'бейсенбі', 'жұма', 'сенбі'];
 const dateTimeFormats: Partial<Record<Lang, Intl.DateTimeFormat>> = {};
 
 export function localeOf(lang: Lang): string {
@@ -60,6 +61,11 @@ export function formatDateTime(value: string | Date, lang: Lang): string {
     minute: '2-digit',
   });
   return format.format(date);
+}
+
+export function weekdayName(date: Date, lang: Lang): string {
+  if (lang === 'kk') return KK_WEEKDAYS[date.getDay()] ?? '';
+  return new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long' }).format(date);
 }
 
 export function formatWeekday(value: string | Date, lang: Lang): string {

@@ -7,12 +7,13 @@ import { BackButton } from '@/shared/telegram/hooks';
 import { localDayKey } from '@/apps/day/calendar';
 import { api } from '@/shared/api/client';
 import { useI18n } from '@/shared/i18n';
-import { formatDateTime, formatDayMonth, formatMonthDay, formatTime, localeOf } from '@/shared/i18n/date';
+import { formatDateTime, formatDayMonth, formatMonthDay, formatTime, weekdayName } from '@/shared/i18n/date';
 import { AppHeader, Banner, Card, Icon, Screen, Skeleton } from '@/shared/ui';
 import { deviceStorage } from '@/shared/telegram/sdk';
 import { readResume, resumeKey } from './resume';
 import { useDeviceKeys } from '@/shared/telegram/useDeviceKeys';
 import type { PostReminder } from './PostReminder';
+import { NewYearCard } from './NewYearCard';
 
 type Summary = {
   date: string;
@@ -137,7 +138,7 @@ function TodayScreen({ userId }: { userId?: string }) {
     : data?.events ?? [];
   const currentDay = data?.date ?? day;
   const date = new Date(`${currentDay}T12:00:00`);
-  const weekday = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'long' }).format(date);
+  const weekday = weekdayName(date, lang);
   const names = { responses: copy.responses, plans: copy.plans, deadlines: copy.deadlines, reminders: copy.reminders, activity: t('activityTitle'), resume: copy.resume };
 
   const saveLayout = (next: Layout) => {
@@ -331,6 +332,7 @@ function TodayScreen({ userId }: { userId?: string }) {
           </button>
         </Card>
       </div> : null}
+      {!customizing && quick === 'closed' && <NewYearCard />}
       {fetchSummary && summary.isPending ? <div role="status" aria-label={t('artLoading')} className="grid gap-4 md:col-span-2 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-5">
         <Skeleton className="h-44 rounded-[22px]" /><Skeleton className="h-18 rounded-[20px]" />
       </div> : null}

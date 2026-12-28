@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatDateTime } from './date.ts';
+import { formatDateTime, weekdayName } from './date.ts';
+
+test('Today shows Kazakh weekday names even without locale data in the WebView', () => {
+  assert.equal(weekdayName(new Date(2026, 11, 28), 'kk'), 'дүйсенбі');
+  assert.equal(weekdayName(new Date(2027, 0, 1), 'kk'), 'жұма');
+});
 
 test('reused formats match the date and time conventions of each language', () => {
   const date = new Date(2026, 11, 7, 14, 20);

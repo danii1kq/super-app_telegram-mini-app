@@ -7,6 +7,7 @@ import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { useViewport } from '@/shared/useViewport';
 import { feedTabLocation, newTabMemory, TabMemoryContext, useTabScroll } from './tabMemory';
 import { useTabSwipe } from './tabSwipe';
+import { WinterContext, useWinterTheme } from './winterTheme';
 
 const TABS: readonly { to: string; label: DictKey; icon: string }[] = [
   { to: '/feed', label: 'feed', icon: 'dynamic_feed' },
@@ -30,6 +31,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const viewport = useViewport();
+  const winter = useWinterTheme();
   const [memory] = useState(newTabMemory);
   const content = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
@@ -119,8 +121,10 @@ export function AppShell() {
   }, [location.key, mobile, path, tabIndex]);
 
   return (
+    <WinterContext.Provider value={winter}>
     <TabMemoryContext.Provider value={memory}><div
       ref={shell}
+      data-winter={winter.year && winter.enabled && tabIndex >= 0 ? path.slice(1) : undefined}
       className="flex min-h-screen flex-col bg-page"
       onClickCapture={event => {
         capture.current?.();
@@ -211,5 +215,6 @@ export function AppShell() {
         </nav>
       )}
     </div></TabMemoryContext.Provider>
+    </WinterContext.Provider>
   );
 }

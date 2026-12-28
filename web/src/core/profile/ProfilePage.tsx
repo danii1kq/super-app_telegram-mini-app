@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { WinterContext } from '@/app/winterTheme';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '@/app/session';
@@ -28,6 +29,7 @@ export function ProfilePage() {
   const feedback = useFeedback();
   useDeviceKeys(THEME_KEY);
   const [theme, setTheme] = useState<ThemeMode>(loadThemeMode);
+  const winter = useContext(WinterContext);
   const [weatherCity, setWeatherCity] = useWeatherCity();
   const [friendsVisible, setFriendsVisible] = useState(true);
   const summary = useActivitySummary();
@@ -165,6 +167,13 @@ export function ProfilePage() {
           value={theme}
           onChange={changeTheme}
         />
+        {winter?.year && <div className="flex items-center gap-3 px-1 pt-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-body-secondary-strong text-ink">{t('winterTheme')}</p>
+            <p className="text-caption text-ink-2">{t('winterDates')}</p>
+          </div>
+          <Switch label={t('winterTheme')} checked={winter.enabled} onChange={winter.change} />
+        </div>}
       </Card>
 
       <SectionLabel>{t('language')}</SectionLabel>

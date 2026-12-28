@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 144">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#092c40"/><stop offset=".52" stop-color="#20637a"/><stop offset="1" stop-color="#79c7ba"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop offset=".36" stop-color="#092c40"/><stop offset="1" stop-color="#092c40" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ffdf8b" stop-opacity=".8"/><stop offset="1" stop-color="#ffdb93" stop-opacity="0"/>
+    </radialGradient>
+    <path id="spark" d="M0 -5Q.7 -.7 4 0Q.7 .7 0 5Q-.7 .7 -4 0Q-.7 -.7 0 -5" fill="#ffe4a1"/>
+    <path id="pine" d="M0 -47L-7 -29L-4 -30L-10 -17L-6 -19L-14 -4L-2 -6V0H2V-6L13 -4L6 -19L10 -17L4 -30L7 -29Z"/>
+    <g id="wood">
+      <use xlink:href="#pine" transform="translate(0 4) scale(.7)"/>
+      <use xlink:href="#pine" x="15"/>
+      <use xlink:href="#pine" transform="translate(28 1) scale(.55)"/>
+      <use xlink:href="#pine" transform="translate(40 0) scale(.83)"/>
+    </g>
+    <g id="cabin">
+      <path d="M0 0V-22L17 -39L52 -22V0" fill="#a74539"/>
+      <path d="M33 -22H54V0H33" fill="#692f34"/>
+      <path d="M17 -39H40L58 -20H33Z" fill="#4c7c94"/>
+      <path d="M41 -29V-40H47V-23Z" fill="#80322e"/>
+      <path d="M-3 -21L16 -42H40L56 -25H33L17 -36L0 -18Z" fill="#edfaff"/>
+      <path d="M17 -42H40L53 -28H31Z" fill="#badaec"/>
+      <path d="M39 -41H49" stroke="white" stroke-width="3" stroke-linecap="round"/>
+      <path d="M6 -17H12V-7H6ZM22 -17H28V-7H22ZM37 -17H42V-7H37ZM46 -17H51V-7H46Z" fill="#ffcc68"/>
+      <path d="M14 -14H20V0H14Z" fill="#453340"/>
+      <circle cx="17" cy="-24" r="3.5" fill="#ffe490"/>
+      <circle cx="17" cy="-20" r="18" fill="url(#glow)" opacity=".5"/>
+      <path d="M43 -45Q50 -50 44 -57T50 -71" fill="none" stroke="#f3ffff" stroke-opacity=".33" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H720V144H0Z"/>
+  <path fill="#46bfa0" opacity=".18" d="M110 0H450Q386 9 375 28T257 66Q328 38 280 11Z"/>
+  <path fill="#87e5bd" opacity=".13" d="M248 0H531Q483 4 417 34T324 49Q441 4 248 0"/>
+  <circle cx="602" cy="28" r="34" fill="url(#glow)" opacity=".5"/>
+  <path fill="#ffe6aa" d="M607 14A14 14 0 1 0 616 34A13 13 0 0 1 607 14"/>
+  <g fill="#fff7d9">
+    <circle cx="280" cy="41" r="1.1"/><circle cx="372" cy="24" r="1.1"/><circle cx="407" cy="34" r="1.5"/>
+    <circle cx="478" cy="15" r="1.6"/><circle cx="523" cy="28" r="1"/><circle cx="563" cy="13" r="1.1"/>
+    <circle cx="572" cy="44" r="1.4"/><circle cx="619" cy="12" r="1.3"/><circle cx="638" cy="41" r="1.2"/>
+    <circle cx="691" cy="21" r="1.2"/><circle cx="711" cy="50" r="1.6"/>
+  </g>
+  <use xlink:href="#spark" x="338" y="18"/><use xlink:href="#spark" x="448" y="31"/>
+  <use xlink:href="#spark" x="550" y="24"/><use xlink:href="#spark" x="630" y="56"/>
+  <use xlink:href="#spark" x="701" y="36"/>
+  <path fill="#438a9c" d="M115 93L263 52L319 70L403 42L458 68L516 47L579 73L621 49L658 68L720 42V144H115Z"/>
+  <path fill="#28607c" d="M160 108L319 56L387 83L471 37L494 62L550 33L610 97L703 54L720 61V144H160Z"/>
+  <path fill="#c5e3ec" d="M255 77L319 56L354 70L318 64L320 69L305 66ZM405 73L471 37L494 62L474 51L477 61L463 52L438 66L444 59ZM485 67L550 33L596 82L557 54L562 65L545 48L527 62L531 52ZM661 73L703 54L720 61L705 60L709 65L697 61Z"/>
+  <path fill="#123e59" d="M116 120Q226 62 336 88T490 82T594 93T720 71V144H116Z"/>
+  <g fill="#154454">
+    <use xlink:href="#wood" transform="translate(347 106) scale(.68)"/>
+    <use xlink:href="#wood" transform="translate(432 103) scale(.65)"/>
+    <use xlink:href="#wood" transform="translate(540 108) scale(.85)"/>
+    <use xlink:href="#wood" transform="translate(627 116) scale(1.2)"/>
+    <use xlink:href="#wood" transform="translate(704 118) scale(1.45)"/>
+  </g>
+  <path fill="#87b9cf" d="M181 144Q276 82 395 100T599 105T720 100V144Z"/>
+  <use xlink:href="#cabin" transform="translate(395 108) scale(.56)"/>
+  <use xlink:href="#cabin" transform="translate(472 107) scale(.43)"/>
+  <path fill="#b6dbed" d="M135 144Q293 106 408 106T538 116T720 105V144Z"/>
+  <use xlink:href="#cabin" transform="translate(581 121)"/>
+  <path fill="#e4f6fa" d="M385 144Q513 106 626 118L720 129V144Z"/>
+  <path fill="#a1ccdf" d="M594 118Q509 129 578 144H610Q533 129 601 118Z"/>
+  <path fill="#6c9dbb" d="M487 144Q565 142 656 119Q693 113 720 119V144Z"/>
+  <g fill="#092f3d">
+    <use xlink:href="#wood" transform="translate(300 147) scale(1.34)"/>
+    <use xlink:href="#wood" transform="translate(475 158) scale(1.12)"/>
+    <use xlink:href="#pine" transform="translate(548 129) scale(1.5)"/>
+    <use xlink:href="#pine" transform="translate(566 128) scale(.82)"/>
+    <use xlink:href="#pine" transform="translate(715 153) scale(1.48)"/>
+  </g>
+  <path d="M666 117V132" stroke="#40333a" stroke-width="7"/>
+  <path d="M666 23L646 63L655 60L635 91L645 88L626 119Q666 130 707 119L686 88L697 91L677 60L686 63Z" fill="#054b41"/>
+  <path d="M666 23L646 63L655 60L635 91L645 88L626 119Q648 113 663 101L649 103L670 76L656 78L671 54L662 55Z" fill="#09735c"/>
+  <path d="M654 47L666 23L680 51L668 44L663 49L662 42ZM642 80L654 62L651 73L660 70ZM682 85L690 95L678 91L672 93Z" fill="#caf0e7"/>
+  <path d="M651 54Q661 64 682 58M644 76Q662 92 692 84M634 106Q669 121 697 104" stroke="#f4b84f" stroke-width="1.4" fill="none"/>
+  <g fill="#ffdf83">
+    <circle cx="656" cy="58" r="2.4"/><circle cx="673" cy="60" r="2.2"/><circle cx="650" cy="80" r="2.5"/><circle cx="669" cy="86" r="2.5"/><circle cx="687" cy="85" r="2.5"/>
+    <circle cx="642" cy="109" r="2.4"/><circle cx="659" cy="112" r="2.7"/><circle cx="678" cy="111" r="2.3"/><circle cx="694" cy="106" r="2.4"/>
+    <path d="M666 10L669 17L677 18L671 23L673 31L666 27L659 31L661 23L655 18L663 17Z"/>
+  </g>
+  <circle cx="666" cy="21" r="20" fill="url(#glow)"/>
+  <g fill="#ff6855">
+    <circle cx="664" cy="69" r="3.5"/><circle cx="683" cy="77" r="3"/>
+    <circle cx="648" cy="98" r="3.6"/><circle cx="674" cy="100" r="4"/>
+  </g>
+  <path d="M542 144Q647 124 720 135V144Z" fill="#cce6f2"/>
+  <path fill="url(#fade)" d="M0 0H372V144H0Z"/>
+</svg>
