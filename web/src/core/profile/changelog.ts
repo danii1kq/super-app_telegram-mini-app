@@ -22,6 +22,29 @@ const n = (ru: string, kk: string, en: string): Note => ({ ru, kk, en });
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.5.4',
+    date: '2026-12-28',
+    added: [
+      n('Во вкладке «Сегодня» зимняя открытка отсчитывает время до Нового года. В полночь на ней появится поздравление.',
+        '«Бүгін» бөліміндегі қысқы ашықхат Жаңа жылға қанша уақыт қалғанын көрсетеді. Түн ортасында құттықтау шығады.',
+        'A winter postcard in Today counts down to New Year and turns into a greeting at midnight.'),
+      n('Новогоднее оформление действует с 15 декабря по 10 января. Его можно отключить в настройках, сохранив выбранную тему.',
+        'Жаңа жылдық безендіру 15 желтоқсаннан 10 қаңтарға дейін қосылады. Таңдалған тақырыпты өзгертпей, оны баптаулардан өшіруге болады.',
+        'Holiday decorations appear from December 15 through January 10. Turn them off in Settings without changing your theme.'),
+      n('Запрос с сайта FORUMST можно подтвердить или отклонить в личном чате с @srunal_bot. Подтверждайте только свои запросы.',
+        'FORUMST сайтындағы сұрауды @srunal_bot ботымен жеке чатта растауға немесе қабылдамауға болады. Тек өз сұрауларыңызды растаңыз.',
+        'You can approve or decline FORUMST requests in a private chat with @srunal_bot. Only approve requests you started.'),
+    ],
+    fixed: [
+      n('Исправили причину недоступности SruNal после перезагрузки сервера.',
+        'Сервер қайта іске қосылғаннан кейін SruNal қолданбасының ашылмай қалуына себеп болған ақау түзетілді.',
+        'Fixed an issue that could leave SruNal unavailable after a server restart.'),
+      n('В казахской версии «Сегодня» день недели теперь отображается на казахском даже при ограниченной поддержке языка на устройстве.',
+        '«Бүгін» бөліміндегі апта күндері енді құрылғы қазақ тілін толық қолдамаса да қазақша көрсетіледі.',
+        'Today shows Kazakh weekdays even on devices with limited Kazakh language support.'),
+    ],
+  },
+  {
     version: '0.5.3',
     date: '2026-12-06',
     added: [

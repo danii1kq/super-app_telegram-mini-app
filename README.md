@@ -6,6 +6,10 @@ Source code is available under the [MIT License](LICENSE). Third-party materials
 
 A super app made for friends: a Telegram Mini App with a social feed, profiles, friends, a personal calendar, shared expenses, games, art and more. Open it from [@srunal_bot](https://t.me/srunal_bot). Direct messages open in Telegram.
 
+**New in v0.5.4** 🎄 From December 15 through January 10, **Today** shows a winter postcard. The countdown changes to a greeting at local midnight on January 1. Turn off the New Year theme under **Settings → Appearance** to keep the regular look. The greeting in the feed opens the release notes and can be dismissed.
+
+**FORUMST** sends confirmation requests to [@srunal_bot](https://t.me/srunal_bot) when you open the Telegram link from its website. Check the request and profile in the private chat before approving. Decline any request you didn't start. The bot sends your decision, Telegram ID and username to FORUMST.
+
 **Today** shows upcoming calendar events, SruWork deadlines and unread activity in one private screen. Its quick actions open event creation, receipt upload and SruWork forms. Imported SruDay timetables can repeat weekly until a chosen semester end, with individual class exceptions. SruPulse supports voting for two or three meeting times, SruArt compares the final image with a process stage, and SruSplit reuses per-account expense templates stored on the device. The feed is the starting tab. Settings let you choose the light theme, the dark theme or follow Telegram.
 
 Open **My restrictions** in Settings to see your hidden posts, comments and penalties or submit an appeal. In the feed and SruArt, one button opens the whole reply branch.
